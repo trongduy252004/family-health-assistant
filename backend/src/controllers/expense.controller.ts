@@ -1,0 +1,121 @@
+import { Response } from 'express';
+import { pool } from '../config/db';
+import { AuthRequest } from '../middlewares/auth.middleware';
+
+// 1. Thêm hoặc cập nhật Thẻ Bảo hiểm Y tế
+export const upsertHealthInsurance = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl } = req.body;
+
+  if (!familyMemberId || !cardNumber || !registeredHospital || !expiryDate) {
+    res.status(400).json({ message: 'Vui lòng cung cấp đủ thông tin BHYT: mã thành viên, số thẻ, nơi KCB ban đầu và hạn dùng.' });
+    return;
+  }
+
+  try {
+    const existing = await pool.query('SELECT id FROM health_insurances WHERE family_member_id = $1', [familyMemberId]);
+
+    let result;
+    if (existing.rows.length > 0) {
+      result = await pool.query(
+        `UPDATE health_insurances 
+         SET card_number = $1, registered_hospital = $2, expiry_date = $3, card_image_url = $4
+         WHERE family_member_id = $5
+         RETURNING *`,
+        [cardNumber, registeredHospital, expiryDate, cardImageUrl || null, familyMemberId]
+      );
+    } else {
+      result = await pool.query(
+        `INSERT INTO health_insurances (family_member_id, card_number, registered_hospital, expiry_date, card_image_url)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING *`,
+        [familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl || null]
+      );
+    }
+
+    res.status(200).json({
+      message: 'Cập nhật thông tin thẻ BHYT thành công.',
+      insurance: result.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lưu thẻ BHYT.', error: (error as Error).message });
+  }
+};
+
+// 2. Ghi nhận chi phí khám chữa bệnh
+export const addMedicalExpense = async (req: AuthRequest, res: Response): Promise<void> => {
+  const {
+    familyMemberId,
+    medicalRecordId,
+    consultationFee = 0,
+    labTestFee = 0,
+    medicineFee = 0,
+    insuranceCovered = 0,
+    expenseDate,
+  } = req.body;
+
+  if (!familyMemberId || !expenseDate) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên và ngày phát sinh chi phí.' });
+    return;
+  }
+
+  // Tự động tính tổng tiền thực trả của bệnh nhân
+  const totalAmount = Math.max(0, Number(consultationFee) + Number(labTestFee) + Number(medicineFee) - Number(insuranceCovered));
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO medical_expenses (
+        family_member_id, medical_record_id, consultation_fee, lab_test_fee,
+        medicine_fee, insurance_covered, total_amount, expense_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *`,
+      [
+        familyMemberId,
+        medicalRecordId || null,
+        consultationFee,
+        labTestFee,
+        medicineFee,
+        insuranceCovered,
+        totalAmount,
+        expenseDate,
+      ]
+    );
+
+    res.status(201).json({
+      message: 'Ghi nhận chi phí y tế thành công.',
+      expense: result.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lưu chi phí y tế.', error: (error as Error).message });
+  }
+};
+
+// 3. Thống kê tổng chi phí y tế theo thành viên gia đình
+export const getMemberExpensesSummary = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyMemberId } = req.params;
+
+  try {
+    const listRes = await pool.query(
+      `SELECT * FROM medical_expenses WHERE family_member_id = $1 ORDER BY expense_date DESC`,
+      [familyMemberId]
+    );
+
+    const statsRes = await pool.query(
+      `SELECT 
+        COALESCE(SUM(consultation_fee), 0) AS total_consultation,
+        COALESCE(SUM(lab_test_fee), 0) AS total_lab_tests,
+        COALESCE(SUM(medicine_fee), 0) AS total_medicine,
+        COALESCE(SUM(insurance_covered), 0) AS total_insurance_saved,
+        COALESCE(SUM(total_amount), 0) AS total_out_of_pocket
+       FROM medical_expenses
+       WHERE family_member_id = $1`,
+      [familyMemberId]
+    );
+
+    res.status(200).json({
+      summary: statsRes.rows[0],
+      expenses: listRes.rows,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy thống kê chi phí.', error: (error as Error).message });
+  }
+};
