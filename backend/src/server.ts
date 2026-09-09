@@ -8,6 +8,7 @@ import vitalRoutes from './routes/vitalSign.routes';
 import medicalRecordRoutes from './routes/medicalRecord.routes';
 import reminderRoutes from './routes/reminder.routes';
 import expenseRoutes from './routes/expense.routes';
+import aiRoutes from './routes/ai.routes';
 dotenv.config();
 
 const app = express();
@@ -37,6 +38,13 @@ app.use('/api/vitals', vitalRoutes);
 app.use('/api/medical-records', medicalRecordRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/family', familyRoutes);
+app.use('/api/vitals', vitalRoutes);
+app.use('/api/medical-records', medicalRecordRoutes);
+app.use('/api/reminders', reminderRoutes);
+app.use('/api/expenses', expenseRoutes);
+app.use('/api/ai', aiRoutes);
 
 app.get('/api/health', async (req: Request, res: Response) => {
   try {
