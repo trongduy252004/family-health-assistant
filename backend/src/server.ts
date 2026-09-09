@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { pool } from './config/db';
 import authRoutes from './routes/auth.routes';
+import familyRoutes from './routes/family.routes';
 
 dotenv.config();
 
@@ -14,6 +15,7 @@ app.use(express.json());
 
 // Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/family', familyRoutes);
 
 app.get('/api/health', async (req: Request, res: Response) => {
   try {
