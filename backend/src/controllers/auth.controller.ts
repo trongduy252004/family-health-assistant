@@ -48,7 +48,102 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     res.status(500).json({ message: 'Lỗi máy chủ khi đăng ký tài khoản.', error: (error as Error).message });
   }
 };
+// Thêm 2 hàm này vào cuối file backend/src/controllers/auth.controller.ts
 
+export const updateProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const {
+    fullName,
+    dateOfBirth,
+    gender,
+    bloodType,
+    height,
+    weight,
+    allergies,
+    underlyingConditions,
+  } = req.body;
+
+  try {
+    const result = await pool.query(
+      `UPDATE users
+       SET full_name = COALESCE($1, full_name),
+           date_of_birth = COALESCE($2, date_of_birth),
+           gender = COALESCE($3, gender),
+           blood_type = COALESCE($4, blood_type),
+           height = COALESCE($5, height),
+           weight = COALESCE($6, weight),
+           allergies = COALESCE($7, allergies),
+           underlying_conditions = COALESCE($8, underlying_conditions),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $9
+       RETURNING id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, updated_at`,
+      [
+        fullName || null,
+        dateOfBirth || null,
+        gender || null,
+        bloodType || null,
+        height || null,
+        weight || null,
+        allergies || null,
+        underlyingConditions || null,
+        userId,
+      ]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy người dùng để cập nhật.' });
+      return;
+    }
+
+    res.status(200).json({
+      message: 'Cập nhật thông tin cá nhân thành công.',
+      user: result.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi cập nhật hồ sơ.', error: (error as Error).message });
+  }
+};
+
+export const changePassword = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { currentPassword, newPassword } = req.body;
+
+  if (!currentPassword || !newPassword) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mật khẩu hiện tại và mật khẩu mới.' });
+    return;
+  }
+
+  // Kiểm tra độ phức tạp tối thiểu: ít nhất 8 ký tự
+  if (newPassword.length < 8) {
+    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 8 ký tự.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy tài khoản người dùng.' });
+      return;
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, userRes.rows[0].password_hash);
+    if (!isMatch) {
+      res.status(400).json({ message: 'Mật khẩu hiện tại không chính xác.' });
+      return;
+    }
+
+    const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+    await pool.query('UPDATE users SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [
+      newHash,
+      userId,
+    ]);
+
+    res.status(200).json({ message: 'Đổi mật khẩu thành công.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi đổi mật khẩu.', error: (error as Error).message });
+  }
+};
 export const login = async (req: Request, res: Response): Promise<void> => {
   const { account, password } = req.body; // account có thể là email hoặc số điện thoại
 
