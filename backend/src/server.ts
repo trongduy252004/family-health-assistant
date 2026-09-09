@@ -5,6 +5,7 @@ import { pool } from './config/db';
 import authRoutes from './routes/auth.routes';
 import familyRoutes from './routes/family.routes';
 import vitalRoutes from './routes/vitalSign.routes';
+import medicalRecordRoutes from './routes/medicalRecord.routes';
 dotenv.config();
 
 const app = express();
@@ -19,6 +20,10 @@ app.use('/api/family', familyRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/family', familyRoutes);
 app.use('/api/vitals', vitalRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/family', familyRoutes);
+app.use('/api/vitals', vitalRoutes);
+app.use('/api/medical-records', medicalRecordRoutes);
 
 app.get('/api/health', async (req: Request, res: Response) => {
   try {
