@@ -1,0 +1,34 @@
+import { apiClient } from './client';
+import { MedicalRecord, RecordType, MedicationItem } from '../types';
+
+export interface CreateMedicalRecordPayload {
+  familyMemberId: string;
+  medicalFacility: string;
+  recordType: RecordType;
+  reasonForVisit: string;
+  preliminaryDiagnosis?: string;
+  doctorConclusion?: string;
+  documentImageUrl?: string;
+  examinationDate: string;
+  prescription?: {
+    prescriptionName?: string;
+    medications: MedicationItem[];
+  };
+}
+
+export const recordsService = {
+  async createMedicalRecord(payload: CreateMedicalRecordPayload): Promise<{ message: string; medicalRecord: MedicalRecord }> {
+    const response = await apiClient.post('/medical-records', payload);
+    return response.data;
+  },
+
+  async getMemberRecords(familyMemberId: string): Promise<MedicalRecord[]> {
+    const response = await apiClient.get<{ medicalRecords: MedicalRecord[] }>(`/medical-records/member/${familyMemberId}`);
+    return response.data.medicalRecords;
+  },
+
+  async getRecordDetail(recordId: string): Promise<MedicalRecord> {
+    const response = await apiClient.get<{ medicalRecord: MedicalRecord }>(`/medical-records/${recordId}`);
+    return response.data.medicalRecord;
+  },
+};

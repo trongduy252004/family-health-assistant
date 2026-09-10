@@ -1,0 +1,133 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  StyleSheet,
+  TouchableOpacity,
+  TextInputProps,
+  ViewStyle,
+} from 'react-native';
+import { colors, typography, spacing, borderRadius } from '../../theme';
+
+interface InputFieldProps extends TextInputProps {
+  label?: string;
+  error?: string;
+  helperText?: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+  containerStyle?: ViewStyle;
+  isPassword?: boolean;
+}
+
+export const InputField: React.FC<InputFieldProps> = ({
+  label,
+  error,
+  helperText,
+  leftIcon,
+  rightIcon,
+  containerStyle,
+  isPassword = false,
+  secureTextEntry,
+  style,
+  ...props
+}) => {
+  const [isFocused, setIsFocused] = useState(false);
+  const [showPassword, setShowPassword] = useState(!isPassword);
+
+  const getBorderColor = () => {
+    if (error) return colors.error;
+    if (isFocused) return colors.primary;
+    return colors.border;
+  };
+
+  return (
+    <View style={[styles.wrapper, containerStyle]}>
+      {label ? <Text style={styles.label}>{label}</Text> : null}
+      <View
+        style={[
+          styles.inputContainer,
+          { borderColor: getBorderColor() },
+          isFocused && styles.focusedShadow,
+        ]}
+      >
+        {leftIcon ? <View style={styles.iconLeft}>{leftIcon}</View> : null}
+        <TextInput
+          style={[styles.input, style]}
+          placeholderTextColor={colors.textMuted}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
+          secureTextEntry={isPassword ? !showPassword : secureTextEntry}
+          {...props}
+        />
+        {isPassword ? (
+          <TouchableOpacity
+            onPress={() => setShowPassword(!showPassword)}
+            style={styles.iconRight}
+          >
+            <Text style={styles.passwordToggleText}>
+              {showPassword ? 'Ẩn' : 'Hiện'}
+            </Text>
+          </TouchableOpacity>
+        ) : rightIcon ? (
+          <View style={styles.iconRight}>{rightIcon}</View>
+        ) : null}
+      </View>
+      {error ? (
+        <Text style={styles.errorText}>{error}</Text>
+      ) : helperText ? (
+        <Text style={styles.helperText}>{helperText}</Text>
+      ) : null}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  wrapper: {
+    marginBottom: spacing.md,
+  },
+  label: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.md,
+    height: 48,
+  },
+  input: {
+    flex: 1,
+    ...typography.bodyRegular,
+    color: colors.textPrimary,
+    height: '100%',
+  },
+  focusedShadow: {
+    backgroundColor: colors.surface,
+  },
+  iconLeft: {
+    marginRight: spacing.sm,
+  },
+  iconRight: {
+    marginLeft: spacing.sm,
+  },
+  passwordToggleText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  errorText: {
+    ...typography.caption,
+    color: colors.error,
+    marginTop: spacing.xs,
+  },
+  helperText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+  },
+});

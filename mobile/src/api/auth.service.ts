@@ -1,0 +1,64 @@
+import { apiClient, TOKEN_KEY, storage } from './client';
+import { UserProfile } from '../types';
+
+export interface RegisterPayload {
+  fullName: string;
+  email?: string;
+  phone?: string;
+  password: string;
+}
+
+export interface LoginPayload {
+  account: string;
+  password: string;
+}
+
+export interface AuthResponse {
+  message: string;
+  token?: string;
+  user?: UserProfile;
+}
+
+export const authService = {
+  async register(payload: RegisterPayload): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/register', payload);
+    if (response.data.token) {
+      await storage.setItem(TOKEN_KEY, response.data.token);
+    }
+    return response.data;
+  },
+
+  async login(payload: LoginPayload): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/login', payload);
+    if (response.data.token) {
+      await storage.setItem(TOKEN_KEY, response.data.token);
+    }
+    return response.data;
+  },
+
+  async getProfile(): Promise<UserProfile> {
+    const response = await apiClient.get<{ user: UserProfile }>('/auth/me');
+    return response.data.user;
+  },
+
+  async updateProfile(payload: Partial<UserProfile>): Promise<UserProfile> {
+    const response = await apiClient.put<{ user: UserProfile; message: string }>('/auth/profile', payload);
+    return response.data.user;
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
+    const response = await apiClient.put<{ message: string }>('/auth/change-password', {
+      currentPassword,
+      newPassword,
+    });
+    return response.data;
+  },
+
+  async logout(): Promise<void> {
+    await storage.deleteItem(TOKEN_KEY);
+  },
+
+  async getToken(): Promise<string | null> {
+    return await storage.getItem(TOKEN_KEY);
+  },
+};

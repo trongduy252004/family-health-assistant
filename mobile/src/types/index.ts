@@ -3,6 +3,7 @@ export type GlucoseState = 'fasting' | 'after_meal' | 'random';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
 export type RecordType = 'new_exam' | 're_exam' | 'vaccination';
 export type ReminderType = 'medication' | 'lab_test' | 'appointment' | 'vaccination';
+export type FrequencyType = 'daily' | 'weekly' | 'as_needed';
 export type ReminderStatus = 'pending' | 'completed' | 'skipped';
 
 export interface UserProfile {
@@ -17,38 +18,74 @@ export interface UserProfile {
   weight?: number;
   allergies?: string;
   underlyingConditions?: string;
+  created_at?: string;
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  inviteCode: string;
+  createdBy: string;
+  createdAt: string;
 }
 
 export interface FamilyMember {
   id: string;
-  familyId: string;
+  familyId?: string;
+  family_id?: string;
   userId?: string;
+  user_id?: string;
   displayName: string;
+  display_name?: string;
   role: UserRole;
   isDependent: boolean;
+  is_dependent?: boolean;
   managedBy?: string;
+  managed_by?: string;
   relationship?: string;
+  joined_at?: string;
+}
+
+export interface MyFamilyItem {
+  family_id: string;
+  family_name: string;
+  invite_code: string;
+  member_id: string;
+  role: UserRole;
+  display_name: string;
+  relationship: string;
 }
 
 export interface VitalSign {
   id: string;
-  familyMemberId: string;
-  recordedBy: string;
+  familyMemberId?: string;
+  family_member_id?: string;
+  recordedBy?: string;
+  recorded_by?: string;
+  recorder_name?: string;
   systolicBp?: number;
+  systolic_bp?: number;
   diastolicBp?: number;
+  diastolic_bp?: number;
   bloodGlucose?: number;
+  blood_glucose?: number;
   glucoseState?: GlucoseState;
+  glucose_state?: GlucoseState;
   heartRate?: number;
+  heart_rate?: number;
   height?: number;
   weight?: number;
   bmi?: number;
   warningLevel: WarningLevel;
+  warning_level?: WarningLevel;
   notes?: string;
-  measuredAt: string;
+  measuredAt?: string;
+  measured_at?: string;
 }
 
 export interface MedicationItem {
   id?: string;
+  prescription_id?: string;
   name: string;
   dosage: string;
   frequency: string;
@@ -56,34 +93,128 @@ export interface MedicationItem {
     morning: boolean;
     noon: boolean;
     evening: boolean;
-  };
+  } | string;
   instructions: 'before_meal' | 'after_meal' | 'with_meal';
-  startDate: string;
+  startDate?: string;
+  start_date?: string;
   endDate?: string;
+  end_date?: string;
+}
+
+export interface Prescription {
+  id: string;
+  prescription_name?: string;
+  prescriptionName?: string;
+  medical_record_id?: string;
+  medications: MedicationItem[];
 }
 
 export interface MedicalRecord {
   id: string;
-  familyMemberId: string;
-  recordedBy: string;
-  medicalFacility: string;
-  recordType: RecordType;
-  reasonForVisit: string;
+  familyMemberId?: string;
+  family_member_id?: string;
+  recordedBy?: string;
+  recorded_by?: string;
+  recorder_name?: string;
+  medicalFacility?: string;
+  medical_facility?: string;
+  recordType?: RecordType;
+  record_type?: RecordType;
+  reasonForVisit?: string;
+  reason_for_visit?: string;
   preliminaryDiagnosis?: string;
+  preliminary_diagnosis?: string;
   doctorConclusion?: string;
+  doctor_conclusion?: string;
   documentImageUrl?: string;
-  examinationDate: string;
-  prescriptions?: MedicationItem[];
+  document_image_url?: string;
+  examinationDate?: string;
+  examination_date?: string;
+  prescriptions?: Prescription[];
+  created_at?: string;
+}
+
+export interface ReminderLog {
+  id: string;
+  reminder_id: string;
+  scheduled_time: string;
+  status: ReminderStatus;
+  action_time: string;
+}
+
+export interface Reminder {
+  id: string;
+  family_member_id?: string;
+  created_by?: string;
+  creator_name?: string;
+  reminder_type: ReminderType;
+  title: string;
+  notes?: string;
+  frequency_type: FrequencyType;
+  reminder_times: string[];
+  is_active: boolean;
+  created_at: string;
+  recent_logs?: ReminderLog[];
+}
+
+export interface HealthInsurance {
+  id: string;
+  family_member_id: string;
+  card_number: string;
+  registered_hospital: string;
+  expiry_date: string;
+  card_image_url?: string;
 }
 
 export interface MedicalExpense {
   id: string;
-  familyMemberId: string;
-  medicalRecordId?: string;
-  consultationFee: number;
-  labTestFee: number;
-  medicineFee: number;
-  insuranceCovered: number;
-  totalAmount: number;
-  expenseDate: string;
+  family_member_id: string;
+  medical_record_id?: string;
+  consultation_fee: number;
+  lab_test_fee: number;
+  medicine_fee: number;
+  insurance_covered: number;
+  total_amount: number;
+  expense_date: string;
 }
+
+export interface ExpenseSummary {
+  total_consultation: number;
+  total_lab_tests: number;
+  total_medicine: number;
+  total_insurance_saved: number;
+  total_out_of_pocket: number;
+}
+
+export interface AIChatMessage {
+  id?: string;
+  role: 'user' | 'model' | 'assistant';
+  content: string;
+  intent?: string;
+  created_at?: string;
+}
+
+export interface AIChatResponse {
+  answer: string;
+  intent?: string;
+  disclaimer?: string;
+}
+
+// React Navigation Types
+export type RootStackParamList = {
+  Auth: undefined;
+  Main: undefined;
+};
+
+export type AuthStackParamList = {
+  Login: undefined;
+  Register: undefined;
+};
+
+export type MainTabParamList = {
+  HomeTab: undefined;
+  VitalsTab: undefined;
+  RecordsTab: undefined;
+  RemindersTab: undefined;
+  AITab: undefined;
+};

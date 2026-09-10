@@ -120,7 +120,25 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
       JOIN families f ON fm.family_id = f.id
       WHERE fm.user_id = $1
     `;
-    const result = await pool.query(query, [userId]);
+    let result = await pool.query(query, [userId]);
+
+    if (result.rows.length === 0) {
+      const userRes = await pool.query('SELECT full_name FROM users WHERE id = $1', [userId]);
+      const fullName = userRes.rows[0]?.full_name || 'Tài khoản mới';
+      const inviteCode = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const newFam = await pool.query(
+        `INSERT INTO families (name, invite_code, created_by)
+         VALUES ($1, $2, $3)
+         RETURNING id, name, invite_code`,
+        [`Gia đình ${fullName}`, inviteCode, userId]
+      );
+      await pool.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
+         VALUES ($1, $2, $3, 'owner', FALSE, 'Chủ hộ')`,
+        [newFam.rows[0].id, userId, fullName]
+      );
+      result = await pool.query(query, [userId]);
+    }
 
     res.status(200).json({ families: result.rows });
   } catch (error) {
