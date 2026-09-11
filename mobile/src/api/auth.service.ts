@@ -17,6 +17,11 @@ export interface AuthResponse {
   message: string;
   token?: string;
   user?: UserProfile;
+  requiresOtp?: boolean;
+  requireOtp?: boolean;
+  account?: string;
+  otpCode?: string;
+  previewOtp?: string;
 }
 
 export const authService = {
@@ -54,8 +59,12 @@ export const authService = {
     return response.data;
   },
 
-  async verifyRegisterOtp(email: string, otpCode: string): Promise<AuthResponse> {
-    const response = await apiClient.post<AuthResponse>('/auth/verify-register-otp', { email, otpCode });
+  async verifyRegisterOtp(account: string, otpCode: string): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/verify-register-otp', {
+      account,
+      email: account,
+      otpCode,
+    });
     if (response.data.token) {
       await storage.setItem(TOKEN_KEY, response.data.token);
     }

@@ -43,7 +43,7 @@ npm install
 ```
 
 ### 3. Tạo tệp cấu hình `.env` cho Backend
-Tạo một tệp tên là `.env` trong thư mục `backend/` với nội dung mẫu:
+Tạo một tệp tên là `.env` trong thư mục `backend/` (dựa theo mẫu `backend/.env.example`):
 ```env
 PORT=5000
 JWT_SECRET=family_health_secret_key_2026_jwt
@@ -53,7 +53,21 @@ DB_PORT=5432
 DB_USER=postgres
 DB_PASSWORD=mysecretpassword
 DB_NAME=family_health_db
+
+# Cấu hình gửi mã OTP về Email thật (Gmail SMTP)
+# Để nhận email thật về hộp thư, sử dụng 'Mật khẩu ứng dụng' (App Password) của Google:
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_16_digit_app_password
+SMTP_FROM=Family Health Assistant <your_email@gmail.com>
 ```
+> 💡 **Cách tạo Mật khẩu ứng dụng Gmail (App Password):**
+> 1. Truy cập [Google Account Security](https://myaccount.google.com/security) (Bật xác thực 2 bước 2FA).
+> 2. Tìm kiếm **"Mật khẩu ứng dụng" (App Passwords)**.
+> 3. Đặt tên app (ví dụ `Family Health`) -> Google cấp cho bạn mã 16 ký tự.
+> 4. Dán vào `SMTP_PASS=xxxx xxxx xxxx xxxx` trong `.env`.
+> *(Nếu chưa điền SMTP, hệ thống vẫn in mã OTP ra Terminal và hiển thị trên màn hình để kiểm thử nhanh offline).*
 
 ### 4. Biên dịch và khởi chạy Backend:
 ```bash
@@ -108,6 +122,27 @@ npx expo start
   - Trên **iOS**: Mở Camera mặc định của iPhone quét mã QR, sau đó chọn mở bằng **Expo Go**.
 - **Cách 2 (Trên máy tính Web)**: Nhấn phím `w` trong Terminal để chạy trực tiếp trên trình duyệt web.
 - **Cách 3 (Trên máy ảo)**: Nhấn phím `a` (Android Emulator) hoặc `i` (iOS Simulator).
+
+---
+
+## BƯỚC 4: Triển Khai Backend Lên Railway (Railway Deployment)
+
+Dự án đã được cấu hình sẵn tệp `railway.json` chuẩn Nixpacks:
+1. Đăng nhập [railway.app](https://railway.app) bằng tài khoản GitHub.
+2. Bấm **New Project** -> Chọn **Deploy from GitHub repo** -> Chọn repository `family-health-assistant`.
+3. (Tùy chọn) Bấm **+ New** -> Chọn **Database** -> **Add PostgreSQL**. Railway sẽ tự sinh biến môi trường `DATABASE_URL`.
+4. Vào mục **Settings** của service backend -> Phần **Networking** -> Bấm **Generate Domain** để nhận public URL (Ví dụ: `https://family-health-backend-production.up.railway.app`).
+5. Vào mục **Variables** trên Railway, cấu hình các biến:
+   - `JWT_SECRET`: Chuỗi bảo mật bất kỳ (VD: `family_health_secret_key_2026_jwt`)
+   - `GEMINI_API_KEY`: Khóa API Google Gemini của bạn
+   - `SMTP_USER` & `SMTP_PASS`: Tài khoản Gmail và App Password (để gửi email OTP thật)
+   - `SMTP_HOST`: `smtp.gmail.com`
+   - `SMTP_PORT`: `587`
+6. Để Mobile App gọi tới Railway: Mở `mobile/src/api/client.ts` và thay `API_BASE_URL`:
+   ```ts
+   const API_BASE_URL = 'https://family-health-backend-production.up.railway.app/api';
+   ```
+   Sau đó cả nhóm ở bất kỳ đâu không cần chung Wi-Fi vẫn có thể test app chung một server!
 
 ---
 

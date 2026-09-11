@@ -4,15 +4,22 @@ import crypto from 'crypto';
 
 dotenv.config();
 
-export const pool = new Pool({
-  host: process.env.DB_HOST || 'localhost',
-  port: parseInt(process.env.DB_PORT || '5432', 10),
-  user: process.env.DB_USER || 'postgres',
-  password: process.env.DB_PASSWORD || 'mysecretpassword',
-  database: process.env.DB_NAME || 'family_health_db',
-  max: 10,
-  idleTimeoutMillis: 30000,
-});
+export const pool = process.env.DATABASE_URL
+  ? new Pool({
+      connectionString: process.env.DATABASE_URL,
+      ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : undefined,
+      max: 10,
+      idleTimeoutMillis: 30000,
+    })
+  : new Pool({
+      host: process.env.DB_HOST || 'localhost',
+      port: parseInt(process.env.DB_PORT || '5432', 10),
+      user: process.env.DB_USER || 'postgres',
+      password: process.env.DB_PASSWORD || 'mysecretpassword',
+      database: process.env.DB_NAME || 'family_health_db',
+      max: 10,
+      idleTimeoutMillis: 30000,
+    });
 
 let isPgConnected = false;
 

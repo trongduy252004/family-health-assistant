@@ -61,16 +61,16 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     setErrorMsg('');
     setLoading(true);
     try {
-      const targetEmail = email.trim() || `${phone.trim()}@familyhealth.app`;
+      const targetAccount = email.trim() || phone.trim();
       const res = await authService.register({
         fullName: fullName.trim(),
-        email: targetEmail,
+        email: email.trim() || undefined,
         phone: phone.trim() || undefined,
         password,
       });
 
-      if ((res as any).requireOtp) {
-        setPreviewOtp((res as any).previewOtp || '123456');
+      if (res.requiresOtp || res.requireOtp || res.otpCode || res.previewOtp) {
+        setPreviewOtp(res.otpCode || res.previewOtp || '');
         setShowOtpModal(true);
       } else {
         await refreshProfile();
@@ -90,8 +90,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
     setOtpLoading(true);
     try {
-      const targetEmail = email.trim() || `${phone.trim()}@familyhealth.app`;
-      await authService.verifyRegisterOtp(targetEmail, otpCode);
+      const targetAccount = email.trim() || phone.trim();
+      await authService.verifyRegisterOtp(targetAccount, otpCode);
       setShowOtpModal(false);
       await refreshProfile();
     } catch (err: any) {

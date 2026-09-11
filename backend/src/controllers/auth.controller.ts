@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { emailService } from '../services/email.service';
 
 const SALT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt';
@@ -12,7 +13,7 @@ const generateOtpCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-// 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực)
+// 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực & gửi email)
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { fullName, email, phone, password } = req.body;
 
@@ -45,13 +46,22 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     const newUser = result.rows[0];
 
+    // Gửi email OTP thực tế qua nodemailer nếu có email
+    if (email) {
+      await emailService.sendOtpEmail(email, otpCode, 'register');
+    }
+
     console.log(`🔑 [OTP REGISTER]: Mã OTP của ${email || phone} là: ${otpCode}`);
 
     res.status(201).json({
-      message: 'Mã xác thực OTP đã được gửi. Vui lòng nhập mã OTP để hoàn tất đăng ký.',
+      message: email
+        ? `Mã xác thực OTP đã được gửi đến email ${email}. Vui lòng nhập mã để hoàn tất đăng ký.`
+        : 'Mã xác thực OTP đã được tạo. Vui lòng nhập mã để hoàn tất đăng ký.',
       requiresOtp: true,
+      requireOtp: true,
       account: email || phone,
       otpCode, // Trả về OTP trong response để kiểm thử tiện lợi
+      previewOtp: otpCode,
       user: newUser,
     });
   } catch (error) {
@@ -61,17 +71,18 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
 // 2. Xác thực mã OTP đăng ký tài khoản
 export const verifyRegisterOtp = async (req: Request, res: Response): Promise<void> => {
-  const { account, otpCode } = req.body;
+  const account = req.body.account || req.body.email || req.body.phone;
+  const otpCode = req.body.otpCode || req.body.code;
 
   if (!account || !otpCode) {
-    res.status(400).json({ message: 'Vui lòng cung cấp tài khoản và mã OTP 6 chữ số.' });
+    res.status(400).json({ message: 'Vui lòng cung cấp tài khoản (email/số điện thoại) và mã OTP 6 chữ số.' });
     return;
   }
 
   try {
     const userRes = await pool.query(
       'SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
-      [account, otpCode.trim()]
+      [account.trim(), otpCode.toString().trim()]
     );
 
     if (userRes.rows.length === 0) {
@@ -101,7 +112,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
 
 // 3. Yêu cầu Quên mật khẩu (Gửi OTP khôi phục)
 export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
-  const { account } = req.body;
+  const account = req.body.account || req.body.email || req.body.phone;
 
   if (!account) {
     res.status(400).json({ message: 'Vui lòng nhập email hoặc số điện thoại đã đăng ký.' });
@@ -109,7 +120,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
   }
 
   try {
-    const userRes = await pool.query('SELECT id, email, phone FROM users WHERE email = $1 OR phone = $1', [account]);
+    const userRes = await pool.query('SELECT id, email, phone FROM users WHERE email = $1 OR phone = $1', [account.trim()]);
 
     if (userRes.rows.length === 0) {
       res.status(404).json({ message: 'Tài khoản không tồn tại trong hệ thống.' });
@@ -126,12 +137,20 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       user.id,
     ]);
 
+    // Gửi email OTP khôi phục mật khẩu nếu tài khoản có email
+    if (user.email) {
+      await emailService.sendOtpEmail(user.email, otpCode, 'forgot_password');
+    }
+
     console.log(`🔑 [OTP FORGOT PASSWORD]: Mã OTP khôi phục của ${account} là: ${otpCode}`);
 
     res.status(200).json({
-      message: 'Mã xác thực OTP khôi phục mật khẩu đã được tạo.',
+      message: user.email
+        ? `Mã xác thực OTP đã được gửi đến email ${user.email}. Vui lòng kiểm tra hộp thư.`
+        : 'Mã xác thực OTP khôi phục mật khẩu đã được tạo.',
       account,
       otpCode,
+      previewOtp: otpCode,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi xử lý quên mật khẩu.', error: (error as Error).message });
@@ -140,7 +159,8 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 
 // 4. Xác thực mã OTP khôi phục mật khẩu
 export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
-  const { account, otpCode } = req.body;
+  const account = req.body.account || req.body.email || req.body.phone;
+  const otpCode = req.body.otpCode || req.body.code;
 
   if (!account || !otpCode) {
     res.status(400).json({ message: 'Vui lòng nhập tài khoản và mã OTP.' });
@@ -150,7 +170,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
   try {
     const userRes = await pool.query(
       'SELECT id FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
-      [account, otpCode.trim()]
+      [account.trim(), otpCode.toString().trim()]
     );
 
     if (userRes.rows.length === 0) {
@@ -166,7 +186,9 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
 
 // 5. Đặt lại mật khẩu mới sau khi xác thực OTP
 export const resetPassword = async (req: Request, res: Response): Promise<void> => {
-  const { account, otpCode, newPassword } = req.body;
+  const account = req.body.account || req.body.email || req.body.phone;
+  const otpCode = req.body.otpCode || req.body.code;
+  const { newPassword } = req.body;
 
   if (!account || !otpCode || !newPassword) {
     res.status(400).json({ message: 'Vui lòng cung cấp đầy đủ thông tin: tài khoản, OTP và mật khẩu mới.' });
@@ -181,7 +203,7 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
   try {
     const userRes = await pool.query(
       'SELECT id FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
-      [account, otpCode.trim()]
+      [account.trim(), otpCode.toString().trim()]
     );
 
     if (userRes.rows.length === 0) {
