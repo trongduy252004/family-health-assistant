@@ -7,18 +7,21 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
+  Modal,
+  Alert,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { authService } from '../../api/auth.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { register } = useAuth();
+  const { register, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -26,6 +29,12 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // OTP Modal State
+  const [showOtpModal, setShowOtpModal] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [previewOtp, setPreviewOtp] = useState('');
 
   const handleRegister = async () => {
     if (!fullName.trim()) {
@@ -52,17 +61,43 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     setErrorMsg('');
     setLoading(true);
     try {
-      await register({
+      const targetEmail = email.trim() || `${phone.trim()}@familyhealth.app`;
+      const res = await authService.register({
         fullName: fullName.trim(),
-        email: email.trim() || undefined,
+        email: targetEmail,
         phone: phone.trim() || undefined,
         password,
       });
+
+      if ((res as any).requireOtp) {
+        setPreviewOtp((res as any).previewOtp || '123456');
+        setShowOtpModal(true);
+      } else {
+        await refreshProfile();
+      }
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng ký thất bại. Email/Số điện thoại có thể đã được sử dụng.';
       setErrorMsg(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (otpCode.length !== 6) {
+      Alert.alert('Lỗi', 'Vui lòng nhập mã OTP 6 chữ số');
+      return;
+    }
+    setOtpLoading(true);
+    try {
+      const targetEmail = email.trim() || `${phone.trim()}@familyhealth.app`;
+      await authService.verifyRegisterOtp(targetEmail, otpCode);
+      setShowOtpModal(false);
+      await refreshProfile();
+    } catch (err: any) {
+      Alert.alert('Xác thực thất bại', err?.response?.data?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn');
+    } finally {
+      setOtpLoading(false);
     }
   };
 
@@ -137,6 +172,48 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           />
         </View>
       </ScrollView>
+
+      {/* OTP Verification Modal */}
+      <Modal visible={showOtpModal} animationType="fade" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalCard, shadows.medium]}>
+            <Text style={styles.modalTitle}>Xác thực mã OTP</Text>
+            <Text style={styles.modalSub}>
+              Mã OTP 6 chữ số đã được gửi đến email/số điện thoại của bạn.
+            </Text>
+
+            {previewOtp ? (
+              <View style={styles.otpPreviewBox}>
+                <Text style={styles.otpPreviewText}>Mã OTP thử nghiệm: {previewOtp}</Text>
+              </View>
+            ) : null}
+
+            <InputField
+              label="Mã OTP (6 chữ số)"
+              placeholder="123456"
+              value={otpCode}
+              onChangeText={setOtpCode}
+              keyboardType="number-pad"
+              maxLength={6}
+            />
+
+            <View style={styles.modalActions}>
+              <Button
+                title="Hủy"
+                variant="outline"
+                onPress={() => setShowOtpModal(false)}
+                style={{ flex: 1, marginRight: spacing.xs }}
+              />
+              <Button
+                title="Xác nhận"
+                onPress={handleVerifyOtp}
+                loading={otpLoading}
+                style={{ flex: 1, marginLeft: spacing.xs }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -186,6 +263,44 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
   submitBtn: {
+    marginTop: spacing.md,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'center',
+    padding: spacing.md,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+  },
+  modalTitle: {
+    ...typography.h3,
+    color: colors.primary,
+    textAlign: 'center',
+  },
+  modalSub: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginVertical: spacing.xs,
+    marginBottom: spacing.md,
+  },
+  otpPreviewBox: {
+    backgroundColor: colors.primaryLight,
+    padding: spacing.xs + 4,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.md,
+    alignItems: 'center',
+  },
+  otpPreviewText: {
+    ...typography.bodyBold,
+    color: colors.primaryDark,
+  },
+  modalActions: {
+    flexDirection: 'row',
     marginTop: spacing.md,
   },
 });

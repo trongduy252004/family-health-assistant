@@ -3,6 +3,7 @@ import {
   upsertHealthInsurance,
   addMedicalExpense,
   getMemberExpensesSummary,
+  getFamilyExpensesStats,
 } from '../controllers/expense.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -13,5 +14,6 @@ router.use(authenticateToken);
 router.post('/insurance', upsertHealthInsurance);
 router.post('/', addMedicalExpense);
 router.get('/member/:familyMemberId', getMemberExpensesSummary);
+router.get('/family-stats/:familyId', getFamilyExpensesStats);
 
 export default router;

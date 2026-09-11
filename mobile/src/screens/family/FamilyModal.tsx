@@ -12,7 +12,9 @@ import { useFamily } from '../../context/FamilyContext';
 import { familyService } from '../../api/family.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
+import { QRCodeModal } from '../../components/common/QRCodeModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { UserRole } from '../../types';
 
 interface FamilyModalProps {
   visible: boolean;
@@ -21,7 +23,7 @@ interface FamilyModalProps {
 
 export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) => {
   const { families, activeMember, setActiveMember, refreshFamilies } = useFamily();
-  const [tab, setTab] = useState<'select' | 'create' | 'join' | 'dependent'>('select');
+  const [tab, setTab] = useState<'select' | 'create' | 'join' | 'dependent' | 'manage'>('select');
 
   // Form states
   const [familyName, setFamilyName] = useState('');
@@ -29,6 +31,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const [relationship, setRelationship] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
+
+  // QR Code Modal State
+  const [qrModalVisible, setQrModalVisible] = useState(false);
+  const [qrMode, setQrMode] = useState<'show' | 'scan'>('show');
 
   const handleCreateFamily = async () => {
     if (!familyName.trim() || !displayName.trim()) {
@@ -52,15 +58,16 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
   };
 
-  const handleJoinFamily = async () => {
-    if (!inviteCode.trim() || !displayName.trim()) {
+  const handleJoinFamily = async (codeToJoin?: string) => {
+    const code = codeToJoin || inviteCode;
+    if (!code.trim() || !displayName.trim()) {
       Alert.alert('Lỗi', 'Vui lòng nhập mã mời và tên hiển thị.');
       return;
     }
     setLoading(true);
     try {
       await familyService.joinFamily({
-        inviteCode: inviteCode.trim().toUpperCase(),
+        inviteCode: code.trim().toUpperCase(),
         displayName: displayName.trim(),
         relationship: relationship.trim() || 'Thành viên',
       });
@@ -96,6 +103,91 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
   };
 
+  const handleAssignRole = async (targetMemberId: string, newRole: UserRole) => {
+    if (!activeMember?.familyId) return;
+    try {
+      await familyService.assignRole(activeMember.familyId, targetMemberId, newRole);
+      Alert.alert('Thành công', `Đã phân quyền ${newRole === 'deputy' ? 'Phó chủ hộ' : 'Thành viên'}`);
+      await refreshFamilies();
+    } catch (e: any) {
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Chỉ Chủ hộ mới có quyền phân quyền thành viên');
+    }
+  };
+
+  const handleTransferOwner = async (targetMemberId: string) => {
+    if (!activeMember?.familyId) return;
+    Alert.alert(
+      'Chuyển nhượng quyền Chủ hộ',
+      'Bạn có chắc chắn muốn chuyển quyền Chủ hộ cho thành viên này?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Chuyển nhượng',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await familyService.transferOwner(activeMember.familyId!, targetMemberId);
+              Alert.alert('Thành công', 'Đã chuyển nhượng quyền Chủ hộ');
+              await refreshFamilies();
+            } catch (e: any) {
+              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể chuyển quyền Chủ hộ');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleDissolveFamily = async () => {
+    if (!activeMember?.familyId) return;
+    Alert.alert(
+      'Giải tán gia đình',
+      'CẢNH BÁO: Tất cả dữ liệu hồ sơ và sinh hiệu gia đình này sẽ bị loại bỏ hoàn toàn. Bạn có chắc chắn?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Giải tán ngay',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await familyService.dissolveFamily(activeMember.familyId!);
+              Alert.alert('Thành công', 'Đã giải tán không gian gia đình');
+              await refreshFamilies();
+              onClose();
+            } catch (e: any) {
+              Alert.alert('Lỗi', e?.response?.data?.message || 'Chỉ Chủ hộ mới có quyền giải tán gia đình');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const handleLeaveFamily = async () => {
+    if (!activeMember?.familyId || !activeMember?.memberId) return;
+    Alert.alert(
+      'Rời gia đình',
+      'Bạn có chắc muốn rời khỏi không gian gia đình này?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Rời gia đình',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await familyService.removeMember(activeMember.familyId!, activeMember.memberId);
+              Alert.alert('Thành công', 'Đã rời khỏi gia đình');
+              await refreshFamilies();
+              onClose();
+            } catch (e: any) {
+              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời gia đình');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={styles.overlay}>
@@ -104,6 +196,31 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             <Text style={styles.headerTitle}>Quản lý Không gian Gia đình</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
               <Text style={styles.closeText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Quick QR Buttons */}
+          <View style={styles.qrHeaderRow}>
+            <TouchableOpacity
+              style={styles.qrHeaderBtn}
+              onPress={() => {
+                setQrMode('show');
+                setQrModalVisible(true);
+              }}
+            >
+              <Text style={styles.qrHeaderIcon}>📱</Text>
+              <Text style={styles.qrHeaderText}>Mã QR nhóm</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.qrHeaderBtn}
+              onPress={() => {
+                setQrMode('scan');
+                setQrModalVisible(true);
+              }}
+            >
+              <Text style={styles.qrHeaderIcon}>📷</Text>
+              <Text style={styles.qrHeaderText}>Quét QR nhập nhóm</Text>
             </TouchableOpacity>
           </View>
 
@@ -131,7 +248,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               style={[styles.tabBtn, tab === 'dependent' && styles.tabBtnActive]}
               onPress={() => setTab('dependent')}
             >
-              <Text style={[styles.tabText, tab === 'dependent' && styles.tabTextActive]}>+ Thêm hồ sơ</Text>
+              <Text style={[styles.tabText, tab === 'dependent' && styles.tabTextActive]}>+ Phụ thuộc</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.tabBtn, tab === 'manage' && styles.tabBtnActive]}
+              onPress={() => setTab('manage')}
+            >
+              <Text style={[styles.tabText, tab === 'manage' && styles.tabTextActive]}>Phân quyền</Text>
             </TouchableOpacity>
           </View>
 
@@ -169,7 +292,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         <View style={styles.memberMeta}>
                           <Text style={styles.memberTitle}>{fam.display_name}</Text>
                           <Text style={styles.memberSub}>
-                            {fam.family_name} • {fam.relationship || fam.role}
+                            {fam.family_name} • {fam.relationship || (fam.role === 'owner' ? 'Chủ hộ' : fam.role === 'deputy' ? 'Phó chủ hộ' : 'Thành viên')}
                           </Text>
                           <Text style={styles.codeText}>Mã mời: {fam.invite_code}</Text>
                         </View>
@@ -197,8 +320,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   onChangeText={setDisplayName}
                 />
                 <InputField
-                  label="Vai trò/Quan hệ"
-                  placeholder="VD: Chủ hộ / Cha"
+                  label="Quan hệ/Ghi chú"
+                  placeholder="VD: Cha / Chủ hộ"
                   value={relationship}
                   onChangeText={setRelationship}
                 />
@@ -210,8 +333,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               <View style={styles.section}>
                 <Text style={styles.sectionTitle}>Gia nhập bằng Mã Mời</Text>
                 <InputField
-                  label="Mã mời gia đình (6 ký tự) *"
-                  placeholder="VD: FH89AB"
+                  label="Mã mời gia đình *"
+                  placeholder="VD: ABC12345"
                   value={inviteCode}
                   onChangeText={setInviteCode}
                   autoCapitalize="characters"
@@ -228,7 +351,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={relationship}
                   onChangeText={setRelationship}
                 />
-                <Button title="Gia nhập" onPress={handleJoinFamily} loading={loading} />
+                <Button title="Gia nhập" onPress={() => handleJoinFamily()} loading={loading} />
               </View>
             )}
 
@@ -250,9 +373,57 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 <Button title="Thêm hồ sơ" onPress={handleCreateDependent} loading={loading} />
               </View>
             )}
+
+            {tab === 'manage' && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Phân quyền 3 diễn viên & Quản trị nhóm</Text>
+                <Text style={styles.roleDesc}>
+                  • <Text style={{ fontWeight: '700' }}>Chủ hộ (Owner):</Text> Toàn quyền quản trị, thêm/xóa thành viên, chuyển quyền, giải tán nhóm.{'\n'}
+                  • <Text style={{ fontWeight: '700' }}>Phó chủ hộ (Deputy):</Text> Quản lý bệnh án, sinh hiệu, tạo hồ sơ phụ thuộc.{'\n'}
+                  • <Text style={{ fontWeight: '700' }}>Thành viên (Member):</Text> Xem & cập nhật thông tin cá nhân.
+                </Text>
+
+                <View style={styles.roleActionBox}>
+                  <Text style={styles.roleBoxTitle}>Gia đình hiện tại: {activeMember?.familyName || 'N/A'}</Text>
+                  <Text style={styles.roleBoxSub}>Vai trò hiện tại của bạn: <Text style={{ fontWeight: '700', color: colors.primary }}>{activeMember?.role === 'owner' ? 'Chủ hộ' : activeMember?.role === 'deputy' ? 'Phó chủ hộ' : 'Thành viên'}</Text></Text>
+
+                  {activeMember?.role === 'owner' && (
+                    <View style={styles.ownerControls}>
+                      <Text style={styles.controlTitle}>Quyền Chủ hộ:</Text>
+                      <Button
+                        title="Giải tán nhóm gia đình"
+                        variant="outline"
+                        onPress={handleDissolveFamily}
+                        style={{ marginBottom: spacing.xs, borderColor: colors.error }}
+                        textStyle={{ color: colors.error }}
+                      />
+                    </View>
+                  )}
+
+                  <Button
+                    title="Rời khỏi gia đình này"
+                    variant="outline"
+                    onPress={handleLeaveFamily}
+                    style={{ marginTop: spacing.sm }}
+                  />
+                </View>
+              </View>
+            )}
           </ScrollView>
         </View>
       </View>
+
+      <QRCodeModal
+        visible={qrModalVisible}
+        onClose={() => setQrModalVisible(false)}
+        mode={qrMode}
+        inviteCode={families.find(f => f.family_id === activeMember?.familyId)?.invite_code || 'ABC12345'}
+        familyName={activeMember?.familyName}
+        onJoinCode={async (code) => {
+          setDisplayName(activeMember?.displayName || 'Thành viên');
+          await handleJoinFamily(code);
+        }}
+      />
     </Modal>
   );
 };
@@ -267,14 +438,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    maxHeight: '85%',
+    maxHeight: '88%',
     padding: spacing.lg,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.md,
+    marginBottom: spacing.xs,
   },
   headerTitle: {
     ...typography.h2,
@@ -286,6 +457,29 @@ const styles = StyleSheet.create({
   closeText: {
     fontSize: 20,
     color: colors.textSecondary,
+  },
+  qrHeaderRow: {
+    flexDirection: 'row',
+    marginBottom: spacing.md,
+  },
+  qrHeaderBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.primaryLight,
+    paddingVertical: spacing.xs + 4,
+    borderRadius: borderRadius.md,
+    marginHorizontal: 2,
+  },
+  qrHeaderIcon: {
+    fontSize: 16,
+    marginRight: 4,
+  },
+  qrHeaderText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '700',
   },
   tabRow: {
     flexDirection: 'row',
@@ -306,13 +500,14 @@ const styles = StyleSheet.create({
   tabText: {
     ...typography.caption,
     color: colors.textSecondary,
+    fontSize: 11,
   },
   tabTextActive: {
     color: colors.primary,
     fontWeight: '700',
   },
   content: {
-    maxHeight: 400,
+    maxHeight: 420,
   },
   section: {
     marginBottom: spacing.lg,
@@ -380,5 +575,38 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 18,
     fontWeight: '700',
+  },
+  roleDesc: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    lineHeight: 18,
+    marginBottom: spacing.md,
+  },
+  roleActionBox: {
+    backgroundColor: colors.background,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  roleBoxTitle: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  roleBoxSub: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginBottom: spacing.sm,
+  },
+  ownerControls: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  controlTitle: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginBottom: spacing.xs,
   },
 });

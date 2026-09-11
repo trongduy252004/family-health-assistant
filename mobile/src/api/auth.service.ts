@@ -54,6 +54,29 @@ export const authService = {
     return response.data;
   },
 
+  async verifyRegisterOtp(email: string, otpCode: string): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/verify-register-otp', { email, otpCode });
+    if (response.data.token) {
+      await storage.setItem(TOKEN_KEY, response.data.token);
+    }
+    return response.data;
+  },
+
+  async forgotPassword(email: string): Promise<{ message: string; previewOtp?: string }> {
+    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/forgot-password', { email });
+    return response.data;
+  },
+
+  async verifyForgotPasswordOtp(email: string, otpCode: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/verify-otp', { email, otpCode });
+    return response.data;
+  },
+
+  async resetPassword(email: string, otpCode: string, newPassword: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/reset-password', { email, otpCode, newPassword });
+    return response.data;
+  },
+
   async logout(): Promise<void> {
     await storage.deleteItem(TOKEN_KEY);
   },

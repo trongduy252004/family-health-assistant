@@ -17,10 +17,8 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
   try {
     await client.query('BEGIN');
 
-    // Sinh mã mời gia đình ngẫu nhiên 6 ký tự viết hoa (ví dụ: FH89AB)
     const inviteCode = crypto.randomBytes(3).toString('hex').toUpperCase();
 
-    // Tạo bản ghi gia đình
     const familyRes = await client.query(
       `INSERT INTO families (name, invite_code, created_by)
        VALUES ($1, $2, $3)
@@ -29,7 +27,6 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
     );
     const newFamily = familyRes.rows[0];
 
-    // Thêm người tạo vào bảng family_members với quyền 'owner'
     const memberRes = await client.query(
       `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
        VALUES ($1, $2, $3, 'owner', FALSE, $4)
@@ -52,7 +49,7 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
-// 2. Gia nhập gia đình bằng mã mời (Mặc định quyền Thành viên - Member)
+// 2. Gia nhập gia đình bằng mã mời / QR Code
 export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const { inviteCode, displayName, relationship } = req.body;
@@ -74,7 +71,6 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
 
     const family = familyRes.rows[0];
 
-    // Kiểm tra tài khoản đã tham gia gia đình này chưa
     const checkMember = await pool.query(
       'SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2',
       [family.id, userId]
@@ -118,7 +114,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.relationship
       FROM family_members fm
       JOIN families f ON fm.family_id = f.id
-      WHERE fm.user_id = $1
+      WHERE fm.user_id = $1 OR fm.managed_by = $1
     `;
     let result = await pool.query(query, [userId]);
 
@@ -157,7 +153,6 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
   }
 
   try {
-    // Chỉ Owner hoặc Deputy mới có quyền thêm hồ sơ người phụ thuộc
     const checkRole = await pool.query(
       `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
       [familyId, userId]
@@ -181,5 +176,167 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi tạo hồ sơ phụ thuộc.', error: (error as Error).message });
+  }
+};
+
+// 5. Phân quyền vai trò (Owner chỉ định Phó chủ hộ / Thành viên)
+export const assignRole = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId, targetMemberId, newRole } = req.body;
+
+  if (!familyId || !targetMemberId || !['deputy', 'member'].includes(newRole)) {
+    res.status(400).json({ message: 'Vui lòng chọn thành viên và vai trò hợp lệ (deputy/member).' });
+    return;
+  }
+
+  try {
+    const checkOwner = await pool.query(
+      'SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2',
+      [familyId, userId]
+    );
+
+    if (checkOwner.rows.length === 0 || checkOwner.rows[0].role !== 'owner') {
+      res.status(403).json({ message: 'Chỉ Chủ hộ mới có quyền chỉ định hoặc thay đổi vai trò thành viên.' });
+      return;
+    }
+
+    await pool.query('UPDATE family_members SET role = $1 WHERE id = $2 AND family_id = $3', [
+      newRole,
+      targetMemberId,
+      familyId,
+    ]);
+
+    res.status(200).json({ message: `Cập nhật vai trò thành công: ${newRole === 'deputy' ? 'Phó chủ hộ' : 'Thành viên'}.` });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi phân quyền thành viên.', error: (error as Error).message });
+  }
+};
+
+// 6. Xóa thành viên khỏi nhóm gia đình (Owner/Deputy)
+export const removeMember = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId, targetMemberId } = req.body;
+
+  try {
+    const requesterRes = await pool.query(
+      'SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2',
+      [familyId, userId]
+    );
+
+    if (requesterRes.rows.length === 0 || requesterRes.rows[0].role === 'member') {
+      res.status(403).json({ message: 'Bạn không có quyền xóa thành viên khỏi nhóm.' });
+      return;
+    }
+
+    const requesterRole = requesterRes.rows[0].role;
+
+    const targetRes = await pool.query('SELECT role, user_id FROM family_members WHERE id = $1 AND family_id = $2', [
+      targetMemberId,
+      familyId,
+    ]);
+
+    if (targetRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy thành viên trong gia đình.' });
+      return;
+    }
+
+    const target = targetRes.rows[0];
+
+    if (target.role === 'owner') {
+      res.status(400).json({ message: 'Tài khoản Chủ hộ không thể bị xóa theo cách này.' });
+      return;
+    }
+
+    if (requesterRole === 'deputy' && target.role === 'deputy') {
+      res.status(403).json({ message: 'Phó chủ hộ không có quyền xóa Phó chủ hộ khác.' });
+      return;
+    }
+
+    await pool.query('DELETE FROM family_members WHERE id = $1', [targetMemberId]);
+
+    res.status(200).json({ message: 'Đã xóa thành viên ra khỏi nhóm gia đình.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi xóa thành viên.', error: (error as Error).message });
+  }
+};
+
+// 7. Chuyển nhượng quyền Chủ hộ (Transfer Ownership)
+export const transferOwner = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId, targetMemberId } = req.body;
+
+  try {
+    const ownerRes = await pool.query(
+      'SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2 AND role = \'owner\'',
+      [familyId, userId]
+    );
+
+    if (ownerRes.rows.length === 0) {
+      res.status(403).json({ message: 'Chỉ Chủ hộ mới có quyền chuyển nhượng quyền quản lý nhóm.' });
+      return;
+    }
+
+    const currentOwnerMemberId = ownerRes.rows[0].id;
+
+    await pool.query('UPDATE family_members SET role = \'member\' WHERE id = $1', [currentOwnerMemberId]);
+    await pool.query('UPDATE family_members SET role = \'owner\' WHERE id = $2', [targetMemberId]);
+
+    res.status(200).json({ message: 'Chuyển nhượng quyền Chủ hộ thành công.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi chuyển nhượng quyền chủ hộ.', error: (error as Error).message });
+  }
+};
+
+// 8. Giải tán nhóm gia đình (Dissolve Family - Owner Only)
+export const dissolveFamily = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId } = req.body;
+
+  try {
+    const ownerRes = await pool.query(
+      'SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2 AND role = \'owner\'',
+      [familyId, userId]
+    );
+
+    if (ownerRes.rows.length === 0) {
+      res.status(403).json({ message: 'Chỉ Chủ hộ mới có quyền giải tán nhóm gia đình.' });
+      return;
+    }
+
+    await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
+
+    res.status(200).json({ message: 'Đã giải tán nhóm gia đình thành công.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi giải tán nhóm gia đình.', error: (error as Error).message });
+  }
+};
+
+// 9. Lấy dữ liệu Mã QR nhóm gia đình
+export const getFamilyQRCode = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyId } = req.params;
+
+  try {
+    const famRes = await pool.query('SELECT id, name, invite_code FROM families WHERE id = $1', [familyId]);
+
+    if (famRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy thông tin nhóm gia đình.' });
+      return;
+    }
+
+    const family = famRes.rows[0];
+    const qrPayload = JSON.stringify({
+      type: 'FAMILY_INVITE',
+      familyId: family.id,
+      familyName: family.name,
+      inviteCode: family.invite_code,
+    });
+
+    res.status(200).json({
+      family,
+      inviteCode: family.invite_code,
+      qrPayload,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tạo mã QR.', error: (error as Error).message });
   }
 };

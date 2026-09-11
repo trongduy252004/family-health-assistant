@@ -39,4 +39,29 @@ export const familyService = {
     const response = await apiClient.post('/family/dependent', payload);
     return response.data;
   },
+
+  async assignRole(familyId: string, targetMemberId: string, role: string): Promise<{ message: string }> {
+    const response = await apiClient.put(`/family/${familyId}/members/${targetMemberId}/role`, { role });
+    return response.data;
+  },
+
+  async removeMember(familyId: string, memberId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete(`/family/${familyId}/members/${memberId}`);
+    return response.data;
+  },
+
+  async transferOwner(familyId: string, newOwnerMemberId: string): Promise<{ message: string }> {
+    const response = await apiClient.put(`/family/${familyId}/transfer-owner`, { newOwnerMemberId });
+    return response.data;
+  },
+
+  async dissolveFamily(familyId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete(`/family/${familyId}`);
+    return response.data;
+  },
+
+  async getFamilyQRCode(familyId: string): Promise<{ inviteCode: string; qrCodeUrl: string }> {
+    const response = await apiClient.get(`/family/${familyId}/qrcode`);
+    return response.data;
+  },
 };

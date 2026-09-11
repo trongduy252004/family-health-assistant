@@ -1,11 +1,11 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { generateHealthAdvice } from '../services/ai.service';
+import { generateHealthAdvice, scanMedicalDocumentImage } from '../services/ai.service';
 import { pool } from '../config/db';
 
 export const askAssistant = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { familyMemberId, question } = req.body;
+  const { familyMemberId, question, presetIntent } = req.body;
 
   if (!userId || !question) {
     res.status(400).json({ message: 'Vui lòng cung cấp nội dung câu hỏi.' });
@@ -13,7 +13,7 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
   }
 
   try {
-    const result = await generateHealthAdvice({ userId, familyMemberId, question });
+    const result = await generateHealthAdvice({ userId, familyMemberId, question, presetIntent });
     res.status(200).json({
       success: true,
       data: result,
@@ -21,6 +21,24 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
   } catch (error) {
     res.status(500).json({
       message: 'Lỗi khi kết nối trợ lý y tế AI.',
+      error: (error as Error).message,
+    });
+  }
+};
+
+export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { imageBase64, imageUrl, documentType } = req.body;
+
+  try {
+    const extractedData = await scanMedicalDocumentImage({ imageBase64, imageUrl, documentType });
+    res.status(200).json({
+      success: true,
+      message: 'Số hóa và trích xuất thông tin ảnh thành công.',
+      extractedData,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: 'Lỗi khi trích xuất hình ảnh bằng AI Vision.',
       error: (error as Error).message,
     });
   }

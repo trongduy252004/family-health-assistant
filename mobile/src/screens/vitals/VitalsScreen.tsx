@@ -6,11 +6,11 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
+  ScrollView,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
-import { HealthCard } from '../../components/common/HealthCard';
 import { WarningBadge } from '../../components/common/WarningBadge';
-import { Button } from '../../components/common/Button';
+import { TrendChart, ChartDataPoint } from '../../components/common/TrendChart';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
@@ -26,6 +26,7 @@ export const VitalsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [timeframe, setTimeframe] = useState<'7d' | '1m' | '3m' | '1y'>('7d');
 
   const fetchVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -48,6 +49,29 @@ export const VitalsScreen: React.FC = () => {
     setRefreshing(true);
     await fetchVitals();
     setRefreshing(false);
+  };
+
+  // Convert vitals data into TrendChart format
+  const getChartPoints = (): ChartDataPoint[] => {
+    if (!vitals || vitals.length === 0) return [];
+    
+    // Sort oldest to newest for chart
+    const sorted = [...vitals].sort((a, b) => {
+      const da = new Date(a.measured_at || a.measuredAt || 0).getTime();
+      const db = new Date(b.measured_at || b.measuredAt || 0).getTime();
+      return da - db;
+    });
+
+    return sorted.map((v) => {
+      const dateStr = v.measured_at || v.measuredAt || '';
+      const d = new Date(dateStr);
+      const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+      return {
+        label,
+        value: v.systolic_bp || v.systolicBp || v.blood_glucose || v.bloodGlucose || 0,
+        warningLevel: v.warning_level || v.warningLevel || 'normal',
+      };
+    });
   };
 
   const renderVitalItem = ({ item }: { item: VitalSign }) => {
@@ -77,7 +101,7 @@ export const VitalsScreen: React.FC = () => {
               <Text style={styles.metricValue}>
                 {item.blood_glucose || item.bloodGlucose} <Text style={styles.unit}>mg/dL</Text>
               </Text>
-              <Text style={styles.subNote}>({item.glucose_state || item.glucoseState || 'Lúc đói'})</Text>
+              <Text style={styles.subNote}>({item.glucose_state || item.glucoseState || 'fasting'})</Text>
             </View>
           ) : null}
 
@@ -105,11 +129,13 @@ export const VitalsScreen: React.FC = () => {
     );
   };
 
+  const chartData = getChartPoints();
+
   return (
     <View style={styles.container}>
       <Header
         title="Nhật ký Sinh hiệu"
-        subtitle="Theo dõi chỉ số y tế định kỳ"
+        subtitle="Theo dõi & Biểu đồ xu hướng chỉ số"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -136,6 +162,47 @@ export const VitalsScreen: React.FC = () => {
             renderItem={renderVitalItem}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+            ListHeaderComponent={
+              <View style={styles.chartSection}>
+                <View style={styles.timeframeRow}>
+                  <TouchableOpacity
+                    style={[styles.tfBtn, timeframe === '7d' && styles.tfBtnActive]}
+                    onPress={() => setTimeframe('7d')}
+                  >
+                    <Text style={[styles.tfText, timeframe === '7d' && styles.tfTextActive]}>7 ngày</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.tfBtn, timeframe === '1m' && styles.tfBtnActive]}
+                    onPress={() => setTimeframe('1m')}
+                  >
+                    <Text style={[styles.tfText, timeframe === '1m' && styles.tfTextActive]}>1 tháng</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.tfBtn, timeframe === '3m' && styles.tfBtnActive]}
+                    onPress={() => setTimeframe('3m')}
+                  >
+                    <Text style={[styles.tfText, timeframe === '3m' && styles.tfTextActive]}>3 tháng</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.tfBtn, timeframe === '1y' && styles.tfBtnActive]}
+                    onPress={() => setTimeframe('1y')}
+                  >
+                    <Text style={[styles.tfText, timeframe === '1y' && styles.tfTextActive]}>1 năm</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {chartData.length > 0 && (
+                  <TrendChart
+                    title={`Xu hướng chỉ số (${timeframe.toUpperCase()})`}
+                    data={chartData}
+                    unit="mmHg / mg/dL"
+                    type="line"
+                  />
+                )}
+
+                <Text style={styles.historyListTitle}>Lịch sử đo ghi nhận:</Text>
+              </View>
+            }
           />
         )}
       </View>
@@ -175,6 +242,41 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingVertical: spacing.md,
+  },
+  chartSection: {
+    marginBottom: spacing.md,
+  },
+  timeframeRow: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    padding: 4,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  tfBtn: {
+    flex: 1,
+    paddingVertical: spacing.xs,
+    alignItems: 'center',
+    borderRadius: borderRadius.sm,
+  },
+  tfBtnActive: {
+    backgroundColor: colors.primaryLight,
+  },
+  tfText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  tfTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  historyListTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
   },
   historyCard: {
     backgroundColor: colors.surface,

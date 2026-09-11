@@ -34,9 +34,16 @@ const initDbSchema = async () => {
         allergies TEXT,
         underlying_conditions TEXT,
         fcm_token TEXT,
+        otp_code VARCHAR(10),
+        otp_expires_at TIMESTAMP WITH TIME ZONE,
+        is_verified BOOLEAN DEFAULT TRUE,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_code VARCHAR(10);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -499,7 +506,7 @@ const originalQuery = pool.query.bind(pool);
 const originalConnect = pool.connect.bind(pool);
 (pool as any).connect = function (...args: any[]) {
   if (typeof args[0] === 'function') {
-    return originalConnect(...args);
+    return (originalConnect as any)(...args);
   }
   if (isPgConnected) {
     return originalConnect();

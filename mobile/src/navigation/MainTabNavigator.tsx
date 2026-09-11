@@ -6,6 +6,7 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { VitalsScreen } from '../screens/vitals/VitalsScreen';
 import { MedicalRecordsScreen } from '../screens/records/MedicalRecordsScreen';
 import { RemindersScreen } from '../screens/reminders/RemindersScreen';
+import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { AIChatScreen } from '../screens/ai/AIChatScreen';
 import { colors, typography, spacing } from '../theme';
 
@@ -58,6 +59,13 @@ export const MainTabNavigator = () => {
         }}
       />
       <Tab.Screen
+        name="ExpensesTab"
+        component={ExpensesScreen}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="💳" focused={focused} label="Chi phí" />,
+        }}
+      />
+      <Tab.Screen
         name="AITab"
         component={AIChatScreen}
         options={{
@@ -82,7 +90,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconText: {
-    fontSize: 20,
+    fontSize: 18,
     marginBottom: 2,
     opacity: 0.6,
   },
@@ -92,7 +100,7 @@ const styles = StyleSheet.create({
   },
   labelText: {
     ...typography.caption,
-    fontSize: 11,
+    fontSize: 10,
     color: colors.textSecondary,
   },
   labelTextActive: {

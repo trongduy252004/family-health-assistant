@@ -86,6 +86,13 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             isPassword
           />
 
+          <TouchableOpacity
+            style={styles.forgotPassBtn}
+            onPress={() => navigation.navigate('ForgotPassword')}
+          >
+            <Text style={styles.forgotPassText}>Quên mật khẩu?</Text>
+          </TouchableOpacity>
+
           <Button
             title="Đăng nhập"
             onPress={handleLogin}
@@ -164,8 +171,17 @@ const styles = StyleSheet.create({
     ...typography.bodyRegular,
     color: colors.error,
   },
+  forgotPassBtn: {
+    alignSelf: 'flex-end',
+    marginBottom: spacing.md,
+  },
+  forgotPassText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '600',
+  },
   submitBtn: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   footerRow: {
     flexDirection: 'row',

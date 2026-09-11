@@ -1,9 +1,10 @@
 import { apiClient } from './client';
-import { AIChatMessage } from '../types';
+import { AIChatMessage, OCRResultData } from '../types';
 
 export interface AskAssistantPayload {
   familyMemberId?: string;
   question: string;
+  presetIntent?: 'general_qa' | 'lab_analysis' | 'record_summary' | 'vitals_trend';
 }
 
 export interface AskAssistantResponseData {
@@ -16,6 +17,11 @@ export const aiService = {
   async chatWithAssistant(payload: AskAssistantPayload): Promise<AskAssistantResponseData> {
     const response = await apiClient.post<{ success: boolean; data: AskAssistantResponseData }>('/ai/chat', payload);
     return response.data.data;
+  },
+
+  async ocrScanDocument(payload: { imageBase64?: string; imageUrl?: string; documentType?: string }): Promise<OCRResultData> {
+    const response = await apiClient.post<{ success: boolean; extractedData: OCRResultData }>('/ai/ocr-scan', payload);
+    return response.data.extractedData;
   },
 
   async getChatHistory(): Promise<AIChatMessage[]> {

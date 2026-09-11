@@ -1,27 +1,47 @@
 version: '3.8'
 
 services:
-  postgres_db:
-    image: postgres:16-alpine
-    container_name: family_health_postgres
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=postgres
+      - DB_PASSWORD=familyhealthsecret
+      - DB_NAME=family_health_db
+      - JWT_SECRET=family_health_secret_key_2026_jwt
+      - CHROMADB_URL=http://chroma:8000
+    depends_on:
+      - postgres
+      - chroma
     restart: always
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: family_health_postgres
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_PASSWORD: familyhealthsecret
       POSTGRES_DB: family_health_db
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    restart: always
 
-  chromadb:
+  chroma:
     image: chromadb/chroma:latest
     container_name: family_health_chroma
-    restart: always
     ports:
       - "8000:8000"
     volumes:
       - chromadata:/chroma/chroma
+    restart: always
 
 volumes:
   pgdata:

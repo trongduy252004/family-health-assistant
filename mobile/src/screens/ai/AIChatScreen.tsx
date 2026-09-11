@@ -9,12 +9,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  ScrollView,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
+import { OCRScanModal } from '../../components/common/OCRScanModal';
 import { useFamily } from '../../context/FamilyContext';
 import { aiService } from '../../api/ai.service';
-import { AIChatMessage } from '../../types';
+import { AIChatMessage, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const AIChatScreen: React.FC = () => {
@@ -23,13 +25,13 @@ export const AIChatScreen: React.FC = () => {
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [showOCRModal, setShowOCRModal] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
   const fetchHistory = useCallback(async () => {
     try {
       const history = await aiService.getChatHistory();
       if (history.length > 0) {
-        // Chuyển đổi định dạng history từ DB
         const formatted: AIChatMessage[] = history.reverse().map((h) => ({
           id: h.id,
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
@@ -38,14 +40,13 @@ export const AIChatScreen: React.FC = () => {
         }));
         setMessages(formatted);
       } else {
-        // Mở đầu tin nhắn chào của AI
         setMessages([
           {
             id: 'welcome',
             role: 'assistant',
-            content: `Xin chào! Tôi là Trợ lý Y tế AI. Tôi đã được kết nối với hồ sơ bệnh án của ${
+            content: `Xin chào! Tôi là Trợ lý Y tế AI RAG. Tôi đã được kết nối với cơ sở tri thức y khoa chuẩn và hồ sơ của ${
               activeMember?.displayName || 'thành viên gia đình'
-            }. Bạn cần tư vấn về chỉ số sinh hiệu, triệu chứng hay chế độ dinh dưỡng nào?`,
+            }. Bạn muốn tóm tắt bệnh án, phân tích xét nghiệm hay tư vấn sinh hiệu?`,
           },
         ]);
       }
@@ -58,11 +59,10 @@ export const AIChatScreen: React.FC = () => {
     fetchHistory();
   }, [fetchHistory]);
 
-  const handleSend = async () => {
-    const question = inputQuestion.trim();
+  const handleSendPrompt = async (questionText: string, intent?: 'general_qa' | 'lab_analysis' | 'record_summary' | 'vitals_trend') => {
+    const question = questionText.trim();
     if (!question || loading) return;
 
-    // Push tin nhắn của người dùng vào giao diện ngay lập tức
     const userMsg: AIChatMessage = {
       id: Date.now().toString(),
       role: 'user',
@@ -76,6 +76,7 @@ export const AIChatScreen: React.FC = () => {
       const res = await aiService.chatWithAssistant({
         familyMemberId: activeMember?.memberId,
         question,
+        presetIntent: intent || 'general_qa',
       });
 
       const aiMsg: AIChatMessage = {
@@ -95,6 +96,11 @@ export const AIChatScreen: React.FC = () => {
       setLoading(false);
       setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
     }
+  };
+
+  const handleApplyOCRData = (ocrData: OCRResultData) => {
+    const textPrompt = `Vừa quét OCR tài liệu y tế: Cơ sở ${ocrData.medicalFacility || ''}, chẩn đoán ${ocrData.preliminaryDiagnosis || ''}. Hãy phân tích và đưa ra lời khuyên y tế.`;
+    handleSendPrompt(textPrompt, 'record_summary');
   };
 
   const renderMessageBubble = ({ item }: { item: AIChatMessage }) => {
@@ -123,8 +129,8 @@ export const AIChatScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Header
-        title="Trợ lý Y tế AI"
-        subtitle="Hỏi đáp y tế cá nhân hóa"
+        title="Trợ lý Y tế AI RAG"
+        subtitle="Phân tích bệnh án & Tư vấn tri thức y khoa"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />
@@ -142,23 +148,60 @@ export const AIChatScreen: React.FC = () => {
         {loading ? (
           <View style={styles.typingIndicator}>
             <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={styles.typingText}>Trợ lý AI đang phân tích dữ liệu y tế...</Text>
+            <Text style={styles.typingText}>AI đang truy vấn tri thức y khoa RAG & phân tích...</Text>
           </View>
         ) : null}
       </View>
 
-      {/* Chân trang Khuyến cáo Y khoa Pháp lý */}
+      {/* Suggestion Chips */}
+      <View style={styles.chipsContainer}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+          <TouchableOpacity
+            style={styles.chipBtn}
+            onPress={() => handleSendPrompt('Hãy tóm tắt tiền sử bệnh án và các lần khám gần đây của tôi.', 'record_summary')}
+          >
+            <Text style={styles.chipText}>📋 Tóm tắt bệnh án</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.chipBtn}
+            onPress={() => handleSendPrompt('Chỉ số ALT 55 U/L và AST 48 U/L trong xét nghiệm máu của tôi có bình thường không?', 'lab_analysis')}
+          >
+            <Text style={styles.chipText}>🧪 Phân tích xét nghiệm (ALT/AST)</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.chipBtn}
+            onPress={() => handleSendPrompt('Hãy nhận xét xu hướng huyết áp và đường huyết của tôi gần đây.', 'vitals_trend')}
+          >
+            <Text style={styles.chipText}>📈 Xu hướng sinh hiệu</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.chipBtn}
+            onPress={() => handleSendPrompt('Chế độ ăn cho người có nguy cơ tăng huyết áp và đường huyết cao?', 'general_qa')}
+          >
+            <Text style={styles.chipText}>🥗 Tư vấn dinh dưỡng</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+
+      {/* Legal Disclaimer */}
       <View style={styles.disclaimerBox}>
         <Text style={styles.disclaimerText}>
-          ⚠️ <Text style={styles.disclaimerBold}>Khuyến cáo pháp lý:</Text> Thông tin từ Trợ lý AI chỉ mang tính chất tham khảo y khoa, không thay thế cho chẩn đoán và điều trị của Bác sĩ chuyên khoa.
+          ⚠️ <Text style={styles.disclaimerBold}>Khuyến cáo y khoa:</Text> Câu trả lời AI dựa trên Vector KB RAG chỉ mang tính tham khảo, không thay thế chỉ định của Bác sĩ.
         </Text>
       </View>
 
-      {/* Thanh nhập tin nhắn */}
+      {/* Input Bar */}
       <View style={styles.inputBar}>
+        <TouchableOpacity style={styles.cameraBtn} onPress={() => setShowOCRModal(true)}>
+          <Text style={styles.cameraIcon}>📸</Text>
+        </TouchableOpacity>
+
         <TextInput
           style={styles.textInput}
-          placeholder="Nhập câu hỏi triệu chứng, đơn thuốc..."
+          placeholder="Hỏi đáp triệu chứng, đơn thuốc..."
           placeholderTextColor={colors.textMuted}
           value={inputQuestion}
           onChangeText={setInputQuestion}
@@ -166,12 +209,18 @@ export const AIChatScreen: React.FC = () => {
         />
         <TouchableOpacity
           style={[styles.sendButton, (!inputQuestion.trim() || loading) && styles.sendButtonDisabled]}
-          onPress={handleSend}
+          onPress={() => handleSendPrompt(inputQuestion)}
           disabled={!inputQuestion.trim() || loading}
         >
           <Text style={styles.sendIcon}>➔</Text>
         </TouchableOpacity>
       </View>
+
+      <OCRScanModal
+        visible={showOCRModal}
+        onClose={() => setShowOCRModal(false)}
+        onApplyData={handleApplyOCRData}
+      />
 
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
     </KeyboardAvoidingView>
@@ -249,12 +298,33 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginLeft: spacing.xs,
   },
+  chipsContainer: {
+    backgroundColor: colors.surface,
+    paddingVertical: spacing.xs + 2,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  chipsScroll: {
+    paddingHorizontal: spacing.sm,
+  },
+  chipBtn: {
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: borderRadius.full,
+    marginRight: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.primary + '30',
+  },
+  chipText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
   disclaimerBox: {
     backgroundColor: colors.statusWarningBg,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
-    borderTopWidth: 1,
-    borderTopColor: colors.statusWarning + '30',
   },
   disclaimerText: {
     ...typography.caption,
@@ -273,6 +343,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     borderTopWidth: 1,
     borderTopColor: colors.border,
+  },
+  cameraBtn: {
+    padding: spacing.xs + 2,
+    marginRight: spacing.xs,
+  },
+  cameraIcon: {
+    fontSize: 22,
   },
   textInput: {
     flex: 1,

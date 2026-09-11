@@ -186,6 +186,30 @@ export interface ExpenseSummary {
   total_out_of_pocket: number;
 }
 
+export interface FamilyExpenseStats {
+  overall: {
+    total_consultation: number;
+    total_lab_tests: number;
+    total_medicine: number;
+    total_insurance_covered: number;
+    total_out_of_pocket: number;
+  };
+  memberBreakdown: {
+    member_id: string;
+    display_name: string;
+    member_total: number;
+  }[];
+}
+
+export interface OCRResultData {
+  medicalFacility?: string;
+  reasonForVisit?: string;
+  preliminaryDiagnosis?: string;
+  doctorConclusion?: string;
+  examinationDate?: string;
+  medications?: MedicationItem[];
+}
+
 export interface AIChatMessage {
   id?: string;
   role: 'user' | 'model' | 'assistant';
@@ -200,7 +224,7 @@ export interface AIChatResponse {
   disclaimer?: string;
 }
 
-// React Navigation Types
+// Navigation Param Lists
 export type RootStackParamList = {
   Auth: undefined;
   Main: undefined;
@@ -209,6 +233,7 @@ export type RootStackParamList = {
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  ForgotPassword: undefined;
 };
 
 export type MainTabParamList = {
@@ -216,5 +241,6 @@ export type MainTabParamList = {
   VitalsTab: undefined;
   RecordsTab: undefined;
   RemindersTab: undefined;
+  ExpensesTab: undefined;
   AITab: undefined;
 };

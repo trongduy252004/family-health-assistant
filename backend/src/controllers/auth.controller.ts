@@ -7,6 +7,12 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 const SALT_ROUNDS = 10;
 const JWT_SECRET = process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt';
 
+// Helper sinh mã OTP ngẫu nhiên 6 chữ số
+const generateOtpCode = (): string => {
+  return Math.floor(100000 + Math.random() * 900000).toString();
+};
+
+// 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực)
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { fullName, email, phone, password } = req.body;
 
@@ -16,7 +22,6 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
-    // Kiểm tra tài khoản đã tồn tại
     const existingUser = await pool.query(
       'SELECT id FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
       [email || null, phone || null]
@@ -27,41 +32,240 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    // Băm mật khẩu và lưu người dùng mới
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+    const otpCode = generateOtpCode();
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // Hạn 10 phút
+
     const result = await pool.query(
-      `INSERT INTO users (full_name, email, phone, password_hash)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO users (full_name, email, phone, password_hash, otp_code, otp_expires_at, is_verified)
+       VALUES ($1, $2, $3, $4, $5, $6, FALSE)
        RETURNING id, full_name, email, phone, created_at`,
-      [fullName, email || null, phone || null, passwordHash]
+      [fullName, email || null, phone || null, passwordHash, otpCode, otpExpiresAt]
     );
 
     const newUser = result.rows[0];
-    const token = jwt.sign({ userId: newUser.id, email: newUser.email }, JWT_SECRET, { expiresIn: '7d' });
+
+    console.log(`🔑 [OTP REGISTER]: Mã OTP của ${email || phone} là: ${otpCode}`);
 
     res.status(201).json({
-      message: 'Đăng ký tài khoản thành công.',
-      token,
+      message: 'Mã xác thực OTP đã được gửi. Vui lòng nhập mã OTP để hoàn tất đăng ký.',
+      requiresOtp: true,
+      account: email || phone,
+      otpCode, // Trả về OTP trong response để kiểm thử tiện lợi
       user: newUser,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi đăng ký tài khoản.', error: (error as Error).message });
   }
 };
-// Thêm 2 hàm này vào cuối file backend/src/controllers/auth.controller.ts
 
+// 2. Xác thực mã OTP đăng ký tài khoản
+export const verifyRegisterOtp = async (req: Request, res: Response): Promise<void> => {
+  const { account, otpCode } = req.body;
+
+  if (!account || !otpCode) {
+    res.status(400).json({ message: 'Vui lòng cung cấp tài khoản và mã OTP 6 chữ số.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query(
+      'SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
+      [account, otpCode.trim()]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(400).json({ message: 'Mã OTP không chính xác hoặc tài khoản không tồn tại.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+
+    // Cập nhật trạng thái kích hoạt tài khoản
+    await pool.query('UPDATE users SET is_verified = TRUE, otp_code = NULL, otp_expires_at = NULL WHERE id = $1', [
+      user.id,
+    ]);
+
+    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    const { password_hash, otp_code, ...userProfile } = user;
+
+    res.status(200).json({
+      message: 'Xác thực OTP thành công. Kích hoạt tài khoản thành công!',
+      token,
+      user: userProfile,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi xác thực OTP.', error: (error as Error).message });
+  }
+};
+
+// 3. Yêu cầu Quên mật khẩu (Gửi OTP khôi phục)
+export const forgotPassword = async (req: Request, res: Response): Promise<void> => {
+  const { account } = req.body;
+
+  if (!account) {
+    res.status(400).json({ message: 'Vui lòng nhập email hoặc số điện thoại đã đăng ký.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query('SELECT id, email, phone FROM users WHERE email = $1 OR phone = $1', [account]);
+
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Tài khoản không tồn tại trong hệ thống.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+    const otpCode = generateOtpCode();
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query('UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3', [
+      otpCode,
+      otpExpiresAt,
+      user.id,
+    ]);
+
+    console.log(`🔑 [OTP FORGOT PASSWORD]: Mã OTP khôi phục của ${account} là: ${otpCode}`);
+
+    res.status(200).json({
+      message: 'Mã xác thực OTP khôi phục mật khẩu đã được tạo.',
+      account,
+      otpCode,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi xử lý quên mật khẩu.', error: (error as Error).message });
+  }
+};
+
+// 4. Xác thực mã OTP khôi phục mật khẩu
+export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
+  const { account, otpCode } = req.body;
+
+  if (!account || !otpCode) {
+    res.status(400).json({ message: 'Vui lòng nhập tài khoản và mã OTP.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query(
+      'SELECT id FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
+      [account, otpCode.trim()]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(400).json({ message: 'Mã OTP không hợp lệ hoặc đã hết hạn.' });
+      return;
+    }
+
+    res.status(200).json({ message: 'Xác nhận mã OTP hợp lệ. Vui lòng đặt lại mật khẩu mới.', verified: true });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi xác thực OTP.', error: (error as Error).message });
+  }
+};
+
+// 5. Đặt lại mật khẩu mới sau khi xác thực OTP
+export const resetPassword = async (req: Request, res: Response): Promise<void> => {
+  const { account, otpCode, newPassword } = req.body;
+
+  if (!account || !otpCode || !newPassword) {
+    res.status(400).json({ message: 'Vui lòng cung cấp đầy đủ thông tin: tài khoản, OTP và mật khẩu mới.' });
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 6 ký tự.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query(
+      'SELECT id FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
+      [account, otpCode.trim()]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(400).json({ message: 'Mã OTP không hợp lệ hoặc không tìm thấy tài khoản.' });
+      return;
+    }
+
+    const userId = userRes.rows[0].id;
+    const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    await pool.query('UPDATE users SET password_hash = $1, otp_code = NULL, otp_expires_at = NULL WHERE id = $2', [
+      newHash,
+      userId,
+    ]);
+
+    res.status(200).json({ message: 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi đặt lại mật khẩu.', error: (error as Error).message });
+  }
+};
+
+// 6. Đăng nhập
+export const login = async (req: Request, res: Response): Promise<void> => {
+  const { account, password } = req.body;
+
+  if (!account || !password) {
+    res.status(400).json({ message: 'Vui lòng nhập tài khoản (email/số điện thoại) và mật khẩu.' });
+    return;
+  }
+
+  try {
+    const result = await pool.query('SELECT * FROM users WHERE email = $1 OR phone = $1', [account]);
+
+    if (result.rows.length === 0) {
+      res.status(401).json({ message: 'Tài khoản hoặc mật khẩu không chính xác.' });
+      return;
+    }
+
+    const user = result.rows[0];
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+
+    if (!isMatch) {
+      res.status(401).json({ message: 'Tài khoản hoặc mật khẩu không chính xác.' });
+      return;
+    }
+
+    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    const { password_hash, otp_code, ...userProfile } = user;
+
+    res.status(200).json({
+      message: 'Đăng nhập thành công.',
+      token,
+      user: userProfile,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi đăng nhập.', error: (error as Error).message });
+  }
+};
+
+// 7. Lấy hồ sơ cá nhân
+export const getProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.userId;
+    const result = await pool.query(
+      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, created_at 
+       FROM users WHERE id = $1`,
+      [userId]
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy dữ liệu người dùng.' });
+      return;
+    }
+
+    res.status(200).json({ user: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi máy chủ khi lấy dữ liệu hồ sơ.', error: (error as Error).message });
+  }
+};
+
+// 8. Cập nhật hồ sơ cá nhân
 export const updateProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const {
-    fullName,
-    dateOfBirth,
-    gender,
-    bloodType,
-    height,
-    weight,
-    allergies,
-    underlyingConditions,
-  } = req.body;
+  const { fullName, dateOfBirth, gender, bloodType, height, weight, allergies, underlyingConditions } = req.body;
 
   try {
     const result = await pool.query(
@@ -104,6 +308,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
+// 9. Đổi mật khẩu
 export const changePassword = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const { currentPassword, newPassword } = req.body;
@@ -113,9 +318,8 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
     return;
   }
 
-  // Kiểm tra độ phức tạp tối thiểu: ít nhất 8 ký tự
-  if (newPassword.length < 8) {
-    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 8 ký tự.' });
+  if (newPassword.length < 6) {
+    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 6 ký tự.' });
     return;
   }
 
@@ -142,66 +346,5 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
     res.status(200).json({ message: 'Đổi mật khẩu thành công.' });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi đổi mật khẩu.', error: (error as Error).message });
-  }
-};
-export const login = async (req: Request, res: Response): Promise<void> => {
-  const { account, password } = req.body; // account có thể là email hoặc số điện thoại
-
-  if (!account || !password) {
-    res.status(400).json({ message: 'Vui lòng nhập tài khoản (email/số điện thoại) và mật khẩu.' });
-    return;
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT * FROM users WHERE email = $1 OR phone = $1',
-      [account]
-    );
-
-    if (result.rows.length === 0) {
-      res.status(401).json({ message: 'Tài khoản hoặc mật khẩu không chính xác.' });
-      return;
-    }
-
-    const user = result.rows[0];
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-
-    if (!isMatch) {
-      res.status(401).json({ message: 'Tài khoản hoặc mật khẩu không chính xác.' });
-      return;
-    }
-
-    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
-
-    // Loại trừ hash mật khẩu khỏi kết quả trả về
-    const { password_hash, ...userProfile } = user;
-
-    res.status(200).json({
-      message: 'Đăng nhập thành công.',
-      token,
-      user: userProfile,
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Lỗi máy chủ khi đăng nhập.', error: (error as Error).message });
-  }
-};
-
-export const getProfile = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const userId = req.user?.userId;
-    const result = await pool.query(
-      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, created_at 
-       FROM users WHERE id = $1`,
-      [userId]
-    );
-
-    if (result.rows.length === 0) {
-      res.status(404).json({ message: 'Không tìm thấy dữ liệu người dùng.' });
-      return;
-    }
-
-    res.status(200).json({ user: result.rows[0] });
-  } catch (error) {
-    res.status(500).json({ message: 'Lỗi máy chủ khi lấy dữ liệu hồ sơ.', error: (error as Error).message });
   }
 };

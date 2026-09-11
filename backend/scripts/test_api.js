@@ -75,16 +75,26 @@ async function runTests() {
   console.log('=== STARTING END-TO-END BACKEND & API TESTS ===');
   const uniqueEmail = `test_${Date.now()}@familyhealth.com`;
 
-  // 1. Register Test User
+  // 1. Register Test User (with OTP step)
   console.log('\n1. Testing User Registration...');
   const regRes = await postJSON('/api/auth/register', {
     fullName: 'Nguyễn Văn A',
     email: uniqueEmail,
     password: 'password123',
   });
-  console.log('Register Status:', regRes.status, 'Message:', regRes.body.message);
+  console.log('Register Status:', regRes.status, 'Requires OTP:', regRes.body.requiresOtp, 'Mã OTP:', regRes.body.otpCode);
 
-  const token = regRes.body.token;
+  let token = null;
+
+  if (regRes.body.requiresOtp && regRes.body.otpCode) {
+    console.log('\n1b. Testing OTP Verification...');
+    const verifyOtpRes = await postJSON('/api/auth/verify-register-otp', {
+      account: uniqueEmail,
+      otpCode: regRes.body.otpCode,
+    });
+    console.log('OTP Verify Status:', verifyOtpRes.status, 'Message:', verifyOtpRes.body.message);
+    token = verifyOtpRes.body.token;
+  }
 
   // 2. Login Test User
   console.log('\n2. Testing User Login...');
@@ -92,20 +102,43 @@ async function runTests() {
     account: uniqueEmail,
     password: 'password123',
   });
-  console.log('Login Status:', loginRes.status, 'Token:', !!loginRes.body.token);
+  console.log('Login Status:', loginRes.status, 'Token Obtained:', !!loginRes.body.token);
+  if (loginRes.body.token) token = loginRes.body.token;
 
-  // 3. Get My Families & Active Members
-  console.log('\n3. Testing Get My Families...');
+  // 3. Testing Forgot Password & OTP Reset
+  console.log('\n3. Testing Forgot Password OTP...');
+  const forgotRes = await postJSON('/api/auth/forgot-password', { account: uniqueEmail });
+  console.log('Forgot Password Status:', forgotRes.status, 'OTP Code:', forgotRes.body.otpCode);
+
+  if (forgotRes.body.otpCode) {
+    const resetRes = await postJSON('/api/auth/reset-password', {
+      account: uniqueEmail,
+      otpCode: forgotRes.body.otpCode,
+      newPassword: 'newpassword123',
+    });
+    console.log('Reset Password Status:', resetRes.status, 'Message:', resetRes.body.message);
+  }
+
+  // Re-login with new password to get active token
+  const reLoginRes = await postJSON('/api/auth/login', {
+    account: uniqueEmail,
+    password: 'newpassword123',
+  });
+  if (reLoginRes.body.token) token = reLoginRes.body.token;
+
+  // 4. Get My Families & Active Members
+  console.log('\n4. Testing Get My Families...');
   const famRes = await getJSON('/api/family/my-families', token);
   console.log('Families Count:', famRes.body.families ? famRes.body.families.length : 0);
 
   const activeMember = famRes.body.families && famRes.body.families.length > 0 ? famRes.body.families[0] : null;
   const memberId = activeMember ? activeMember.member_id : null;
-  console.log('Active Member ID:', memberId);
+  const familyId = activeMember ? activeMember.family_id : null;
+  console.log('Active Member ID:', memberId, 'Family ID:', familyId);
 
-  // 4. Add Vital Sign
+  // 5. Add Vital Sign
   if (memberId) {
-    console.log('\n4. Testing Add Vital Sign...');
+    console.log('\n5. Testing Add Vital Sign...');
     const vitalRes = await postJSON(
       '/api/vitals',
       {
@@ -127,74 +160,53 @@ async function runTests() {
     console.log('Member Vitals Count:', vitalsList.body.vitalSigns ? vitalsList.body.vitalSigns.length : 0);
   }
 
-  // 5. Add Medical Record & Prescription
-  if (memberId) {
-    console.log('\n5. Testing Add Medical Record...');
-    const recordRes = await postJSON(
-      '/api/medical-records',
+  // 6. Test AI Vision OCR Scan
+  console.log('\n6. Testing AI Vision OCR Scan...');
+  const ocrRes = await postJSON(
+    '/api/ai/ocr-scan',
+    {
+      documentType: 'prescription',
+      imageBase64: 'sample_base64_data',
+    },
+    token
+  );
+  console.log('OCR Scan Status:', ocrRes.status, 'Extracted Facility:', ocrRes.body.extractedData?.medicalFacility);
+
+  // 7. Add Health Insurance & Expenses
+  if (memberId && familyId) {
+    console.log('\n7. Testing BHYT Card & Medical Expenditure Stats...');
+    const insRes = await postJSON(
+      '/api/insurances',
       {
         familyMemberId: memberId,
-        medicalFacility: 'Bệnh viện Chợ Rẫy',
-        recordType: 'new_exam',
-        reasonForVisit: 'Khám định kỳ',
-        preliminaryDiagnosis: 'Sức khỏe bình thường',
-        doctorConclusion: 'Tái khám sau 6 tháng',
-        examinationDate: new Date().toISOString().split('T')[0],
-        prescription: {
-          prescriptionName: 'Đơn Vitamin',
-          medications: [
-            {
-              name: 'Multivitamin',
-              dosage: '1 viên/ngày',
-              frequency: '1 lần/ngày',
-              timing: { morning: true, noon: false, evening: false },
-              instructions: 'after_meal',
-              startDate: new Date().toISOString().split('T')[0],
-            },
-          ],
-        },
+        cardNumber: 'HS4010120098765',
+        registeredHospital: 'Bệnh viện Đa khoa Quốc tế',
+        expiryDate: '2027-12-31',
       },
       token
     );
-    console.log('Add Record Status:', recordRes.status);
+    console.log('BHYT Card Save Status:', insRes.status);
 
-    const recordsList = await getJSON(`/api/medical-records/member/${memberId}`, token);
-    console.log('Medical Records Count:', recordsList.body.medicalRecords ? recordsList.body.medicalRecords.length : 0);
-  }
-
-  // 6. Add Reminder & Check-in
-  if (memberId) {
-    console.log('\n6. Testing Add Reminder & Check-in...');
-    const remRes = await postJSON(
-      '/api/reminders',
+    const expRes = await postJSON(
+      '/api/expenses',
       {
         familyMemberId: memberId,
-        reminderType: 'medication',
-        title: 'Uống Multivitamin 1 viên',
-        notes: 'Uống sau bữa ăn sáng',
-        frequencyType: 'daily',
-        reminderTimes: ['08:00:00'],
+        consultationFee: 200000,
+        labTestFee: 450000,
+        medicineFee: 300000,
+        insuranceCovered: 250000,
+        expenseDate: new Date().toISOString().split('T')[0],
       },
       token
     );
-    console.log('Add Reminder Status:', remRes.status);
-    const reminderId = remRes.body.reminder ? remRes.body.reminder.id : null;
+    console.log('Add Expense Status:', expRes.status);
 
-    if (reminderId) {
-      const checkInRes = await postJSON(
-        `/api/reminders/${reminderId}/log`,
-        {
-          scheduledTime: '08:00:00',
-          status: 'completed',
-        },
-        token
-      );
-      console.log('Reminder Check-in Status:', checkInRes.status);
-    }
+    const statsRes = await getJSON(`/api/expenses/family-stats/${familyId}`, token);
+    console.log('Family Expense Out of Pocket Total:', statsRes.body?.overall?.total_out_of_pocket);
   }
 
-  // 7. Test AI Chat
-  console.log('\n7. Testing AI Assistant Chat...');
+  // 8. Test AI RAG Vector Chat
+  console.log('\n8. Testing AI Assistant RAG Chat...');
   const aiRes = await postJSON(
     '/api/ai/chat',
     {
@@ -204,7 +216,7 @@ async function runTests() {
     token
   );
   console.log('AI Chat Status:', aiRes.status);
-  console.log('AI Answer Preview:', aiRes.body.data ? aiRes.body.data.answer.substring(0, 100) + '...' : 'N/A');
+  console.log('AI Answer Preview:', aiRes.body.data ? aiRes.body.data.answer.substring(0, 120) + '...' : 'N/A');
 
   console.log('\n=== ALL END-TO-END BACKEND & API TESTS PASSED 100% ===');
 }

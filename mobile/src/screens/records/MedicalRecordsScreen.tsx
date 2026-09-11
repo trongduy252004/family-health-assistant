@@ -6,14 +6,16 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
+  TextInput,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { AddMedicalRecordModal } from './AddMedicalRecordModal';
+import { OCRScanModal } from '../../components/common/OCRScanModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { recordsService } from '../../api/records.service';
-import { MedicalRecord } from '../../types';
+import { MedicalRecord, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const MedicalRecordsScreen: React.FC = () => {
@@ -22,7 +24,11 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showOCRModal, setShowOCRModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchRecords = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -47,6 +53,20 @@ export const MedicalRecordsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
+  const handleApplyOCRData = (ocrData: OCRResultData) => {
+    setShowAddModal(true);
+  };
+
+  // Filter records by keyword search
+  const filteredRecords = records.filter((r) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    const facility = (r.medical_facility || r.medicalFacility || '').toLowerCase();
+    const reason = (r.reason_for_visit || r.reasonForVisit || '').toLowerCase();
+    const diagnosis = (r.preliminary_diagnosis || r.preliminaryDiagnosis || '').toLowerCase();
+    return facility.includes(q) || reason.includes(q) || diagnosis.includes(q);
+  });
+
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
     const examDate = item.examination_date || item.examinationDate || '';
     const facility = item.medical_facility || item.medicalFacility || '';
@@ -57,13 +77,11 @@ export const MedicalRecordsScreen: React.FC = () => {
 
     return (
       <View style={styles.timelineRow}>
-        {/* Cột Dòng thời gian Timeline */}
         <View style={styles.timelineLeft}>
           <View style={styles.timelineDot} />
-          {index < records.length - 1 ? <View style={styles.timelineLine} /> : null}
+          {index < filteredRecords.length - 1 ? <View style={styles.timelineLine} /> : null}
         </View>
 
-        {/* Nội dung Thẻ khám bệnh */}
         <View style={styles.timelineCard}>
           <View style={styles.cardHeader}>
             <Text style={styles.facilityName}>🏥 {facility}</Text>
@@ -83,7 +101,6 @@ export const MedicalRecordsScreen: React.FC = () => {
             <Text style={styles.conclusionText}>👨‍⚕️ Kết luận bác sĩ: {conclusion}</Text>
           ) : null}
 
-          {/* Đơn thuốc đi kèm */}
           {prescriptions.length > 0 && prescriptions[0].medications ? (
             <View style={styles.prescriptionBox}>
               <Text style={styles.prescTitle}>💊 Đơn thuốc điều trị:</Text>
@@ -104,7 +121,7 @@ export const MedicalRecordsScreen: React.FC = () => {
     <View style={styles.container}>
       <Header
         title="Hồ sơ Bệnh án"
-        subtitle="Lịch sử khám bệnh & Đơn thuốc"
+        subtitle="Lịch sử khám bệnh & Trích xuất AI"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -115,18 +132,41 @@ export const MedicalRecordsScreen: React.FC = () => {
       />
 
       <View style={styles.body}>
+        {/* Top Control Bar: AI OCR Scan & Search */}
+        <View style={styles.topControlRow}>
+          <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowOCRModal(true)}>
+            <Text style={styles.ocrBtnIcon}>📸</Text>
+            <Text style={styles.ocrBtnText}>Quét OCR bằng AI</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.searchBox}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Text style={styles.clearIcon}>✕</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />
-        ) : records.length === 0 ? (
+        ) : filteredRecords.length === 0 ? (
           <EmptyState
-            title="Chưa có hồ sơ khám bệnh"
-            description="Lưu lại lịch sử khám bệnh và đơn thuốc để tiện theo dõi sau này."
+            title={searchQuery ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
+            description={searchQuery ? `Không có kết quả nào khớp với từ khóa "${searchQuery}"` : "Lưu lại lịch sử khám bệnh và đơn thuốc để tiện theo dõi sau này."}
             actionTitle="+ Tạo hồ sơ khám"
             onAction={() => setShowAddModal(true)}
           />
         ) : (
           <FlatList
-            data={records}
+            data={filteredRecords}
             keyExtractor={(item) => item.id}
             renderItem={renderTimelineItem}
             contentContainerStyle={styles.listContent}
@@ -134,6 +174,12 @@ export const MedicalRecordsScreen: React.FC = () => {
           />
         )}
       </View>
+
+      <OCRScanModal
+        visible={showOCRModal}
+        onClose={() => setShowOCRModal(false)}
+        onApplyData={handleApplyOCRData}
+      />
 
       <AddMedicalRecordModal
         visible={showAddModal}
@@ -168,8 +214,54 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 24,
   },
+  topControlRow: {
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  ocrBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.secondary,
+    paddingVertical: spacing.xs + 4,
+    borderRadius: borderRadius.lg,
+    ...shadows.soft,
+  },
+  ocrBtnIcon: {
+    fontSize: 18,
+    marginRight: spacing.xs,
+  },
+  ocrBtnText: {
+    ...typography.bodyBold,
+    color: colors.textInverted,
+  },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    paddingHorizontal: spacing.md,
+    marginVertical: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  searchIcon: {
+    fontSize: 16,
+    marginRight: spacing.xs,
+  },
+  searchInput: {
+    flex: 1,
+    height: 40,
+    ...typography.bodyRegular,
+    color: colors.textPrimary,
+  },
+  clearIcon: {
+    fontSize: 16,
+    color: colors.textSecondary,
+    padding: spacing.xs,
+  },
   listContent: {
-    paddingVertical: spacing.md,
+    paddingVertical: spacing.sm,
   },
   timelineRow: {
     flexDirection: 'row',

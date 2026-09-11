@@ -8,6 +8,7 @@ import vitalRoutes from './routes/vitalSign.routes';
 import medicalRecordRoutes from './routes/medicalRecord.routes';
 import reminderRoutes from './routes/reminder.routes';
 import expenseRoutes from './routes/expense.routes';
+import insuranceRoutes from './routes/insurance.routes';
 import aiRoutes from './routes/ai.routes';
 
 dotenv.config();
@@ -16,15 +17,16 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 
-// 7 API Modules
+// Express API Modules
 app.use('/api/auth', authRoutes);
 app.use('/api/family', familyRoutes);
 app.use('/api/vitals', vitalRoutes);
 app.use('/api/medical-records', medicalRecordRoutes);
 app.use('/api/reminders', reminderRoutes);
 app.use('/api/expenses', expenseRoutes);
+app.use('/api/insurances', insuranceRoutes);
 app.use('/api/ai', aiRoutes);
 
 app.get('/api/health', async (req: Request, res: Response) => {

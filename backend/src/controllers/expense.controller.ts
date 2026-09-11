@@ -58,7 +58,6 @@ export const addMedicalExpense = async (req: AuthRequest, res: Response): Promis
     return;
   }
 
-  // Tự động tính tổng tiền thực trả của bệnh nhân
   const totalAmount = Math.max(0, Number(consultationFee) + Number(labTestFee) + Number(medicineFee) - Number(insuranceCovered));
 
   try {
@@ -117,5 +116,50 @@ export const getMemberExpensesSummary = async (req: AuthRequest, res: Response):
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy thống kê chi phí.', error: (error as Error).message });
+  }
+};
+
+// 4. Thống kê chi phí toàn bộ hộ gia đình
+export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyId } = req.params;
+
+  try {
+    const statsRes = await pool.query(
+      `SELECT 
+        COALESCE(SUM(me.consultation_fee), 0) AS total_consultation,
+        COALESCE(SUM(me.lab_test_fee), 0) AS total_lab_tests,
+        COALESCE(SUM(me.medicine_fee), 0) AS total_medicine,
+        COALESCE(SUM(me.insurance_covered), 0) AS total_insurance_covered,
+        COALESCE(SUM(me.total_amount), 0) AS total_out_of_pocket
+       FROM medical_expenses me
+       JOIN family_members fm ON me.family_member_id = fm.id
+       WHERE fm.family_id = $1`,
+      [familyId]
+    );
+
+    const memberBreakdownRes = await pool.query(
+      `SELECT 
+        fm.id AS member_id,
+        fm.display_name,
+        COALESCE(SUM(me.total_amount), 0) AS member_total
+       FROM family_members fm
+       LEFT JOIN medical_expenses me ON me.family_member_id = fm.id
+       WHERE fm.family_id = $1
+       GROUP BY fm.id, fm.display_name`,
+      [familyId]
+    );
+
+    res.status(200).json({
+      overall: statsRes.rows[0] || {
+        total_consultation: 0,
+        total_lab_tests: 0,
+        total_medicine: 0,
+        total_insurance_covered: 0,
+        total_out_of_pocket: 0,
+      },
+      memberBreakdown: memberBreakdownRes.rows,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tính toán chi phí gia đình.', error: (error as Error).message });
   }
 };
