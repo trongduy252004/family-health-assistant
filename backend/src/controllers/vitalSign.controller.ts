@@ -37,6 +37,14 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
       weight,
     });
 
+    const { temperature, tempLocation } = req.body;
+    let formattedNotes = notes || '';
+    if (temperature) {
+      const locText = tempLocation ? ` (${tempLocation})` : '';
+      const tempString = `[Nhiệt độ: ${temperature}°C${locText}]`;
+      formattedNotes = formattedNotes ? `${tempString} - ${formattedNotes}` : tempString;
+    }
+
     const result = await pool.query(
       `INSERT INTO vital_signs (
         family_member_id, recorded_by, systolic_bp, diastolic_bp, blood_glucose,
@@ -55,7 +63,7 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
         weight || null,
         bmi || null,
         warningLevel,
-        notes || null,
+        formattedNotes || null,
         measuredAt || null,
       ]
     );

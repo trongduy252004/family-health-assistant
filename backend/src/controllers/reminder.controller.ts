@@ -11,7 +11,10 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
     title,
     notes,
     frequencyType,
-    reminderTimes, // Mảng chuỗi thời gian, ví dụ: ["08:00:00", "20:00:00"]
+    reminderTimes,
+    startDate,
+    endDate,
+    customTypeLabel,
   } = req.body;
 
   if (!familyMemberId || !reminderType || !title || !frequencyType || !reminderTimes || reminderTimes.length === 0) {
@@ -22,12 +25,21 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
   }
 
   try {
+    let formattedNotes = notes || '';
+    if (customTypeLabel) {
+      formattedNotes = `[Loại: ${customTypeLabel}] ${formattedNotes}`.trim();
+    }
+    if (startDate || endDate) {
+      const datesText = `[Hạn: ${startDate || 'Hôm nay'}${endDate ? ` ~ ${endDate}` : ''}]`;
+      formattedNotes = formattedNotes ? `${formattedNotes} ${datesText}` : datesText;
+    }
+
     const result = await pool.query(
       `INSERT INTO reminders (
         family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times
       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
       RETURNING *`,
-      [familyMemberId, userId, reminderType, title, notes || null, frequencyType, reminderTimes]
+      [familyMemberId, userId, reminderType, title, formattedNotes || null, frequencyType, reminderTimes]
     );
 
     res.status(201).json({
@@ -49,12 +61,12 @@ export const getMemberReminders = async (req: AuthRequest, res: Response): Promi
         r.*,
         u.full_name AS creator_name,
         COALESCE(
-          json_agg(rl.* ORDER BY rl.scheduled_time DESC) FILTER (WHERE rl.id IS NOT NULL),
+          json_agg(rl.* ORDER BY rl.action_time DESC, rl.scheduled_time DESC) FILTER (WHERE rl.id IS NOT NULL),
           '[]'::json
         ) AS recent_logs
       FROM reminders r
       JOIN users u ON r.created_by = u.id
-      LEFT JOIN reminder_logs rl ON r.id = rl.reminder_id AND rl.scheduled_time >= CURRENT_DATE
+      LEFT JOIN reminder_logs rl ON r.id = rl.reminder_id
       WHERE r.family_member_id = $1 AND r.is_active = TRUE
       GROUP BY r.id, u.full_name
       ORDER BY r.created_at DESC
@@ -79,11 +91,24 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
   }
 
   try {
+    let timestamp: Date;
+    if (typeof scheduledTime === 'string' && scheduledTime.includes('T')) {
+      timestamp = new Date(scheduledTime);
+    } else {
+      const todayStr = new Date().toISOString().split('T')[0];
+      const timeClean = typeof scheduledTime === 'string' ? scheduledTime.substring(0, 8) : '00:00:00';
+      timestamp = new Date(`${todayStr}T${timeClean}`);
+    }
+
+    if (isNaN(timestamp.getTime())) {
+      timestamp = new Date();
+    }
+
     const result = await pool.query(
       `INSERT INTO reminder_logs (reminder_id, scheduled_time, status, action_time)
        VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
        RETURNING *`,
-      [reminderId, scheduledTime, status]
+      [reminderId, timestamp, status]
     );
 
     res.status(201).json({
@@ -91,6 +116,28 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
       log: result.rows[0],
     });
   } catch (error) {
+    console.error('Error logging reminder action:', error);
     res.status(500).json({ message: 'Lỗi khi ghi nhận nhật ký nhắc nhở.', error: (error as Error).message });
+  }
+};
+
+// 4. Xóa lịch nhắc nhở
+export const deleteReminder = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { reminderId } = req.params;
+
+  try {
+    const result = await pool.query('DELETE FROM reminders WHERE id = $1 RETURNING *', [reminderId]);
+    if (result.rowCount === 0) {
+      await pool.query('UPDATE reminders SET is_active = FALSE WHERE id = $1', [reminderId]);
+    }
+    res.status(200).json({ message: 'Đã xóa lịch nhắc nhở thành công.' });
+  } catch (error) {
+    console.error('Error deleting reminder:', error);
+    try {
+      await pool.query('UPDATE reminders SET is_active = FALSE WHERE id = $1', [reminderId]);
+      res.status(200).json({ message: 'Đã ẩn lịch nhắc nhở thành công.' });
+    } catch (err) {
+      res.status(500).json({ message: 'Lỗi khi xóa lịch nhắc nhở.', error: (err as Error).message });
+    }
   }
 };

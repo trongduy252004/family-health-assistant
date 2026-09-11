@@ -3,6 +3,7 @@ import {
   createReminder,
   getMemberReminders,
   logReminderAction,
+  deleteReminder,
 } from '../controllers/reminder.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -13,5 +14,6 @@ router.use(authenticateToken);
 router.post('/', createReminder);
 router.get('/member/:familyMemberId', getMemberReminders);
 router.post('/:reminderId/log', logReminderAction);
+router.delete('/:reminderId', deleteReminder);
 
 export default router;

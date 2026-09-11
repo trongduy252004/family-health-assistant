@@ -8,6 +8,11 @@ export interface CreateReminderPayload {
   notes?: string;
   frequencyType: FrequencyType;
   reminderTimes: string[];
+  startDate?: string;
+  endDate?: string;
+  customDays?: number[];
+  enableNotification?: boolean;
+  customTypeLabel?: string;
 }
 
 export const remindersService = {
@@ -26,6 +31,11 @@ export const remindersService = {
       scheduledTime,
       status,
     });
+    return response.data;
+  },
+
+  async deleteReminder(reminderId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete(`/reminders/${reminderId}`);
     return response.data;
   },
 };

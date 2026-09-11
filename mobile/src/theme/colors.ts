@@ -1,8 +1,8 @@
 export const colors = {
-  // Thương hiệu chủ đạo & Phụ trợ (Trích xuất chính xác từ Figma: Emerald Green Medical Theme)
-  primary: '#059669',       // Xanh ngọc y tế chủ đạo (Emerald Green)
-  primaryDark: '#047857',   // Xanh ngọc đậm (Active/Pressed state)
-  primaryLight: '#ECFDF5',  // Xanh ngọc nhạt (Badge background/Card accent)
+  // Thương hiệu chủ đạo & Phụ trợ (Xanh lá đậm y tế #129477)
+  primary: '#129477',       // Xanh lá đậm y tế sức khỏe
+  primaryDark: '#0e745d',   // Darker shade for active state
+  primaryLight: '#E6F4F1',  // Xanh nhạt nền badge/card accent
   secondary: '#0D9488',     // Xanh ngọc lam bổ trợ (Teal accent)
   secondaryLight: '#F0FDFA',
 

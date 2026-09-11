@@ -1,19 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
+  TextInput,
   ScrollView,
   Alert,
+  Switch,
+  Platform,
+  KeyboardAvoidingView,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { remindersService } from '../../api/reminders.service';
-import { ReminderType, FrequencyType } from '../../types';
-import { Button } from '../../components/common/Button';
-import { InputField } from '../../components/common/InputField';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { ReminderType, FrequencyType, MyFamilyItem } from '../../types';
+import { colors, borderRadius, spacing } from '../../theme';
 
 interface AddReminderModalProps {
   visible: boolean;
@@ -21,266 +24,1407 @@ interface AddReminderModalProps {
   onSuccess: () => void;
 }
 
+export interface ReminderTypeOption {
+  key: ReminderType;
+  label: string;
+  icon: string;
+}
+
+const REMINDER_TYPES: ReminderTypeOption[] = [
+  { key: 'medication', label: 'Uống thuốc', icon: '💊' },
+  { key: 'appointment', label: 'Tái khám', icon: '🏥' },
+  { key: 'vital_check', label: 'Đo chỉ số', icon: '📊' },
+  { key: 'vaccination', label: 'Tiêm phòng', icon: '💉' },
+  { key: 'buy_medicine', label: 'Mua thuốc', icon: '🛒' },
+  { key: 'other', label: 'Khác', icon: '📌' },
+];
+
+const REPEAT_OPTIONS: { key: FrequencyType; label: string }[] = [
+  { key: 'none', label: 'Không lặp lại' },
+  { key: 'daily', label: 'Hàng ngày' },
+  { key: 'weekly', label: 'Hàng tuần' },
+  { key: 'monthly', label: 'Hàng tháng' },
+  { key: 'custom', label: 'Tùy chỉnh' },
+];
+
+const DAYS_OF_WEEK = [
+  { day: 1, label: 'T2' },
+  { day: 2, label: 'T3' },
+  { day: 3, label: 'T4' },
+  { day: 4, label: 'T5' },
+  { day: 5, label: 'T6' },
+  { day: 6, label: 'T7' },
+  { day: 0, label: 'CN' },
+];
+
 export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   visible,
   onClose,
   onSuccess,
 }) => {
-  const { activeMember } = useFamily();
+  const { families, activeMember, setActiveMember } = useFamily();
+
+  // 1. Member selection
+  const [selectedMember, setSelectedMember] = useState<{
+    memberId: string;
+    displayName: string;
+  } | null>(null);
+
+  // 2. Type selection
   const [reminderType, setReminderType] = useState<ReminderType>('medication');
+  const [customTypeLabel, setCustomTypeLabel] = useState('');
+
+  // 3. Title & Notes
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
+
+  // 4. Start Date & Times
+  const [startDate, setStartDate] = useState<Date>(new Date());
+  const [reminderTimes, setReminderTimes] = useState<string[]>(['08:00']);
+
+  // 5. Repeat
   const [frequencyType, setFrequencyType] = useState<FrequencyType>('daily');
-  const [time1, setTime1] = useState('08:00');
-  const [time2, setTime2] = useState('20:00');
-  const [useTwoTimes, setUseTwoTimes] = useState(false);
+  const [customDays, setCustomDays] = useState<number[]>([1, 2, 3, 4, 5]); // Default Mon-Fri
+
+  // 6. End Date Switch
+  const [hasEndDate, setHasEndDate] = useState(false);
+  const [endDate, setEndDate] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    return d;
+  });
+
+  // 7. Notification Switch
+  const [enableNotification, setEnableNotification] = useState(true);
+
+  // Loading & Sub-modals
   const [loading, setLoading] = useState(false);
+  const [pickerModal, setPickerModal] = useState<
+    'member' | 'type' | 'repeat' | 'startDate' | 'endDate' | 'timePicker' | null
+  >(null);
+  const [editingTimeIndex, setEditingTimeIndex] = useState<number | null>(null);
+
+  // Visual Calendar State
+  const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
+
+  const openDatePicker = (modalType: 'startDate' | 'endDate') => {
+    const targetDate = modalType === 'startDate' ? startDate : endDate;
+    setCalMonth(targetDate.getMonth() + 1);
+    setCalYear(targetDate.getFullYear());
+    setPickerModal(modalType);
+  };
+
+  // Time Picker Temp State
+  const [tempHour, setTempHour] = useState('08');
+  const [tempMinute, setTempMinute] = useState('00');
+
+  const openTimePicker = (index: number) => {
+    const currentTime = reminderTimes[index] || '08:00';
+    const parts = currentTime.split(':');
+    setTempHour(parts[0] || '08');
+    setTempMinute(parts[1] || '00');
+    setEditingTimeIndex(index);
+    setPickerModal('timePicker');
+  };
+
+  // Auto select active user on open
+  useEffect(() => {
+    if (activeMember) {
+      setSelectedMember({
+        memberId: activeMember.memberId,
+        displayName: activeMember.displayName,
+      });
+    }
+  }, [activeMember, visible]);
+
+  // Reset form when modal opens
+  useEffect(() => {
+    if (visible) {
+      setStartDate(new Date());
+      const defaultEnd = new Date();
+      defaultEnd.setDate(defaultEnd.getDate() + 30);
+      setEndDate(defaultEnd);
+    }
+  }, [visible]);
+
+  const formatDate = (d: Date) => {
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  };
+
+  const selectedTypeOption =
+    REMINDER_TYPES.find((t) => t.key === reminderType) || REMINDER_TYPES[0];
+  const selectedRepeatOption =
+    REPEAT_OPTIONS.find((r) => r.key === frequencyType) || REPEAT_OPTIONS[1];
+
+  // Time list handlers
+  const handleAddTime = () => {
+    const newIndex = reminderTimes.length;
+    let nextTime = '12:00';
+    if (reminderTimes.length === 1) nextTime = '12:00';
+    else if (reminderTimes.length === 2) nextTime = '18:00';
+    else if (reminderTimes.length === 3) nextTime = '21:00';
+    else {
+      const last = reminderTimes[reminderTimes.length - 1];
+      const parts = last.split(':');
+      const h = (parseInt(parts[0], 10) + 2) % 24;
+      nextTime = `${h < 10 ? '0' : ''}${h}:${parts[1] || '00'}`;
+    }
+    const updated = [...reminderTimes, nextTime];
+    setReminderTimes(updated);
+    openTimePicker(newIndex);
+  };
+
+  const handleRemoveTime = (index: number) => {
+    if (reminderTimes.length <= 1) {
+      Alert.alert('Thông báo', 'Lịch nhắc cần ít nhất một khung giờ.');
+      return;
+    }
+    setReminderTimes(reminderTimes.filter((_, i) => i !== index));
+  };
+
+  const handleUpdateTimes = (index: number, newTime: string) => {
+    const updated = [...reminderTimes];
+    updated[index] = newTime;
+    setReminderTimes(updated);
+  };
+
+  const toggleCustomDay = (day: number) => {
+    if (customDays.includes(day)) {
+      if (customDays.length <= 1) {
+        Alert.alert('Thông báo', 'Vui lòng chọn ít nhất một ngày trong tuần.');
+        return;
+      }
+      setCustomDays(customDays.filter((d) => d !== day));
+    } else {
+      setCustomDays([...customDays, day].sort());
+    }
+  };
+
+  const handleSelectMember = (item: MyFamilyItem) => {
+    setSelectedMember({
+      memberId: item.member_id,
+      displayName: item.display_name,
+    });
+    setActiveMember({
+      memberId: item.member_id,
+      displayName: item.display_name,
+      familyId: item.family_id,
+      familyName: item.family_name,
+      role: item.role,
+      relationship: item.relationship,
+    });
+    setPickerModal(null);
+  };
 
   const handleSubmit = async () => {
-    if (!activeMember?.memberId) {
-      Alert.alert('Lỗi', 'Vui lòng chọn thành viên.');
-      return;
-    }
-    if (!title.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập tiêu đề nhắc nhở.');
+    // 1. Check member
+    if (!selectedMember?.memberId) {
+      Alert.alert('Lỗi', 'Vui lòng chọn thành viên cho lịch nhắc.');
       return;
     }
 
-    const reminderTimes: string[] = [`${time1}:00`];
-    if (useTwoTimes && time2) {
-      reminderTimes.push(`${time2}:00`);
+    // 2. Check title
+    if (!title.trim()) {
+      Alert.alert('Thông báo lỗi', 'Vui lòng nhập Tiêu đề lịch nhắc *');
+      return;
     }
+
+    // 3. Check custom type label if "Khác"
+    if (reminderType === 'other' && !customTypeLabel.trim()) {
+      Alert.alert('Thông báo lỗi', 'Vui lòng nhập tên loại nhắc tùy chỉnh.');
+      return;
+    }
+
+    // 4. Check End Date vs Start Date
+    if (hasEndDate && endDate.getTime() < startDate.getTime()) {
+      Alert.alert('Thông báo lỗi', 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
+      return;
+    }
+
+    // 5. Format times for API payload
+    const formattedTimes = reminderTimes.map((t) => (t.length === 5 ? `${t}:00` : t));
 
     setLoading(true);
     try {
       await remindersService.createReminder({
-        familyMemberId: activeMember.memberId,
+        familyMemberId: selectedMember.memberId,
         reminderType,
         title: title.trim(),
         notes: notes.trim() || undefined,
         frequencyType,
-        reminderTimes,
+        reminderTimes: formattedTimes,
+        startDate: formatDate(startDate),
+        endDate: hasEndDate ? formatDate(endDate) : undefined,
+        customDays: frequencyType === 'custom' ? customDays : undefined,
+        enableNotification,
+        customTypeLabel: reminderType === 'other' ? customTypeLabel.trim() : undefined,
       });
 
-      Alert.alert('Thành công', 'Đã tạo lịch nhắc nhở y tế!');
+      Alert.alert('Thành công', 'Đã tạo lịch nhắc thành công');
+      // Reset form
       setTitle('');
       setNotes('');
+      setCustomTypeLabel('');
       onSuccess();
       onClose();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo nhắc nhở.');
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể lưu lịch nhắc.');
     } finally {
       setLoading(false);
     }
   };
 
+  const renderCalendarMatrix = (modalType: 'startDate' | 'endDate') => {
+    const currentSelected = modalType === 'startDate' ? startDate : endDate;
+
+    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
+    const totalDays = new Date(calYear, calMonth, 0).getDate();
+
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push(d);
+    }
+
+    const handlePrevMonth = () => {
+      if (calMonth === 1) {
+        setCalMonth(12);
+        setCalYear(calYear - 1);
+      } else {
+        setCalMonth(calMonth - 1);
+      }
+    };
+
+    const handleNextMonth = () => {
+      if (calMonth === 12) {
+        setCalMonth(1);
+        setCalYear(calYear + 1);
+      } else {
+        setCalMonth(calMonth + 1);
+      }
+    };
+
+    const handleSelectDay = (dayNum: number) => {
+      const selected = new Date(calYear, calMonth - 1, dayNum);
+      if (modalType === 'startDate') {
+        setStartDate(selected);
+      } else {
+        setEndDate(selected);
+      }
+      setPickerModal(null);
+    };
+
+    return (
+      <View style={styles.calendarContainer}>
+        {/* Month Year Nav */}
+        <View style={styles.calHeaderNav}>
+          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>‹</Text>
+          </TouchableOpacity>
+          <Text style={styles.calHeaderTitle}>
+            Tháng {calMonth}, {calYear}
+          </Text>
+          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Weekday headers */}
+        <View style={styles.calWeekDaysRow}>
+          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
+            <Text key={idx} style={styles.calWeekDayText}>
+              {w}
+            </Text>
+          ))}
+        </View>
+
+        {/* Grid of days */}
+        <View style={styles.calGrid}>
+          {cells.map((dayNum, idx) => {
+            if (dayNum === null) {
+              return <View key={idx} style={styles.calCellEmpty} />;
+            }
+
+            const isSelected =
+              currentSelected.getDate() === dayNum &&
+              currentSelected.getMonth() + 1 === calMonth &&
+              currentSelected.getFullYear() === calYear;
+
+            return (
+              <TouchableOpacity
+                key={idx}
+                style={[styles.calCell, isSelected && styles.calCellSelected]}
+                onPress={() => handleSelectDay(dayNum)}
+              >
+                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
+                  {dayNum}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  const ITEM_HEIGHT = 44;
+  const hoursArray = Array.from({ length: 24 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+  const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+
+  const renderiOSAlarmWheel = () => {
+    const handleHourScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempHour(hoursArray[idx]);
+    };
+
+    const handleMinuteScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempMinute(minutesArray[idx]);
+    };
+
+    const handleConfirm = () => {
+      if (editingTimeIndex !== null) {
+        handleUpdateTimes(editingTimeIndex, `${tempHour}:${tempMinute}`);
+      }
+      setPickerModal(null);
+    };
+
+    return (
+      <View style={styles.alarmWheelContainer}>
+        <Text style={styles.alarmWheelTitle}>Đặt giờ nhắc nhở (Kiểu iPhone)</Text>
+
+        {/* Time Wheel Picker Box */}
+        <View style={styles.alarmWheelBox}>
+          {/* Center Selection Highlight Bar */}
+          <View style={styles.alarmWheelHighlight} pointerEvents="none" />
+
+          {/* Hours Column */}
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              onMomentumScrollEnd={handleHourScroll}
+              onScrollEndDrag={handleHourScroll}
+              contentContainerStyle={{
+                paddingVertical: ITEM_HEIGHT * 2,
+              }}
+            >
+              {hoursArray.map((h) => (
+                <TouchableOpacity
+                  key={h}
+                  style={styles.alarmWheelItem}
+                  onPress={() => setTempHour(h)}
+                >
+                  <Text
+                    style={[
+                      styles.alarmWheelItemText,
+                      tempHour === h && styles.alarmWheelItemTextSelected,
+                    ]}
+                  >
+                    {h}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          <Text style={styles.alarmWheelSeparator}>:</Text>
+
+          {/* Minutes Column */}
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              onMomentumScrollEnd={handleMinuteScroll}
+              onScrollEndDrag={handleMinuteScroll}
+              contentContainerStyle={{
+                paddingVertical: ITEM_HEIGHT * 2,
+              }}
+            >
+              {minutesArray.map((m) => (
+                <TouchableOpacity
+                  key={m}
+                  style={styles.alarmWheelItem}
+                  onPress={() => setTempMinute(m)}
+                >
+                  <Text
+                    style={[
+                      styles.alarmWheelItemText,
+                      tempMinute === m && styles.alarmWheelItemTextSelected,
+                    ]}
+                  >
+                    {m}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+
+        <TouchableOpacity style={styles.confirmAlarmBtn} onPress={handleConfirm}>
+          <Text style={styles.confirmAlarmBtnText}>Xác nhận ({tempHour}:{tempMinute})</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Tạo Lịch Nhắc Y tế</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.modalOverlay}
+      >
+        <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
+
+        <View style={styles.modalSheet}>
+          {/* iOS Header Bar */}
+          <View style={styles.navBar}>
+            <TouchableOpacity onPress={onClose} style={styles.navBarBtn}>
+              <Text style={styles.cancelText}>Hủy</Text>
+            </TouchableOpacity>
+            <Text style={styles.navBarTitle}>Thêm lịch nhắc</Text>
+            <TouchableOpacity
+              onPress={handleSubmit}
+              disabled={loading}
+              style={styles.navBarBtn}
+            >
+              <Text style={[styles.saveText, loading && styles.disabledText]}>
+                {loading ? 'Lưu...' : 'Lưu'}
+              </Text>
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.targetMemberText}>
-            Nhắc nhở cho: <Text style={styles.memberNameBold}>{activeMember?.displayName || 'Thành viên'}</Text>
-          </Text>
-
-          <ScrollView style={styles.content}>
-            <Text style={styles.label}>Loại nhắc nhở *</Text>
-            <View style={styles.pillsRow}>
+          <ScrollView style={styles.scrollBody} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* GROUP 1: Thành viên & Loại nhắc */}
+            <View style={styles.cardGroup}>
+              {/* Thành viên */}
               <TouchableOpacity
-                style={[styles.pill, reminderType === 'medication' && styles.pillActive]}
-                onPress={() => setReminderType('medication')}
+                style={styles.cardRow}
+                activeOpacity={0.7}
+                onPress={() => setPickerModal('member')}
               >
-                <Text style={[styles.pillText, reminderType === 'medication' && styles.pillTextActive]}>💊 Uống thuốc</Text>
+                <Text style={styles.rowLabel}>
+                  Thành viên <Text style={styles.asterisk}>*</Text>
+                </Text>
+                <View style={styles.rowRight}>
+                  <Text style={styles.rowValueBold} numberOfLines={1}>
+                    {selectedMember?.displayName || 'Chọn thành viên'}
+                  </Text>
+                  <Text style={styles.chevron}>›</Text>
+                </View>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.pill, reminderType === 'appointment' && styles.pillActive]}
-                onPress={() => setReminderType('appointment')}
-              >
-                <Text style={[styles.pillText, reminderType === 'appointment' && styles.pillTextActive]}>🏥 Tái khám</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.pill, reminderType === 'lab_test' && styles.pillActive]}
-                onPress={() => setReminderType('lab_test')}
-              >
-                <Text style={[styles.pillText, reminderType === 'lab_test' && styles.pillTextActive]}>🧪 Xét nghiệm</Text>
-              </TouchableOpacity>
-            </View>
 
-            <InputField
-              label="Tiêu đề nhắc nhở *"
-              placeholder="VD: Uống thuốc Amlodipine 5mg"
-              value={title}
-              onChangeText={setTitle}
-            />
+              <View style={styles.divider} />
 
-            <InputField
-              label="Ghi chú liều dùng"
-              placeholder="VD: Uống 1 viên sau khi ăn sáng"
-              value={notes}
-              onChangeText={setNotes}
-            />
-
-            <Text style={styles.label}>Tần suất *</Text>
-            <View style={styles.pillsRow}>
+              {/* Loại nhắc */}
               <TouchableOpacity
-                style={[styles.pill, frequencyType === 'daily' && styles.pillActive]}
-                onPress={() => setFrequencyType('daily')}
+                style={styles.cardRow}
+                activeOpacity={0.7}
+                onPress={() => setPickerModal('type')}
               >
-                <Text style={[styles.pillText, frequencyType === 'daily' && styles.pillTextActive]}>Hằng ngày</Text>
+                <Text style={styles.rowLabel}>
+                  Loại nhắc <Text style={styles.asterisk}>*</Text>
+                </Text>
+                <View style={styles.rowRight}>
+                  <Text style={styles.rowValue}>
+                    {selectedTypeOption.icon} {selectedTypeOption.label}
+                  </Text>
+                  <Text style={styles.chevron}>›</Text>
+                </View>
               </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.pill, frequencyType === 'weekly' && styles.pillActive]}
-                onPress={() => setFrequencyType('weekly')}
-              >
-                <Text style={[styles.pillText, frequencyType === 'weekly' && styles.pillTextActive]}>Hằng tuần</Text>
-              </TouchableOpacity>
-            </View>
 
-            <Text style={styles.label}>Khung giờ nhắc nhở (HH:MM) *</Text>
-            <View style={styles.timeRow}>
-              <InputField
-                label="Giờ nhắc 1"
-                placeholder="08:00"
-                value={time1}
-                onChangeText={setTime1}
-                containerStyle={styles.halfInput}
-              />
-              {useTwoTimes ? (
-                <InputField
-                  label="Giờ nhắc 2"
-                  placeholder="20:00"
-                  value={time2}
-                  onChangeText={setTime2}
-                  containerStyle={styles.halfInput}
-                />
-              ) : (
-                <TouchableOpacity
-                  style={styles.addTimeBtn}
-                  onPress={() => setUseTwoTimes(true)}
-                >
-                  <Text style={styles.addTimeText}>+ Thêm khung giờ thứ 2</Text>
-                </TouchableOpacity>
+              {/* Custom type input if "Khác" */}
+              {reminderType === 'other' && (
+                <View style={styles.customTypeRow}>
+                  <Text style={styles.subLabel}>Tên loại nhắc tùy chỉnh *</Text>
+                  <TextInput
+                    style={styles.textInputInline}
+                    placeholder="VD: Tập m физи therapy, Đo oxy..."
+                    placeholderTextColor="#A0AEC0"
+                    value={customTypeLabel}
+                    onChangeText={setCustomTypeLabel}
+                  />
+                </View>
               )}
             </View>
 
-            <Button
-              title="Lưu Lịch Nhắc"
-              onPress={handleSubmit}
-              loading={loading}
-              style={styles.submitBtn}
-            />
+            {/* GROUP 2: Tiêu đề & Nội dung */}
+            <View style={styles.cardGroup}>
+              <View style={styles.inputGroupRow}>
+                <Text style={styles.rowLabel}>
+                  Tiêu đề <Text style={styles.asterisk}>*</Text>
+                </Text>
+                <TextInput
+                  style={styles.textInputFull}
+                  placeholder="Uống thuốc huyết áp, Tái khám..."
+                  placeholderTextColor="#A0AEC0"
+                  value={title}
+                  onChangeText={setTitle}
+                />
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.inputGroupRow}>
+                <Text style={styles.rowLabel}>Nội dung ghi chú</Text>
+                <TextInput
+                  style={[styles.textInputFull, styles.multilineInput]}
+                  placeholder="Uống sau khi ăn sáng, Mang theo hồ sơ..."
+                  placeholderTextColor="#A0AEC0"
+                  multiline
+                  numberOfLines={2}
+                  value={notes}
+                  onChangeText={setNotes}
+                />
+              </View>
+            </View>
+
+            {/* GROUP 3: Ngày và giờ nhắc */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>NGÀY VÀ GIỜ NHẮC</Text>
+            </View>
+            <View style={styles.cardGroup}>
+              {/* Ngày bắt đầu */}
+              <TouchableOpacity
+                style={styles.cardRow}
+                activeOpacity={0.7}
+                onPress={() => openDatePicker('startDate')}
+              >
+                <Text style={styles.rowLabel}>Ngày bắt đầu</Text>
+                <View style={styles.rowRight}>
+                  <Text style={styles.rowValueHighlight}>{formatDate(startDate)}</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.divider} />
+
+              {/* Giờ nhắc (Không giới hạn) */}
+              <View style={styles.timeSectionHeader}>
+                <Text style={styles.rowLabel}>Giờ nhắc</Text>
+                <TouchableOpacity onPress={handleAddTime} style={styles.addTimeChip}>
+                  <Text style={styles.addTimeChipText}>+ Thêm giờ nhắc</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.timeListContainer}>
+                {reminderTimes.map((timeStr, idx) => (
+                  <View key={idx} style={styles.timeItemRow}>
+                    <TouchableOpacity
+                      style={styles.timePickerButton}
+                      onPress={() => openTimePicker(idx)}
+                    >
+                      <Text style={styles.clockIcon}>⏰</Text>
+                      <Text style={styles.timeItemText}>{timeStr}</Text>
+                    </TouchableOpacity>
+
+                    {reminderTimes.length > 1 && (
+                      <TouchableOpacity
+                        onPress={() => handleRemoveTime(idx)}
+                        style={styles.deleteTimeBtn}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      >
+                        <Text style={styles.deleteTimeText}>✕</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            {/* GROUP 4: Lặp lại */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>TẦN SUẤT & LẶP LẠI</Text>
+            </View>
+            <View style={styles.cardGroup}>
+              <TouchableOpacity
+                style={styles.cardRow}
+                activeOpacity={0.7}
+                onPress={() => setPickerModal('repeat')}
+              >
+                <Text style={styles.rowLabel}>Lặp lại</Text>
+                <View style={styles.rowRight}>
+                  <Text style={styles.rowValue}>{selectedRepeatOption.label}</Text>
+                  <Text style={styles.chevron}>›</Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* Custom Repeat Days */}
+              {frequencyType === 'custom' && (
+                <View style={styles.customDaysContainer}>
+                  <Text style={styles.subLabel}>Chọn các ngày trong tuần:</Text>
+                  <View style={styles.daysRow}>
+                    {DAYS_OF_WEEK.map((item) => {
+                      const isSelected = customDays.includes(item.day);
+                      return (
+                        <TouchableOpacity
+                          key={item.day}
+                          style={[styles.dayPill, isSelected && styles.dayPillActive]}
+                          onPress={() => toggleCustomDay(item.day)}
+                        >
+                          <Text style={[styles.dayPillText, isSelected && styles.dayPillTextActive]}>
+                            {item.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+            </View>
+
+            {/* GROUP 5: TÙY CHỌN BỔ SUNG (Switches) */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>TÙY CHỌN BỔ SUNG</Text>
+            </View>
+            <View style={styles.cardGroup}>
+              {/* Có ngày kết thúc Switch */}
+              <View style={styles.switchRow}>
+                <Text style={styles.rowLabel}>Có ngày kết thúc</Text>
+                <Switch
+                  value={hasEndDate}
+                  onValueChange={setHasEndDate}
+                  trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+
+              {hasEndDate && (
+                <>
+                  <View style={styles.divider} />
+                  <TouchableOpacity
+                    style={styles.cardRow}
+                    activeOpacity={0.7}
+                    onPress={() => openDatePicker('endDate')}
+                  >
+                    <Text style={styles.rowLabel}>Ngày kết thúc</Text>
+                    <View style={styles.rowRight}>
+                      <Text style={styles.rowValueHighlight}>{formatDate(endDate)}</Text>
+                      <Text style={styles.chevron}>›</Text>
+                    </View>
+                  </TouchableOpacity>
+                </>
+              )}
+
+              <View style={styles.divider} />
+
+              {/* Bật thông báo Switch */}
+              <View style={styles.switchRow}>
+                <View>
+                  <Text style={styles.rowLabel}>Bật thông báo</Text>
+                  <Text style={styles.switchSubLabel}>Gửi thông báo nhắc nhở đến thiết bị</Text>
+                </View>
+                <Switch
+                  value={enableNotification}
+                  onValueChange={setEnableNotification}
+                  trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
+            </View>
+
+            {/* Submit Button */}
+            <View style={styles.footerBtnContainer}>
+              <TouchableOpacity
+                style={[styles.primarySaveBtn, loading && styles.disabledBtn]}
+                onPress={handleSubmit}
+                activeOpacity={0.8}
+                disabled={loading}
+              >
+                <Text style={styles.primarySaveBtnText}>
+                  {loading ? 'Đang lưu...' : 'Lưu lịch nhắc'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
+
+      {/* SUB-MODAL PICKERS */}
+      {pickerModal !== null && (
+        <Modal transparent animationType="fade" visible={true} onRequestClose={() => setPickerModal(null)}>
+          <TouchableOpacity
+            style={styles.pickerOverlay}
+            activeOpacity={1}
+            onPress={() => setPickerModal(null)}
+          >
+            <TouchableWithoutFeedback>
+              <View style={styles.pickerSheet}>
+                <View style={styles.pickerHeader}>
+                  <Text style={styles.pickerTitle}>
+                    {pickerModal === 'member' && 'Chọn thành viên nhận lịch nhắc'}
+                    {pickerModal === 'type' && 'Chọn loại nhắc nhở'}
+                    {pickerModal === 'repeat' && 'Chọn tần suất lặp lại'}
+                    {pickerModal === 'startDate' && 'Chọn ngày bắt đầu'}
+                    {pickerModal === 'endDate' && 'Chọn ngày kết thúc'}
+                    {pickerModal === 'timePicker' && 'Chọn khung giờ nhắc'}
+                  </Text>
+                  <TouchableOpacity onPress={() => setPickerModal(null)}>
+                    <Text style={styles.pickerDoneText}>Xong</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView style={{ maxHeight: 340 }}>
+                  {/* Member Picker */}
+                  {pickerModal === 'member' &&
+                    families.map((item) => (
+                      <TouchableOpacity
+                        key={item.member_id}
+                        style={[
+                          styles.pickerOption,
+                          selectedMember?.memberId === item.member_id && styles.pickerOptionActive,
+                        ]}
+                        onPress={() => handleSelectMember(item)}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
+                          ]}
+                        >
+                          👤 {item.display_name} ({item.relationship || item.role})
+                        </Text>
+                        {selectedMember?.memberId === item.member_id && (
+                          <Text style={styles.checkmarkIcon}>✓</Text>
+                        )}
+                      </TouchableOpacity>
+                    ))}
+
+                  {/* Reminder Type Picker */}
+                  {pickerModal === 'type' &&
+                    REMINDER_TYPES.map((typeObj) => (
+                      <TouchableOpacity
+                        key={typeObj.key}
+                        style={[
+                          styles.pickerOption,
+                          reminderType === typeObj.key && styles.pickerOptionActive,
+                        ]}
+                        onPress={() => {
+                          setReminderType(typeObj.key);
+                          setPickerModal(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            reminderType === typeObj.key && styles.pickerOptionTextActive,
+                          ]}
+                        >
+                          {typeObj.icon} {typeObj.label}
+                        </Text>
+                        {reminderType === typeObj.key && (
+                          <Text style={styles.checkmarkIcon}>✓</Text>
+                        )}
+                      </TouchableOpacity>
+                    ))}
+
+                  {/* Repeat Frequency Picker */}
+                  {pickerModal === 'repeat' &&
+                    REPEAT_OPTIONS.map((rep) => (
+                      <TouchableOpacity
+                        key={rep.key}
+                        style={[
+                          styles.pickerOption,
+                          frequencyType === rep.key && styles.pickerOptionActive,
+                        ]}
+                        onPress={() => {
+                          setFrequencyType(rep.key);
+                          setPickerModal(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            frequencyType === rep.key && styles.pickerOptionTextActive,
+                          ]}
+                        >
+                          {rep.label}
+                        </Text>
+                        {frequencyType === rep.key && (
+                          <Text style={styles.checkmarkIcon}>✓</Text>
+                        )}
+                      </TouchableOpacity>
+                    ))}
+
+                  {/* Start Date Picker (Visual Calendar Matrix) */}
+                  {pickerModal === 'startDate' && renderCalendarMatrix('startDate')}
+
+                  {/* End Date Picker (Visual Calendar Matrix) */}
+                  {pickerModal === 'endDate' && renderCalendarMatrix('endDate')}
+
+                  {/* Time Picker Wheel (iPhone Alarm Style) */}
+                  {pickerModal === 'timePicker' && renderiOSAlarmWheel()}
+                </ScrollView>
+              </View>
+            </TouchableWithoutFeedback>
+          </TouchableOpacity>
+        </Modal>
+      )}
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
     justifyContent: 'flex-end',
   },
-  container: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: borderRadius.xl,
-    borderTopRightRadius: borderRadius.xl,
-    maxHeight: '90%',
-    padding: spacing.lg,
+  backdrop: {
+    ...StyleSheet.absoluteFill,
   },
-  header: {
+  modalSheet: {
+    backgroundColor: '#F2F2F7',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '94%',
+    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+  },
+  navBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  headerTitle: {
-    ...typography.h2,
-    color: colors.textPrimary,
-  },
-  closeBtn: {
-    padding: spacing.xs,
-  },
-  closeText: {
-    fontSize: 20,
-    color: colors.textSecondary,
-  },
-  targetMemberText: {
-    ...typography.bodyRegular,
-    color: colors.textSecondary,
-    marginBottom: spacing.md,
-  },
-  memberNameBold: {
-    ...typography.bodyBold,
-    color: colors.primary,
-  },
-  content: {
-    maxHeight: 480,
-  },
-  label: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-    marginBottom: spacing.xs,
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: spacing.md,
-  },
-  pill: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: borderRadius.full,
+    height: 52,
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  navBarBtn: {
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    minWidth: 50,
+  },
+  navBarTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    color: '#000000',
+  },
+  cancelText: {
+    fontSize: 16,
+    color: '#007AFF',
+  },
+  saveText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+    textAlign: 'right',
+  },
+  disabledText: {
+    color: '#C7C7CC',
+  },
+  scrollBody: {
+    flexGrow: 0,
+  },
+  scrollContent: {
+    paddingVertical: spacing.md,
+  },
+  groupHeaderContainer: {
+    paddingHorizontal: 32,
+    paddingTop: 16,
+    paddingBottom: 6,
+  },
+  groupHeaderText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6C6C70',
+    letterSpacing: -0.2,
+  },
+  cardGroup: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 16,
+    borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    marginRight: spacing.xs,
-    marginBottom: spacing.xs,
-    backgroundColor: colors.surfaceSecondary,
+    borderColor: '#E5E5EA',
+    overflow: 'hidden',
+    marginBottom: 12,
   },
-  pillActive: {
-    backgroundColor: colors.primaryLight,
-    borderColor: colors.primary,
-  },
-  pillText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  pillTextActive: {
-    color: colors.primary,
-    fontWeight: '700',
-  },
-  timeRow: {
+  cardRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 48,
   },
-  halfInput: {
-    width: '48%',
+  rowLabel: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: '#000000',
   },
-  addTimeBtn: {
-    width: '48%',
-    height: 48,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderStyle: 'dashed',
-    borderRadius: borderRadius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.xs + 4,
-  },
-  addTimeText: {
-    ...typography.caption,
-    color: colors.primary,
+  asterisk: {
+    color: '#FF3B30',
     fontWeight: '600',
   },
-  submitBtn: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xl,
+  rowRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  rowValue: {
+    fontSize: 16,
+    color: '#8E8E93',
+  },
+  rowValueBold: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  rowValueHighlight: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  chevron: {
+    fontSize: 20,
+    color: '#C7C7CC',
+    marginLeft: 6,
+    fontWeight: '300',
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: '#E5E5EA',
+    marginLeft: 16,
+  },
+  customTypeRow: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    paddingTop: 4,
+  },
+  subLabel: {
+    fontSize: 13,
+    color: '#8E8E93',
+    marginBottom: 4,
+  },
+  textInputInline: {
+    backgroundColor: '#F2F2F7',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 15,
+    color: '#000000',
+  },
+  inputGroupRow: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  textInputFull: {
+    fontSize: 16,
+    color: '#000000',
+    paddingVertical: 6,
+    marginTop: 4,
+  },
+  multilineInput: {
+    minHeight: 44,
+  },
+  timeSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  addTimeChip: {
+    backgroundColor: '#E5F1FF',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+  },
+  addTimeChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  timeListContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  timeItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  timePickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  clockIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  timeItemText: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  deleteTimeBtn: {
+    padding: 4,
+  },
+  deleteTimeText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FF3B30',
+  },
+  customDaysContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  daysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  dayPill: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F2F2F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dayPillActive: {
+    backgroundColor: '#007AFF',
+  },
+  dayPillText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#8E8E93',
+  },
+  dayPillTextActive: {
+    color: '#FFFFFF',
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 48,
+  },
+  switchSubLabel: {
+    fontSize: 12,
+    color: '#8E8E93',
+    marginTop: 2,
+  },
+  footerBtnContainer: {
+    marginTop: 20,
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+  primarySaveBtn: {
+    backgroundColor: '#007AFF',
+    borderRadius: 16,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledBtn: {
+    opacity: 0.6,
+  },
+  primarySaveBtnText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '600',
+  },
+  // SUB-MODAL PICKER STYLES
+  pickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.4)',
+    justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 16,
+    maxHeight: '60%',
+  },
+  pickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+    marginBottom: 8,
+  },
+  pickerTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000000',
+  },
+  pickerDoneText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  pickerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F2F2F7',
+  },
+  pickerOptionActive: {
+    backgroundColor: '#E5F1FF',
+    paddingHorizontal: 8,
+    borderRadius: 8,
+  },
+  pickerOptionText: {
+    fontSize: 16,
+    color: '#000000',
+  },
+  pickerOptionTextActive: {
+    color: '#007AFF',
+    fontWeight: '600',
+  },
+  checkmarkIcon: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#007AFF',
+  },
+  dateQuickContainer: {
+    paddingVertical: 8,
+  },
+  pickerSectionHeader: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#8E8E93',
+    letterSpacing: 0.5,
+    marginBottom: 8,
+  },
+  quickDateBadgeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  quickDateBadge: {
+    flex: 1,
+    backgroundColor: '#F2F2F7',
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    marginHorizontal: 3,
+  },
+  quickDateBadgeText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  customDateCard: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginTop: 6,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  stepperLabel: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#0F172A',
+  },
+  stepperControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stepperBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#007AFF',
+  },
+  stepperValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    width: 85,
+    textAlign: 'center',
+  },
+  applyCustomDateBtn: {
+    backgroundColor: '#007AFF',
+    borderRadius: 12,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  applyCustomDateBtnText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  // Visual Calendar Matrix Styles
+  calendarContainer: {
+    paddingVertical: 8,
+  },
+  calHeaderNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingBottom: 12,
+  },
+  calHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  calNavArrow: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  calNavArrowText: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: '#007AFF',
+  },
+  calWeekDaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  calWeekDayText: {
+    width: 36,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#8E8E93',
+  },
+  calGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
+  calCellEmpty: {
+    width: `${100 / 7}%`,
+    height: 40,
+  },
+  calCell: {
+    width: `${100 / 7}%`,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
+  calCellSelected: {
+    backgroundColor: '#007AFF',
+  },
+  calCellText: {
+    fontSize: 15,
+    fontWeight: '500',
+    color: '#0F172A',
+  },
+  calCellTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  // iPhone Alarm Wheel Time Picker Styles
+  alarmWheelContainer: {
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  alarmWheelTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#000000',
+    marginBottom: 12,
+  },
+  alarmWheelBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 220, // 44 * 5
+    width: '100%',
+    backgroundColor: '#F2F2F7',
+    borderRadius: 16,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  alarmWheelHighlight: {
+    position: 'absolute',
+    top: 88, // 44 * 2
+    left: 16,
+    right: 16,
+    height: 44,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E5EA',
+  },
+  alarmWheelColumn: {
+    flex: 1,
+    height: 220,
+    alignItems: 'center',
+  },
+  alarmWheelSeparator: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#007AFF',
+    marginHorizontal: 8,
+    zIndex: 10,
+  },
+  alarmWheelItem: {
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  alarmWheelItemText: {
+    fontSize: 20,
+    fontWeight: '400',
+    color: '#8E8E93',
+  },
+  alarmWheelItemTextSelected: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#007AFF',
+  },
+  confirmAlarmBtn: {
+    backgroundColor: '#007AFF',
+    borderRadius: 14,
+    height: 50,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  confirmAlarmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });

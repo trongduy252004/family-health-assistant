@@ -1,9 +1,10 @@
 export type UserRole = 'owner' | 'deputy' | 'member';
-export type GlucoseState = 'fasting' | 'after_meal' | 'random';
+export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
+export type TempLocation = 'mouth' | 'axillary' | 'ear' | 'forehead' | 'other';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
 export type RecordType = 'new_exam' | 're_exam' | 'vaccination';
-export type ReminderType = 'medication' | 'lab_test' | 'appointment' | 'vaccination';
-export type FrequencyType = 'daily' | 'weekly' | 'as_needed';
+export type ReminderType = 'medication' | 'appointment' | 'vital_check' | 'vaccination' | 'buy_medicine' | 'other';
+export type FrequencyType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 export type ReminderStatus = 'pending' | 'completed' | 'skipped';
 
 export interface UserProfile {
@@ -73,6 +74,8 @@ export interface VitalSign {
   glucose_state?: GlucoseState;
   heartRate?: number;
   heart_rate?: number;
+  temperature?: number;
+  tempLocation?: TempLocation | string;
   height?: number;
   weight?: number;
   bmi?: number;
@@ -152,6 +155,11 @@ export interface Reminder {
   notes?: string;
   frequency_type: FrequencyType;
   reminder_times: string[];
+  start_date?: string;
+  end_date?: string;
+  custom_days?: number[];
+  enable_notification?: boolean;
+  custom_type_label?: string;
   is_active: boolean;
   created_at: string;
   recent_logs?: ReminderLog[];

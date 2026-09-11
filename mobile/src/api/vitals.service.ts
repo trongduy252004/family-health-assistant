@@ -1,12 +1,14 @@
 import { apiClient } from './client';
-import { VitalSign, GlucoseState } from '../types';
+import { VitalSign, GlucoseState, TempLocation } from '../types';
 
 export interface AddVitalSignPayload {
   familyMemberId: string;
   systolicBp?: number;
   diastolicBp?: number;
   bloodGlucose?: number;
-  glucoseState?: GlucoseState;
+  glucoseState?: GlucoseState | string;
+  temperature?: number;
+  tempLocation?: TempLocation | string;
   heartRate?: number;
   height?: number;
   weight?: number;
