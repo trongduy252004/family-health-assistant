@@ -243,4 +243,5 @@ export type MainTabParamList = {
   RemindersTab: undefined;
   ExpensesTab: undefined;
   AITab: undefined;
+  ProfileTab: undefined;
 };

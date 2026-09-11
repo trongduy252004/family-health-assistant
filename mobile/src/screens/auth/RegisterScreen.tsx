@@ -188,13 +188,34 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             ) : null}
 
+            {/* 6 Individual Digit Cells matching Figma: xac-thuc-otp */}
+            <View style={styles.otpBoxesRow}>
+              {[0, 1, 2, 3, 4, 5].map((index) => {
+                const digit = otpCode[index] || '';
+                const isFocused = otpCode.length === index;
+                return (
+                  <View
+                    key={index}
+                    style={[
+                      styles.otpBoxCell,
+                      digit ? styles.otpBoxCellFilled : null,
+                      isFocused ? styles.otpBoxCellFocused : null,
+                    ]}
+                  >
+                    <Text style={styles.otpDigitText}>{digit}</Text>
+                  </View>
+                );
+              })}
+            </View>
+
             <InputField
-              label="Mã OTP (6 chữ số)"
-              placeholder="123456"
+              label="Nhập mã OTP 6 chữ số"
+              placeholder="Nhập 6 số..."
               value={otpCode}
-              onChangeText={setOtpCode}
+              onChangeText={(val) => setOtpCode(val.replace(/[^0-9]/g, '').slice(0, 6))}
               keyboardType="number-pad"
               maxLength={6}
+              autoFocus
             />
 
             <View style={styles.modalActions}>
@@ -297,6 +318,33 @@ const styles = StyleSheet.create({
   },
   otpPreviewText: {
     ...typography.bodyBold,
+    color: colors.primaryDark,
+  },
+  otpBoxesRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: spacing.md,
+  },
+  otpBoxCell: {
+    width: 44,
+    height: 50,
+    borderRadius: borderRadius.md,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  otpBoxCellFilled: {
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
+  },
+  otpBoxCellFocused: {
+    borderColor: colors.primaryDark,
+    borderWidth: 2,
+  },
+  otpDigitText: {
+    ...typography.h2,
     color: colors.primaryDark,
   },
   modalActions: {

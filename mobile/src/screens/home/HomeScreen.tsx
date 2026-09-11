@@ -117,7 +117,21 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.actionIconCircle, { backgroundColor: '#E0F2FE' }]}>
               <Text style={styles.actionSymbol}>🤖</Text>
             </View>
-            <Text style={styles.actionLabel}>Hỏi Trợ lý AI</Text>
+            <Text style={styles.actionLabel}>Trợ lý AI</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowFamilyModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: colors.primaryLight }]}>
+              <Text style={styles.actionSymbol}>📱</Text>
+            </View>
+            <Text style={styles.actionLabel}>Mã QR nhóm</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ProfileTab')}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#F3E8FF' }]}>
+              <Text style={styles.actionSymbol}>👤</Text>
+            </View>
+            <Text style={styles.actionLabel}>Hồ sơ cá nhân</Text>
           </TouchableOpacity>
         </View>
 

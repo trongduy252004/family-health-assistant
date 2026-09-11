@@ -13,6 +13,7 @@ import { familyService } from '../../api/family.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
 import { QRCodeModal } from '../../components/common/QRCodeModal';
+import { CameraScannerModal } from '../../components/common/CameraScannerModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { UserRole } from '../../types';
 
@@ -32,9 +33,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // QR Code Modal State
+  // QR Code & Camera Scanner Modal States
   const [qrModalVisible, setQrModalVisible] = useState(false);
-  const [qrMode, setQrMode] = useState<'show' | 'scan'>('show');
+  const [cameraScannerVisible, setCameraScannerVisible] = useState(false);
 
   const handleCreateFamily = async () => {
     if (!familyName.trim() || !displayName.trim()) {
@@ -199,14 +200,11 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             </TouchableOpacity>
           </View>
 
-          {/* Quick QR Buttons */}
+          {/* Quick QR Buttons matching Figma */}
           <View style={styles.qrHeaderRow}>
             <TouchableOpacity
               style={styles.qrHeaderBtn}
-              onPress={() => {
-                setQrMode('show');
-                setQrModalVisible(true);
-              }}
+              onPress={() => setQrModalVisible(true)}
             >
               <Text style={styles.qrHeaderIcon}>📱</Text>
               <Text style={styles.qrHeaderText}>Mã QR nhóm</Text>
@@ -214,13 +212,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
             <TouchableOpacity
               style={styles.qrHeaderBtn}
-              onPress={() => {
-                setQrMode('scan');
-                setQrModalVisible(true);
-              }}
+              onPress={() => setCameraScannerVisible(true)}
             >
               <Text style={styles.qrHeaderIcon}>📷</Text>
-              <Text style={styles.qrHeaderText}>Quét QR nhập nhóm</Text>
+              <Text style={styles.qrHeaderText}>Quét QR bằng Camera</Text>
             </TouchableOpacity>
           </View>
 
@@ -416,10 +411,15 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       <QRCodeModal
         visible={qrModalVisible}
         onClose={() => setQrModalVisible(false)}
-        mode={qrMode}
         inviteCode={families.find(f => f.family_id === activeMember?.familyId)?.invite_code || 'ABC12345'}
         familyName={activeMember?.familyName}
-        onJoinCode={async (code) => {
+        onOpenScanner={() => setCameraScannerVisible(true)}
+      />
+
+      <CameraScannerModal
+        visible={cameraScannerVisible}
+        onClose={() => setCameraScannerVisible(false)}
+        onCodeScanned={async (code) => {
           setDisplayName(activeMember?.displayName || 'Thành viên');
           await handleJoinFamily(code);
         }}

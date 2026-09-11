@@ -6,8 +6,8 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { VitalsScreen } from '../screens/vitals/VitalsScreen';
 import { MedicalRecordsScreen } from '../screens/records/MedicalRecordsScreen';
 import { RemindersScreen } from '../screens/reminders/RemindersScreen';
-import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { AIChatScreen } from '../screens/ai/AIChatScreen';
+import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors, typography, spacing } from '../theme';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -34,7 +34,7 @@ export const MainTabNavigator = () => {
         name="HomeTab"
         component={HomeScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="🏠" focused={focused} label="Tổng quan" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="🏠" focused={focused} label="Trang chủ" />,
         }}
       />
       <Tab.Screen
@@ -59,17 +59,17 @@ export const MainTabNavigator = () => {
         }}
       />
       <Tab.Screen
-        name="ExpensesTab"
-        component={ExpensesScreen}
-        options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="💳" focused={focused} label="Chi phí" />,
-        }}
-      />
-      <Tab.Screen
         name="AITab"
         component={AIChatScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="🤖" focused={focused} label="Trợ lý AI" />,
+        }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="👤" focused={focused} label="Cá nhân" />,
         }}
       />
     </Tab.Navigator>

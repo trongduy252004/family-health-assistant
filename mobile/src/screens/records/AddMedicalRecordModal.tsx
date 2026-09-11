@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { recordsService } from '../../api/records.service';
-import { RecordType, MedicationItem } from '../../types';
+import { RecordType, MedicationItem, OCRResultData } from '../../types';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
 import { colors, typography, spacing, borderRadius } from '../../theme';
@@ -19,12 +19,14 @@ interface AddMedicalRecordModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initialData?: OCRResultData | null;
 }
 
 export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  initialData,
 }) => {
   const { activeMember } = useFamily();
   const [medicalFacility, setMedicalFacility] = useState('');
@@ -40,8 +42,21 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [medFrequency, setMedFrequency] = useState('2 lần/ngày');
   const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
   const [medications, setMedications] = useState<MedicationItem[]>([]);
-
   const [loading, setLoading] = useState(false);
+
+  // Auto-populate when OCR data is provided
+  React.useEffect(() => {
+    if (initialData) {
+      if (initialData.medicalFacility) setMedicalFacility(initialData.medicalFacility);
+      if (initialData.reasonForVisit) setReasonForVisit(initialData.reasonForVisit);
+      if (initialData.preliminaryDiagnosis) setPreliminaryDiagnosis(initialData.preliminaryDiagnosis);
+      if (initialData.doctorConclusion) setDoctorConclusion(initialData.doctorConclusion);
+      if (initialData.examinationDate) setExaminationDate(initialData.examinationDate);
+      if (initialData.medications && initialData.medications.length > 0) {
+        setMedications(initialData.medications);
+      }
+    }
+  }, [initialData]);
 
   const handleAddMedication = () => {
     if (!medName.trim() || !medDosage.trim()) {
@@ -126,6 +141,15 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           </Text>
 
           <ScrollView style={styles.content}>
+            {initialData ? (
+              <View style={styles.ocrNoticeBanner}>
+                <Text style={styles.ocrNoticeTitle}>📸 Dữ liệu đã tự động điền từ AI OCR</Text>
+                <Text style={styles.ocrNoticeSub}>
+                  Các trường bên dưới đã được AI trích xuất từ ảnh chụp. Bạn vui lòng xem lại, chỉnh sửa nếu cần và bấm "Xác nhận & Lưu" bên dưới.
+                </Text>
+              </View>
+            ) : null}
+
             <InputField
               label="Cơ sở y tế / Bệnh viện *"
               placeholder="VD: Bệnh viện Chợ Rẫy"
@@ -356,5 +380,23 @@ const styles = StyleSheet.create({
   submitBtn: {
     marginTop: spacing.lg,
     marginBottom: spacing.xl,
+  },
+  ocrNoticeBanner: {
+    backgroundColor: colors.primaryLight,
+    padding: spacing.md,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.primary + '40',
+    marginBottom: spacing.md,
+  },
+  ocrNoticeTitle: {
+    ...typography.bodyBold,
+    color: colors.primaryDark,
+    marginBottom: 4,
+  },
+  ocrNoticeSub: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    lineHeight: 18,
   },
 });

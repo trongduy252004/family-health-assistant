@@ -11,7 +11,7 @@ import {
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { AddMedicalRecordModal } from './AddMedicalRecordModal';
-import { OCRScanModal } from '../../components/common/OCRScanModal';
+import { MedicalDocumentCameraModal } from '../../components/common/MedicalDocumentCameraModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { recordsService } from '../../api/records.service';
@@ -24,8 +24,9 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
-  const [showOCRModal, setShowOCRModal] = useState(false);
+  const [showCameraModal, setShowCameraModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [ocrExtractedData, setOcrExtractedData] = useState<OCRResultData | null>(null);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,7 +54,9 @@ export const MedicalRecordsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  const handleApplyOCRData = (ocrData: OCRResultData) => {
+  // Called when phone camera snaps document and AI OCR extracts JSON
+  const handleCameraScanCompleted = (ocrData: OCRResultData) => {
+    setOcrExtractedData(ocrData);
     setShowAddModal(true);
   };
 
@@ -134,9 +137,9 @@ export const MedicalRecordsScreen: React.FC = () => {
       <View style={styles.body}>
         {/* Top Control Bar: AI OCR Scan & Search */}
         <View style={styles.topControlRow}>
-          <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowOCRModal(true)}>
+          <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>
             <Text style={styles.ocrBtnIcon}>📸</Text>
-            <Text style={styles.ocrBtnText}>Quét OCR bằng AI</Text>
+            <Text style={styles.ocrBtnText}>Chụp ảnh bệnh án (AI OCR)</Text>
           </TouchableOpacity>
         </View>
 
@@ -160,9 +163,9 @@ export const MedicalRecordsScreen: React.FC = () => {
         ) : filteredRecords.length === 0 ? (
           <EmptyState
             title={searchQuery ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
-            description={searchQuery ? `Không có kết quả nào khớp với từ khóa "${searchQuery}"` : "Lưu lại lịch sử khám bệnh và đơn thuốc để tiện theo dõi sau này."}
-            actionTitle="+ Tạo hồ sơ khám"
-            onAction={() => setShowAddModal(true)}
+            description={searchQuery ? `Không có kết quả nào khớp với từ khóa "${searchQuery}"` : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."}
+            actionTitle="📸 Chụp ảnh bệnh án"
+            onAction={() => setShowCameraModal(true)}
           />
         ) : (
           <FlatList
@@ -175,16 +178,23 @@ export const MedicalRecordsScreen: React.FC = () => {
         )}
       </View>
 
-      <OCRScanModal
-        visible={showOCRModal}
-        onClose={() => setShowOCRModal(false)}
-        onApplyData={handleApplyOCRData}
+      <MedicalDocumentCameraModal
+        visible={showCameraModal}
+        onClose={() => setShowCameraModal(false)}
+        onScanCompleted={handleCameraScanCompleted}
       />
 
       <AddMedicalRecordModal
         visible={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSuccess={() => fetchRecords()}
+        initialData={ocrExtractedData}
+        onClose={() => {
+          setShowAddModal(false);
+          setOcrExtractedData(null);
+        }}
+        onSuccess={() => {
+          setOcrExtractedData(null);
+          fetchRecords();
+        }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
     </View>

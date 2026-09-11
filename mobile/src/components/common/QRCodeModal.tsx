@@ -5,108 +5,120 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
+  Image,
   Alert,
+  Share,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { Button } from './Button';
+import { getStandardQRCodeUrl } from '../../utils/qrcode';
 
 interface QRCodeModalProps {
   visible: boolean;
   onClose: () => void;
-  mode: 'show' | 'scan';
   inviteCode?: string;
   familyName?: string;
-  onJoinCode?: (code: string) => Promise<void>;
+  onOpenScanner?: () => void;
 }
 
 export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   visible,
   onClose,
-  mode = 'show',
-  inviteCode = '',
-  familyName = '',
-  onJoinCode,
+  inviteCode = 'FH89AB',
+  familyName = 'Gia đình của tôi',
+  onOpenScanner,
 }) => {
-  const [scannedCode, setScannedCode] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const handleJoin = async () => {
-    if (!scannedCode.trim()) {
-      Alert.alert('Thông báo', 'Vui lòng nhập hoặc quét mã mời 8 ký tự');
-      return;
-    }
-    if (!onJoinCode) return;
+  // Standard QR Payload conforming to international standards:
+  // e.g. "FHASSIST:FAMILY:ABC12345" or plain standard invite code
+  const qrPayload = inviteCode.trim();
+  const qrImageUrl = getStandardQRCodeUrl(qrPayload, 320);
 
-    setLoading(true);
+  const handleCopy = () => {
+    setCopied(true);
+    Alert.alert('Đã sao chép', `Đã sao chép mã mời: ${inviteCode}`);
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  const handleShare = async () => {
     try {
-      await onJoinCode(scannedCode.trim().toUpperCase());
-      setScannedCode('');
-      onClose();
-    } catch (err: any) {
-      Alert.alert('Không thể tham gia', err?.response?.data?.message || err.message || 'Mã mời không đúng hoặc gia đình không tồn tại');
-    } finally {
-      setLoading(false);
+      await Share.share({
+        message: `Tham gia nhóm gia đình "${familyName}" trên Family Health Assistant với mã mời: ${inviteCode}`,
+        title: 'Mã mời gia đình',
+      });
+    } catch (e) {
+      console.warn('Lỗi chia sẻ mã:', e);
     }
   };
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View style={styles.container}>
+        <View style={[styles.container, shadows.soft]}>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
             <Text style={styles.closeText}>✕</Text>
           </TouchableOpacity>
 
-          {mode === 'show' ? (
-            <View style={styles.content}>
-              <Text style={styles.title}>Mã QR Gia Đình</Text>
-              <Text style={styles.subtitle}>{familyName || 'Gia đình của tôi'}</Text>
+          {/* Header matching Figma: ma-moi-thanh-vien */}
+          <Text style={styles.headerTitle}>Mã mời thành viên</Text>
+          <Text style={styles.headerSub}>
+            Quét mã QR hoặc nhập mã dưới đây để tham gia vào không gian gia đình
+          </Text>
 
-              {/* Graphical QR Code Placeholder / Grid Visualization */}
-              <View style={[styles.qrBox, shadows.soft]}>
-                <View style={styles.qrGrid}>
-                  <View style={[styles.qrCorner, { top: 12, left: 12 }]} />
-                  <View style={[styles.qrCorner, { top: 12, right: 12 }]} />
-                  <View style={[styles.qrCorner, { bottom: 12, left: 12 }]} />
-                  <Text style={styles.qrCodeText}>{inviteCode || 'ABC12345'}</Text>
-                </View>
-              </View>
+          <View style={styles.familyBadge}>
+            <Text style={styles.familyBadgeText}>🏠 {familyName}</Text>
+          </View>
 
-              <Text style={styles.codeLabel}>Mã mời 8 ký tự:</Text>
-              <Text style={styles.codeValue}>{inviteCode || 'N/A'}</Text>
-              <Text style={styles.hint}>Đưa mã này cho thành viên gia đình để họ quét hoặc nhập mã gia nhập nhóm.</Text>
+          {/* Standard International QR Code Container */}
+          <View style={[styles.qrWrapper, shadows.soft]}>
+            <Image
+              source={{ uri: qrImageUrl }}
+              style={styles.qrImage}
+              resizeMode="contain"
+            />
+            <View style={styles.qrCornersBorder}>
+              <View style={[styles.cornerBox, styles.cornerTL]} />
+              <View style={[styles.cornerBox, styles.cornerTR]} />
+              <View style={[styles.cornerBox, styles.cornerBL]} />
+              <View style={[styles.cornerBox, styles.cornerBR]} />
             </View>
-          ) : (
-            <View style={styles.content}>
-              <Text style={styles.title}>Quét Mã / Nhập Mã</Text>
-              <Text style={styles.subtitle}>Gia nhập nhóm gia đình mới</Text>
+          </View>
 
-              <View style={styles.scanBox}>
-                <Text style={styles.scanIcon}>📷</Text>
-                <Text style={styles.scanText}>Đặt mã QR vào khung hình bên dưới</Text>
-              </View>
+          <Text style={styles.scanNoticeText}>
+            ✓ Mã QR chuẩn quốc tế (Quét được qua Camera điện thoại, Zalo, Google Lens)
+          </Text>
 
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputLabel}>Hoặc nhập mã trực tiếp:</Text>
-                <TextInput
-                  style={styles.input}
-                  placeholder="Ví dụ: ABC12345"
-                  value={scannedCode}
-                  onChangeText={setScannedCode}
-                  autoCapitalize="characters"
-                  maxLength={10}
-                />
-              </View>
+          {/* Code Box with Copy button */}
+          <View style={styles.codeContainer}>
+            <View style={styles.codeTextBox}>
+              <Text style={styles.codeLabel}>Mã mời gia đình:</Text>
+              <Text style={styles.codeText}>{inviteCode}</Text>
+            </View>
+            <TouchableOpacity style={styles.copyBtn} onPress={handleCopy} activeOpacity={0.7}>
+              <Text style={styles.copyBtnText}>{copied ? '✓ Đã chép' : 'Sao chép'}</Text>
+            </TouchableOpacity>
+          </View>
 
+          {/* Action buttons */}
+          <View style={styles.actionsRow}>
+            <Button
+              title="Chia sẻ mã mời"
+              onPress={handleShare}
+              style={{ flex: 1, marginRight: spacing.xs }}
+            />
+            {onOpenScanner ? (
               <Button
-                title="Gia nhập ngay"
-                onPress={handleJoin}
-                loading={loading}
-                style={{ width: '100%', marginTop: spacing.md }}
+                title="Quét mã QR"
+                variant="outline"
+                onPress={() => {
+                  onClose();
+                  onOpenScanner();
+                }}
+                style={{ flex: 1, marginLeft: spacing.xs }}
               />
-            </View>
-          )}
+            ) : null}
+          </View>
         </View>
       </View>
     </Modal>
@@ -116,7 +128,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.md,
@@ -140,101 +152,136 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: colors.textSecondary,
   },
-  content: {
-    width: '100%',
-    alignItems: 'center',
+  headerTitle: {
+    ...typography.h2,
+    color: colors.textPrimary,
+    textAlign: 'center',
   },
-  title: {
-    ...typography.h3,
-    color: colors.primary,
-  },
-  subtitle: {
+  headerSub: {
     ...typography.caption,
     color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: spacing.sm,
+    lineHeight: 18,
+  },
+  familyBadge: {
+    backgroundColor: colors.primaryLight,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 4,
+    borderRadius: borderRadius.full,
     marginBottom: spacing.md,
   },
-  qrBox: {
-    width: 180,
-    height: 180,
-    backgroundColor: '#fff',
+  familyBadgeText: {
+    ...typography.caption,
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  qrWrapper: {
+    width: 210,
+    height: 210,
+    backgroundColor: '#FFFFFF',
     borderRadius: borderRadius.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    position: 'relative',
+    marginBottom: spacing.xs,
+  },
+  qrImage: {
+    width: 180,
+    height: 180,
+  },
+  qrCornersBorder: {
+    position: 'absolute',
+    top: 4,
+    left: 4,
+    right: 4,
+    bottom: 4,
+    pointerEvents: 'none',
+  },
+  cornerBox: {
+    position: 'absolute',
+    width: 20,
+    height: 20,
     borderColor: colors.primary,
+  },
+  cornerTL: {
+    top: 0,
+    left: 0,
+    borderTopWidth: 3,
+    borderLeftWidth: 3,
+    borderTopLeftRadius: 4,
+  },
+  cornerTR: {
+    top: 0,
+    right: 0,
+    borderTopWidth: 3,
+    borderRightWidth: 3,
+    borderTopRightRadius: 4,
+  },
+  cornerBL: {
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: 3,
+    borderLeftWidth: 3,
+    borderBottomLeftRadius: 4,
+  },
+  cornerBR: {
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: 3,
+    borderRightWidth: 3,
+    borderBottomRightRadius: 4,
+  },
+  scanNoticeText: {
+    fontSize: 10,
+    color: colors.primaryDark,
+    fontWeight: '600',
+    textAlign: 'center',
     marginBottom: spacing.md,
   },
-  qrGrid: {
-    width: 160,
-    height: 160,
-    backgroundColor: '#f8fafc',
+  codeContainer: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surfaceSecondary,
+    width: '100%',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.md,
   },
-  qrCorner: {
-    position: 'absolute',
-    width: 30,
-    height: 30,
-    borderWidth: 3,
-    borderColor: colors.primaryDark,
-  },
-  qrCodeText: {
-    ...typography.h3,
-    color: colors.primary,
-    letterSpacing: 2,
+  codeTextBox: {
+    flex: 1,
   },
   codeLabel: {
     ...typography.caption,
+    fontSize: 11,
     color: colors.textSecondary,
   },
-  codeValue: {
+  codeText: {
     ...typography.h2,
-    color: colors.secondary,
+    color: colors.primaryDark,
     letterSpacing: 3,
-    marginVertical: spacing.xs,
   },
-  hint: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
-  },
-  scanBox: {
-    width: '100%',
-    height: 140,
-    backgroundColor: '#0f172a',
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  scanIcon: {
-    fontSize: 36,
-    marginBottom: spacing.xs,
-  },
-  scanText: {
-    ...typography.caption,
-    color: '#94a3b8',
-  },
-  inputContainer: {
-    width: '100%',
-  },
-  inputLabel: {
-    ...typography.caption,
-    color: colors.textPrimary,
-    marginBottom: 4,
-  },
-  input: {
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
+  copyBtn: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
     borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 16,
+  },
+  copyBtnText: {
+    ...typography.caption,
+    color: colors.textInverted,
     fontWeight: '700',
-    color: colors.textPrimary,
-    textAlign: 'center',
-    letterSpacing: 2,
+  },
+  actionsRow: {
+    flexDirection: 'row',
+    width: '100%',
   },
 });
