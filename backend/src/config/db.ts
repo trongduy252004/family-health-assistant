@@ -473,6 +473,35 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [newLog], rowCount: 1 };
   }
 
+  if (sql.includes('DELETE FROM family_members')) {
+    const memberId = params[0];
+    const prevLen = inMemoryStore.familyMembers.length;
+    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter((m) => m.id !== memberId);
+    return { rows: [], rowCount: prevLen - inMemoryStore.familyMembers.length };
+  }
+
+  if (sql.includes('DELETE FROM families')) {
+    const famId = params[0];
+    inMemoryStore.families = inMemoryStore.families.filter((f) => f.id !== famId);
+    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter((m) => m.family_id !== famId);
+    return { rows: [], rowCount: 1 };
+  }
+
+  if (sql.includes('UPDATE family_members SET role')) {
+    const newRole = params[0];
+    const memberId = params[1];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    if (m) m.role = newRole;
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  if (sql.includes('SELECT role FROM family_members') || sql.includes('SELECT id, role FROM family_members')) {
+    const famId = params[0];
+    const uId = params[1];
+    const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+  }
+
   if (sql.includes('FROM ai_conversations')) {
     const userId = params[0];
     const list = inMemoryStore.aiConversations.filter((c) => c.user_id === userId);

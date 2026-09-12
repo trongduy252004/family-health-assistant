@@ -340,3 +340,54 @@ export const getFamilyQRCode = async (req: AuthRequest, res: Response): Promise<
     res.status(500).json({ message: 'Lỗi khi tạo mã QR.', error: (error as Error).message });
   }
 };
+
+// 10. Rời nhóm gia đình (Function 13 - Rời nhóm)
+export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId } = req.body;
+
+  if (!familyId) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã nhóm gia đình.' });
+    return;
+  }
+
+  try {
+    const memberRes = await pool.query(
+      'SELECT id, role FROM family_members WHERE family_id = $1 AND user_id = $2',
+      [familyId, userId]
+    );
+
+    if (memberRes.rows.length === 0) {
+      res.status(404).json({ message: 'Bạn không phải là thành viên của nhóm gia đình này.' });
+      return;
+    }
+
+    const member = memberRes.rows[0];
+
+    // Kiểm tra nếu là Chủ hộ
+    if (member.role === 'owner') {
+      const otherMembers = await pool.query(
+        'SELECT id FROM family_members WHERE family_id = $1 AND user_id IS NOT NULL AND user_id != $2',
+        [familyId, userId]
+      );
+
+      if (otherMembers.rows.length > 0) {
+        res.status(400).json({
+          message: 'Chủ hộ cần chuyển nhượng quyền Chủ hộ cho một thành viên khác trước khi rời nhóm, hoặc chọn Giải tán nhóm.',
+        });
+        return;
+      }
+
+      // Nếu là thành viên duy nhất, rời nhóm đồng nghĩa giải tán nhóm
+      await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
+      res.status(200).json({ message: 'Bạn đã rời và giải tán nhóm gia đình thành công.' });
+      return;
+    }
+
+    // Nếu là thành viên thông thường hoặc phó chủ hộ: xóa bản ghi thành viên
+    await pool.query('DELETE FROM family_members WHERE id = $1', [member.id]);
+    res.status(200).json({ message: 'Rời nhóm gia đình thành công.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi rời nhóm gia đình.', error: (error as Error).message });
+  }
+};

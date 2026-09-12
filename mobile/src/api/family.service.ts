@@ -40,28 +40,33 @@ export const familyService = {
     return response.data;
   },
 
-  async assignRole(familyId: string, targetMemberId: string, role: string): Promise<{ message: string }> {
-    const response = await apiClient.put(`/family/${familyId}/members/${targetMemberId}/role`, { role });
+  async assignRole(familyId: string, targetMemberId: string, newRole: string): Promise<{ message: string }> {
+    const response = await apiClient.post('/family/assign-role', { familyId, targetMemberId, newRole });
     return response.data;
   },
 
-  async removeMember(familyId: string, memberId: string): Promise<{ message: string }> {
-    const response = await apiClient.delete(`/family/${familyId}/members/${memberId}`);
+  async removeMember(familyId: string, targetMemberId: string): Promise<{ message: string }> {
+    const response = await apiClient.post('/family/remove-member', { familyId, targetMemberId });
     return response.data;
   },
 
-  async transferOwner(familyId: string, newOwnerMemberId: string): Promise<{ message: string }> {
-    const response = await apiClient.put(`/family/${familyId}/transfer-owner`, { newOwnerMemberId });
+  async transferOwner(familyId: string, targetMemberId: string): Promise<{ message: string }> {
+    const response = await apiClient.post('/family/transfer-owner', { familyId, targetMemberId });
     return response.data;
   },
 
   async dissolveFamily(familyId: string): Promise<{ message: string }> {
-    const response = await apiClient.delete(`/family/${familyId}`);
+    const response = await apiClient.post('/family/dissolve', { familyId });
     return response.data;
   },
 
-  async getFamilyQRCode(familyId: string): Promise<{ inviteCode: string; qrCodeUrl: string }> {
-    const response = await apiClient.get(`/family/${familyId}/qrcode`);
+  async leaveFamily(familyId: string): Promise<{ message: string }> {
+    const response = await apiClient.post('/family/leave', { familyId });
+    return response.data;
+  },
+
+  async getFamilyQRCode(familyId: string): Promise<{ family: any; inviteCode: string; qrPayload: string }> {
+    const response = await apiClient.get(`/family/qr/${familyId}`);
     return response.data;
   },
 };

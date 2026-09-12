@@ -9,6 +9,7 @@ import {
   transferOwner,
   dissolveFamily,
   getFamilyQRCode,
+  leaveFamily,
 } from '../controllers/family.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -24,6 +25,7 @@ router.post('/assign-role', assignRole);
 router.post('/remove-member', removeMember);
 router.post('/transfer-owner', transferOwner);
 router.post('/dissolve', dissolveFamily);
+router.post('/leave', leaveFamily);
 router.get('/qr/:familyId', getFamilyQRCode);
 
 export default router;
