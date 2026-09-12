@@ -8,7 +8,9 @@ import {
   ActivityIndicator,
   Alert,
   SafeAreaView,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
@@ -26,21 +28,91 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
 }) => {
   const [flashOn, setFlashOn] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<'prescription' | 'exam_book' | 'lab_report'>('exam_book');
 
-  // Trigger camera capture & AI Multimodal OCR analysis
-  const handleCaptureAndAnalyze = async (sampleType: 'exam_book' | 'prescription' | 'lab_report') => {
+  // Chụp ảnh trực tiếp từ Camera của điện thoại
+  const handleCameraCapture = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Quyền truy cập Camera',
+          'Vui lòng cấp quyền Camera trong Cài đặt của điện thoại để chụp ảnh đơn thuốc và bệnh án trực tiếp.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.85,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPreviewImageUri(asset.uri);
+        await executeOcrAnalysis(asset.base64, documentType);
+      }
+    } catch (e: any) {
+      console.warn('Lỗi mở camera:', e);
+      Alert.alert(
+        'Không thể mở Camera',
+        e?.message || 'Thiết bị không hỗ trợ Camera hoặc xảy ra lỗi khi mở máy ảnh.'
+      );
+    }
+  };
+
+  // Chọn ảnh từ Thư viện ảnh (Gallery / Photos)
+  const handleGalleryPick = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Quyền truy cập Thư viện ảnh',
+          'Vui lòng cấp quyền truy cập bộ sưu tập ảnh để chọn ảnh bệnh án.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.85,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPreviewImageUri(asset.uri);
+        await executeOcrAnalysis(asset.base64, documentType);
+      }
+    } catch (e: any) {
+      console.warn('Lỗi mở thư viện:', e);
+      Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
+    }
+  };
+
+  // Chạy thử với dữ liệu mẫu (cho máy ảo / giả lập không có camera)
+  const handleSimulatedDemo = async (sampleType: 'exam_book' | 'prescription' | 'lab_report') => {
+    setPreviewImageUri(null);
+    await executeOcrAnalysis(null, sampleType);
+  };
+
+  // Gửi ảnh Base64 lên AI Gemini Multimodal OCR
+  const executeOcrAnalysis = async (base64Data?: string | null, docType: string = 'exam_book') => {
     setIsProcessing(true);
     try {
-      // Call backend AI Multimodal OCR endpoint
       const result = await aiService.ocrScanDocument({
-        documentType: sampleType,
-        imageBase64: 'captured_document_image_data',
+        documentType: docType as any,
+        imageBase64: base64Data ? `data:image/jpeg;base64,${base64Data}` : 'sample_document_mock_data',
       });
 
       setIsProcessing(false);
+      setPreviewImageUri(null);
       onClose();
-      // Pass the extracted structured JSON to the confirmation form
+      // Chuyển dữ liệu bóc tách sang form xác nhận bệnh án
       onScanCompleted(result);
     } catch (err: any) {
       setIsProcessing(false);
@@ -56,10 +128,16 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       <SafeAreaView style={styles.safeContainer}>
         {/* Top Header matching Figma: 07 - Camera Chup anh benh an */}
         <View style={styles.topHeader}>
-          <TouchableOpacity onPress={onClose} style={styles.iconBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              setPreviewImageUri(null);
+              onClose();
+            }}
+            style={styles.iconBtn}
+          >
             <Text style={styles.backArrow}>‹</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Chụp ảnh bệnh án</Text>
+          <Text style={styles.headerTitle}>Chụp ảnh bệnh án (AI OCR)</Text>
           <TouchableOpacity
             onPress={() => setFlashOn(!flashOn)}
             style={[styles.iconBtn, flashOn && styles.iconBtnActive]}
@@ -101,10 +179,13 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
           {isProcessing ? (
             /* Loading State matching Figma: 03 - OCR Dang nhan dien benh an */
             <View style={styles.processingCard}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              {previewImageUri ? (
+                <Image source={{ uri: previewImageUri }} style={styles.previewThumbnail} />
+              ) : null}
+              <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
               <Text style={styles.processingTitle}>Đang nhận diện bệnh án...</Text>
               <Text style={styles.processingSub}>
-                AI Multimodal đang phân tích hình ảnh và trích xuất chữ viết tay, chẩn đoán và đơn thuốc tự động.
+                AI Multimodal đang quét ảnh chụp, tự động trích xuất cơ sở khám, chẩn đoán và đơn thuốc.
               </Text>
             </View>
           ) : (
@@ -115,51 +196,64 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <View style={[styles.corner, styles.cornerBL]} />
               <View style={[styles.corner, styles.cornerBR]} />
 
-              {/* Document Placeholder Lines */}
-              <View style={styles.docPreviewPlaceholder}>
-                <View style={styles.docLineHeader} />
-                <View style={styles.docLine} />
-                <View style={styles.docLine} />
-                <View style={[styles.docLine, { width: '60%' }]} />
-                <View style={[styles.docLine, { marginTop: spacing.md }]} />
-                <View style={[styles.docLine, { width: '80%' }]} />
-              </View>
+              {previewImageUri ? (
+                <Image source={{ uri: previewImageUri }} style={styles.capturedPhotoPreview} />
+              ) : (
+                /* Document Placeholder Lines */
+                <View style={styles.docPreviewPlaceholder}>
+                  <View style={styles.docLineHeader} />
+                  <View style={styles.docLine} />
+                  <View style={styles.docLine} />
+                  <View style={[styles.docLine, { width: '60%' }]} />
+                  <View style={[styles.docLine, { marginTop: spacing.md }]} />
+                  <View style={[styles.docLine, { width: '80%' }]} />
+                </View>
+              )}
 
               <Text style={styles.guideText}>
-                Căn chỉnh tờ {documentType === 'exam_book' ? 'sổ khám' : documentType === 'prescription' ? 'đơn thuốc' : 'xét nghiệm'} vào trong khung hình
+                {previewImageUri
+                  ? 'Đang chuẩn bị gửi ảnh lên AI...'
+                  : `Căn chỉnh tờ ${documentType === 'exam_book' ? 'sổ khám' : documentType === 'prescription' ? 'đơn thuốc' : 'xét nghiệm'} vào trong khung hình`}
               </Text>
             </View>
           )}
 
           {/* Bottom Shutter & Gallery Controls */}
           {!isProcessing ? (
-            <View style={styles.bottomControls}>
-              <TouchableOpacity
-                style={styles.galleryBtn}
-                onPress={() => handleCaptureAndAnalyze(documentType)}
-              >
-                <Text style={styles.galleryIcon}>🖼️</Text>
-                <Text style={styles.galleryLabel}>Chọn ảnh</Text>
-              </TouchableOpacity>
+            <View style={styles.bottomSection}>
+              <View style={styles.bottomControls}>
+                <TouchableOpacity
+                  style={styles.galleryBtn}
+                  onPress={handleGalleryPick}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.galleryIcon}>🖼️</Text>
+                  <Text style={styles.galleryLabel}>Thư viện ảnh</Text>
+                </TouchableOpacity>
 
-              {/* Shutter Button */}
-              <TouchableOpacity
-                style={styles.shutterButton}
-                onPress={() => handleCaptureAndAnalyze(documentType)}
-                activeOpacity={0.8}
-              >
-                <View style={styles.shutterInner} />
-              </TouchableOpacity>
+                {/* Main Camera Shutter Button */}
+                <TouchableOpacity
+                  style={styles.shutterButton}
+                  onPress={handleCameraCapture}
+                  activeOpacity={0.8}
+                >
+                  <View style={styles.shutterInner} />
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.galleryBtn}
-                onPress={() => {
-                  Alert.alert('Chế độ', 'Đã chuyển chế độ lấy nét tự động');
-                }}
-              >
-                <Text style={styles.galleryIcon}>🎯</Text>
-                <Text style={styles.galleryLabel}>Tự động</Text>
-              </TouchableOpacity>
+                {/* Simulated Quick Test Button */}
+                <TouchableOpacity
+                  style={styles.galleryBtn}
+                  onPress={() => handleSimulatedDemo(documentType)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.galleryIcon}>✨</Text>
+                  <Text style={styles.galleryLabel}>Dùng mẫu thử</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.shutterHint}>
+                Bấm nút tròn ở giữa để chụp ảnh trực tiếp từ Camera điện thoại
+              </Text>
             </View>
           ) : null}
         </View>
@@ -332,6 +426,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 22,
   },
+  previewThumbnail: {
+    width: 120,
+    height: 120,
+    borderRadius: borderRadius.lg,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    marginBottom: spacing.xs,
+  },
+  capturedPhotoPreview: {
+    width: '100%',
+    height: '100%',
+    borderRadius: borderRadius.lg,
+    resizeMode: 'cover',
+  },
+  bottomSection: {
+    width: '100%',
+    alignItems: 'center',
+    marginBottom: spacing.md,
+  },
   bottomControls: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -343,7 +456,7 @@ const styles = StyleSheet.create({
   galleryBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 70,
+    width: 80,
   },
   galleryIcon: {
     fontSize: 26,
@@ -353,20 +466,29 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: '#94A3B8',
     fontSize: 11,
+    textAlign: 'center',
   },
   shutterButton: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     borderWidth: 4,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   shutterInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: colors.primary,
+  },
+  shutterHint: {
+    ...typography.caption,
+    color: '#94A3B8',
+    fontSize: 11,
+    textAlign: 'center',
+    marginTop: spacing.xs,
   },
 });

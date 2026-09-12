@@ -8,7 +8,9 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { Button } from './Button';
 import { aiService } from '../../api/ai.service';
@@ -26,16 +28,77 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
   onApplyData,
 }) => {
   const [loading, setLoading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<OCRResultData | null>(null);
 
-  const handleSimulatedScan = async (sampleType: 'prescription' | 'lab_report' | 'exam_book') => {
+  // Chụp ảnh trực tiếp từ camera điện thoại
+  const handleCameraCapture = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Quyền máy ảnh',
+          'Vui lòng cấp quyền Camera trong Cài đặt để ứng dụng có thể chụp ảnh tài liệu y tế.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.85,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPreviewImage(asset.uri);
+        await processOcr(asset.base64);
+      }
+    } catch (e: any) {
+      console.warn('Lỗi mở camera:', e);
+      Alert.alert('Không thể mở Camera', e?.message || 'Xảy ra lỗi khi mở máy ảnh.');
+    }
+  };
+
+  // Chọn ảnh từ thư viện
+  const handleGalleryPick = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Quyền thư viện',
+          'Vui lòng cấp quyền truy cập ảnh để chọn hình chụp bệnh án.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.85,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPreviewImage(asset.uri);
+        await processOcr(asset.base64);
+      }
+    } catch (e: any) {
+      console.warn('Lỗi mở thư viện:', e);
+      Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở thư viện ảnh.');
+    }
+  };
+
+  // Xử lý trích xuất văn bản AI OCR
+  const processOcr = async (base64Data?: string | null, sampleType: 'prescription' | 'lab_report' | 'exam_book' = 'prescription') => {
     setLoading(true);
     setScanResult(null);
     try {
-      // Send request to AI OCR backend
       const result = await aiService.ocrScanDocument({
         documentType: sampleType,
-        imageBase64: 'simulated_ocr_base64_data',
+        imageBase64: base64Data ? `data:image/jpeg;base64,${base64Data}` : 'simulated_ocr_base64_data',
       });
       setScanResult(result);
     } catch (err: any) {
@@ -45,10 +108,16 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
     }
   };
 
+  const handleSimulatedScan = async (sampleType: 'prescription' | 'lab_report' | 'exam_book') => {
+    setPreviewImage(null);
+    await processOcr(null, sampleType);
+  };
+
   const handleApply = () => {
     if (scanResult) {
       onApplyData(scanResult);
       setScanResult(null);
+      setPreviewImage(null);
       onClose();
     }
   };
@@ -59,58 +128,92 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
         <View style={styles.modalContent}>
           <View style={styles.header}>
             <Text style={styles.title}>Quét tài liệu y tế bằng AI (OCR)</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity
+              onPress={() => {
+                setPreviewImage(null);
+                setScanResult(null);
+                onClose();
+              }}
+              style={styles.closeBtn}
+            >
               <Text style={styles.closeText}>✕</Text>
             </TouchableOpacity>
           </View>
 
           <Text style={styles.description}>
-            Tải lên hoặc chụp ảnh Sổ khám bệnh, Đơn thuốc hoặc Kết quả xét nghiệm. AI Multimodal sẽ tự động phân tích và trích xuất dữ liệu chuẩn hóa.
+            Chụp trực tiếp bằng Camera hoặc tải ảnh từ Thư viện. AI Multimodal sẽ tự động phân tích và trích xuất dữ liệu chuẩn hóa.
           </Text>
 
           {!scanResult && !loading && (
-            <View style={styles.sampleSection}>
-              <Text style={styles.sectionTitle}>Chọn loại tài liệu mẫu để quét AI:</Text>
-              
-              <TouchableOpacity
-                style={styles.sampleBtn}
-                onPress={() => handleSimulatedScan('prescription')}
-              >
-                <Text style={styles.sampleIcon}>💊</Text>
-                <View style={styles.sampleInfo}>
-                  <Text style={styles.sampleTitle}>Quét Đơn thuốc & Liều dùng</Text>
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              {/* Camera & Gallery Action Buttons */}
+              <View style={styles.cameraActionRow}>
+                <TouchableOpacity
+                  style={[styles.primaryActionCard, { marginRight: spacing.xs }]}
+                  onPress={handleCameraCapture}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.actionCardIcon}>📸</Text>
+                  <Text style={styles.actionCardTitle}>Chụp Camera</Text>
+                  <Text style={styles.actionCardSub}>Mở máy ảnh điện thoại</Text>
+                </TouchableOpacity>
 
-                  <Text style={styles.sampleSub}>Tự động nhận diện tên thuốc, liều lượng, cách dùng</Text>
-                </View>
-              </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.primaryActionCard, { marginLeft: spacing.xs }]}
+                  onPress={handleGalleryPick}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.actionCardIcon}>🖼️</Text>
+                  <Text style={styles.actionCardTitle}>Từ thư viện</Text>
+                  <Text style={styles.actionCardSub}>Chọn ảnh đã lưu</Text>
+                </TouchableOpacity>
+              </View>
 
-              <TouchableOpacity
-                style={styles.sampleBtn}
-                onPress={() => handleSimulatedScan('lab_report')}
-              >
-                <Text style={styles.sampleIcon}>🧪</Text>
-                <View style={styles.sampleInfo}>
-                  <Text style={styles.sampleTitle}>Quét Phiếu xét nghiệm</Text>
-                  <Text style={styles.sampleSub}>Tự động đọc chỉ số ALT, AST, Glucose, Uric Acid...</Text>
-                </View>
-              </TouchableOpacity>
+              <View style={styles.sampleSection}>
+                <Text style={styles.sectionTitle}>Hoặc chọn tài liệu mẫu để thử nghiệm nhanh:</Text>
+                
+                <TouchableOpacity
+                  style={styles.sampleBtn}
+                  onPress={() => handleSimulatedScan('prescription')}
+                >
+                  <Text style={styles.sampleIcon}>💊</Text>
+                  <View style={styles.sampleInfo}>
+                    <Text style={styles.sampleTitle}>Quét Đơn thuốc & Liều dùng</Text>
+                    <Text style={styles.sampleSub}>Tự động nhận diện tên thuốc, liều lượng, cách dùng</Text>
+                  </View>
+                </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.sampleBtn}
-                onPress={() => handleSimulatedScan('exam_book')}
-              >
-                <Text style={styles.sampleIcon}>📖</Text>
-                <View style={styles.sampleInfo}>
-                  <Text style={styles.sampleTitle}>Quét Sổ khám bệnh & Chẩn đoán</Text>
-                  <Text style={styles.sampleSub}>Nhận diện bệnh viện, ngày khám, chẩn đoán sơ bộ</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
+                <TouchableOpacity
+                  style={styles.sampleBtn}
+                  onPress={() => handleSimulatedScan('lab_report')}
+                >
+                  <Text style={styles.sampleIcon}>🧪</Text>
+                  <View style={styles.sampleInfo}>
+                    <Text style={styles.sampleTitle}>Quét Phiếu xét nghiệm</Text>
+                    <Text style={styles.sampleSub}>Tự động đọc chỉ số ALT, AST, Glucose, Uric Acid...</Text>
+                  </View>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.sampleBtn}
+                  onPress={() => handleSimulatedScan('exam_book')}
+                >
+                  <Text style={styles.sampleIcon}>📖</Text>
+                  <View style={styles.sampleInfo}>
+                    <Text style={styles.sampleTitle}>Quét Sổ khám bệnh & Chẩn đoán</Text>
+                    <Text style={styles.sampleSub}>Nhận diện bệnh viện, ngày khám, chẩn đoán sơ bộ</Text>
+                  </View>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
           )}
 
           {loading && (
             <View style={styles.loadingBox}>
-              <ActivityIndicator size="large" color={colors.primary} />
+              {previewImage ? (
+                <Image source={{ uri: previewImage }} style={styles.loadingImagePreview} />
+              ) : null}
+              <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
               <Text style={styles.loadingText}>AI Multimodal đang phân tích hình ảnh...</Text>
             </View>
           )}
@@ -235,9 +338,44 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
   },
-  loadingBox: {
-    padding: spacing.xl,
+  cameraActionRow: {
+    flexDirection: 'row',
+    marginBottom: spacing.md,
+  },
+  primaryActionCard: {
+    flex: 1,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
     alignItems: 'center',
+  },
+  actionCardIcon: {
+    fontSize: 32,
+    marginBottom: 4,
+  },
+  actionCardTitle: {
+    ...typography.bodyBold,
+    color: colors.primaryDark,
+    fontSize: 14,
+  },
+  actionCardSub: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  loadingBox: {
+    padding: spacing.lg,
+    alignItems: 'center',
+  },
+  loadingImagePreview: {
+    width: 140,
+    height: 140,
+    borderRadius: borderRadius.lg,
+    borderWidth: 2,
+    borderColor: colors.primary,
   },
   loadingText: {
     ...typography.body,
