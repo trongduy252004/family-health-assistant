@@ -6,6 +6,7 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
+  Modal,
   ScrollView,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
@@ -19,6 +20,25 @@ import { vitalsService } from '../../api/vitals.service';
 import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
+export type VitalTypeKey =
+  | 'blood_pressure'
+  | 'blood_glucose'
+  | 'weight'
+  | 'height'
+  | 'temperature'
+  | 'heart_rate';
+
+export type HistoryFilterMode = 'all' | 'today' | 'yesterday' | '7d' | 'custom';
+
+const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon: string }[] = [
+  { key: 'blood_pressure', label: 'Huyết áp', unit: 'mmHg', icon: '🩺' },
+  { key: 'blood_glucose', label: 'Đường huyết', unit: 'mg/dL', icon: '🩸' },
+  { key: 'weight', label: 'Cân nặng', unit: 'kg', icon: '⚖️' },
+  { key: 'height', label: 'Chiều cao', unit: 'cm', icon: '📏' },
+  { key: 'temperature', label: 'Nhiệt độ', unit: '°C', icon: '🌡️' },
+  { key: 'heart_rate', label: 'Nhịp tim', unit: 'bpm', icon: '💓' },
+];
+
 export const VitalsScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
@@ -27,6 +47,17 @@ export const VitalsScreen: React.FC = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [timeframe, setTimeframe] = useState<'7d' | '1m' | '3m' | '1y'>('7d');
+  const [selectedVitalType, setSelectedVitalType] = useState<VitalTypeKey>('blood_pressure');
+  const [showVitalTypeModal, setShowVitalTypeModal] = useState(false);
+
+  // Chức năng lọc lịch sử theo ngày (Chọn trực tiếp qua lịch)
+  const [historyFilterMode, setHistoryFilterMode] = useState<HistoryFilterMode>('all');
+  const [selectedFilterDateObj, setSelectedFilterDateObj] = useState<Date | null>(null);
+  const [showHistoryDateModal, setShowHistoryDateModal] = useState(false);
+
+  // Lịch chọn trực tiếp state
+  const [calFilterMonth, setCalFilterMonth] = useState(new Date().getMonth() + 1);
+  const [calFilterYear, setCalFilterYear] = useState(new Date().getFullYear());
 
   const fetchVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -51,12 +82,24 @@ export const VitalsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  // Convert vitals data into TrendChart format
+  const currentVitalOption =
+    VITAL_TYPE_OPTIONS.find((v) => v.key === selectedVitalType) || VITAL_TYPE_OPTIONS[0];
+
+  // Convert vitals data into TrendChart format dynamically based on selectedVitalType
   const getChartPoints = (): ChartDataPoint[] => {
     if (!vitals || vitals.length === 0) return [];
-    
-    // Sort oldest to newest for chart
-    const sorted = [...vitals].sort((a, b) => {
+
+    const filtered = vitals.filter((v) => {
+      if (selectedVitalType === 'blood_pressure') return Boolean(v.systolic_bp || v.systolicBp);
+      if (selectedVitalType === 'blood_glucose') return Boolean(v.blood_glucose || v.bloodGlucose);
+      if (selectedVitalType === 'weight') return Boolean(v.weight);
+      if (selectedVitalType === 'height') return Boolean(v.height);
+      if (selectedVitalType === 'temperature') return Boolean(v.temperature);
+      if (selectedVitalType === 'heart_rate') return Boolean(v.heart_rate || v.heartRate);
+      return true;
+    });
+
+    const sorted = [...filtered].sort((a, b) => {
       const da = new Date(a.measured_at || a.measuredAt || 0).getTime();
       const db = new Date(b.measured_at || b.measuredAt || 0).getTime();
       return da - db;
@@ -66,12 +109,174 @@ export const VitalsScreen: React.FC = () => {
       const dateStr = v.measured_at || v.measuredAt || '';
       const d = new Date(dateStr);
       const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+
+      let val = 0;
+      let secVal: number | undefined = undefined;
+
+      if (selectedVitalType === 'blood_pressure') {
+        val = Number(v.systolic_bp || v.systolicBp || 0);
+        secVal = Number(v.diastolic_bp || v.diastolicBp || 0);
+      } else if (selectedVitalType === 'blood_glucose') {
+        val = Number(v.blood_glucose || v.bloodGlucose || 0);
+      } else if (selectedVitalType === 'weight') {
+        val = Number(v.weight || 0);
+      } else if (selectedVitalType === 'height') {
+        val = Number(v.height || 0);
+      } else if (selectedVitalType === 'temperature') {
+        val = Number(v.temperature || 0);
+      } else if (selectedVitalType === 'heart_rate') {
+        val = Number(v.heart_rate || v.heartRate || 0);
+      }
+
       return {
         label,
-        value: v.systolic_bp || v.systolicBp || v.blood_glucose || v.bloodGlucose || 0,
+        value: val,
+        secondaryValue: secVal,
         warningLevel: v.warning_level || v.warningLevel || 'normal',
       };
     });
+  };
+
+  // Label hiển thị trên nút lọc theo ngày
+  const getHistoryFilterLabel = (): string => {
+    if (historyFilterMode === 'all') return 'Tất cả ngày';
+    if (historyFilterMode === 'today') return 'Hôm nay';
+    if (historyFilterMode === 'yesterday') return 'Hôm qua';
+    if (historyFilterMode === '7d') return '7 ngày qua';
+    if (historyFilterMode === 'custom' && selectedFilterDateObj) {
+      const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+      return `${pad(selectedFilterDateObj.getDate())}/${pad(selectedFilterDateObj.getMonth() + 1)}/${selectedFilterDateObj.getFullYear()}`;
+    }
+    return 'Lọc ngày';
+  };
+
+  // Filter danh sách lịch sử đo ghi nhận theo ngày đã chọn
+  const getFilteredVitalsHistory = (): VitalSign[] => {
+    if (historyFilterMode === 'all') return vitals;
+
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+    return vitals.filter((v) => {
+      const measuredDate = new Date(v.measured_at || v.measuredAt || 0);
+      if (isNaN(measuredDate.getTime())) return false;
+      const itemDayStart = new Date(
+        measuredDate.getFullYear(),
+        measuredDate.getMonth(),
+        measuredDate.getDate()
+      ).getTime();
+
+      if (historyFilterMode === 'today') {
+        return itemDayStart === todayStart;
+      }
+      if (historyFilterMode === 'yesterday') {
+        const yesterdayStart = todayStart - 86400000;
+        return itemDayStart === yesterdayStart;
+      }
+      if (historyFilterMode === '7d') {
+        const diffDays = (todayStart - itemDayStart) / 86400000;
+        return diffDays >= 0 && diffDays <= 7;
+      }
+      if (historyFilterMode === 'custom' && selectedFilterDateObj) {
+        const customTargetStart = new Date(
+          selectedFilterDateObj.getFullYear(),
+          selectedFilterDateObj.getMonth(),
+          selectedFilterDateObj.getDate()
+        ).getTime();
+        return itemDayStart === customTargetStart;
+      }
+      return true;
+    });
+  };
+
+  // Trực quan hóa Lịch chọn ngày trực tiếp (Visual Calendar Matrix)
+  const renderFilterCalendarMatrix = () => {
+    const firstDay = new Date(calFilterYear, calFilterMonth - 1, 1).getDay(); // 0 = Sun
+    const totalDays = new Date(calFilterYear, calFilterMonth, 0).getDate();
+
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push(d);
+    }
+
+    const handlePrevMonth = () => {
+      if (calFilterMonth === 1) {
+        setCalFilterMonth(12);
+        setCalFilterYear(calFilterYear - 1);
+      } else {
+        setCalFilterMonth(calFilterMonth - 1);
+      }
+    };
+
+    const handleNextMonth = () => {
+      if (calFilterMonth === 12) {
+        setCalFilterMonth(1);
+        setCalFilterYear(calFilterYear + 1);
+      } else {
+        setCalFilterMonth(calFilterMonth + 1);
+      }
+    };
+
+    const handleSelectDay = (dayNum: number) => {
+      const selected = new Date(calFilterYear, calFilterMonth - 1, dayNum);
+      setSelectedFilterDateObj(selected);
+      setHistoryFilterMode('custom');
+      setShowHistoryDateModal(false);
+    };
+
+    return (
+      <View style={styles.calendarContainer}>
+        <View style={styles.calHeaderNav}>
+          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>‹</Text>
+          </TouchableOpacity>
+          <Text style={styles.calHeaderTitle}>
+            Tháng {calFilterMonth}, {calFilterYear}
+          </Text>
+          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.calWeekDaysRow}>
+          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
+            <Text key={idx} style={styles.calWeekDayText}>
+              {w}
+            </Text>
+          ))}
+        </View>
+
+        <View style={styles.calGrid}>
+          {cells.map((dayNum, idx) => {
+            if (dayNum === null) {
+              return <View key={idx} style={styles.calCellEmpty} />;
+            }
+
+            const isSelected =
+              historyFilterMode === 'custom' &&
+              selectedFilterDateObj &&
+              selectedFilterDateObj.getDate() === dayNum &&
+              selectedFilterDateObj.getMonth() + 1 === calFilterMonth &&
+              selectedFilterDateObj.getFullYear() === calFilterYear;
+
+            return (
+              <TouchableOpacity
+                key={idx}
+                style={[styles.calCell, isSelected && styles.calCellSelected]}
+                onPress={() => handleSelectDay(dayNum)}
+              >
+                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
+                  {dayNum}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
   };
 
   const renderVitalItem = ({ item }: { item: VitalSign }) => {
@@ -114,6 +319,33 @@ export const VitalsScreen: React.FC = () => {
             </View>
           ) : null}
 
+          {item.weight ? (
+            <View style={styles.metricItem}>
+              <Text style={styles.metricLabel}>Cân nặng</Text>
+              <Text style={styles.metricValue}>
+                {item.weight} <Text style={styles.unit}>kg</Text>
+              </Text>
+            </View>
+          ) : null}
+
+          {item.height ? (
+            <View style={styles.metricItem}>
+              <Text style={styles.metricLabel}>Chiều cao</Text>
+              <Text style={styles.metricValue}>
+                {item.height} <Text style={styles.unit}>cm</Text>
+              </Text>
+            </View>
+          ) : null}
+
+          {item.temperature ? (
+            <View style={styles.metricItem}>
+              <Text style={styles.metricLabel}>Nhiệt độ</Text>
+              <Text style={styles.metricValue}>
+                {item.temperature} <Text style={styles.unit}>°C</Text>
+              </Text>
+            </View>
+          ) : null}
+
           {item.bmi ? (
             <View style={styles.metricItem}>
               <Text style={styles.metricLabel}>BMI (Thể trạng)</Text>
@@ -130,6 +362,7 @@ export const VitalsScreen: React.FC = () => {
   };
 
   const chartData = getChartPoints();
+  const historyVitals = getFilteredVitalsHistory();
 
   return (
     <View style={styles.container}>
@@ -157,55 +390,230 @@ export const VitalsScreen: React.FC = () => {
           />
         ) : (
           <FlatList
-            data={vitals}
+            data={historyVitals}
             keyExtractor={(item) => item.id}
             renderItem={renderVitalItem}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
             ListHeaderComponent={
               <View style={styles.chartSection}>
-                <View style={styles.timeframeRow}>
+                <TrendChart
+                  title="Xu hướng chỉ số"
+                  data={chartData}
+                  unit={currentVitalOption.unit}
+                  type="line"
+                  onRangeChange={(range) => setTimeframe(range)}
+                  headerRight={
+                    <TouchableOpacity
+                      style={styles.vitalTypeDropdownBtn}
+                      onPress={() => setShowVitalTypeModal(true)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.vitalTypeDropdownText}>
+                        {currentVitalOption.icon} {currentVitalOption.label}
+                      </Text>
+                      <Text style={styles.vitalTypeDropdownChevron}> ▾</Text>
+                    </TouchableOpacity>
+                  }
+                />
+
+                {/* Hàng tiêu đề Lịch sử đo ghi nhận & Nút Lọc theo ngày trên cùng 1 hàng */}
+                <View style={styles.historyHeaderRow}>
+                  <Text style={styles.historyListTitle}>Lịch sử đo ghi nhận:</Text>
+
                   <TouchableOpacity
-                    style={[styles.tfBtn, timeframe === '7d' && styles.tfBtnActive]}
-                    onPress={() => setTimeframe('7d')}
+                    style={[
+                      styles.historyDateFilterBtn,
+                      historyFilterMode !== 'all' && styles.historyDateFilterBtnActive,
+                    ]}
+                    onPress={() => setShowHistoryDateModal(true)}
+                    activeOpacity={0.8}
                   >
-                    <Text style={[styles.tfText, timeframe === '7d' && styles.tfTextActive]}>7 ngày</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.tfBtn, timeframe === '1m' && styles.tfBtnActive]}
-                    onPress={() => setTimeframe('1m')}
-                  >
-                    <Text style={[styles.tfText, timeframe === '1m' && styles.tfTextActive]}>1 tháng</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.tfBtn, timeframe === '3m' && styles.tfBtnActive]}
-                    onPress={() => setTimeframe('3m')}
-                  >
-                    <Text style={[styles.tfText, timeframe === '3m' && styles.tfTextActive]}>3 tháng</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.tfBtn, timeframe === '1y' && styles.tfBtnActive]}
-                    onPress={() => setTimeframe('1y')}
-                  >
-                    <Text style={[styles.tfText, timeframe === '1y' && styles.tfTextActive]}>1 năm</Text>
+                    <Text
+                      style={[
+                        styles.historyDateFilterText,
+                        historyFilterMode !== 'all' && styles.historyDateFilterTextActive,
+                      ]}
+                    >
+                      📅 {getHistoryFilterLabel()}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.historyDateFilterChevron,
+                        historyFilterMode !== 'all' && styles.historyDateFilterTextActive,
+                      ]}
+                    >
+                      {' '}
+                      ▾
+                    </Text>
                   </TouchableOpacity>
                 </View>
-
-                {chartData.length > 0 && (
-                  <TrendChart
-                    title={`Xu hướng chỉ số (${timeframe.toUpperCase()})`}
-                    data={chartData}
-                    unit="mmHg / mg/dL"
-                    type="line"
-                  />
-                )}
-
-                <Text style={styles.historyListTitle}>Lịch sử đo ghi nhận:</Text>
+              </View>
+            }
+            ListEmptyComponent={
+              <View style={styles.filterEmptyCard}>
+                <Text style={styles.filterEmptyText}>
+                  Không tìm thấy bản ghi sinh hiệu cho ngày đã chọn ({getHistoryFilterLabel()}).
+                </Text>
+                <TouchableOpacity
+                  style={styles.clearFilterChip}
+                  onPress={() => {
+                    setHistoryFilterMode('all');
+                    setSelectedFilterDateObj(null);
+                  }}
+                >
+                  <Text style={styles.clearFilterChipText}>Xem tất cả ngày</Text>
+                </TouchableOpacity>
               </View>
             }
           />
         )}
       </View>
+
+      {/* Modal 1: Chọn loại chỉ số vẽ biểu đồ */}
+      <Modal
+        visible={showVitalTypeModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowVitalTypeModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowVitalTypeModal(false)}
+        >
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Chọn loại chỉ số thống kê</Text>
+              <TouchableOpacity onPress={() => setShowVitalTypeModal(false)}>
+                <Text style={styles.modalCloseText}>Đóng</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 320 }}>
+              {VITAL_TYPE_OPTIONS.map((opt) => (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={[
+                    styles.typeOptionItem,
+                    selectedVitalType === opt.key && styles.typeOptionActive,
+                  ]}
+                  onPress={() => {
+                    setSelectedVitalType(opt.key);
+                    setShowVitalTypeModal(false);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.typeOptionText,
+                      selectedVitalType === opt.key && styles.typeOptionTextActive,
+                    ]}
+                  >
+                    {opt.icon} {opt.label} ({opt.unit})
+                  </Text>
+                  {selectedVitalType === opt.key && <Text style={styles.checkmarkIcon}>✓</Text>}
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Modal 2: Lọc lịch sử đo theo ngày (Chọn trực tiếp qua lịch) */}
+      <Modal
+        visible={showHistoryDateModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowHistoryDateModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowHistoryDateModal(false)}
+        >
+          <View style={styles.modalSheet}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Lọc lịch sử đo theo ngày</Text>
+              <TouchableOpacity onPress={() => setShowHistoryDateModal(false)}>
+                <Text style={styles.modalCloseText}>Đóng</Text>
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 420 }} showsVerticalScrollIndicator={false}>
+              <View style={styles.quickChipsRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.quickChip,
+                    historyFilterMode === 'all' && styles.quickChipActive,
+                  ]}
+                  onPress={() => {
+                    setHistoryFilterMode('all');
+                    setSelectedFilterDateObj(null);
+                    setShowHistoryDateModal(false);
+                  }}
+                >
+                  <Text style={[styles.quickChipText, historyFilterMode === 'all' && styles.quickChipTextActive]}>
+                    🌐 Tất cả ngày
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.quickChip,
+                    historyFilterMode === 'today' && styles.quickChipActive,
+                  ]}
+                  onPress={() => {
+                    setHistoryFilterMode('today');
+                    setSelectedFilterDateObj(new Date());
+                    setShowHistoryDateModal(false);
+                  }}
+                >
+                  <Text style={[styles.quickChipText, historyFilterMode === 'today' && styles.quickChipTextActive]}>
+                    ⏱ Hôm nay
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.quickChip,
+                    historyFilterMode === 'yesterday' && styles.quickChipActive,
+                  ]}
+                  onPress={() => {
+                    setHistoryFilterMode('yesterday');
+                    const y = new Date();
+                    y.setDate(y.getDate() - 1);
+                    setSelectedFilterDateObj(y);
+                    setShowHistoryDateModal(false);
+                  }}
+                >
+                  <Text style={[styles.quickChipText, historyFilterMode === 'yesterday' && styles.quickChipTextActive]}>
+                    📅 Hôm qua
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.quickChip,
+                    historyFilterMode === '7d' && styles.quickChipActive,
+                  ]}
+                  onPress={() => {
+                    setHistoryFilterMode('7d');
+                    setShowHistoryDateModal(false);
+                  }}
+                >
+                  <Text style={[styles.quickChipText, historyFilterMode === '7d' && styles.quickChipTextActive]}>
+                    🗓 7 ngày qua
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.calendarHeaderSub}>Hoặc chạm chọn 1 ngày trực tiếp từ lịch:</Text>
+
+              {/* Lịch trực quan chọn ngày trực tiếp */}
+              {renderFilterCalendarMatrix()}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       <AddVitalModal
         visible={showAddModal}
@@ -246,84 +654,130 @@ const styles = StyleSheet.create({
   chartSection: {
     marginBottom: spacing.md,
   },
-  timeframeRow: {
+  vitalTypeDropdownBtn: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    padding: 4,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tfBtn: {
-    flex: 1,
-    paddingVertical: spacing.xs,
     alignItems: 'center',
-    borderRadius: borderRadius.sm,
+    backgroundColor: '#E8F5E9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
   },
-  tfBtnActive: {
-    backgroundColor: colors.primaryLight,
-  },
-  tfText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  tfTextActive: {
-    color: colors.primaryDark,
+  vitalTypeDropdownText: {
+    fontSize: 13,
     fontWeight: '700',
+    color: '#15803D',
+  },
+  vitalTypeDropdownChevron: {
+    fontSize: 12,
+    color: '#15803D',
+  },
+  historyHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.md,
+    marginBottom: spacing.xs,
   },
   historyListTitle: {
     ...typography.h3,
     color: colors.textPrimary,
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
+  },
+  historyDateFilterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  historyDateFilterBtnActive: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#C8E6C9',
+  },
+  historyDateFilterText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  historyDateFilterTextActive: {
+    color: '#15803D',
+    fontWeight: '700',
+  },
+  historyDateFilterChevron: {
+    fontSize: 12,
+    color: '#475569',
+  },
+  filterEmptyCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginTop: 12,
+  },
+  filterEmptyText: {
+    fontSize: 14,
+    color: '#64748B',
+    textAlign: 'center',
+    marginBottom: 12,
+  },
+  clearFilterChip: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  clearFilterChipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#15803D',
   },
   historyCard: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.lg,
+    borderRadius: borderRadius.md,
     padding: spacing.md,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
-    ...shadows.soft,
+    ...shadows.sm,
   },
   cardTop: {
     flexDirection: 'row',
-    alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingBottom: spacing.xs,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceSecondary,
+    alignItems: 'center',
+    marginBottom: spacing.xs,
   },
   dateText: {
     ...typography.caption,
     color: colors.textSecondary,
+    fontWeight: '600',
   },
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'space-between',
+    marginVertical: spacing.xs,
   },
   metricItem: {
-    width: '48%',
-    backgroundColor: colors.background,
-    padding: spacing.sm,
-    borderRadius: borderRadius.md,
+    width: '50%',
     marginBottom: spacing.xs,
   },
   metricLabel: {
     ...typography.caption,
-    color: colors.textSecondary,
+    color: colors.textMuted,
   },
   metricValue: {
-    ...typography.h3,
+    ...typography.bodyBold,
     color: colors.textPrimary,
-    marginTop: 2,
   },
   unit: {
-    fontSize: 12,
-    fontWeight: '400',
+    ...typography.caption,
+    fontWeight: 'normal',
     color: colors.textSecondary,
   },
   subNote: {
@@ -336,5 +790,164 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.xs,
     fontStyle: 'italic',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.4)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: spacing.md,
+    maxHeight: '75%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: spacing.xs,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  modalCloseText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#129477',
+  },
+  typeOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F1F5F9',
+  },
+  typeOptionActive: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 8,
+  },
+  typeOptionText: {
+    fontSize: 15,
+    color: '#0F172A',
+  },
+  typeOptionTextActive: {
+    color: '#129477',
+    fontWeight: '700',
+  },
+  checkmarkIcon: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#129477',
+  },
+  quickChipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginBottom: 12,
+  },
+  quickChip: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginRight: 6,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  quickChipActive: {
+    backgroundColor: '#E8F5E9',
+    borderColor: '#C8E6C9',
+  },
+  quickChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  quickChipTextActive: {
+    color: '#15803D',
+    fontWeight: '700',
+  },
+  calendarHeaderSub: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#64748B',
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  calendarContainer: {
+    paddingVertical: 4,
+  },
+  calHeaderNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingBottom: 8,
+  },
+  calHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  calNavArrow: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  calNavArrowText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#129477',
+  },
+  calWeekDaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingBottom: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: 6,
+  },
+  calWeekDayText: {
+    width: 36,
+    textAlign: 'center',
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  calGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
+  calCellEmpty: {
+    width: `${100 / 7}%`,
+    height: 38,
+  },
+  calCell: {
+    width: `${100 / 7}%`,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 19,
+  },
+  calCellSelected: {
+    backgroundColor: '#129477',
+  },
+  calCellText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#0F172A',
+  },
+  calCellTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
   },
 });

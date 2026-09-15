@@ -22,6 +22,7 @@ interface TrendChartProps {
   secondaryColor?: string;
   type?: 'line' | 'bar';
   onRangeChange?: (range: TimeRange) => void;
+  headerRight?: React.ReactNode;
 }
 
 export const TrendChart: React.FC<TrendChartProps> = ({
@@ -31,6 +32,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   primaryColor = colors.primary,
   secondaryColor = colors.statusDanger,
   onRangeChange,
+  headerRight,
 }) => {
   const [selectedRange, setSelectedRange] = useState<TimeRange>('7d');
 
@@ -44,7 +46,10 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>{title}</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>{title}</Text>
+          {headerRight}
+        </View>
 
         {/* Mốc Thời gian: 7 ngày, 1 tháng, 3 tháng, 1 năm */}
         <View style={styles.rangeSelector}>
@@ -128,10 +133,15 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: spacing.md,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
   title: {
     ...typography.h3,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
   },
   rangeSelector: {
     flexDirection: 'row',

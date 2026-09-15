@@ -77,7 +77,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   const [vitalType, setVitalType] = useState<VitalType>('weight');
   const [measuredAt, setMeasuredAt] = useState<Date>(new Date());
-  
+
   // Values
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
@@ -94,8 +94,16 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   // Dropdown Picker Modals
   const [pickerType, setPickerType] = useState<
-    'member' | 'vitalType' | 'glucose' | 'tempLocation' | 'dateTime' | null
+    'member' | 'vitalType' | 'glucose' | 'tempLocation' | 'date' | 'time' | null
   >(null);
+
+  // Calendar matrix state
+  const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
+  const [calYear, setCalYear] = useState(new Date().getFullYear());
+
+  // Wheel time picker state
+  const [tempHour, setTempHour] = useState('08');
+  const [tempMinute, setTempMinute] = useState('00');
 
   // Synchronize active member
   useEffect(() => {
@@ -114,15 +122,28 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   }, [visible]);
 
-  // Format date time: dd/mm/yyyy HH:mm
-  const formatDateTime = (d: Date) => {
+  // Formatters
+  const formatDateOnly = (d: Date) => {
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    const day = pad(d.getDate());
-    const month = pad(d.getMonth() + 1);
-    const year = d.getFullYear();
-    const hours = pad(d.getHours());
-    const minutes = pad(d.getMinutes());
-    return `${day}/${month}/${year} ${hours}:${minutes}`;
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  };
+
+  const formatTimeOnly = (d: Date) => {
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const openDatePicker = () => {
+    setCalMonth(measuredAt.getMonth() + 1);
+    setCalYear(measuredAt.getFullYear());
+    setPickerType('date');
+  };
+
+  const openTimePicker = () => {
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    setTempHour(pad(measuredAt.getHours()));
+    setTempMinute(pad(measuredAt.getMinutes()));
+    setPickerType('time');
   };
 
   const currentVitalOption = VITAL_TYPES.find((v) => v.key === vitalType) || VITAL_TYPES[0];
@@ -135,7 +156,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       return;
     }
 
-    // Validate inputs per vital type
     if (vitalType === 'weight' && !weight) {
       Alert.alert('Thông báo', 'Vui lòng nhập chỉ số cân nặng.');
       return;
@@ -179,7 +199,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       });
 
       Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu!');
-      // Reset dynamic inputs
       setWeight('');
       setHeight('');
       setSystolicBp('');
@@ -211,6 +230,201 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       relationship: item.relationship,
     });
     setPickerType(null);
+  };
+
+  // Visual Calendar Matrix Generator (Same as AddReminderModal)
+  const renderCalendarMatrix = () => {
+    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
+    const totalDays = new Date(calYear, calMonth, 0).getDate();
+
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push(d);
+    }
+
+    const handlePrevMonth = () => {
+      if (calMonth === 1) {
+        setCalMonth(12);
+        setCalYear(calYear - 1);
+      } else {
+        setCalMonth(calMonth - 1);
+      }
+    };
+
+    const handleNextMonth = () => {
+      if (calMonth === 12) {
+        setCalMonth(1);
+        setCalYear(calYear + 1);
+      } else {
+        setCalMonth(calMonth + 1);
+      }
+    };
+
+    const handleSelectDay = (dayNum: number) => {
+      const selected = new Date(
+        calYear,
+        calMonth - 1,
+        dayNum,
+        measuredAt.getHours(),
+        measuredAt.getMinutes()
+      );
+      setMeasuredAt(selected);
+      setPickerType(null);
+    };
+
+    return (
+      <View style={styles.calendarContainer}>
+        <View style={styles.calHeaderNav}>
+          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>‹</Text>
+          </TouchableOpacity>
+          <Text style={styles.calHeaderTitle}>
+            Tháng {calMonth}, {calYear}
+          </Text>
+          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.calWeekDaysRow}>
+          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
+            <Text key={idx} style={styles.calWeekDayText}>
+              {w}
+            </Text>
+          ))}
+        </View>
+
+        <View style={styles.calGrid}>
+          {cells.map((dayNum, idx) => {
+            if (dayNum === null) {
+              return <View key={idx} style={styles.calCellEmpty} />;
+            }
+
+            const isSelected =
+              measuredAt.getDate() === dayNum &&
+              measuredAt.getMonth() + 1 === calMonth &&
+              measuredAt.getFullYear() === calYear;
+
+            return (
+              <TouchableOpacity
+                key={idx}
+                style={[styles.calCell, isSelected && styles.calCellSelected]}
+                onPress={() => handleSelectDay(dayNum)}
+              >
+                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
+                  {dayNum}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
+
+  // iPhone Alarm Wheel Scroll Time Picker (Same as AddReminderModal)
+  const ITEM_HEIGHT = 44;
+  const hoursArray = Array.from({ length: 24 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+  const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+
+  const renderiOSAlarmWheel = () => {
+    const handleHourScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempHour(hoursArray[idx]);
+    };
+
+    const handleMinuteScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempMinute(minutesArray[idx]);
+    };
+
+    const handleConfirm = () => {
+      const newDate = new Date(measuredAt);
+      newDate.setHours(parseInt(tempHour, 10), parseInt(tempMinute, 10), 0, 0);
+      setMeasuredAt(newDate);
+      setPickerType(null);
+    };
+
+    return (
+      <View style={styles.alarmWheelContainer}>
+        <Text style={styles.alarmWheelTitle}>Chọn giờ đo (Kiểu iPhone)</Text>
+
+        <View style={styles.alarmWheelBox}>
+          <View style={styles.alarmWheelHighlight} pointerEvents="none" />
+
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              onMomentumScrollEnd={handleHourScroll}
+              onScrollEndDrag={handleHourScroll}
+              contentContainerStyle={{
+                paddingVertical: ITEM_HEIGHT * 2,
+              }}
+            >
+              {hoursArray.map((h) => (
+                <TouchableOpacity
+                  key={h}
+                  style={styles.alarmWheelItem}
+                  onPress={() => setTempHour(h)}
+                >
+                  <Text
+                    style={[
+                      styles.alarmWheelItemText,
+                      tempHour === h && styles.alarmWheelItemTextSelected,
+                    ]}
+                  >
+                    {h}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          <Text style={styles.alarmWheelSeparator}>:</Text>
+
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              onMomentumScrollEnd={handleMinuteScroll}
+              onScrollEndDrag={handleMinuteScroll}
+              contentContainerStyle={{
+                paddingVertical: ITEM_HEIGHT * 2,
+              }}
+            >
+              {minutesArray.map((m) => (
+                <TouchableOpacity
+                  key={m}
+                  style={styles.alarmWheelItem}
+                  onPress={() => setTempMinute(m)}
+                >
+                  <Text
+                    style={[
+                      styles.alarmWheelItemText,
+                      tempMinute === m && styles.alarmWheelItemTextSelected,
+                    ]}
+                  >
+                    {m}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+
+        <TouchableOpacity style={styles.confirmAlarmBtn} onPress={handleConfirm}>
+          <Text style={styles.confirmAlarmBtnText}>Xác nhận ({tempHour}:{tempMinute})</Text>
+        </TouchableOpacity>
+      </View>
+    );
   };
 
   return (
@@ -273,16 +487,31 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
               <View style={styles.hairlineDivider} />
 
-              {/* Ngày giờ đo */}
+              {/* Ngày đo (Lịch trực quan) */}
               <TouchableOpacity
                 style={styles.infoRow}
                 activeOpacity={0.7}
-                onPress={() => setPickerType('dateTime')}
+                onPress={openDatePicker}
               >
-                <Text style={styles.infoLabel}>Ngày giờ đo</Text>
+                <Text style={styles.infoLabel}>Ngày đo</Text>
                 <View style={styles.infoValueContainer}>
-                  <Text style={styles.infoValueText}>{formatDateTime(measuredAt)}</Text>
-                  <Text style={styles.dropdownChevron}>▾</Text>
+                  <Text style={styles.infoValueHighlight}>{formatDateOnly(measuredAt)}</Text>
+                  <Text style={styles.dropdownChevron}>›</Text>
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.hairlineDivider} />
+
+              {/* Giờ đo (Kéo kiểu iPhone) */}
+              <TouchableOpacity
+                style={styles.infoRow}
+                activeOpacity={0.7}
+                onPress={openTimePicker}
+              >
+                <Text style={styles.infoLabel}>Giờ đo</Text>
+                <View style={styles.infoValueContainer}>
+                  <Text style={styles.infoValueHighlight}>⏰ {formatTimeOnly(measuredAt)}</Text>
+                  <Text style={styles.dropdownChevron}>›</Text>
                 </View>
               </TouchableOpacity>
             </View>
@@ -293,7 +522,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             </View>
 
             <View style={styles.valueCard}>
-              {/* Input 1: Dynamic based on vitalType */}
+              {/* Dynamic Inputs */}
               {vitalType === 'weight' && (
                 <View style={styles.inputRow}>
                   <Text style={styles.inputSubLabel}>Cân nặng</Text>
@@ -447,7 +676,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
               <View style={styles.hairlineDivider} />
 
-              {/* Field Ghi chú */}
               <View style={styles.inputRow}>
                 <Text style={styles.inputSubLabel}>Ghi chú</Text>
                 <View style={styles.underlineInputContainer}>
@@ -462,7 +690,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               </View>
             </View>
 
-            {/* Action Button: full width in card feel with margin 17px */}
             <View style={styles.actionButtonContainer}>
               <TouchableOpacity
                 style={[styles.saveButton, loading && styles.disabledButton]}
@@ -479,7 +706,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         </View>
       </KeyboardAvoidingView>
 
-      {/* DROPDOWN OPTIONS MODAL */}
+      {/* DROPDOWN & PICKER MODAL */}
       {pickerType !== null && (
         <Modal transparent animationType="fade" visible={true} onRequestClose={() => setPickerType(null)}>
           <TouchableOpacity
@@ -495,14 +722,15 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     {pickerType === 'vitalType' && 'Chọn loại chỉ số'}
                     {pickerType === 'glucose' && 'Chọn loại đo đường huyết'}
                     {pickerType === 'tempLocation' && 'Chọn vị trí đo nhiệt độ'}
-                    {pickerType === 'dateTime' && 'Điều chỉnh ngày giờ đo'}
+                    {pickerType === 'date' && 'Chọn ngày đo (Lịch trực quan)'}
+                    {pickerType === 'time' && 'Chọn giờ đo (Kiểu iPhone)'}
                   </Text>
                   <TouchableOpacity onPress={() => setPickerType(null)}>
                     <Text style={styles.pickerCloseText}>Đóng</Text>
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ maxHeight: 320 }}>
+                <ScrollView style={{ maxHeight: 380 }}>
                   {pickerType === 'member' &&
                     families.map((item) => (
                       <TouchableOpacity
@@ -602,55 +830,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       </TouchableOpacity>
                     ))}
 
-                  {pickerType === 'dateTime' && (
-                    <View style={styles.dateTimeContainer}>
-                      <TouchableOpacity
-                        style={styles.quickDateOption}
-                        onPress={() => {
-                          setMeasuredAt(new Date());
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text style={styles.quickDateText}>⏱ Bây giờ (Hiện tại)</Text>
-                      </TouchableOpacity>
+                  {pickerType === 'date' && renderCalendarMatrix()}
 
-                      <TouchableOpacity
-                        style={styles.quickDateOption}
-                        onPress={() => {
-                          const now = new Date();
-                          now.setMinutes(now.getMinutes() - 15);
-                          setMeasuredAt(now);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text style={styles.quickDateText}>🕒 15 phút trước</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.quickDateOption}
-                        onPress={() => {
-                          const now = new Date();
-                          now.setHours(now.getHours() - 1);
-                          setMeasuredAt(now);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text style={styles.quickDateText}>🕐 1 giờ trước</Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={styles.quickDateOption}
-                        onPress={() => {
-                          const yesterday = new Date();
-                          yesterday.setDate(yesterday.getDate() - 1);
-                          setMeasuredAt(yesterday);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text style={styles.quickDateText}>📅 Hôm qua cùng giờ</Text>
-                      </TouchableOpacity>
-                    </View>
-                  )}
+                  {pickerType === 'time' && renderiOSAlarmWheel()}
                 </ScrollView>
               </View>
             </TouchableWithoutFeedback>
@@ -700,46 +882,44 @@ const styles = StyleSheet.create({
   },
   closeIcon: {
     fontSize: 18,
-    fontWeight: '600',
     color: '#64748B',
   },
   scrollView: {
     flexGrow: 0,
   },
   scrollContent: {
-    paddingBottom: spacing.lg,
+    paddingBottom: spacing.xl,
   },
   sectionHeaderContainer: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xs,
   },
   sectionHeaderLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#8E8E93',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    color: '#94A3B8',
+    letterSpacing: 0.5,
   },
   infoCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 17,
-    borderRadius: 12,
+    marginHorizontal: spacing.lg,
+    borderRadius: 16,
+    paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    overflow: 'hidden',
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
+    paddingVertical: spacing.md,
+    minHeight: 48,
   },
   infoLabel: {
     fontSize: 15,
-    fontWeight: '500',
     color: '#0F172A',
+    fontWeight: '500',
   },
   requiredStar: {
     color: '#EF4444',
@@ -750,80 +930,80 @@ const styles = StyleSheet.create({
   },
   infoValueText: {
     fontSize: 15,
+    color: '#129477',
     fontWeight: '600',
-    color: '#0F172A',
-    marginRight: 6,
+  },
+  infoValueHighlight: {
+    fontSize: 15,
+    color: '#129477',
+    fontWeight: '700',
   },
   dropdownChevron: {
     fontSize: 14,
-    color: '#8E8E93',
+    color: '#94A3B8',
+    marginLeft: spacing.xs,
   },
   hairlineDivider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: '#E2E8F0',
-    marginLeft: spacing.md,
   },
   valueCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 17,
-    borderRadius: 12,
+    marginHorizontal: spacing.lg,
+    borderRadius: 16,
+    paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
   },
   inputRow: {
-    paddingVertical: 10,
+    paddingVertical: spacing.md,
   },
   dualInputRow: {
     flexDirection: 'row',
+    alignItems: 'center',
   },
   inputSubLabel: {
-    fontSize: 12,
+    fontSize: 13,
+    color: '#64748B',
+    marginBottom: spacing.xs,
     fontWeight: '500',
-    color: '#8E8E93',
-    marginBottom: 4,
   },
   underlineInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-    paddingBottom: 6,
   },
   underlineInput: {
     fontSize: 16,
-    fontWeight: '600',
     color: '#0F172A',
-    paddingVertical: 2,
+    fontWeight: '600',
+    paddingVertical: spacing.xs,
     flex: 1,
   },
   unitSuffix: {
     fontSize: 14,
+    color: '#94A3B8',
+    marginLeft: spacing.xs,
     fontWeight: '500',
-    color: '#8E8E93',
-    marginLeft: 6,
   },
   actionButtonContainer: {
-    marginTop: spacing.xl,
-    paddingHorizontal: 17,
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
   },
   saveButton: {
     backgroundColor: '#129477',
+    height: 48,
     borderRadius: 12,
-    height: 50,
     alignItems: 'center',
     justifyContent: 'center',
   },
   disabledButton: {
-    opacity: 0.7,
+    opacity: 0.6,
   },
   saveButtonText: {
     color: '#FFFFFF',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  // PICKER MODAL STYLES
   pickerOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.4)',
@@ -831,16 +1011,16 @@ const styles = StyleSheet.create({
   },
   pickerSheet: {
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: borderRadius.xl,
-    borderTopRightRadius: borderRadius.xl,
-    padding: spacing.lg,
-    maxHeight: '60%',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: spacing.md,
+    maxHeight: '75%',
   },
   pickerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#E2E8F0',
     marginBottom: spacing.xs,
@@ -851,7 +1031,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   pickerCloseText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
     color: '#129477',
   },
@@ -859,18 +1039,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 14,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#F1F5F9',
   },
   pickerOptionActive: {
-    backgroundColor: '#F0FDF4',
-    paddingHorizontal: spacing.xs,
-    borderRadius: borderRadius.sm,
+    backgroundColor: '#E8F5E9',
+    borderRadius: 8,
   },
   pickerOptionText: {
     fontSize: 15,
-    color: '#334155',
+    color: '#0F172A',
   },
   pickerOptionTextActive: {
     color: '#129477',
@@ -881,17 +1061,147 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#129477',
   },
-  dateTimeContainer: {
-    paddingVertical: spacing.sm,
+  // Calendar Matrix Styles
+  calendarContainer: {
+    paddingVertical: 8,
   },
-  quickDateOption: {
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1F5F9',
+  calHeaderNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 8,
+    paddingBottom: 12,
   },
-  quickDateText: {
-    fontSize: 15,
+  calHeaderTitle: {
+    fontSize: 16,
+    fontWeight: '700',
     color: '#0F172A',
+  },
+  calNavArrow: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  calNavArrowText: {
+    fontSize: 22,
+    fontWeight: '600',
+    color: '#129477',
+  },
+  calWeekDaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E2E8F0',
+    marginBottom: 8,
+  },
+  calWeekDayText: {
+    width: 36,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#94A3B8',
+  },
+  calGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
+  calCellEmpty: {
+    width: `${100 / 7}%`,
+    height: 40,
+  },
+  calCell: {
+    width: `${100 / 7}%`,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 20,
+  },
+  calCellSelected: {
+    backgroundColor: '#129477',
+  },
+  calCellText: {
+    fontSize: 15,
     fontWeight: '500',
+    color: '#0F172A',
+  },
+  calCellTextSelected: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  // Wheel Time Picker Styles
+  alarmWheelContainer: {
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  alarmWheelTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  alarmWheelBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 220,
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 16,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  alarmWheelHighlight: {
+    position: 'absolute',
+    top: 88,
+    left: 16,
+    right: 16,
+    height: 44,
+    backgroundColor: '#E8F5E9',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#C8E6C9',
+  },
+  alarmWheelColumn: {
+    flex: 1,
+    height: 220,
+    alignItems: 'center',
+  },
+  alarmWheelSeparator: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#129477',
+    marginHorizontal: 8,
+    zIndex: 10,
+  },
+  alarmWheelItem: {
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  alarmWheelItemText: {
+    fontSize: 20,
+    fontWeight: '400',
+    color: '#94A3B8',
+  },
+  alarmWheelItemTextSelected: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#129477',
+  },
+  confirmAlarmBtn: {
+    backgroundColor: '#129477',
+    borderRadius: 14,
+    height: 48,
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+  },
+  confirmAlarmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
   },
 });
