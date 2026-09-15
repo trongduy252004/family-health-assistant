@@ -1,0 +1,119 @@
+CHƯƠNG 1: GIỚI THIỆU
+1.1 Tổng quan 
+Trước sự bùng nổ của các giải pháp công nghệ số, hoạt động theo dõi và chăm sóc sức khỏe của đa số gia đình Việt Nam vẫn phụ thuộc nặng nề vào các phương thức truyền thống như sổ khám bệnh bản cứng, sổ tiêm chủng giấy hay việc ghi nhớ mang tính cảm tính của từng cá nhân. Thực trạng này tạo ra nhiều bất cập nghiêm trọng trong quản lý dữ liệu y tế: hồ sơ bệnh án dễ bị rách hỏng, thất lạc qua thời gian; thông tin tiền sử bệnh lý hay lịch sử dùng thuốc không được lưu trữ hệ thống, gây khó khăn cho bác sĩ trong các lần thăm khám tiếp theo. Đặc biệt, đối với các đối tượng cần theo dõi đặc biệt như người cao tuổi hay trẻ nhỏ, việc quản lý thủ công thường xuyên dẫn đến tình trạng bỏ quên lịch tái khám, uống thuốc không đúng liều lượng hoặc thất bại trong việc ghi nhận liên tục các chỉ số sinh hiệu quan trọng như huyết áp, đường huyết, nhịp tim. Khi các chỉ số biến động bất thường nhưng không được phát hiện kịp thời, nguy cơ xảy ra biến chứng y khoa nguy hiểm là rất cao.
+Mặc dù thị trường đã xuất hiện một số giải pháp công nghệ y tế, phần lớn các ứng dụng hiện hành mới chỉ dừng lại ở việc phục vụ nhu cầu cá nhân hóa riêng lẻ hoặc giải quyết các thủ tục hành chính đơn thuần như đặt lịch hẹn khám tại bệnh viện. Tình trạng thiếu hụt một hệ sinh thái kết nối chung khiến việc chia sẻ dữ liệu và chăm sóc lẫn nhau giữa các thế hệ trong cùng một hộ gia đình gặp nhiều rào cản. Người trẻ bận rộn khó có thể nắm bắt chính xác diễn biến sức khỏe của cha mẹ già hay con trẻ, dẫn đến sự rời rạc, thiếu đồng bộ trong công tác chăm sóc sức khỏe toàn diện cho gia đình.
+Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện, đóng vai trò là kho lưu trữ và trung tâm điều phối dữ liệu y tế số hóa cho toàn bộ thành viên trong hộ gia đình. Nền tảng di động này cho phép quản lý tập trung toàn bộ lịch sử y tế bao gồm: hồ sơ khám chữa bệnh, đơn thuốc điện tử, lịch tiêm phòng, nhật ký chỉ số sinh hiệu và cả chi phí y tế phát sinh. Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thông minh dựa trên các kỹ thuật xử lý ngôn ngữ tự nhiên và phân tích dữ liệu tiên tiến. Không chỉ dừng lại ở mức lưu trữ thụ động, trợ lý AI đóng vai trò như một chuyên gia tư vấn đồng hành: hỗ trợ giải thích các thuật ngữ y khoa phức tạp trong kết quả xét nghiệm hay đơn thuốc, chủ động phân tích xu hướng diễn biến sức khỏe theo thời gian, đồng thời đưa ra các cảnh báo sớm khi phát hiện chỉ số bất thường. Nhờ đó, người chăm sóc chính trong gia đình có thể chủ động theo dõi, nhận thông báo nhắc nhở lịch uống thuốc hay tái khám cho các thành viên khác, góp phần tối ưu hóa quy trình chăm sóc, nâng cao chất lượng cuộc sống và hướng tới mô hình quản lý sức khỏe chủ động, kết nối liên thế hệ trong kỷ nguyên số.
+1.2 Mục tiêu đề tài
+- Khảo sát và phân tích nhu cầu thực tế của người dùng về việc theo dõi, quản lý sức khỏe trong phạm vi hộ gia đình.
+- Xây dựng mô hình cơ sở dữ liệu lưu trữ và phân quyền quản lý hồ sơ y tế, chỉ số sinh hiệu, lịch tiêm chủng và chi phí khám chữa bệnh giữa các thành viên.
+- Phát triển ứng dụng di động cho người dùng với giao diện trực quan, hỗ trợ ghi nhận chỉ số, nhắc lịch uống thuốc và gửi cảnh báo tự động.
+- Tích hợp trợ lý AI sử dụng kỹ thuật RAG trên mô hình ngôn ngữ lớn để trả lời thắc mắc, giải thích kết quả xét nghiệm và tóm tắt lịch sử bệnh án bằng tiếng Việt.
+- Kiểm thử và đánh giá toàn diện các tính năng của ứng dụng trên dữ liệu thực nghiệm.
+1.3 Phạm vi đề tài
+Đối tượng người dùng: Hệ thống tập trung phục vụ đối tượng khách hàng hộ gia đình đa thế hệ, bao gồm 03 tác nhân chính: Chủ hộ, Phó chủ hộ và Thành viên gia đình.
+Công cụ sử dụng:
+- React Native + Expo + TypeScript: Xây dựng giao diện ứng dụng di động chạy trên hai nền tảng Android và iOS cho người dùng cuối. 
+- Node.js (Express Framework): Xây dựng hệ thống Backend RESTful API xử lý toàn bộ logic nghiệp vụ, tính toán chỉ số và xác thực dữ liệu. 
+- PostgreSQL: Cơ sở dữ liệu quan hệ lưu trữ dữ liệu thông tin tài khoản, gia đình, thành viên, hồ sơ sức khỏe, bệnh án, thuốc, lịch khám, tiêm chủng, xét nghiệm, chỉ số sức khỏe, bảo hiểm và chi phí y tế. 
+- ChromaDB: Cơ sở dữ liệu vector lưu trữ và đánh chỉ mục ngữ nghĩa tài liệu y khoa phục vụ cho module RAG. 
+- JWT + bcrypt: Sử dụng để xác thực người dùng, quản lý phiên đăng nhập và phân quyền truy cập dữ liệu giữa các thành viên trong gia đình. 
+- Expo Notifications và Firebase Cloud Messaging (FCM): Cung cấp cơ chế gửi thông báo cục bộ (nhắc lịch uống thuốc offline) và thông báo đẩy từ xa (cảnh báo chỉ số vượt ngưỡng tức thời) đến thiết bị di động. 
+- OpenAI API (GPT-4o-mini): Cung cấp mô hình ngôn ngữ lớn xử lý hội thoại tư vấn y tế, phân tích xu hướng và tóm tắt hồ sơ bệnh án. 
+- OpenAI Vision API (GPT-4o-mini Multimodal): Trích xuất văn bản và bóc tách thông tin từ ảnh chụp đơn thuốc, bệnh án, phiếu xét nghiệm thành dữ liệu có cấu trúc JSON. 
+- Data Ingestion Script (Node.js): Kịch bản nạp dữ liệu y khoa chuẩn, tự động phân đoạn tài liệu, tạo vector nhúng và lưu trữ vào ChromaDB phục vụ cơ chế RAG mà không cần giao diện quản trị web.
+- Railway: Triển khai Backend Node.js/Express dưới dạng dịch vụ cloud, cung cấp RESTful API thông qua giao thức HTTPS. 
+- Docker + Docker Compose: Container hóa Backend, PostgreSQL và ChromaDB, đảm bảo môi trường triển khai thống nhất và thuận tiện cho việc cấu hình hệ thống. 
+- Expo EAS: Xây dựng và đóng gói ứng dụng React Native cho Android (.apk) và iOS (.ipa). 
+Thuật toán áp dụng:
+- Thuật toán tìm kiếm tương đồng vector (Cosine Similarity): Ứng dụng trong module RAG nhằm truy xuất chính xác các tài liệu y khoa và dữ liệu bệnh án tương thích với câu hỏi của người dùng [3]. 
+- Thuật toán so khớp ngưỡng động (Rule-based Threshold Filtering): So sánh các chỉ số sinh hiệu nhập vào với ngưỡng định mức chuẩn y khoa theo độ tuổi để kích hoạt thông báo cảnh báo tức thì.
+1.4 Mô tả yêu cầu
+Hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" là nền tảng ứng dụng di động hướng tới đối tượng người dùng hộ gia đình đa thế hệ. Hệ thống tập trung giải quyết bài toán số hóa toàn diện dữ liệu y tế cá nhân, tự động hóa quy trình chăm sóc sức khỏe tại nhà và hỗ trợ ra quyết định thông qua trợ lý trí tuệ nhân tạo. 
+Hệ thống xác định 03 tác nhân người dùng (Actors) chính tương tác trực tiếp với ứng dụng:
+- Chủ hộ: Là người dùng khởi tạo không gian nhóm gia đình và nắm quyền quản trị tối cao trong hệ thống. Chủ hộ chịu trách nhiệm thiết lập nhóm, phân quyền vai trò chỉ định hoặc bãi nhiệm Phó chủ hộ, xóa thành viên, chuyển nhượng quyền chủ hộ hoặc giải tán nhóm gia đình. Đồng thời, Chủ hộ có toàn quyền quản lý hồ sơ khám chữa bệnh, thiết lập lịch uống thuốc, theo dõi chỉ số sinh hiệu và thống kê chi phí y tế cho bản thân cũng như tạo lập, giám sát dữ liệu thay cho các thành viên phụ thuộc như người cao tuổi, trẻ em hoặc người không có điện thoại thông minh. 
+- Phó chủ hộ: Là thành viên được Chủ hộ chỉ định nhằm chia sẻ công việc chăm sóc sức khỏe các thành viên. Phó chủ hộ có quyền tạo mới, chỉnh sửa và theo dõi hồ sơ khám chữa bệnh, danh mục đơn thuốc, lịch nhắc nhở và cập nhật chỉ số sinh hiệu cho các thành viên khác và thành viên phụ thuộc trong nhóm. Về mặt quản trị, Phó chủ hộ được phép gỡ bỏ thành viên thông thường ra khỏi nhóm, nhưng không có quyền phân chia vai trò, không thể xóa Chủ hộ hay Phó chủ hộ khác, và không có quyền giải tán nhóm. 
+- Thành viên gia đình: Là người dùng tham gia vào nhóm gia đình thông qua mã mời hoặc mã QR. Tác nhân này có quyền tự quản lý hồ sơ khám chữa bệnh cá nhân, tự ghi nhận chỉ số sinh hiệu hàng ngày của bản thân, nhận thông báo nhắc nhở y tế và trực tiếp tương tác hỏi đáp với Trợ lý AI.
+Sau khi nghiên cứu và phân tích vai trò của từng tác nhân, hệ thống đã xác định được nhóm chức năng tổng quát dành cho các đối tượng người dùng, thể hiện chi tiết tại Bảng 1.1.
+Bảng 1.1 Bảng tương quan người dùng và chức năng:
+*Ghi chú: Cột 'Người chăm sóc' bao gồm quyền hạn của Chủ hộ và Phó chủ hộ (được phân quyền tương ứng theo mô tả chi tiết tại mục 1.4.2)
+Tên chức năng chi tiết	Người chăm sóc	Thành viên gia đình
+Phân hệ xác thực và quản lý tài khoản
+1. Đăng ký tài khoản	X	X
+2. Đăng nhập	X	X
+3. Quản lý thông tin cá nhân	X	X
+4. Đổi mật khẩu	         X	X
+5. Khôi phục mật khẩu	  X	 X
+Phân hệ quản lý nhóm gia đình
+6. Khởi tạo nhóm gia đình	 X	
+7. Tạo hồ sơ thành viên phụ thuộc	X	
+8. Sinh mã QR mời thành viên	X	
+9. Quét mã QR tham gia nhóm 		X
+10. Phân quyền	X	
+11. Xóa thành viên	X	
+12. Giải tán nhóm	X	
+13. Rời nhóm	X	X
+Phân hệ quản lý hồ sơ khám chữa bệnh và đơn thuốc
+14. Quản lí hồ sơ khám bệnh của bản thân	X	X
+15. Quản lý hồ sơ khám bệnh của các thành viên khác	X	
+16. Quản lý danh mục đơn thuốc điều trị	X	X
+17. Tra cứu lịch sử khám bệnh	          X	          X
+Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo
+18. Ghi nhận chỉ số sinh hiệu 	X	X
+19. Biểu đồ trực quan hóa xu hướng sinh hiệu cá nhân	X	X
+20. Cơ chế cảnh báo thông minh	X	X
+Phân hệ lịch y tế và nhắc nhở thông minh
+21. Thiết lập lịch nhắc nhở 	X	X
+22. Xem lịch y tế	X	X
+23. Thông báo nhắc lịch	X	X
+Phân hệ quản lý chi phí y tế và bảo hiểm
+24. Quản lí bảo hiểm y tế	X	X
+25. Ghi nhận chi phí y tế	X	X
+26. Thống kê và trực quan hóa chi phí y tế toàn gia đình	X	
+Phân hệ trợ lý AI Y tế
+27Trò chuyện hỏi - đáp	X	X
+28. Phân tích kết quả xét nghiệm	X	X
+29. Tóm tắt bệnh án	X	X
+30. Phân tích xu hướng 	X	X
+1.4.1 Phân hệ xác thực và quản lý tài khoản
+- Đăng ký tài khoản: Người dùng cung cấp các thông tin cơ bản: Họ và tên, email hoặc số điện thoại, mật khẩu và xác nhập lại mật khẩu. Hệ thống gửi mã OTP qua email/SMS để xác thực tài khoản. Sau khi xác thực OTP thành công, hệ thống chuyển người dùng về trang đăng nhập.
+- Đăng nhập: Người dùng nhập số điện thoại hoạc email đã đăng ký và mật khẩu. Khi đăng nhập thành công chuyển qua màn hình trang chủ.
+- Quản lý thông tin cá nhân: Cho phép cập nhật đầy đủ các trường thông tin: Ngày sinh, giới tính, nhóm máu, chiều cao, cân nặng, tiền sử dị ứng thuốc/thực phẩm, bệnh lý nền và thông tin bảo hiểm y tế.
+- Đổi mật khẩu: Áp dụng khi người dùng đang ở trạng thái đã đăng nhập vào hệ thống. Chức năng yêu cầu người dùng nhập mật khẩu hiện tại để xác thực tính chính danh, sau đó nhập mật khẩu mới và xác nhận mật khẩu mới. Hệ thống kiểm tra độ phức tạp của mật khẩu trước khi tiến hành mã hóa một chiều (bcrypt) và lưu trữ vào cơ sở dữ liệu. 
+- Khôi phục mật khẩu: Áp dụng khi người dùng quên mật khẩu tại màn hình đăng nhập. Người dùng nhập số điện thoại hoặc email đăng ký tài khoản. Hệ thống kiểm tra danh tính và gửi mã xác thực OTP dùng một lần có giới hạn thời gian. Sau khi nhập chính xác mã OTP, hệ thống cấp quyền cho người dùng thiết lập lại mật khẩu mới mà không cần xác thực mật khẩu cũ, sau đó điều hướng người dùng đăng nhập lại bằng thông tin mới.
+1.4.2. Phân hệ quản lý nhóm gia đình
+- Khởi tạo nhóm gia đình: Khi đã có tài khoản, chủ hộ thiết lập nhóm gia đình, đặt tên không gian gia đình, thêm thành viên mới.
+- Tạo hồ sơ thành viên phụ thuộc: Sau khi tạo thành công nhóm gia đình cho phép chủ hộ trực tiếp tạo hồ sơ ảo cho người phụ thuộc để chủ động quản lý hồ sơ và theo dõi chỉ số thay cho họ. Bắt buộc phải ghi họ và tên, giới tính của người phụ thuộc.
+         - Sinh mã QR mời thành viên: Sau khi có nhóm gia đình có thể khởi tạo một mã QR định danh duy nhất cho mỗi nhóm và không giới hạn thời gian hiệu lực. Người dùng khác có thể quét mã này để trực tiếp tham gia vào nhóm
+         - Quét mã QR tham gia nhóm: Khi đã tạo mã QR thành công cho phép người dùng sử dụng camera trên thiết bị để quét mã QR lời mời của nhóm. Hệ thống sẽ tự động xác thực mã và thêm tài khoản người dùng vào danh sách thành viên ngay sau khi quét thành công.
+- Phân quyền: Chủ hộ có toàn quyền chỉ định vai trò trong gia đình bao gồm phó chủ hộ, thành viên hoặc người phụ thuộc. Trong đó phó chủ hộ sẽ có quyền điều chỉnh thông tin của các thành viên, xóa thành viên, nhưng không được phép phân quyền hoặc giải tán nhóm.
+- Xóa thành viên: Chủ hộ hoặc phó chủ hộ có quyền gỡ bỏ bất kỳ thành viên nào ra khỏi nhóm gia đình, phó chủ hộ không được xóa chủ hộ hoặc tài khoản đồng quyền. Và để đảm bảo tính ổn định của hệ thống và tránh xung đột dữ liệu, cơ chế quản lý quy định tài khoản chủ hộ không thể tự xóa chính mình khỏi nhóm theo phương thức này.
+- Giải tán nhóm: Trong trường hợp muốn chấm dứt hoạt động của nhóm gia đình, chủ hộ có thể thực hiện thao tác giải tán. Hành động này sẽ loại bỏ toàn bộ các thành viên và xóa vĩnh viễn dữ liệu nhóm khỏi hệ thống, không thể phục hồi.
+- Rời nhóm: Bất kì thành viên nào cũng đều có thể rời nhóm, tuy nhiên chỉ duy nhất chủ hộ khi muốn rời nhóm cần phải chuyển quyền cho 1 người làm chủ hộ ngoại trừ người phụ thuộc sau đó mới có thể rời nhóm.
+1.4.3. Phân hệ quản lý hồ sơ khám chữa bệnh và đơn thuốc
+- Quản lý hồ sơ khám chữa bệnh của bản thân: Cung cấp giao diện trực quan cho phép người dùng theo dõi danh sách lịch sử thăm khám y tế hoặc khởi tạo một đợt khám bệnh mới. Hệ thống hỗ trợ 02 phương thức ghi nhận dữ liệu: 
++ Nhập liệu thủ công: Người dùng điền các thông tin hành chính và chuyên môn gồm ngày khám, cơ sở y tế bệnh viện hoặc phòng khám, phân loại khám như khám mới, tái khám, tiêm chủng, lý do khám, chẩn đoán sơ bộ, kết luận của bác sĩ và đính kèm hình ảnh chứng từ y tế liên quan. 
++ Số hóa tự động qua hình ảnh: Người dùng chụp ảnh trực tiếp sổ khám/phiếu khám từ camera hoặc tải ảnh lên từ thư viện thiết bị. Mô hình AI Vision sẽ tự động nhận diện và trích xuất các trường thông tin quan trọng sang biểu mẫu có cấu trúc. Hệ thống bắt buộc cung cấp bước xem trước (Preview) để người dùng kiểm tra và chỉnh sửa trước khi lưu chính thức vào cơ sở dữ liệu. 
+- Quản lý hồ sơ khám chữa bệnh của thành viên khác: Cấp quyền cho Chủ hộ và Phó chủ hộ khởi tạo, chỉnh sửa hoặc theo dõi toàn bộ lịch sử thăm khám của các thành viên phụ thuộc (người cao tuổi, trẻ nhỏ) hoặc các thành viên đã cấp quyền truy cập trong gia đình. Đảm bảo tính liên tục của dữ liệu điều trị giữa các thế hệ. 
+- Quản lý danh mục đơn thuốc điều trị: Cho phép bóc tách và quản lý chi tiết các loại thuốc trong mỗi đợt điều trị. Người dùng có thể nhập thủ công hoặc sử dụng AI Vision để quét đơn thuốc. Các trường thông tin lưu trữ bao gồm: tên thuốc, hàm lượng, số lượng, hướng dẫn sử dụng uống trước/sau ăn, tần suất dùng theo ngày/tuần, phân bổ thời điểm uống sáng, trưa, chiều, tối, ngày bắt đầu và kết thúc điều trị. Dữ liệu từ đơn thuốc là cơ sở dữ liệu đầu vào để hệ thống tự động sinh ra lịch trình nhắc nhở uống thuốc thông minh. 
+- Tra cứu và lọc lịch sử khám chữa bệnh: Cung cấp công cụ tìm kiếm đa tiêu chí theo từ khóa như tên cơ sở y tế, tên bác sĩ, lý do khám, chẩn đoán bệnh và bộ lọc theo khoảng thời gian hoặc theo từng thành viên chỉ định. Giúp người dùng nhanh chóng truy xuất lại toàn bộ diễn biến điều trị phục vụ cho các đợt tái khám tiếp theo.
+1.4.4. Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo
+- Ghi nhận chỉ số sinh hiệu: Sau khi đăng nhập thành công chủ hộ và các tài khoản được cấp quuyền có thể cập nhập chỉ số hiệu sinh cho từng thành viên trong gia đình. Hỗ trợ giao diện nhập liệu nhanh và tối giản cho các chỉ số:
++ Huyết áp: Huyết áp tâm thu, Huyết áp tâm trương.
++ Đường huyết: Chỉ số Glucose máu, trạng thái: lúc đói, sau ăn hoặc ngẫu nhiên.
++ Chỉ số thể trạng: Nhịp tim, chiều cao và cân nặng. Hệ thống tự động tính toán chỉ số BMI. 
+- Biểu đồ trực quan hóa xu hướng sinh hiệu cá nhân: Biểu diễn các chỉ số theo dạng biểu đồ đường theo các mốc thời gian: 7 ngày gần nhất, 1 tháng, 3 tháng hoặc 1 năm.
+- Cơ chế cảnh báo thông minh: Hệ thống tích hợp thuật toán so khớp ngưỡng y khoa tiêu chuẩn. Khi phát hiện chỉ số bất thường, hệ thống tự động đổi màu cảnh báo trực quan (Đỏ/Vàng) trên ứng dụng, hiện cảnh báo ngay dưới tái khoản và kích hoạt gửi thông báo khẩn cấp tới thiết bị của chủ hộ.
+1.4.5. Phân hệ lịch y tế và nhắc nhở thông minh
+- Thiết lập lịch nhắc nhở: Chủ hộ có thể chọn thành viên trong nhóm cần đặt lịch, chọn loại nhắc bảo gồm: Uống thuốc, xét nghiệm, khám bệnh, tái khám, tiêm chủng,…, nhập tiêu đề, ghi chú. Tạo lịch trình nhắc nhỡ tự động theo ngày, tuần, tháng, ngày tự chọn với các khung giờ cố định như: sáng, trưa, chiều, tối hoặc khoảng thời gian cụ thể, nút bật thông báo nhắc nhở. 
+- Xem danh sách lịch y tế: Mọi thành viên đều có thể coi danh sách các lịch đã hẹn và có thể tùy chọn xem theo ngày.
+- Thông báo nhắc lịch: Người dùng có thể nhấn "Hoàn thành" hoặc "Bỏ qua" ngay trên thông báo. Hệ thống lưu lại lịch sử tuân thủ để Chủ hộ giám sát mức độ chấp hành điều trị của người thân.
+1.4.6. Phân hệ quản lý chi phí y tế và bảo hiểm
+- Quản lí bảo hiểm y tế: Lưu trữ hình ảnh và thông tin chi tiết thẻ bảo hiểm y tế các thông tin được lưu như mã số thẻ, nơi đăng ký khám chữa bệnh ban đầu, ngày hết hạn.
+- Theo dõi chi tiêu y tế: Ghi nhận các khoản chi phí thực tế cho từng đợt khám bệnh: Tiền công khám, chi phí cận lâm sàng/xét nghiệm, tiền mua thuốc theo đơn và số tiền được bảo hiểm chi trả.
+- Thống kê và trực quan hóa chi phí y tế toàn gia đình: Tự động tổng hợp và vẽ biểu đồ cơ cấu chi tiêu y tế theo từng tháng/năm của từng thành viên hoặc toàn bộ hộ gia đình.
+1.4.7. Phân hệ trợ lý AI Y tế 
+- Trò chuyện hỏi - đáp: Trò chuyện tự nhiên với người dùng về các kiến thức y khoa đại cương, giải đáp thắc mắc về triệu chứng ban đầu và hướng dẫn các bước xử lý sơ cứu cơ bản tại nhà.
+- Phân tích kết quả xét nghiệm: Tiếp nhận các chỉ số xét nghiệm do người dùng cung cấp như chỉ số Men gan ALT/AST, Cholesterol, Acid Uric, sử dụng kỹ thuật RAG để tra cứu tài liệu y khoa chuẩn và diễn giải ý nghĩa bằng ngôn ngữ dễ hiểu kèm khuyến nghị chế độ ăn uống phù hợp.
+- Tóm tắt bệnh án: Tổng hợp lịch sử bệnh lý, các đợt khám gần nhất và đơn thuốc đang sử dụng thành một đoạn văn ngắn gọn, hỗ trợ người dùng trình bày nhanh với bác sĩ khi đi khám lại.
+- Phân tích xu hướng: AI kết nối trực tiếp với chuỗi dữ liệu sinh hiệu huyết áp/đường huyết trong cơ sở dữ liệu để đưa ra nhận định tổng quan về xu hướng ổn định hay biến động của sức khỏe người dùng trong tháng.
+- Quy tắc an toàn y tế: Mọi phản hồi của Trợ lý AI luôn kèm theo lưu ý mang tính tham khảo và khuyến cáo người dùng đến cơ sở y tế gần nhất trong các trường hợp cấp cứu khẩn cấp.
