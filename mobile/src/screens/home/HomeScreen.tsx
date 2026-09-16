@@ -12,9 +12,12 @@ import { Header } from '../../components/common/Header';
 import { HealthCard } from '../../components/common/HealthCard';
 import { Button } from '../../components/common/Button';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
+import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
+import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { FamilyModal } from '../family/FamilyModal';
 import { AddVitalModal } from '../vitals/AddVitalModal';
 import { useFamily } from '../../context/FamilyContext';
+import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -25,6 +28,7 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { activeMember, refreshFamilies } = useFamily();
+  const { showWarning } = useToast();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -70,6 +74,17 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
+        {/* Thanh chọn nhanh thành viên gia đình */}
+        <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
+
+        {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
+        <AIAssistantBubble
+          memberName={activeMember?.displayName || 'Thành viên'}
+          latestVital={latestVital}
+          onNavigateToChat={() => navigation.navigate('AITab')}
+          onRecordVital={() => setShowAddVitalModal(true)}
+        />
+
         {/* Banner Khẩn cấp SOS */}
         <View style={styles.sosCard}>
           <View style={styles.sosHeader}>
@@ -81,7 +96,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           </View>
           <TouchableOpacity
             style={styles.sosButton}
-            onPress={() => Alert.alert('Cảnh báo SOS', 'Hệ thống đã chuẩn bị cuộc gọi khẩn cấp cho bác sĩ gia đình và người giám hộ.')}
+            onPress={() => showWarning('Hệ thống đã chuẩn bị cuộc gọi khẩn cấp cho bác sĩ gia đình và người giám hộ.')}
           >
             <Text style={styles.sosButtonText}>GỌI KHẨN CẤP</Text>
           </TouchableOpacity>
@@ -269,11 +284,13 @@ const styles = StyleSheet.create({
   },
   actionGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
+    rowGap: spacing.sm,
     marginBottom: spacing.md,
   },
   actionItem: {
-    width: '23%',
+    width: '31%',
     backgroundColor: colors.surface,
     borderRadius: borderRadius.md,
     padding: spacing.sm,

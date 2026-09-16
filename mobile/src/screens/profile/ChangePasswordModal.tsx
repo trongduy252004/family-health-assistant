@@ -5,12 +5,12 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Alert,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
 import { authService } from '../../api/auth.service';
+import { useToast } from '../../context/ToastContext';
 
 interface ChangePasswordModalProps {
   visible: boolean;
@@ -18,6 +18,7 @@ interface ChangePasswordModalProps {
 }
 
 export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visible, onClose }) => {
+  const { showSuccess, showError } = useToast();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,28 +26,28 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visibl
 
   const handleSubmit = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
-      Alert.alert('Lỗi', 'Vui lòng điền đầy đủ các trường mật khẩu.');
+      showError('Vui lòng điền đầy đủ các trường mật khẩu.');
       return;
     }
     if (newPassword.length < 8) {
-      Alert.alert('Lỗi', 'Mật khẩu mới phải có tối thiểu 8 ký tự.');
+      showError('Mật khẩu mới phải có tối thiểu 8 ký tự.');
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Lỗi', 'Xác nhận mật khẩu mới không trùng khớp.');
+      showError('Xác nhận mật khẩu mới không trùng khớp.');
       return;
     }
 
     setLoading(true);
     try {
       await authService.changePassword(currentPassword, newPassword);
-      Alert.alert('Thành công', 'Đổi mật khẩu thành công!');
+      showSuccess('Đổi mật khẩu thành công!');
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       onClose();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Mật khẩu hiện tại không đúng.');
+      showError(e?.response?.data?.message || 'Mật khẩu hiện tại không đúng.');
     } finally {
       setLoading(false);
     }

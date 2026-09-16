@@ -13,6 +13,8 @@ import { Header } from '../../components/common/Header';
 import { WarningBadge } from '../../components/common/WarningBadge';
 import { TrendChart, ChartDataPoint } from '../../components/common/TrendChart';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
+import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
+import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
@@ -379,6 +381,9 @@ export const VitalsScreen: React.FC = () => {
       />
 
       <View style={styles.body}>
+        {/* Thanh chọn nhanh thành viên gia đình */}
+        <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs }} />
+
         {loading && !refreshing ? (
           <LoadingState message="Đang tải lịch sử chỉ số sinh hiệu..." />
         ) : vitals.length === 0 ? (
@@ -397,6 +402,13 @@ export const VitalsScreen: React.FC = () => {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
             ListHeaderComponent={
               <View style={styles.chartSection}>
+                {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
+                <AIAssistantBubble
+                  memberName={activeMember?.displayName || 'Thành viên'}
+                  latestVital={vitals.length > 0 ? vitals[0] : null}
+                  onRecordVital={() => setShowAddModal(true)}
+                />
+
                 <TrendChart
                   title="Xu hướng chỉ số"
                   data={chartData}

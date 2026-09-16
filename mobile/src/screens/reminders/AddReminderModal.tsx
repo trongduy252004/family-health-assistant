@@ -14,6 +14,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
+import { useToast } from '../../context/ToastContext';
 import { remindersService } from '../../api/reminders.service';
 import { ReminderType, FrequencyType, MyFamilyItem } from '../../types';
 import { colors, borderRadius, spacing } from '../../theme';
@@ -218,28 +219,30 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     setPickerModal(null);
   };
 
+  const { showSuccess, showError, showWarning } = useToast();
+
   const handleSubmit = async () => {
     // 1. Check member
     if (!selectedMember?.memberId) {
-      Alert.alert('Lỗi', 'Vui lòng chọn thành viên cho lịch nhắc.');
+      showError('Vui lòng chọn thành viên cho lịch nhắc.');
       return;
     }
 
     // 2. Check title
     if (!title.trim()) {
-      Alert.alert('Thông báo lỗi', 'Vui lòng nhập Tiêu đề lịch nhắc *');
+      showWarning('Vui lòng nhập Tiêu đề lịch nhắc *');
       return;
     }
 
     // 3. Check custom type label if "Khác"
     if (reminderType === 'other' && !customTypeLabel.trim()) {
-      Alert.alert('Thông báo lỗi', 'Vui lòng nhập tên loại nhắc tùy chỉnh.');
+      showWarning('Vui lòng nhập tên loại nhắc tùy chỉnh.');
       return;
     }
 
     // 4. Check End Date vs Start Date
     if (hasEndDate && endDate.getTime() < startDate.getTime()) {
-      Alert.alert('Thông báo lỗi', 'Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
+      showError('Ngày kết thúc không được nhỏ hơn ngày bắt đầu.');
       return;
     }
 
@@ -262,7 +265,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         customTypeLabel: reminderType === 'other' ? customTypeLabel.trim() : undefined,
       });
 
-      Alert.alert('Thành công', 'Đã tạo lịch nhắc thành công');
+      showSuccess('Đã tạo lịch nhắc thành công');
       // Reset form
       setTitle('');
       setNotes('');
@@ -270,7 +273,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
       onSuccess();
       onClose();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể lưu lịch nhắc.');
+      showError(e?.response?.data?.message || 'Không thể lưu lịch nhắc.');
     } finally {
       setLoading(false);
     }

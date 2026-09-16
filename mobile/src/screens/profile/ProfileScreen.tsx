@@ -7,8 +7,11 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  Platform,
+  Modal,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { authService } from '../../api/auth.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
@@ -17,8 +20,10 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 
 export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
+  const { showSuccess, showError } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // Form fields matching Figma: cai-dat-tai-khoan
   const [fullName, setFullName] = useState(user?.fullName || '');
@@ -50,7 +55,7 @@ export const ProfileScreen: React.FC = () => {
 
   const handleUpdateProfile = async () => {
     if (!fullName.trim()) {
-      Alert.alert('Lỗi', 'Họ và tên không được để trống.');
+      showError('Họ và tên không được để trống.');
       return;
     }
 
@@ -67,26 +72,22 @@ export const ProfileScreen: React.FC = () => {
         underlyingConditions: underlyingConditions.trim() || undefined,
       });
 
-      Alert.alert('Thành công', 'Đã cập nhật hồ sơ cá nhân thành công!');
+      showSuccess('Đã cập nhật hồ sơ cá nhân thành công!');
       await refreshProfile();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật hồ sơ.');
+      showError(e?.response?.data?.message || 'Không thể cập nhật hồ sơ.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleLogout = () => {
-    Alert.alert('Đăng xuất', 'Bạn có chắc chắn muốn đăng xuất tài khoản?', [
-      { text: 'Hủy', style: 'cancel' },
-      {
-        text: 'Đăng xuất',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-        },
-      },
-    ]);
+    setShowLogoutModal(true);
+  };
+
+  const confirmLogout = async () => {
+    setShowLogoutModal(false);
+    await logout();
   };
 
   return (
@@ -250,6 +251,32 @@ export const ProfileScreen: React.FC = () => {
         visible={showPasswordModal}
         onClose={() => setShowPasswordModal(false)}
       />
+
+      {/* In-app Logout Confirmation Modal */}
+      <Modal visible={showLogoutModal} animationType="fade" transparent onRequestClose={() => setShowLogoutModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.logoutModalCard, shadows.medium]}>
+            <Text style={styles.logoutIcon}>🚪</Text>
+            <Text style={styles.logoutTitle}>Đăng xuất tài khoản</Text>
+            <Text style={styles.logoutSub}>
+              Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?
+            </Text>
+            <View style={styles.logoutActions}>
+              <Button
+                title="Hủy"
+                variant="outline"
+                onPress={() => setShowLogoutModal(false)}
+                style={{ flex: 1, marginRight: spacing.xs }}
+              />
+              <Button
+                title="Đăng xuất"
+                onPress={confirmLogout}
+                style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -434,5 +461,40 @@ const styles = StyleSheet.create({
   actionRowChevron: {
     fontSize: 20,
     color: colors.textSecondary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  logoutModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    alignItems: 'center',
+  },
+  logoutIcon: {
+    fontSize: 40,
+    marginBottom: spacing.xs,
+  },
+  logoutTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  logoutSub: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
+  },
+  logoutActions: {
+    flexDirection: 'row',
+    width: '100%',
   },
 });

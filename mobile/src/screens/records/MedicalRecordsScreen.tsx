@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
+import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AddMedicalRecordModal } from './AddMedicalRecordModal';
 import { MedicalDocumentCameraModal } from '../../components/common/MedicalDocumentCameraModal';
 import { FamilyModal } from '../family/FamilyModal';
@@ -135,6 +136,9 @@ export const MedicalRecordsScreen: React.FC = () => {
       />
 
       <View style={styles.body}>
+        {/* Thanh chọn nhanh thành viên gia đình */}
+        <MemberSelectorBar style={{ marginBottom: spacing.xs }} />
+
         {/* Top Control Bar: AI OCR Scan & Search */}
         <View style={styles.topControlRow}>
           <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>

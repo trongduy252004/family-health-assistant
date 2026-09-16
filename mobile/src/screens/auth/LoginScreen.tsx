@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
 import { colors, typography, spacing, borderRadius } from '../../theme';
@@ -20,6 +21,7 @@ type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const { login } = useAuth();
+  const { showError, showSuccess } = useToast();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -27,6 +29,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleLogin = async () => {
     if (!account.trim() || !password.trim()) {
+      showError('Vui lòng nhập tài khoản và mật khẩu.');
       setErrorMsg('Vui lòng nhập tài khoản và mật khẩu.');
       return;
     }
@@ -35,9 +38,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     setLoading(true);
     try {
       await login({ account: account.trim(), password: password.trim() });
+      showSuccess('Đăng nhập thành công!');
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.';
       setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }

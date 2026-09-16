@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,9 @@ import {
   Platform,
   TouchableOpacity,
   Modal,
-  Alert,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { authService } from '../../api/auth.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
@@ -21,7 +21,8 @@ import { AuthStackParamList } from '../../types';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { register, refreshProfile } = useAuth();
+  const { refreshProfile } = useAuth();
+  const { showSuccess, showError } = useToast();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -35,33 +36,43 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const [otpCode, setOtpCode] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
   const [previewOtp, setPreviewOtp] = useState('');
+  const [countdown, setCountdown] = useState(60);
+
+  useEffect(() => {
+    let timer: any;
+    if (showOtpModal && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => prev - 1);
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [showOtpModal, countdown]);
 
   const handleRegister = async () => {
     if (!fullName.trim()) {
-      setErrorMsg('Vui lòng nhập họ và tên.');
+      showError('Vui lòng nhập họ và tên.');
       return;
     }
     if (!email.trim() && !phone.trim()) {
-      setErrorMsg('Vui lòng cung cấp Email hoặc Số điện thoại.');
+      showError('Vui lòng cung cấp Email hoặc Số điện thoại.');
       return;
     }
     if (!password) {
-      setErrorMsg('Vui lòng nhập mật khẩu.');
+      showError('Vui lòng nhập mật khẩu.');
       return;
     }
     if (password.length < 8) {
-      setErrorMsg('Mật khẩu phải chứa ít nhất 8 ký tự.');
+      showError('Mật khẩu phải chứa ít nhất 8 ký tự.');
       return;
     }
     if (password !== confirmPassword) {
-      setErrorMsg('Xác nhận mật khẩu không trùng khớp.');
+      showError('Xác nhận mật khẩu không trùng khớp.');
       return;
     }
 
     setErrorMsg('');
     setLoading(true);
     try {
-      const targetAccount = email.trim() || phone.trim();
       const res = await authService.register({
         fullName: fullName.trim(),
         email: email.trim() || undefined,
@@ -71,33 +82,54 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
 
       if (res.requiresOtp || res.requireOtp || res.otpCode || res.previewOtp) {
         setPreviewOtp(res.otpCode || res.previewOtp || '');
+        setCountdown(60);
         setShowOtpModal(true);
+        showSuccess('Mã OTP đã được tạo, vui lòng kiểm tra!');
       } else {
+        showSuccess('Đăng ký thành công!');
         await refreshProfile();
       }
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng ký thất bại. Email/Số điện thoại có thể đã được sử dụng.';
       setErrorMsg(msg);
+      showError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleVerifyOtp = async () => {
-    if (otpCode.length !== 6) {
-      Alert.alert('Lỗi', 'Vui lòng nhập mã OTP 6 chữ số');
+  const handleVerifyOtp = async (codeToVerify?: string) => {
+    const code = codeToVerify || otpCode;
+    if (code.length !== 6) {
+      showError('Vui lòng nhập đủ 6 chữ số OTP');
       return;
     }
     setOtpLoading(true);
     try {
       const targetAccount = email.trim() || phone.trim();
-      await authService.verifyRegisterOtp(targetAccount, otpCode);
+      await authService.verifyRegisterOtp(targetAccount, code);
       setShowOtpModal(false);
+      showSuccess('Xác thực OTP thành công! Chào mừng bạn.');
       await refreshProfile();
     } catch (err: any) {
-      Alert.alert('Xác thực thất bại', err?.response?.data?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn');
+      showError(err?.response?.data?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn');
     } finally {
       setOtpLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (countdown > 0) return;
+    try {
+      const targetAccount = email.trim() || phone.trim();
+      const res = await authService.forgotPassword(targetAccount);
+      if (res.previewOtp) {
+        setPreviewOtp(res.previewOtp);
+      }
+      setCountdown(60);
+      showSuccess('Đã gửi lại mã OTP mới!');
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không thể gửi lại mã OTP');
     }
   };
 
@@ -212,11 +244,35 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               label="Nhập mã OTP 6 chữ số"
               placeholder="Nhập 6 số..."
               value={otpCode}
-              onChangeText={(val) => setOtpCode(val.replace(/[^0-9]/g, '').slice(0, 6))}
+              onChangeText={(val) => {
+                const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
+                setOtpCode(cleaned);
+                if (cleaned.length === 6) {
+                  handleVerifyOtp(cleaned);
+                }
+              }}
               keyboardType="number-pad"
               maxLength={6}
               autoFocus
             />
+
+            <View style={styles.resendRow}>
+              <TouchableOpacity
+                disabled={countdown > 0}
+                onPress={handleResendOtp}
+              >
+                <Text
+                  style={[
+                    styles.resendText,
+                    countdown > 0 ? styles.resendDisabled : styles.resendActive,
+                  ]}
+                >
+                  {countdown > 0
+                    ? `⏱️ Gửi lại mã sau ${countdown}s`
+                    : '🔄 Gửi lại mã OTP'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             <View style={styles.modalActions}>
               <Button
@@ -227,7 +283,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               />
               <Button
                 title="Xác nhận"
-                onPress={handleVerifyOtp}
+                onPress={() => handleVerifyOtp()}
                 loading={otpLoading}
                 style={{ flex: 1, marginLeft: spacing.xs }}
               />
@@ -350,5 +406,21 @@ const styles = StyleSheet.create({
   modalActions: {
     flexDirection: 'row',
     marginTop: spacing.md,
+  },
+  resendRow: {
+    alignItems: 'center',
+    marginVertical: spacing.xs,
+  },
+  resendText: {
+    ...typography.caption,
+    fontWeight: '600',
+    paddingVertical: spacing.xs,
+  },
+  resendActive: {
+    color: colors.primary,
+    textDecorationLine: 'underline',
+  },
+  resendDisabled: {
+    color: colors.textSecondary,
   },
 });

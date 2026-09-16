@@ -1,4 +1,4 @@
-﻿# BÁO CÁO ĐỒ ÁN TỐT NGHIỆP
+# BÁO CÁO ĐỒ ÁN TỐT NGHIỆP
 # ỨNG DỤNG QUẢN LÝ SỨC KHỎE GIA ĐÌNH TÍCH HỢP TRỢ LÝ AI
 
 ---
@@ -279,16 +279,20 @@ App.tsx
            +-- Navigation (React Navigation)
                 +-- AuthStack (Login, Register, ForgotPassword)
                 +-- MainTabs (Bottom Tab Navigator)
-                     +-- HomeTab --> HomeScreen
-                     +-- VitalsTab --> VitalsScreen
-                     |    +-- AIAssistantBubble (Cảnh báo chủ động)
-                     |    +-- TrendChart (Biểu đồ xu hướng)
-                     +-- RecordsTab --> RecordsScreen
-                     |    +-- MedicalDocumentCameraModal (OCR)
-                     |    +-- OCRScanModal (Quét đơn thuốc)
-                     +-- RemindersTab --> RemindersScreen
-                     +-- AITab --> AIChatScreen
-                     +-- ProfileTab --> ProfileScreen
+                      +-- HomeTab --> HomeScreen
+                      |    +-- MemberSelectorBar (Thanh chọn thành viên)
+                      |    +-- AIAssistantBubble (Bong bóng AI cảnh báo chủ động)
+                      +-- VitalsTab --> VitalsScreen
+                      |    +-- MemberSelectorBar (Thanh chọn thành viên)
+                      |    +-- AIAssistantBubble (Cảnh báo chủ động)
+                      |    +-- TrendChart (Biểu đồ xu hướng)
+                      +-- RecordsTab --> MedicalRecordsScreen
+                      |    +-- MemberSelectorBar (Thanh chọn thành viên)
+                      |    +-- MedicalDocumentCameraModal (OCR)
+                      |    +-- OCRScanModal (Quét đơn thuốc)
+                      +-- RemindersTab --> RemindersScreen
+                      +-- AITab --> AIChatScreen
+                      +-- ProfileTab --> ProfileScreen
 ```
 
 **Components dùng chung (common):**
