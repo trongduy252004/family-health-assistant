@@ -1,447 +1,320 @@
-BÁO CÁO ĐỒ ÁN TỐT NGHIỆP / ĐỒ ÁN CHUYÊN NGÀNH KỸ THUẬT PHẦN MỀM
-TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH (IUH) - KHOA CÔNG NGHỆ THÔNG TIN
-TÊN ĐỀ TÀI: ỨNG DỤNG QUẢN LÝ SỨC KHỎE GIA ĐÌNH TÍCH HỢP TRỢ LÝ AI (FAMILY HEALTH ASSISTANT)
+BÁO CÁO ĐỒ ÁN TỐT NGHIỆP / KHÓA LUẬN TỐT NGHIỆP
+KHOA CÔNG NGHỆ THÔNG TIN - BỘ MÔN KỸ THUẬT PHẦN MỀM
+TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH (IUH)
+
+ĐỀ TÀI:
+ỨNG DỤNG QUẢN LÝ SỨC KHỎE GIA ĐÌNH TÍCH HỢP TRỢ LÝ AI
+(FAMILY HEALTH ASSISTANT INTEGRATED WITH AI)
 
 ================================================================================
-CHƯƠNG 1: GIỚI THIỆU
+CHƯƠNG 1: GIỚI THIỆU TỔNG QUAN VÀ MÔ TẢ YÊU CẦU ĐỀ TÀI
 ================================================================================
 
-1.1 Tổng quan 
-Trước sự bùng nổ của các giải pháp công nghệ số, hoạt động theo dõi và chăm sóc sức khỏe của đa số gia đình Việt Nam vẫn phụ thuộc nặng nề vào các phương thức truyền thống như sổ khám bệnh bản cứng, sổ tiêm chủng giấy hay việc ghi nhớ mang tính cảm tính của từng cá nhân. Thực trạng này tạo ra nhiều bất cập nghiêm trọng trong quản lý dữ liệu y tế: hồ sơ bệnh án dễ bị rách hỏng, thất lạc qua thời gian; thông tin tiền sử bệnh lý hay lịch sử dùng thuốc không được lưu trữ hệ thống, gây khó khăn cho bác sĩ trong các lần thăm khám tiếp theo. Đặc biệt, đối với các đối tượng cần theo dõi đặc biệt như người cao tuổi hay trẻ nhỏ, việc quản lý thủ công thường xuyên dẫn đến tình trạng bỏ quên lịch tái khám, uống thuốc không đúng liều lượng hoặc thất bại trong việc ghi nhận liên tục các chỉ số sinh hiệu quan trọng như huyết áp, đường huyết, nhịp tim. Khi các chỉ số biến động bất thường nhưng không được phát hiện kịp thời, nguy cơ xảy ra biến chứng y khoa nguy hiểm là rất cao.
+1.1 TỔNG QUAN
+Trước sự bùng nổ của các giải pháp công nghệ số, hoạt động theo dõi và chăm sóc sức khỏe của đa số gia đình Việt Nam vẫn phụ thuộc nặng nề vào các phương thức truyền thống như sổ khám bệnh bản cứng, sổ tiêm chủng giấy hay việc ghi nhớ mang tính cảm tính của từng cá nhân. Thực trạng này tạo ra nhiều bất cập nghiêm trọng trong quản lý dữ liệu y tế: hồ sơ bệnh án dễ bị rách hỏng, thất lạc qua thời gian; thông tin tiền sử bệnh lý hay lịch sử dùng thuốc không được lưu trữ hệ thống, gây khó khăn cho bác sĩ trong các lần thăm khám tiếp theo. Đặc biệt, đối với các đối tượng cần theo dõi đặc biệt như người cao tuổi hay trẻ nhỏ, việc quản lý thủ công thường xuyên dẫn đến tình trạng bỏ quên lịch tái khám, uống thuốc không đúng liều lượng hoặc thất bại trong việc ghi nhận liên tục các chỉ số sinh hiệu quan trọng như huyết áp, đường huyết, nhịp tim, nồng độ oxy trong máu (SpO2). Khi các chỉ số biến động bất thường nhưng không được phát hiện kịp thời, nguy cơ xảy ra biến chứng y khoa nguy hiểm là rất cao.
 
 Mặc dù thị trường đã xuất hiện một số giải pháp công nghệ y tế, phần lớn các ứng dụng hiện hành mới chỉ dừng lại ở việc phục vụ nhu cầu cá nhân hóa riêng lẻ hoặc giải quyết các thủ tục hành chính đơn thuần như đặt lịch hẹn khám tại bệnh viện. Tình trạng thiếu hụt một hệ sinh thái kết nối chung khiến việc chia sẻ dữ liệu và chăm sóc lẫn nhau giữa các thế hệ trong cùng một hộ gia đình gặp nhiều rào cản. Người trẻ bận rộn khó có thể nắm bắt chính xác diễn biến sức khỏe của cha mẹ già hay con trẻ, dẫn đến sự rời rạc, thiếu đồng bộ trong công tác chăm sóc sức khỏe toàn diện cho gia đình.
 
-Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện, đóng vai trò là kho lưu trữ và trung tâm điều phối dữ liệu y tế số hóa cho toàn bộ thành viên trong hộ gia đình. Nền tảng di động này cho phép quản lý tập trung toàn bộ lịch sử y tế bao gồm: hồ sơ khám chữa bệnh, đơn thuốc điện tử, lịch tiêm phòng, nhật ký chỉ số sinh hiệu và cả chi phí y tế phát sinh. 
+Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện, đóng vai trò là kho lưu trữ và trung tâm điều phối dữ liệu y tế số hóa cho toàn bộ thành viên trong hộ gia đình. Nền tảng di động này cho phép quản lý tập trung toàn bộ lịch sử y tế bao gồm: hồ sơ khám chữa bệnh, đơn thuốc điện tử, lịch tiêm phòng, nhật ký chỉ số sinh hiệu và cả chi phí y tế phát sinh. Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thế hệ mới (OpenAI GPT-4.0 Multimodal kết hợp mô hình RAG) thông minh. Không chỉ dừng lại ở mức lưu trữ thụ động, trợ lý AI 4.0 đóng vai trò như một chuyên gia tư vấn đồng hành: hỗ trợ bóc tách quang học OCR đơn thuốc và bệnh án bằng thị giác máy tính, giải thích các thuật ngữ y khoa phức tạp trong kết quả xét nghiệm, chủ động phân tích xu hướng diễn biến sức khỏe theo thời gian, đồng thời đưa ra các cảnh báo sớm thông qua Bong bóng Trợ lý AI (AIAssistantBubble) hiển thị trực tiếp trên giao diện khi phát hiện chỉ số bất thường. Nhờ đó, người chăm sóc chính trong gia đình có thể chủ động theo dõi, nhận thông báo nhắc nhở lịch uống thuốc hay tái khám cho các thành viên khác, góp phần tối ưu hóa quy trình chăm sóc, nâng cao chất lượng cuộc sống và hướng tới mô hình quản lý sức khỏe chủ động, kết nối liên thế hệ trong kỷ nguyên số.
 
-Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thông minh dựa trên mô hình ngôn ngữ lớn Google Gemini 2.0 Flash kết hợp kỹ thuật RAG (Retrieval-Augmented Generation) và thị giác máy tính đa phương thức (Multimodal Vision OCR). Không dừng lại ở mức lưu trữ thụ động hay chỉ chat khi người dùng hỏi, hệ thống triển khai thành phần "Bong bóng Trợ lý AI" (AI Assistant Bubble) hiển thị cảnh báo sức khỏe chủ động ngay trên giao diện chính. Hệ thống tự động so khớp chỉ số sinh hiệu với ngưỡng y khoa chuẩn của Tổ chức Y tế Thế giới (WHO), đưa ra phân tích màu sắc trực quan (Đỏ/Vàng/Xanh) cùng các khuyến nghị y tế kịp thời mà không bắt buộc người dùng phải vào màn hình chat. Bên cạnh đó, thanh chọn thành viên đồng bộ (MemberSelectorBar) và hệ thống thông báo Toast in-app hiện đại mang lại trải nghiệm chăm sóc sức khỏe liên thế hệ liền mạch, trực quan và an toàn.
-
-1.2 Mục tiêu đề tài
+1.2 MỤC TIÊU ĐỀ TÀI
 - Khảo sát và phân tích nhu cầu thực tế của người dùng về việc theo dõi, quản lý sức khỏe trong phạm vi hộ gia đình đa thế hệ.
-- Xây dựng mô hình cơ sở dữ liệu quan hệ lưu trữ và phân quyền bảo mật hồ sơ y tế, chỉ số sinh hiệu, lịch tiêm chủng, đơn thuốc và chi phí khám chữa bệnh giữa các thành viên.
-- Phát triển ứng dụng di động đa nền tảng (Android, iOS, Web) với giao diện người dùng trực quan, hỗ trợ ghi nhận chỉ số, nhắc lịch uống thuốc thông minh và gửi cảnh báo tự động.
-- Tích hợp trợ lý AI sử dụng mô hình ngôn ngữ lớn Google Gemini kết hợp kỹ thuật RAG trên kho tri thức y khoa chuẩn (Knowledge Base JSON) để trả lời thắc mắc, giải thích kết quả xét nghiệm và tóm tắt bệnh án bằng tiếng Việt.
-- Tích hợp AI Vision Multimodal hỗ trợ nhận diện và bóc tách tự động (OCR) thông tin từ ảnh chụp sổ khám bệnh, đơn thuốc thực tế thông qua camera điện thoại.
-- Triển khai Bong bóng Trợ lý AI (AIAssistantBubble) hiển thị phân tích, đánh giá nguy cơ y tế chủ động theo chuẩn WHO ngay trên màn hình.
-- Triển khai toàn bộ dữ liệu và hệ thống Backend lên môi trường đám mây (Railway Cloud) đảm bảo khả năng truy cập mọi lúc, mọi nơi, không phụ thuộc máy chủ cục bộ.
-- Kiểm thử và đánh giá toàn diện 30 chức năng của ứng dụng trên dữ liệu thực nghiệm.
+- Xây dựng mô hình cơ sở dữ liệu quan hệ kết hợp phân quyền chặt chẽ 03 cấp bậc (Chủ hộ, Phó chủ hộ, Thành viên) để quản lý hồ sơ y tế, chỉ số sinh hiệu, lịch tiêm chủng, bảo hiểm và chi phí khám chữa bệnh.
+- Phát triển ứng dụng di động đa nền tảng (React Native + Expo) với giao diện trực quan, hỗ trợ số hóa tự động dữ liệu bằng hình ảnh, bộ chọn thời gian bánh xe trực quan, nhắc lịch uống thuốc offline/online và gửi cảnh báo tự động theo chuẩn WHO.
+- Tích hợp Trợ lý Trí tuệ nhân tạo thế hệ 4.0 (OpenAI GPT-4.0 / GPT-4o Multimodal Vision) ứng dụng kỹ thuật RAG (Retrieval-Augmented Generation) trên cơ sở tri thức y khoa chuẩn để tư vấn triệu chứng, bóc tách đơn thuốc, giải thích kết quả xét nghiệm cận lâm sàng và tóm tắt lịch sử bệnh án bằng tiếng Việt chuẩn xác.
+- Kiểm thử toàn diện (Unit Test, Integration Test, User Acceptance Testing - UAT) và triển khai hệ thống an toàn, bảo mật dữ liệu sức khỏe.
 
-1.3 Phạm vi đề tài
-Đối tượng người dùng: Hệ thống tập trung phục vụ đối tượng hộ gia đình đa thế hệ, bao gồm 03 tác nhân chính: Chủ hộ, Phó chủ hộ và Thành viên gia đình.
+1.3 PHẠM VI ĐỀ TÀI
+- Đối tượng người dùng: Hệ thống tập trung phục vụ đối tượng hộ gia đình Việt Nam đa thế hệ, bao gồm 03 tác nhân (Actors) chính được phân quyền rõ ràng: Chủ hộ (Family Owner), Phó chủ hộ (Co-host / Caregiver), và Thành viên gia đình (Family Member / Dependent).
 
-Công cụ và Công nghệ sử dụng trong ứng dụng thực tế:
-- React Native + Expo + TypeScript: Xây dựng ứng dụng di động đa nền tảng chạy mượt mà trên Android, iOS và Web Browser.
-- Node.js (Express Framework) + TypeScript: Xây dựng hệ thống Backend RESTful API xử lý toàn bộ logic nghiệp vụ, tính toán chỉ số, phân quyền và xác thực dữ liệu.
-- PostgreSQL (Cloud Database on Railway): Cơ sở dữ liệu quan hệ lưu trữ persistent toàn bộ thông tin tài khoản, gia đình, thành viên, hồ sơ bệnh án, đơn thuốc, lịch nhắc nhở, chỉ số sinh hiệu, bảo hiểm và chi phí y tế. Dữ liệu được lưu trữ trên Cloud Railway, không sử dụng localhost tạm thời.
-- Google Gemini API (gemini-2.0-flash): Mô hình ngôn ngữ lớn tiên tiến nhất của Google, xử lý hội thoại tư vấn y tế, phân tích xu hướng và tóm tắt hồ sơ bệnh án tiếng Việt với độ trễ thấp và độ chính xác cao.
-- Google Gemini Vision Multimodal API: Trích xuất văn bản và bóc tách thông tin từ ảnh chụp đơn thuốc, sổ khám bệnh thành cấu trúc dữ liệu JSON có cấu trúc chuẩn xác.
-- Module RAG (Retrieval-Augmented Generation) kết hợp Kho tri thức y khoa chuẩn (medical_vector_kb.json): Lưu trữ và tra cứu các tài liệu bệnh học, cận lâm sàng, xét nghiệm chuẩn để cung cấp ngữ cảnh chính xác cho LLM, hạn chế tối đa hiện tượng ảo giác (hallucination).
-- JWT (JSON Web Token) + bcrypt: Quản lý phiên đăng nhập an toàn (Access Token, Refresh Token) và mã hóa một chiều mật khẩu người dùng.
-- React Context API (AuthContext, FamilyContext, ToastContext): Quản lý trạng thái toàn cục thống nhất, hỗ trợ chuyển đổi ngữ cảnh thành viên và hiển thị thông báo toast in-app không phụ thuộc vào Alert thô sơ của hệ điều hành.
-- Expo Camera & Expo Barcode Scanner: Cung cấp tính năng chụp ảnh hồ sơ bệnh án trực tiếp từ camera điện thoại và quét mã QR tham gia nhóm gia đình.
-- Expo Notifications: Cung cấp cơ chế thông báo cục bộ nhắc lịch uống thuốc, tái khám chính xác theo giờ đã hẹn.
-- Railway Cloud Platform: Nền tảng đám mây triển khai Backend API và PostgreSQL Database với kết nối bảo mật HTTPS/SSL.
+- Công cụ và Công nghệ sử dụng:
+  + Mobile Client: React Native + Expo SDK 54 + TypeScript: Xây dựng ứng dụng di động mượt mà, chạy đồng thời trên nền tảng Android, iOS và Web (PWA/Responsive Web) phục vụ thử nghiệm và sử dụng thực tế.
+  + Backend Engine: Node.js (Express Framework, TypeScript): Xây dựng hệ thống RESTful API chuẩn kiến trúc 3 lớp (Routes - Controllers - Services/Repositories), đảm bảo xử lý logic nghiệp vụ y tế, đồng bộ dữ liệu theo thời gian thực và xác thực bảo mật.
+  + Database: PostgreSQL (hệ cơ sở dữ liệu quan hệ lưu trữ dữ liệu tài khoản, gia đình, thành viên, hồ sơ bệnh án, đơn thuốc, lịch hẹn, chỉ số sinh hiệu, bảo hiểm y tế và chi phí khám chữa bệnh).
+  + Vector Knowledge Base (RAG): ChromaDB / Local Vector Store kết hợp thuật toán Cosine Similarity để lưu trữ và truy xuất ngữ nghĩa các hướng dẫn y khoa chuẩn của Bộ Y Tế và WHO.
+  + Bảo mật & Xác thực: JSON Web Token (JWT) xác thực phiên làm việc không trạng thái (Stateless), mã hóa mật khẩu một chiều bcrypt an toàn chống tấn công Brute-force, cùng cơ chế mã xác thực OTP 6 chữ số có hiệu lực 60 giây.
+  + Thông báo thông minh: Expo Notifications kết hợp Background Tasks hỗ trợ lập lịch nhắc nhở uống thuốc chính xác ngay cả khi ngoại tuyến (Offline) và gửi cảnh báo đẩy tức thời (Push Notification).
+  + Mô hình AI Trọng tâm (AI Engine 4.0): 
+    * OpenAI API (GPT-4.0 / GPT-4o): Mô hình trí tuệ nhân tạo thế hệ 4.0 tiên tiến nhất, sở hữu năng lực suy luận ngôn ngữ tự nhiên chuyên sâu, hiểu ngữ cảnh y tế, phân tích tương quan chỉ số sinh hiệu chuỗi thời gian và tóm tắt bệnh án chuyên nghiệp.
+    * OpenAI GPT-4.0 Multimodal Vision: Thị giác máy tính nhận dạng ký tự quang học (OCR) thông minh từ ảnh chụp phiếu khám, hóa đơn thuốc và kết quả xét nghiệm thực tế, tự động phân tích và chuyển đổi thành cấu trúc dữ liệu JSON chính xác.
+  + Môi trường Triển khai: Docker & Docker Compose container hóa hệ thống, dịch vụ Cloud Railway (triển khai Backend API qua HTTPS), Expo EAS (đóng gói ứng dụng di động .apk/.aab cho Android và .ipa cho iOS).
 
-Thuật toán áp dụng:
-- Thuật toán RAG Semantic Keyword Matching: Truy xuất tài liệu y khoa phù hợp từ kho dữ liệu y khoa chuẩn dựa trên từ khóa ngữ nghĩa câu hỏi, nạp vào ngữ cảnh của Gemini LLM.
-- Thuật toán so khớp ngưỡng y khoa tiêu chuẩn WHO (Rule-based Threshold Filtering): Đánh giá các chỉ số sinh hiệu (Huyết áp, Đường huyết đói/sau ăn, Nhịp tim, SpO2, Nhiệt độ) so với bảng ngưỡng định mức y khoa để kích hoạt mức cảnh báo màu (Đỏ - Nguy cấp, Vàng - Cảnh báo, Xanh lá - Bình thường, Xanh dương - Nhắc nhở) trên Bong bóng Trợ lý AI và hệ thống.
-- Thuật toán tính toán chỉ số khối cơ thể (BMI Formula): Tự động tính toán BMI = Cân nặng (kg) / [Chiều cao (m)]^2 và phân loại thể trạng theo chuẩn WHO cho người châu Á.
+- Thuật toán áp dụng:
+  + Thuật toán tìm kiếm tương đồng vector (Cosine Similarity): Ứng dụng trong module RAG nhằm truy xuất chính xác các tài liệu y khoa và dữ liệu bệnh án tương thích với câu hỏi của người dùng.
+  + Thuật toán so khớp ngưỡng động (Rule-based WHO Dynamic Threshold Filtering): So sánh chỉ số sinh hiệu nhập vào với các ngưỡng sinh học chuẩn y tế theo độ tuổi và giới tính (WHO, Hội Tim mạch học Việt Nam), tự động kích hoạt trạng thái cảnh báo trên giao diện và hiển thị Bong bóng Trợ lý AI (AIAssistantBubble).
 
-1.4 Mô tả yêu cầu
-Hệ thống xác định 03 tác nhân người dùng (Actors) chính:
-- Chủ hộ: Người khởi tạo không gian nhóm gia đình, có quyền quản trị cao nhất: thiết lập nhóm, chỉ định/bãi nhiệm Phó chủ hộ, xóa thành viên, chuyển nhượng quyền chủ hộ, giải tán nhóm. Quản lý toàn bộ hồ sơ khám bệnh, lịch uống thuốc, chỉ số sinh hiệu và chi phí y tế cho bản thân và các thành viên phụ thuộc (người cao tuổi, trẻ nhỏ).
-- Phó chủ hộ: Thành viên được Chủ hộ ủy quyền chia sẻ việc chăm sóc. Có quyền tạo, sửa, theo dõi hồ sơ khám bệnh, đơn thuốc, lịch nhắc nhở và cập nhật sinh hiệu cho các thành viên khác và thành viên phụ thuộc. Có quyền xóa thành viên thông thường, nhưng không được phân quyền, không được xóa Chủ hộ/Phó chủ hộ khác và không được giải tán nhóm.
-- Thành viên gia đình: Tham gia vào nhóm qua mã mời hoặc quét mã QR. Tự quản lý hồ sơ cá nhân, ghi nhận chỉ số sinh hiệu hàng ngày, nhận thông báo nhắc lịch y tế và tương tác hỏi đáp với Trợ lý AI.
+1.4 MÔ TẢ YÊU CẦU VÀ ĐẶC TẢ HỆ THỐNG
+Hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" là nền tảng số hóa toàn diện dữ liệu y tế cá nhân, tự động hóa quy trình chăm sóc sức khỏe tại nhà và hỗ trợ ra quyết định thông qua trợ lý trí tuệ nhân tạo thế hệ 4.0.
 
-Bảng 1.1 Bảng tương quan người dùng và chức năng (30 Chức năng thuộc 7 Phân hệ):
-*Ghi chú: Cột 'Người chăm sóc' bao gồm quyền hạn của Chủ hộ và Phó chủ hộ.
+Hệ thống phân định rõ ràng 03 tác nhân người dùng (Actors) với ma trận quyền hạn nghiêm ngặt:
+1. Chủ hộ (Family Owner):
+   - Là người dùng khởi tạo không gian nhóm gia đình và nắm quyền quản trị cao nhất.
+   - Chịu trách nhiệm thiết lập thông tin nhóm, phân quyền vai trò (bổ nhiệm hoặc bãi nhiệm Phó chủ hộ), phê duyệt hoặc xóa thành viên thông thường.
+   - Có thẩm quyền duy nhất trong việc chuyển nhượng quyền chủ hộ (bàn giao quyền lực) cho một thành viên khác trước khi rời nhóm, hoặc giải tán toàn bộ nhóm gia đình.
+   - Toàn quyền tạo lập, cập nhật, theo dõi hồ sơ y tế, đơn thuốc, chỉ số sinh hiệu, thiết lập lịch nhắc nhở và quản lý chi phí/bảo hiểm cho bản thân cũng như thay mặt cho tất cả các thành viên phụ thuộc (trẻ em, người cao tuổi không sử dụng smartphone).
+2. Phó chủ hộ (Co-host / Caregiver):
+   - Là thành viên được Chủ hộ tin tưởng chỉ định nhằm chia sẻ trách nhiệm chăm sóc sức khỏe cho các thành viên trong gia đình.
+   - Có quyền tạo mới, chỉnh sửa và theo dõi hồ sơ khám chữa bệnh, danh mục đơn thuốc, lịch nhắc nhở và cập nhật chỉ số sinh hiệu cho các thành viên khác và thành viên phụ thuộc trong nhóm.
+   - Được quyền quản lý sinh mã QR/mã mời tham gia nhóm và gỡ bỏ thành viên thông thường ra khỏi nhóm khi cần thiết.
+   - Giới hạn quyền hạn: Phó chủ hộ KHÔNG có quyền phân quyền vai trò cho người khác, KHÔNG thể xóa Chủ hộ hay Phó chủ hộ khác, KHÔNG thể bàn giao quyền chủ hộ và KHÔNG có quyền giải tán nhóm gia đình.
+3. Thành viên gia đình (Family Member):
+   - Là người dùng tham gia vào nhóm gia đình thông qua việc quét mã QR định danh hoặc nhập mã mời của nhóm.
+   - Có toàn quyền tự quản lý hồ sơ khám chữa bệnh cá nhân, tự ghi nhận chỉ số sinh hiệu hàng ngày của bản thân, nhận thông báo nhắc nhở y tế cá nhân và tương tác hỏi đáp trực tiếp với Trợ lý AI GPT-4.0.
+   - Có quyền tự rời khỏi nhóm gia đình bất kỳ lúc nào mà không làm ảnh hưởng đến cấu trúc quản trị của nhóm.
+   - Không được phép can thiệp hay chỉnh sửa dữ liệu sức khỏe của các thành viên khác trong gia đình.
 
-STT | Tên chức năng chi tiết                                    | Người chăm sóc | Thành viên gia đình
-----------------------------------------------------------------------------------------------------
-[Phân hệ 1: Xác thực và quản lý tài khoản]
- 1  | Đăng ký tài khoản (có xác thực OTP 6 số, đếm ngược 60s)  |       X        |        X
- 2  | Đăng nhập (xác thực mật khẩu, cấp JWT Access/Refresh)     |       X        |        X
- 3  | Quản lý thông tin cá nhân (thể trạng, bệnh nền, nhóm máu)|       X        |        X
- 4  | Đổi mật khẩu (mã hóa bcrypt, thông báo Toast in-app)     |       X        |        X
- 5  | Khôi phục mật khẩu (xác minh OTP qua Email)              |       X        |        X
-----------------------------------------------------------------------------------------------------
-[Phân hệ 2: Quản lý nhóm gia đình]
- 6  | Khởi tạo nhóm gia đình                                   |       X        |         
- 7  | Tạo hồ sơ thành viên phụ thuộc (trẻ em, người cao tuổi)  |       X        |         
- 8  | Sinh mã QR mời thành viên                                |       X        |         
- 9  | Quét mã QR tham gia nhóm bằng camera thiết bị            |                |        X
- 10 | Phân quyền vai trò (Chủ hộ, Phó chủ hộ, Thành viên)      |       X        |         
- 11 | Xóa thành viên khỏi nhóm gia đình                        |       X        |         
- 12 | Giải tán nhóm gia đình                                   |       X        |         
- 13 | Rời nhóm (Chủ hộ phải chuyển quyền trước khi rời)        |       X        |        X
-----------------------------------------------------------------------------------------------------
-[Phân hệ 3: Quản lý hồ sơ khám chữa bệnh và đơn thuốc]
- 14 | Quản lý hồ sơ khám bệnh cá nhân (nhập tay hoặc OCR ảnh)  |       X        |        X
- 15 | Quản lý hồ sơ khám bệnh của các thành viên khác           |       X        |         
- 16 | Quản lý danh mục đơn thuốc điều trị chi tiết              |       X        |        X
- 17 | Tra cứu và lọc lịch sử khám bệnh đa tiêu chí             |       X        |        X
-----------------------------------------------------------------------------------------------------
-[Phân hệ 4: Theo dõi chỉ số sinh hiệu và cảnh báo]
- 18 | Ghi nhận chỉ số sinh hiệu (Huyết áp, Đường huyết, BMI...) |       X        |        X
- 19 | Biểu đồ trực quan hóa xu hướng sinh hiệu (TrendChart)    |       X        |        X
- 20 | Cơ chế cảnh báo thông minh (Bong bóng Trợ lý AI - WHO)   |       X        |        X
-----------------------------------------------------------------------------------------------------
-[Phân hệ 5: Lịch y tế và nhắc nhở thông minh]
- 21 | Thiết lập lịch nhắc nhở (uống thuốc, tái khám, đo chỉ số)|       X        |        X
- 22 | Xem danh sách lịch y tế theo ngày và theo thành viên     |       X        |        X
- 23 | Thông báo nhắc lịch (Expo Notifications cục bộ)          |       X        |        X
-----------------------------------------------------------------------------------------------------
-[Phân hệ 6: Quản lý chi phí y tế và bảo hiểm]
- 24 | Quản lý thẻ bảo hiểm y tế (lưu mã thẻ, ảnh thẻ, hạn dùng)|       X        |        X
- 25 | Ghi nhận chi phí y tế từng đợt điều trị                  |       X        |        X
- 26 | Thống kê và trực quan hóa chi phí y tế toàn gia đình     |       X        |         
-----------------------------------------------------------------------------------------------------
-[Phân hệ 7: Trợ lý AI Y tế]
- 27 | Trò chuyện hỏi - đáp y tế (AI Chat Gemini 2.0 Flash)     |       X        |        X
- 28 | Phân tích kết quả xét nghiệm (tra cứu chuẩn RAG KB)      |       X        |        X
- 29 | Tóm tắt bệnh án thông minh                               |       X        |        X
- 30 | Phân tích xu hướng sức khỏe chủ động (AI Bubble)         |       X        |        X
-----------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------
+BẢNG 1.1: BẢNG MA TRẬN TƯƠNG QUAN NGƯỜI DÙNG VÀ CHỨC NĂNG (3 TÁC NHÂN CHI TIẾT)
+--------------------------------------------------------------------------------
+*Ký hiệu: 
+ [X] : Có quyền thực hiện
+ [-] : Không có quyền thực hiện
 
-1.4.1 Phân hệ xác thực và quản lý tài khoản
-- Đăng ký tài khoản: Người dùng nhập Họ và tên, Email, Số điện thoại, Mật khẩu và Xác nhận mật khẩu. Hệ thống tự động gửi mã xác thực OTP gồm 6 chữ số đến email. Giao diện cung cấp 6 ô nhập mã riêng biệt, bộ đếm ngược thời gian 60 giây và nút "Gửi lại mã" tiện lợi. Sau khi xác thực đúng OTP, tài khoản được kích hoạt và chuyển về màn hình đăng nhập.
-- Đăng nhập: Hỗ trợ đăng nhập linh hoạt bằng Email hoặc Số điện thoại kèm mật khẩu. Khi thành công, hệ thống lưu Access Token và Refresh Token vào AsyncStorage, đồng thời điều hướng đến màn hình chính (Home Dashboard).
-- Quản lý thông tin cá nhân: Cho phép cập nhật đầy đủ: Ngày sinh, Giới tính, Nhóm máu (A, B, AB, O và Rh), Chiều cao, Cân nặng, Tiền sử dị ứng thuốc/thực phẩm, Bệnh lý nền (cao huyết áp, tiểu đường, hen suyễn...).
-- Đổi mật khẩu: Cung cấp Modal đổi mật khẩu an toàn. Yêu cầu nhập mật khẩu hiện tại, mật khẩu mới (tối thiểu 8 ký tự) và xác nhận mật khẩu mới. Mật khẩu được mã hóa an toàn bằng thuật toán bcrypt. Kết quả hiển thị tức thì qua thông báo Toast in-app mà không làm gián đoạn trải nghiệm người dùng.
-- Khôi phục mật khẩu: Người dùng nhập email đăng ký. Hệ thống kiểm tra và gửi mã OTP khôi phục mật khẩu có hiệu lực 10 phút. Sau khi xác thực OTP, người dùng được thiết lập trực tiếp mật khẩu mới mà không cần cung cấp mật khẩu cũ.
-- Hộp thoại Đăng xuất chuyên nghiệp (Logout Modal): Cung cấp hộp thoại xác nhận trực quan in-app, giải quyết dứt điểm tình trạng lỗi Alert trên môi trường Web hoặc thiết bị không hỗ trợ.
-
-1.4.2 Phân hệ quản lý nhóm gia đình
-- Khởi tạo nhóm gia đình: Người dùng sau khi có tài khoản có thể tạo không gian nhóm gia đình riêng, đặt tên gia đình (ví dụ: "Gia đình Hạnh Phúc").
-- Tạo hồ sơ thành viên phụ thuộc: Chủ hộ/Phó chủ hộ có thể tạo hồ sơ ảo cho người phụ thuộc (trẻ nhỏ, người già không sử dụng điện thoại thông minh). Chỉ cần nhập họ tên, ngày sinh, mối quan hệ và giới tính. Dữ liệu sức khỏe của người phụ thuộc được đồng bộ chung trong không gian gia đình.
-- Sinh mã QR mời thành viên: Mỗi nhóm gia đình được hệ thống cấp một mã định danh duy nhất (Invite Code) và tự động sinh mã QR tương ứng thông qua QRCodeModal, không giới hạn thời gian hiệu lực.
-- Quét mã QR tham gia nhóm: Người dùng mở CameraScannerModal trên ứng dụng để quét mã QR gia đình từ thiết bị khác. Ứng dụng tự động bóc tách mã mời và gửi yêu cầu gia nhập nhóm tức thì.
-- Phân quyền: Chủ hộ có quyền thăng cấp thành viên thành Phó chủ hộ hoặc hạ cấp về Thành viên thường, đảm bảo việc phân chia trách nhiệm chăm sóc trong gia đình rõ ràng.
-- Xóa thành viên: Chủ hộ và Phó chủ hộ có quyền gỡ bỏ thành viên. Để đảm bảo tính toàn vẹn dữ liệu, Phó chủ hộ không thể xóa Chủ hộ, và tài khoản Chủ hộ không thể tự xóa chính mình khỏi nhóm theo phương thức này.
-- Giải tán nhóm: Chủ hộ có quyền chấm dứt hoạt động nhóm khi không còn nhu cầu. Toàn bộ quan hệ thành viên trong nhóm sẽ được thu hồi an toàn.
-- Rời nhóm: Thành viên có thể chủ động rời nhóm. Riêng Chủ hộ bắt buộc phải bàn giao quyền quản trị cho một thành viên hợp lệ khác trước khi thực hiện rời nhóm.
-
-1.4.3 Phân hệ quản lý hồ sơ khám chữa bệnh và đơn thuốc
-- Quản lý hồ sơ khám chữa bệnh cá nhân: Hỗ trợ 02 phương thức ghi nhận dữ liệu:
-  + Nhập liệu thủ công: Nhập ngày khám, cơ sở y tế (bệnh viện/phòng khám), bác sĩ điều trị, phân loại khám (khám mới, tái khám, tiêm chủng), lý do khám, chẩn đoán sơ bộ, kết luận của bác sĩ và đính kèm hình ảnh chứng từ.
-  + Số hóa tự động qua AI Vision Multimodal: Người dùng sử dụng MedicalDocumentCameraModal để chụp ảnh trực tiếp sổ khám/phiếu kết quả từ camera điện thoại hoặc chọn ảnh từ thư viện. Mô hình Gemini Vision tự động phân tích hình ảnh và trích xuất thành dữ liệu có cấu trúc. Ứng dụng hiển thị màn hình Xem trước (Preview) để người dùng rà soát, chỉnh sửa trước khi lưu chính thức vào cơ sở dữ liệu.
-- Quản lý hồ sơ khám chữa bệnh thành viên khác: Chủ hộ và Phó chủ hộ có thể theo dõi và bổ sung hồ sơ cho mọi thành viên trong nhóm. Thanh chọn thành viên (MemberSelectorBar) được tích hợp ngay đầu màn hình giúp chuyển đổi người bệnh nhanh chóng chỉ với 1 chạm.
-- Quản lý danh mục đơn thuốc điều trị: Cho phép lưu trữ chi tiết từng loại thuốc trong đợt khám: tên thuốc, hàm lượng, dạng dùng, số lượng, hướng dẫn uống (trước/sau ăn), tần suất, thời điểm uống (sáng, trưa, chiều, tối), ngày bắt đầu và ngày kết thúc. Dữ liệu này là cơ sở đầu vào để hệ thống tự động sinh lịch trình nhắc nhở uống thuốc thông minh.
-- Tra cứu và lọc lịch sử khám chữa bệnh: Thanh tìm kiếm theo thời gian thực (Search Bar) hỗ trợ lọc hồ sơ theo tên bệnh viện, bác sĩ, lý do khám hoặc chẩn đoán bệnh tật.
-
-1.4.4 Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo
-- Ghi nhận chỉ số sinh hiệu: Modal ghi nhận (AddVitalModal) hỗ trợ nhập liệu nhanh chóng và kiểm tra định dạng chặt chẽ cho 5 nhóm chỉ số:
-  + Huyết áp: Huyết áp tâm thu (Systolic) và Huyết áp tâm trương (Diastolic) tính bằng mmHg.
-  + Đường huyết: Nồng độ Glucose máu (mg/dL) kèm trạng thái đo (Lúc đói - Fasting, Sau ăn - Postprandial, hoặc Ngẫu nhiên - Random).
-  + Thể trạng & Tim mạch: Nhịp tim (bpm), Chiều cao (cm), Cân nặng (kg). Hệ thống tự động tính toán chỉ số BMI và hiển thị đánh giá thể trạng tức thì.
-  + Nhiệt độ cơ thể: Đơn vị °C kèm vị trí đo (nách, trán, miệng, tai).
-  + Độ bão hòa oxy máu (SpO2): Đơn vị %.
-- Biểu đồ trực quan hóa xu hướng sinh hiệu (TrendChart): Biểu diễn chuỗi số liệu theo thời gian bằng biểu đồ đường trực quan. Hỗ trợ chuyển đổi linh hoạt giữa các chỉ số (Huyết áp, Đường huyết, Nhịp tim, Nhiệt độ...) và lựa chọn khoảng thời gian: 7 ngày, 1 tháng, 3 tháng hoặc 1 năm.
-- Bộ lọc lịch sử đo ghi nhận theo ngày: Tích hợp công cụ lọc ngày thông minh gồm các nút chọn nhanh: Tất cả, Hôm nay, Hôm qua, 7 ngày qua, cùng tính năng chọn ngày cụ thể trực tiếp trên ma trận lịch dương (Calendar Matrix).
-- Bong bóng Trợ lý AI Cảnh báo Sức khỏe Chủ động (AIAssistantBubble):
-  Component trợ lý thông minh được nhúng ngay trên màn hình Home và màn hình Sinh hiệu. Hệ thống áp dụng thuật toán so khớp ngưỡng y khoa tiêu chuẩn WHO:
-  + Mức Đỏ (Nguy cấp): Huyết áp >= 180/120 mmHg, hoặc SpO2 < 90%, hoặc Nhiệt độ > 39.5°C. Hiển thị thông điệp khẩn cấp: "Cơn tăng huyết áp nguy cấp", hướng dẫn ngồi nghỉ ngay lập tức và gợi ý gọi cấp cứu 115.
-  + Mức Vàng (Cảnh báo): Huyết áp >= 140/90 mmHg, hoặc Đường huyết đói > 126 mg/dL, hoặc Nhịp tim > 100 / < 60 bpm, hoặc SpO2 < 95%, hoặc Nhiệt độ > 37.5°C. Đưa ra lời khuyên điều chỉnh lối sống, giảm muối, uống thuốc theo đơn.
-  + Mức Xanh lá (Bình thường): Mọi chỉ số nằm trong ngưỡng an toàn chuẩn y khoa. Lời khen ngợi và duy trì chế độ sinh hoạt lành mạnh.
-  + Mức Xanh dương (Nhắc nhở): Thành viên chưa có dữ liệu đo trong ngày, nhắc nhở ghi nhận sinh hiệu buổi sáng.
-  Người dùng có thể bấm trực tiếp vào Bong bóng để mở Modal xem chi tiết phân tích y khoa chuyên sâu hoặc bấm nút chuyển nhanh đến màn hình AI Chat.
-
-1.4.5 Phân hệ lịch y tế và nhắc nhở thông minh
-- Thiết lập lịch nhắc nhở: Giao diện thêm lịch nhắc hiện đại phong cách iOS (AddReminderModal). Cho phép chọn thành viên, chọn loại nhắc nhở (Uống thuốc, Tái khám, Đo chỉ số, Tiêm chủng, Mua thuốc...), đặt tiêu đề và ghi chú. 
-- Bộ chọn giờ dạng bánh xe đồng hồ (Alarm Wheel Time Picker): Cho phép cuộn chọn giờ (00-23) và phút (00-59) mượt mà, chuyên nghiệp.
-- Tùy chọn tần suất linh hoạt: Hỗ trợ Không lặp lại, Hàng ngày, Hàng tuần, Hàng tháng hoặc Tùy chỉnh chọn các thứ cụ thể trong tuần (T2 đến CN). Hỗ trợ đặt ngày bắt đầu và ngày kết thúc thông qua bộ lịch ma trận trực quan.
-- Xem danh sách lịch y tế: Hiển thị các lịch nhắc sắp tới, phân loại theo ngày và theo thành viên gia đình.
-- Thông báo nhắc lịch: Tích hợp thư viện Expo Notifications, kích hoạt thông báo nhắc nhở cục bộ chính xác theo giờ đã đặt kèm chuông báo trên thiết bị di động.
-
-1.4.6 Phân hệ quản lý chi phí y tế và bảo hiểm
-- Quản lý thẻ bảo hiểm y tế: Lưu trữ thông tin mã số thẻ BHYT, nơi đăng ký khám chữa bệnh ban đầu, hạn sử dụng thẻ và ảnh chụp thẻ bảo hiểm phục vụ xuất trình khi đi khám.
-- Ghi nhận chi phí y tế: Lưu trữ minh bạch các khoản tiền trong mỗi đợt khám: tiền công khám, chi phí xét nghiệm/chẩn đoán hình ảnh, tiền thuốc theo đơn và số tiền được BHYT thanh toán giảm trừ.
-- Thống kê và trực quan hóa chi phí y tế toàn gia đình: Tự động tổng hợp và hiển thị biểu đồ phân bổ chi tiêu y tế theo tháng, theo năm của từng thành viên hoặc toàn bộ hộ gia đình, giúp người chăm sóc chủ động kế hoạch tài chính sức khỏe.
-
-1.4.7 Phân hệ trợ lý AI Y tế
-- Trò chuyện hỏi - đáp y tế (AI Chat): Giao diện trò chuyện chuyên nghiệp (AIChatScreen) kết nối với Google Gemini 2.0 Flash. Trợ lý AI có khả năng lắng nghe thắc mắc, phân tích triệu chứng ban đầu, hướng dẫn sơ cứu tại nhà bằng tiếng Việt tự nhiên, thân thiện và mạch lạc.
-- Phân tích kết quả xét nghiệm qua RAG Knowledge Base: Khi người dùng hỏi về các chỉ số xét nghiệm (như Men gan ALT/AST, Cholesterol, Acid Uric, Triglyceride...), hệ thống kích hoạt module RAG tra cứu tài liệu y khoa chuẩn từ medical_vector_kb.json và cung cấp lời giải thích cặn kẽ cùng chế độ ăn uống khoa học.
-- Tóm tắt bệnh án thông minh: Tổng hợp lịch sử bệnh lý, các đợt khám gần nhất và danh mục thuốc đang sử dụng thành một bản tóm lược ngắn gọn, súc tích, giúp người dùng dễ dàng trình bày với bác sĩ điều trị trong các lần tái khám.
-- Phân tích xu hướng sức khỏe chủ động: AI kết nối chuỗi dữ liệu sinh hiệu trong cơ sở dữ liệu để đưa ra nhận định tổng quan về xu hướng ổn định hay dao động của sức khỏe người dùng qua Bong bóng Trợ lý AI.
-- Quy tắc an toàn y tế nghiêm ngặt: Toàn bộ phản hồi của Trợ lý AI đều tuân thủ nguyên tắc an toàn y tế: luôn kèm câu cảnh báo "Thông tin chỉ mang tính chất tham khảo, không thay thế chẩn đoán của bác sĩ chuyên khoa" và lập tức khuyến cáo người dùng liên hệ cơ sở y tế gần nhất khi phát hiện dấu hiệu nguy cấp.
-
+STT | Tên chức năng chi tiết                               | Chủ hộ | Phó chủ hộ | Thành viên
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 1: XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN            |        |            |           
+1   | Đăng ký tài khoản (xác thực OTP 6 số)               |   X    |     X      |     X     
+2   | Đăng nhập (Email/Số điện thoại, JWT token)          |   X    |     X      |     X     
+3   | Quản lý thông tin hồ sơ cá nhân                     |   X    |     X      |     X     
+4   | Đổi mật khẩu (xác thực mật khẩu cũ + mã hóa bcrypt) |   X    |     X      |     X     
+5   | Khôi phục mật khẩu (xác thực mã OTP dùng một lần)   |   X    |     X      |     X     
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 2: QUẢN LÝ NHÓM GIA ĐÌNH                    |        |            |           
+6   | Khởi tạo nhóm không gian gia đình                   |   X    |     -      |     -     
+7   | Tạo hồ sơ thành viên phụ thuộc (trẻ em, người già)  |   X    |     X      |     -     
+8   | Sinh mã QR và chuỗi mã mời tham gia nhóm            |   X    |     X      |     -     
+9   | Quét mã QR / Nhập mã tham gia nhóm                  |   -    |     -      |     X     
+10  | Phân quyền thành viên (Chỉ định/Bãi nhiệm Phó chủ)  |   X    |     -      |     -     
+11  | Xóa thành viên ra khỏi nhóm gia đình                |   X    |     X*     |     -     
+12  | Giải tán không gian nhóm gia đình                   |   X    |     -      |     -     
+13  | Rời nhóm gia đình (Chủ hộ kèm chuyển giao quyền)    |   X    |     X      |     X     
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 3: QUẢN LÝ HỒ SƠ KHÁM CHỮA BỆNH & ĐƠN THUỐC |        |            |           
+14  | Quản lý hồ sơ khám bệnh của bản thân                |   X    |     X      |     X     
+15  | Quản lý hồ sơ khám bệnh của các thành viên khác     |   X    |     X      |     -     
+16  | Quản lý danh mục đơn thuốc điều trị                 |   X    |     X      |     X**   
+17  | Tra cứu, lọc lịch sử khám chữa bệnh đa tiêu chí     |   X    |     X      |     X**   
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 4: THEO DÕI CHỈ SỐ SINH HIỆU VÀ CẢNH BÁO    |        |            |           
+18  | Ghi nhận chỉ số sinh hiệu (5 nhóm chỉ số y tế)      |   X    |     X      |     X**   
+19  | Biểu đồ trực quan hóa xu hướng sinh hiệu chuỗi ngày |   X    |     X      |     X**   
+20  | Cơ chế cảnh báo y tế chuẩn WHO & Bong bóng AI       |   X    |     X      |     X     
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 5: LỊCH Y TẾ VÀ NHẮC NHỞ THÔNG MINH         |        |            |           
+21  | Thiết lập lịch nhắc nhở y tế (Wheel Time Picker)    |   X    |     X      |     X**   
+22  | Xem ma trận lịch y tế theo ngày/tuần/tháng          |   X    |     X      |     X**   
+23  | Thông báo nhắc lịch & xác nhận tuân thủ điều trị    |   X    |     X      |     X     
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 6: QUẢN LÝ CHI PHÍ Y TẾ VÀ BẢO HIỂM        |        |            |           
+24  | Quản lý thông tin thẻ Bảo hiểm Y tế (kèm ảnh thẻ)   |   X    |     X      |     X**   
+25  | Ghi nhận chi tiết chi phí khám, xét nghiệm, thuốc   |   X    |     X      |     X**   
+26  | Thống kê và trực quan hóa chi phí toàn gia đình     |   X    |     X      |     -     
+----+-----------------------------------------------------+--------+------------+-----------
+    | PHÂN HỆ 7: TRỢ LÝ AI Y TẾ THẾ HỆ 4.0               |        |            |           
+27  | Trò chuyện hỏi - đáp y tế thông minh (GPT-4.0 RAG)  |   X    |     X      |     X     
+28  | Bóc tách và phân tích kết quả xét nghiệm / OCR thuốc|   X    |     X      |     X     
+29  | Tóm tắt lịch sử bệnh án phục vụ tái khám            |   X    |     X      |     X     
+30  | Phân tích xu hướng sức khỏe chuyên sâu bằng AI 4.0  |   X    |     X      |     X     
+--------------------------------------------------------------------------------
+*Ghi chú bổ sung cho Bảng 1.1:
+- [X*] tại mục 11: Phó chủ hộ chỉ có quyền xóa thành viên thông thường, không thể xóa Chủ hộ hoặc Phó chủ hộ khác.
+- [X**] tại mục 16, 17, 18, 19, 21, 22, 24, 25: Thành viên thông thường chỉ có quyền thao tác trên dữ liệu thuộc quyền sở hữu của chính mình, không được can thiệp vào hồ sơ của thành viên khác.
 
 ================================================================================
-CHƯƠNG 2: KIẾN TRÚC HỆ THỐNG VÀ THIẾT KẾ DỮ LIỆU
+MÔ TẢ CHI TIẾT CÁC PHÂN HỆ CHỨC NĂNG (1.4.1 - 1.4.7)
 ================================================================================
 
-2.1 Kiến trúc tổng thể 3 tầng (Three-Tier Architecture)
-Hệ thống được thiết kế theo mô hình Client-Server 3 tầng chuẩn mực trong kỹ thuật phần mềm:
+1.4.1 PHÂN HỆ XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN
+- Đăng ký tài khoản:
+  + Người dùng nhập đầy đủ các trường thông tin: Họ và tên, Email hoặc Số điện thoại, Mật khẩu và Xác nhận mật khẩu.
+  + Hệ thống kiểm tra tính hợp lệ dữ liệu, kiểm tra tính duy nhất của tài khoản trên cơ sở dữ liệu và tự động sinh mã OTP 6 chữ số gửi đến người dùng.
+  + Giao diện hiển thị Modal nhập OTP với bộ đếm ngược thời gian thực 60 giây. Sau khi xác thực OTP thành công, tài khoản chính thức được kích hoạt và chuyển hướng về màn hình đăng nhập.
+- Đăng nhập hệ thống:
+  + Cho phép đăng nhập linh hoạt bằng Email hoặc Số điện thoại kèm Mật khẩu.
+  + Hệ thống xác thực danh tính qua JWT (JSON Web Token), tự động lưu trữ token phiên đăng nhập an toàn vào AsyncStorage, đồng thời điều hướng người dùng vào màn hình Tổng quan Dashboard.
+- Quản lý thông tin hồ sơ cá nhân:
+  + Cho phép người dùng theo dõi và cập nhật toàn diện hồ sơ y tế cá nhân: Ngày sinh, giới tính, nhóm máu (A, B, AB, O và yếu tố Rh), chiều cao (cm), cân nặng (kg), tiền sử dị ứng thuốc/thức ăn, các bệnh lý mãn tính nền, số thẻ BHYT và ghi chú liên lạc khẩn cấp.
+- Đổi mật khẩu an toàn:
+  + Áp dụng khi người dùng đang đăng nhập trong ứng dụng.
+  + Yêu cầu người dùng nhập mật khẩu hiện tại để đối soát tính chính danh. Mật khẩu mới phải đáp ứng tiêu chuẩn an toàn (tối thiểu 6 ký tự) và được mã hóa bảo mật một chiều bằng thuật toán bcrypt trước khi cập nhật vào CSDL.
+- Khôi phục mật khẩu:
+  + Dành cho trường hợp người dùng quên mật khẩu tại màn hình Đăng nhập.
+  + Người dùng cung cấp Email hoặc Số điện thoại đã đăng ký. Hệ thống cấp phát mã OTP 6 số dùng một lần (hạn sử dụng 60s). Sau khi xác thực OTP chính xác, người dùng được phép thiết lập mật khẩu mới ngay trên giao diện mà không cần biết mật khẩu cũ.
+- Đăng xuất an toàn:
+  + Hệ thống hiển thị Modal xác nhận đăng xuất chuyên nghiệp ("Bạn có chắc chắn muốn đăng xuất không?"), khi người dùng đồng ý, token phiên làm việc sẽ được hủy bỏ hoàn toàn khỏi bộ nhớ thiết bị, đảm bảo an toàn dữ liệu cá nhân.
 
-1. Tầng Trình bày (Presentation Layer - Mobile Client):
-   - Xây dựng bằng React Native + Expo + TypeScript, hỗ trợ biên dịch đa nền tảng (Android, iOS và Web).
-   - Quản lý trạng thái toàn cục (State Management) thông qua React Context API:
-     + AuthContext: Quản lý trạng thái đăng nhập, lưu trữ token, thông tin hồ sơ người dùng.
-     + FamilyContext: Quản lý danh sách các nhóm gia đình, thành viên và con trỏ thành viên tích cực (activeMember).
-     + ToastContext: Điều phối hệ thống thông báo Toast in-app (thành công, lỗi, cảnh báo) toàn diện.
-   - Thư viện Component giao diện dùng chung chuẩn hóa: Header, HealthCard, TrendChart, WarningBadge, MemberSelectorBar, AIAssistantBubble, InputField, Button, LoadingState, EmptyState, CameraScannerModal, MedicalDocumentCameraModal, QRCodeModal.
+1.4.2 PHÂN HỆ QUẢN LÝ NHÓM GIA ĐÌNH
+- Khởi tạo nhóm không gian gia đình:
+  + Người dùng có thể khởi tạo một không gian nhóm gia đình mới, đặt tên nhóm (ví dụ: "Gia đình Hạnh Phúc") và tự động trở thành Chủ hộ (Owner) của nhóm.
+- Tạo hồ sơ thành viên phụ thuộc:
+  + Giải quyết bài toán chăm sóc các đối tượng đặc thù (người cao tuổi, trẻ nhỏ không có số điện thoại hoặc thiết bị thông minh).
+  + Chủ hộ và Phó chủ hộ có quyền tạo trực tiếp các hồ sơ "thành viên phụ thuộc" trong nhóm, ghi nhận họ tên, ngày sinh, giới tính, nhóm máu và bệnh lý nền để thuận tiện cho việc theo dõi sức khỏe thay cho họ.
+- Sinh mã QR và mã mời tham gia nhóm:
+  + Hệ thống tự động tạo mã định danh duy nhất (Group Code) cho từng nhóm gia đình và sinh mã QR đồ họa tương ứng.
+  + Chủ hộ hoặc Phó chủ hộ có thể hiển thị mã QR này trên màn hình hoặc chia sẻ mã mời dạng chuỗi để người thân tham gia dễ dàng.
+- Quét mã QR tham gia nhóm:
+  + Cho phép thành viên mới sử dụng camera trên điện thoại quét trực tiếp mã QR nhóm hoặc nhập mã mời thủ công để gia nhập nhóm gia đình. Sau khi xác thực, thành viên được gán vai trò "Thành viên" (Member) ngay lập tức.
+- Phân quyền vai trò:
+  + Chỉ duy nhất Chủ hộ có quyền quản trị tối cao: chỉ định một Thành viên lên làm Phó chủ hộ nhằm san sẻ việc chăm sóc gia đình, hoặc bãi nhiệm Phó chủ hộ trở về thành viên thông thường.
+- Xóa thành viên:
+  + Chủ hộ có quyền loại bỏ bất kỳ thành viên nào ra khỏi nhóm.
+  + Phó chủ hộ chỉ được quyền xóa các Thành viên thông thường (không được xóa Chủ hộ hay Phó chủ hộ khác). Tài khoản Chủ hộ không thể bị xóa bởi thao tác này.
+- Giải tán nhóm gia đình:
+  + Khi không còn nhu cầu duy trì không gian chung, chỉ duy nhất Chủ hộ có quyền kích hoạt lệnh giải tán nhóm. Thao tác này sẽ hủy liên kết toàn bộ thành viên và xóa vĩnh viễn dữ liệu nhóm trên hệ sinh thái.
+- Rời nhóm & Bàn giao quyền Chủ hộ:
+  + Phó chủ hộ và Thành viên có thể tự do chọn "Rời nhóm" bất kỳ lúc nào.
+  + Đối với Chủ hộ: Nhằm ngăn ngừa tình trạng nhóm gia đình bị vô chủ (Orphan Group), hệ thống bắt buộc Chủ hộ phải thực hiện thao tác Bàn giao quyền Chủ hộ cho một thành viên trưởng thành trước khi rời nhóm.
 
-2. Tầng Logic Nghiệp vụ (Business Logic Layer - Backend API):
-   - Xây dựng bằng Node.js và Express Framework, viết bằng TypeScript.
-   - Triển khai theo kiến trúc MVC (Model - View - Controller), trong đó:
-     + Routes: Định tuyến các yêu cầu HTTP.
-     + Middlewares: Xác thực JWT token (auth.middleware), xử lý lỗi tập trung (error.middleware), kiểm tra quyền hạn.
-     + Controllers: Tiếp nhận request, kiểm tra tính hợp lệ của dữ liệu đầu vào và điều phối các services.
-     + Services: Đảm nhiệm logic nghiệp vụ phức tạp: AI Service (tích hợp Gemini API và RAG), Email Service (gửi OTP).
+1.4.3 PHÂN HỆ QUẢN LÝ HỒ SƠ KHÁM CHỮA BỆNH VÀ ĐƠN THUỐC
+- Thanh chọn thành viên (MemberSelectorBar):
+  + Tích hợp thanh trượt chọn thành viên trực quan ở đầu màn hình. Chủ hộ và Phó chủ hộ có thể chuyển đổi nhanh giữa các thành viên (bản thân, con nhỏ, cha mẹ già) để xem và quản lý hồ sơ riêng biệt.
+- Quản lý hồ sơ khám bệnh của bản thân và người thân:
+  + Cung cấp 02 cơ chế nhập liệu linh hoạt:
+    * Nhập thủ công: Điền ngày khám, cơ sở y tế (bệnh viện/phòng khám), bác sĩ khám, phân loại (khám mới, tái khám, tiêm ngừa), chẩn đoán sơ bộ, kết luận của bác sĩ và đính kèm ảnh chụp chứng từ y tế.
+    * Số hóa tự động qua hình ảnh (OCR bằng AI 4.0): Người dùng chỉ cần chụp ảnh phiếu khám bệnh, sổ y bạ hoặc tải ảnh từ thư viện. Mô hình OpenAI GPT-4.0 Multimodal Vision sẽ phân tích bóc tách tức thì các trường dữ liệu quan trọng và điền tự động vào biểu mẫu.
+  + Màn hình Xem trước (Preview): Cung cấp bước rà soát dữ liệu đã bóc tách từ ảnh để người dùng kiểm tra, chỉnh sửa trước khi xác nhận lưu vào CSDL.
+- Quản lý danh mục đơn thuốc điều trị:
+  + Cho phép lưu trữ chi tiết các loại thuốc trong mỗi đợt khám: Tên thuốc, hàm lượng (ví dụ: 500mg), số lượng (viên/gói), hướng dẫn sử dụng (uống trước hay sau ăn), tần suất dùng trong ngày và phân bổ cụ thể theo các buổi (Sáng, Trưa, Chiều, Tối).
+  + Tự động liên kết dữ liệu thuốc sang Phân hệ Nhắc nhở để thiết lập lịch uống thuốc.
+- Tra cứu và lọc lịch sử khám chữa bệnh đa tiêu chí:
+  + Cung cấp thanh tìm kiếm thông minh theo từ khóa (tên bệnh viện, chẩn đoán, tên thuốc) và bộ lọc theo khoảng thời gian hoặc theo từng thành viên chỉ định.
 
-3. Tầng Dữ liệu và Dịch vụ ngoài (Data & External Services Layer):
-   - Cơ sở dữ liệu quan hệ PostgreSQL lưu trữ bền vững toàn bộ dữ liệu nghiệp vụ.
-   - Google Gemini 2.0 Flash API: Dịch vụ AI đám mây xử lý ngôn ngữ tự nhiên và OCR đa phương thức.
-   - Kho tri thức y khoa chuẩn (medical_vector_kb.json): Bộ dữ liệu tài liệu y tế chuẩn hóa phục vụ RAG.
+1.4.4 PHÂN HỆ THEO DÕI CHỈ SỐ SINH HIỆU VÀ CẢNH BÁO
+- Ghi nhận 05 nhóm chỉ số sinh hiệu y tế cốt lõi:
+  + Huyết áp: Huyết áp tâm thu (Sys), Huyết áp tâm trương (Dia) và Nhịp tim (BPM).
+  + Đường huyết: Nồng độ Glucose máu (mg/dL hoặc mmol/L) gắn với trạng thái đo (lúc đói, sau ăn 2 giờ, hoặc ngẫu nhiên).
+  + Thể trạng & BMI: Chiều cao (cm) và Cân nặng (kg). Hệ thống tự động tính toán chỉ số khối cơ thể BMI theo thời gian thực và phân loại thể trạng (Gầy, Bình thường, Thừa cân, Béo phì).
+  + Thân nhiệt cơ thể: Đo nhiệt độ (°C), phát hiện các trạng thái sốt nhẹ, sốt cao hay hạ thân nhiệt.
+  + Nồng độ oxy trong máu (SpO2): Đo chỉ số bão hòa oxy mao mạch ngoại vi (%), kịp thời phát hiện tình trạng suy hô hấp tiềm ẩn.
+- Biểu đồ trực quan hóa xu hướng sức khỏe:
+  + Hiển thị biểu đồ đường diễn biến chỉ số sinh hiệu theo các mốc thời gian linh hoạt: 7 ngày gần nhất, 1 tháng, 3 tháng và toàn bộ lịch sử. Giúp nhận biết rõ xu hướng cải thiện hay suy giảm của thể trạng.
+- Cơ chế cảnh báo thông minh theo chuẩn WHO:
+  + Ứng dụng thuật toán so khớp ngưỡng định mức sinh học y khoa chuẩn.
+  + Khi ghi nhận chỉ số vượt ngưỡng nguy hiểm (ví dụ: Huyết áp tâm thu >= 140 mmHg hoặc SpO2 < 95%), hệ thống đổi màu giao diện trực quan sang cảnh báo Đỏ/Vàng và gửi thông báo khẩn cấp đến thiết bị của Chủ hộ/Phó chủ hộ.
+- Bong bóng Trợ lý AI (AIAssistantBubble):
+  + Điểm sáng tạo nổi bật trong trải nghiệm người dùng: Hệ thống tích hợp một widget Bong bóng Trợ lý AI hiển thị nổi bật trên giao diện Dashboard và màn hình Sinh hiệu.
+  + Khi bất kỳ thành viên nào có chỉ số bất thường, Bong bóng AI sẽ tự động kích hoạt thông báo ngắn gọn mang tính chuyên môn (ví dụ: "Bác Ba có chỉ số huyết áp 145/95 mmHg sáng nay đang ở mức cao độ 1, bạn nên nhắc bác uống thuốc hạ áp và nghỉ ngơi"). Người dùng có thể bấm trực tiếp vào bong bóng để mở ngay cửa sổ phân tích chi tiết mà không cần nhập liệu thủ công.
 
-2.2 Danh sách 19 RESTful API Endpoints chính của hệ thống
-Hệ thống cung cấp đầy đủ các API phục vụ cho 7 phân hệ nghiệp vụ:
+1.4.5 PHÂN HỆ LỊCH Y TẾ VÀ NHẮC NHỞ THÔNG MINH
+- Thiết lập lịch nhắc nhở y tế:
+  + Chọn thành viên cần nhắc nhở, chọn phân loại nhắc nhở: Uống thuốc, Tái khám, Đo chỉ số sinh hiệu, Tiêm chủng định kỳ.
+  + Tích hợp Bộ chọn thời gian dạng bánh xe xoay (Wheel Time Picker) mượt mà, trực quan, cho phép chọn giờ:phút chính xác.
+  + Cài đặt tần suất lặp lại linh hoạt: Hàng ngày, hàng tuần, các ngày cụ thể trong tuần, hoặc phân bổ theo khung giờ Sáng - Trưa - Chiều - Tối.
+- Xem ma trận lịch y tế:
+  + Giao diện hiển thị dạng Lịch trực quan (Calendar Matrix) kết hợp danh sách theo ngày được chọn. Giúp người dùng nắm bắt toàn bộ kế hoạch y tế của cả gia đình trong tuần/tháng chỉ với một cái nhìn.
+- Thông báo nhắc lịch & Theo dõi tuân thủ điều trị:
+  + Gửi thông báo cục bộ chính xác ngay cả khi thiết bị mất kết nối Internet thông qua Expo Notifications.
+  + Người dùng có thể bấm trực tiếp nút "Đã uống / Hoàn thành" hoặc "Bỏ qua" ngay trên thông báo. Hệ thống lưu lại nhật ký tuân thủ (Compliance Rate) giúp con cháu theo dõi mức độ chấp hành y lệnh của cha mẹ già.
 
-Phân hệ          | Method | Endpoint                             | Chức năng
----------------------------------------------------------------------------------------------------------------
-Xác thực & User  | POST   | /api/auth/register                   | Đăng ký tài khoản, sinh OTP 6 số gửi email
-                 | POST   | /api/auth/verify-otp                 | Xác thực mã OTP và kích hoạt tài khoản
-                 | POST   | /api/auth/login                      | Đăng nhập, cấp JWT Access và Refresh Token
-                 | POST   | /api/auth/refresh-token              | Làm mới Access Token
-                 | GET    | /api/auth/profile                    | Lấy thông tin hồ sơ cá nhân
-                 | PUT    | /api/auth/profile                    | Cập nhật hồ sơ sức khỏe cá nhân
-                 | POST   | /api/auth/change-password            | Đổi mật khẩu tài khoản
-                 | POST   | /api/auth/forgot-password            | Yêu cầu OTP khôi phục mật khẩu
-                 | POST   | /api/auth/reset-password             | Đặt lại mật khẩu mới bằng OTP
----------------------------------------------------------------------------------------------------------------
-Nhóm gia đình    | POST   | /api/families                        | Khởi tạo nhóm gia đình mới
-                 | GET    | /api/families/my-families            | Lấy danh sách gia đình & thành viên của tôi
-                 | POST   | /api/families/members                | Thêm thành viên phụ thuộc vào nhóm
-                 | POST   | /api/families/join                   | Tham gia nhóm bằng Invite Code hoặc QR Code
-                 | PUT    | /api/families/members/:id/role       | Phân quyền thành viên (Chủ hộ, Phó chủ hộ...)
-                 | DELETE | /api/families/members/:id            | Xóa thành viên khỏi nhóm gia đình
-                 | DELETE | /api/families/:id                    | Giải tán nhóm gia đình (Chủ hộ)
-                 | POST   | /api/families/:id/leave              | Rời khỏi nhóm gia đình
----------------------------------------------------------------------------------------------------------------
-Sinh hiệu        | POST   | /api/vitals                          | Ghi nhận chỉ số sinh hiệu mới
-                 | GET    | /api/vitals/member/:memberId         | Lấy lịch sử chỉ số sinh hiệu theo thành viên
-                 | GET    | /api/vitals/member/:memberId/latest  | Lấy chỉ số sinh hiệu mới nhất của thành viên
----------------------------------------------------------------------------------------------------------------
-Hồ sơ bệnh án    | POST   | /api/medical-records                 | Tạo hồ sơ khám bệnh (kèm đơn thuốc)
-                 | GET    | /api/medical-records/member/:memberId| Lấy danh sách hồ sơ khám của thành viên
----------------------------------------------------------------------------------------------------------------
-Lịch nhắc nhở    | POST   | /api/reminders                       | Tạo lịch nhắc nhở y tế mới
-                 | GET    | /api/reminders/member/:memberId      | Lấy danh sách lịch nhắc nhở của thành viên
-                 | PATCH  | /api/reminders/:id/toggle            | Bật/tắt trạng thái lịch nhắc
----------------------------------------------------------------------------------------------------------------
-Chi phí & BHYT   | POST   | /api/expenses                        | Ghi nhận chi phí y tế đợt khám
-                 | GET    | /api/expenses/family/:familyId       | Lấy thống kê chi phí y tế toàn gia đình
-                 | POST   | /api/insurance                       | Lưu thông tin thẻ bảo hiểm y tế
-                 | GET    | /api/insurance/member/:memberId      | Lấy thông tin thẻ BHYT của thành viên
----------------------------------------------------------------------------------------------------------------
-Trợ lý AI        | POST   | /api/ai/chat                         | Hội thoại y tế Gemini 2.0 Flash + RAG
-                 | POST   | /api/ai/ocr                          | Trích xuất OCR từ ảnh đơn thuốc/bệnh án
-                 | POST   | /api/ai/summarize-records            | Tóm tắt lịch sử bệnh án thành viên
----------------------------------------------------------------------------------------------------------------
+1.4.6 PHÂN HỆ QUẢN LÝ CHI PHÍ Y TẾ VÀ BẢO HIỂM
+- Quản lý Bảo hiểm Y tế (BHYT):
+  + Số hóa thông tin thẻ BHYT của từng thành viên: Mã số thẻ BHYT, nơi đăng ký khám chữa bệnh ban đầu, thời hạn hiệu lực của thẻ.
+  + Cho phép chụp ảnh và lưu trữ hình ảnh thẻ BHYT mặt trước / mặt sau để dễ dàng xuất trình khi đi khám bệnh mà không sợ quên thẻ cứng.
+- Ghi nhận chi tiết chi phí y tế phát sinh:
+  + Cho phép nhập các khoản chi phí thực tế cho từng đợt khám: Tiền công khám bệnh, chi phí cận lâm sàng (xét nghiệm máu, chụp X-quang, MRI), tiền mua thuốc theo đơn và số tiền được BHYT chi trả.
+- Thống kê và trực quan hóa tài chính y tế gia đình:
+  + Tự động tổng hợp và hiển thị biểu đồ phân bổ chi tiêu y tế theo tháng/năm.
+  + Cung cấp số liệu tổng quan về chi phí y tế của từng thành viên cũng như toàn hộ gia đình, giúp gia đình chủ động dự trù tài chính chăm sóc sức khỏe.
 
-2.3 Thiết kế Cơ sở dữ liệu (PostgreSQL Database Schema)
-Hệ thống gồm 9 bảng quan hệ được thiết kế chuẩn hóa (3NF), đảm bảo toàn vẹn dữ liệu:
-1. users: id (PK), email, phone, password_hash, full_name, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, is_verified, created_at, updated_at.
-2. families: id (PK), name, owner_id (FK -> users.id), invite_code (UNIQUE), created_at, updated_at.
-3. family_members: id (PK), family_id (FK -> families.id), user_id (FK -> users.id, nullable cho người phụ thuộc), role (owner, deputy, member, dependent), display_name, relationship, date_of_birth, gender, created_at.
-4. vital_signs: id (PK), family_member_id (FK -> family_members.id), recorded_by (FK -> users.id), systolic_bp, diastolic_bp, blood_glucose, glucose_state, heart_rate, temperature, temp_location, spo2, height, weight, bmi, warning_level, notes, measured_at.
-5. medical_records: id (PK), family_member_id (FK -> family_members.id), medical_facility, doctor_name, examination_date, reason_for_visit, preliminary_diagnosis, doctor_conclusion, follow_up_date, notes, created_at.
-6. prescriptions: id (PK), medical_record_id (FK -> medical_records.id), diagnosis, notes, created_at.
-7. prescription_items: id (PK), prescription_id (FK -> prescriptions.id), medication_name, dosage, quantity, unit, instructions, frequency, timing_morning, timing_noon, timing_evening, start_date, end_date.
-8. medical_reminders: id (PK), family_member_id (FK -> family_members.id), reminder_type, title, notes, frequency_type, reminder_times (JSONB / text[]), start_date, end_date, custom_days (int[]), is_active, enable_notification.
-9. medical_expenses: id (PK), family_member_id (FK -> family_members.id), medical_record_id (FK -> medical_records.id), consultation_fee, medicine_fee, lab_test_fee, other_fees, insurance_covered_amount, patient_paid_amount, expense_date.
-
-2.4 Cơ chế hoạt động của Trợ lý AI và Pipeline RAG
-Hệ thống sử dụng kỹ thuật RAG (Retrieval-Augmented Generation) kết hợp mô hình Google Gemini 2.0 Flash:
-- Bước 1 (Truy vấn người dùng): Người dùng gửi câu hỏi y tế hoặc cung cấp kết quả xét nghiệm qua màn hình AI Chat.
-- Bước 2 (Truy xuất tài liệu - Retrieval): Thuật toán RAG phân tích từ khóa chuyên ngành trong câu hỏi, đối chiếu với danh mục tài liệu trong kho tri thức y khoa chuẩn (medical_vector_kb.json). Các đoạn tài liệu khớp nhất về tiêu chuẩn xét nghiệm, bệnh học hoặc triệu chứng được trích xuất.
-- Bước 3 (Bổ sung ngữ cảnh - Augmentation): Hệ thống ghép nối tài liệu y khoa truy xuất được cùng lịch sử bệnh án và hồ sơ sinh hiệu của thành viên vào System Prompt.
-- Bước 4 (Sinh phản hồi - Generation): Toàn bộ ngữ cảnh hoàn chỉnh được gửi tới Google Gemini 2.0 Flash API. Mô hình xử lý và sinh câu trả lời bằng tiếng Việt chuyên nghiệp, chuẩn xác, dễ hiểu và an toàn.
-- Cơ chế OCR đa phương thức: Ảnh chụp đơn thuốc từ camera được mã hóa base64 và gửi đến Gemini Vision API. Prompt hệ thống yêu cầu mô hình bóc tách chính xác các trường: Tên cơ sở y tế, Bác sĩ, Ngày khám, Chẩn đoán, và danh sách các loại thuốc (Tên, hàm lượng, cách dùng, số lần uống trong ngày) dưới định dạng JSON có cấu trúc.
-
-2.5 Nơi lưu trữ dữ liệu thực tế: Làm rõ Cloud Database vs Localhost
-Đây là một trong những điểm quan trọng trong báo cáo đồ án phần mềm:
-- Toàn bộ dữ liệu của hệ thống ĐÃ ĐƯỢC TRIỂN KHAI TRÊN CLOUD RAILWAY, HOÀN TOÀN KHÔNG PHỤ THUỘC VÀO LOCALHOST TẠM THỜI.
-- Cơ sở dữ liệu: PostgreSQL Database được host trực tiếp trên Railway Cloud Infrastructure, có địa chỉ host, port, user và mật khẩu bảo mật riêng biệt, tự động duy trì kết nối persistent 24/7.
-- Backend API: Triển khai trực tiếp trên dịch vụ đám mây Railway với giao thức HTTPS được mã hóa SSL/TLS an toàn. Ứng dụng di động trên điện thoại thật có thể kết nối và truy cập dữ liệu ở bất kỳ đâu chỉ cần có mạng Internet (3G/4G/5G/Wifi).
-
+1.4.7 PHÂN HỆ TRỢ LÝ AI Y TẾ THẾ HỆ 4.0
+- Trò chuyện hỏi - đáp y tế thông minh (GPT-4.0 RAG):
+  + Tích hợp mô hình ngôn ngữ lớn OpenAI GPT-4.0 kết hợp kỹ thuật RAG (Retrieval-Augmented Generation) tra cứu trực tiếp vào cơ sở dữ liệu tri thức y khoa chuẩn.
+  + Trả lời tự nhiên, thân thiện bằng tiếng Việt các thắc mắc về triệu chứng ban đầu, cách sơ cứu cơ bản, chế độ ăn uống và tập luyện cho người bệnh mãn tính.
+- Bóc tách và phân tích kết quả xét nghiệm / đơn thuốc:
+  + Xử lý đa phương thức (Multimodal Reasoning) với GPT-4.0: Tiếp nhận ảnh chụp phiếu xét nghiệm hoặc chỉ số do người dùng nhập (Men gan ALT/AST, Mỡ máu Cholesterol, Triglyceride, Acid Uric, Đường huyết HbA1c,...).
+  + AI phân tích từng chỉ số so với khoảng tham chiếu chuẩn, diễn giải nguyên nhân và đưa ra lời khuyên dinh dưỡng dễ hiểu mà không dùng thuật ngữ quá hàn lâm.
+- Tóm tắt bệnh án phục vụ tái khám:
+  + AI kết nối dữ liệu lịch sử các đợt khám bệnh, đơn thuốc đang dùng và biểu đồ sinh hiệu trong 30 ngày gần nhất để tự động biên soạn một bản tóm tắt y khoa súc tích. Bệnh nhân có thể xuất trình ngay cho bác sĩ tại phòng khám, tiết kiệm thời gian khai thác tiền sử bệnh.
+- Phân tích xu hướng sức khỏe chuỗi thời gian:
+  + AI đánh giá tương quan đa biến: Ví dụ mối quan hệ giữa chế độ uống thuốc đều đặn với sự ổn định của chỉ số huyết áp, từ đó đưa ra nhận định khách quan về tiến triển sức khỏe của người bệnh.
+- Quy tắc an toàn y tế và Tuyên bố miễn trừ trách nhiệm (Medical Safety & Disclaimer):
+  + Toàn bộ câu trả lời của Trợ lý AI đều được lập trình kèm theo khuyến cáo an toàn: "Thông tin tư vấn từ Trợ lý AI mang tính chất tham khảo, không thay thế cho chẩn đoán và chỉ định điều trị chuyên sâu từ bác sĩ chuyên khoa. Trong trường hợp khẩn cấp, hãy liên hệ cấp cứu 115 hoặc đến cơ sở y tế gần nhất".
 
 ================================================================================
-CHƯƠNG 3: KẾT QUẢ TRIỂN KHAI VÀ THỰC NGHIỆM
+CHƯƠNG 2: THIẾT KẾ KIẾN TRÚC HỆ THỐNG VÀ CƠ SỞ DỮ LIỆU
 ================================================================================
 
-3.1 Bảng kết quả kiểm thử và nghiệm thu 30 chức năng
-Toàn bộ 30 chức năng thuộc 7 phân hệ đã được kiểm thử thực nghiệm trên thiết bị di động thực tế và môi trường web với kết quả nghiệm thu như sau:
+2.1 KIẾN TRÚC HỆ THỐNG (SYSTEM ARCHITECTURE)
+Hệ thống được thiết kế theo kiến trúc Client-Server hiện đại 3 lớp (3-Tier Architecture) phân tách rõ ràng các tầng trách nhiệm:
 
-STT | Tên chức năng                          | Dữ liệu kiểm thử              | Kết quả thực tế                  | Đánh giá
-------------------------------------------------------------------------------------------------------------------------
- 1  | Đăng ký tài khoản                      | Email, mật khẩu, họ tên       | Gửi OTP 6 số, kích hoạt thành công| ĐẠT (100%)
- 2  | Đăng nhập hệ thống                     | Email/SĐT + mật khẩu đúng     | Cấp JWT token, chuyển vào Home   | ĐẠT (100%)
- 3  | Quản lý thông tin cá nhân              | Nhóm máu O+, 65kg, 172cm      | Cập nhật DB, hiển thị ngay trên UI| ĐẠT (100%)
- 4  | Đổi mật khẩu                           | Mật khẩu cũ + mới >= 8 ký tự  | bcrypt mã hóa, Toast thông báo   | ĐẠT (100%)
- 5  | Khôi phục mật khẩu                     | OTP gửi qua Email đăng ký     | Đặt lại mật khẩu mới không cần cũ | ĐẠT (100%)
- 6  | Khởi tạo nhóm gia đình                 | Tên nhóm: "Gia đình Hạnh Phúc"| Tạo không gian gia đình, cấp mã  | ĐẠT (100%)
- 7  | Tạo hồ sơ người phụ thuộc              | Bé Bo (2 tuổi), Ông Nội (75t) | Tạo hồ sơ ảo không cần SĐT/email | ĐẠT (100%)
- 8  | Sinh mã QR mời thành viên              | QRCodeModal                   | Sinh mã QR định danh duy nhất    | ĐẠT (100%)
- 9  | Quét mã QR gia nhập nhóm               | CameraScannerModal            | Quét mã bằng camera, thêm vào nhóm| ĐẠT (100%)
- 10 | Phân quyền thành viên                  | Nâng cấp Member -> Deputy     | Cập nhật quyền quản lý ngay lập tức| ĐẠT (100%)
- 11 | Xóa thành viên                         | Xóa tài khoản thành viên      | Thu hồi quyền truy cập an toàn   | ĐẠT (100%)
- 12 | Giải tán nhóm gia đình                 | Xác nhận giải tán nhóm        | Xóa nhóm, dữ liệu thành viên đóng| ĐẠT (100%)
- 13 | Rời nhóm                               | Chủ hộ bàn giao quyền -> rời  | Chuyển quyền Chủ hộ thành công   | ĐẠT (100%)
- 14 | Quản lý hồ sơ khám cá nhân             | Nhập phiếu khám BV Chợ Rẫy    | Lưu ngày, chẩn đoán, kết luận BS | ĐẠT (100%)
- 15 | Quản lý hồ sơ thành viên khác          | Dùng MemberSelectorBar chọn   | Hiển thị & ghi nhận hồ sơ cho bé | ĐẠT (100%)
- 16 | Quản lý danh mục đơn thuốc             | Paracetamol, Amlodipine       | Lưu liều lượng, số lần uống sáng/tối| ĐẠT (100%)
- 17 | Tra cứu, lọc lịch sử khám              | Tìm từ khóa "Chợ Rẫy", "huyết áp"| Lọc danh sách tức thời theo từ khóa| ĐẠT (100%)
- 18 | Ghi nhận chỉ số sinh hiệu              | HA 135/85 mmHg, Glucose 110   | Lưu DB, tự động tính BMI         | ĐẠT (100%)
- 19 | Biểu đồ xu hướng (TrendChart)          | Dữ liệu đo các ngày           | Vẽ biểu đồ đường, chuyển mốc 7d/1m| ĐẠT (100%)
- 20 | Cảnh báo thông minh (AI Bubble)        | HA 185/125 mmHg -> Mức ĐỎ     | Hiện bubble đỏ WHO, cảnh báo 115 | ĐẠT (100%)
- 21 | Thiết lập lịch nhắc nhở                | Alarm Wheel Time Picker 08:00 | Lưu lịch nhắc lặp lại hàng ngày  | ĐẠT (100%)
- 22 | Xem danh sách lịch y tế                | Xem theo ngày và thành viên   | Hiển thị thẻ lịch trình trực quan | ĐẠT (100%)
- 23 | Thông báo nhắc lịch                    | Expo Notifications hẹn giờ    | Bắn thông báo đúng giờ hẹn       | ĐẠT (100%)
- 24 | Quản lý thẻ bảo hiểm y tế              | Mã thẻ BHYT, nơi KCB ban đầu  | Lưu và hiển thị thẻ BHYT điện tử | ĐẠT (100%)
- 25 | Ghi nhận chi phí y tế                  | Khám 150k, thuốc 320k, BHYT 80k| Lưu chi tiết tài chính đợt khám  | ĐẠT (100%)
- 26 | Thống kê chi phí toàn gia đình         | Tổng hợp chi phí cả gia đình  | Biểu đồ tổng kết theo tháng      | ĐẠT (100%)
- 27 | Trò chuyện hỏi đáp y tế                | Hỏi: "Bị sốt 38.5 độ cần làm gì"| Gemini 2.0 phản hồi chuẩn y khoa | ĐẠT (100%)
- 28 | Phân tích xét nghiệm (RAG)             | Hỏi: "Men gan ALT 65 U/L có sao"| RAG tra KB, giải thích mức tăng   | ĐẠT (100%)
- 29 | Tóm tắt bệnh án                        | Chọn thành viên -> Tóm tắt    | Sinh đoạn văn tóm lược ngắn gọn  | ĐẠT (100%)
- 30 | Phân tích xu hướng chủ động (AI Bubble)| Đánh giá sinh hiệu mới nhất   | Cảnh báo chủ động không cần chat | ĐẠT (100%)
-------------------------------------------------------------------------------------------------------------------------
+1. Tầng Trình diễn (Presentation Layer - Mobile Client):
+   - Xây dựng bằng React Native + Expo với TypeScript.
+   - Quản lý trạng thái toàn cục ứng dụng (Global State) qua React Context API (AuthContext, ToastContext).
+   - Thiết kế giao diện theo Design System hiện đại: Màu sắc chuẩn y tế (Emerald / Teal / Slate), font chữ hệ thống tối ưu, các thành phần tương tác phong phú (Wheel Time Picker, MemberSelectorBar, AIAssistantBubble, Modal xác thực).
+   - Tương tác với Backend qua giao thức bảo mật HTTPS/RESTful API thông qua Axios Client.
 
-3.2 Đánh giá hiệu năng và trải nghiệm người dùng
-- Thời gian phản hồi API trung bình: 120ms - 250ms đối với các tác vụ CRUD thông thường trên PostgreSQL Cloud.
-- Thời gian phản hồi Trợ lý AI (Gemini 2.0 Flash): Trung bình 1.2s - 1.8s cho một câu trả lời hoàn chỉnh kèm dẫn chứng RAG, nhanh hơn đáng kể so với các mô hình thế hệ cũ.
-- Tốc độ xử lý OCR ảnh đơn thuốc (Gemini Vision): Trung bình 2.5s - 3.5s để nhận diện và bóc tách cấu trúc JSON hoàn chỉnh từ ảnh chụp camera.
-- Trải nghiệm người dùng (UX/UI): Giao diện đạt chuẩn hiện đại, áp dụng thiết kế thẻ card mềm mại, biểu đồ trực quan, hệ thống thông báo Toast in-app thân thiện và Bong bóng Trợ lý AI sinh động.
+2. Tầng Ứng dụng & Nghiệp vụ (Application & Business Layer - Node.js Express):
+   - Xây dựng bằng Node.js và TypeScript với Express Framework.
+   - Mô hình phân lớp chuẩn:
+     + Routes Layer: Định tuyến các endpoints API (Auth, Family, Medical Records, Vitals, Reminders, Insurance, AI).
+     + Middleware Layer: Xác thực JWT token (authMiddleware), kiểm tra quyền hạn tác nhân (Chủ hộ, Phó chủ hộ, Thành viên).
+     + Controllers Layer: Tiếp nhận Request, xác thực tính toàn vẹn dữ liệu (Input Validation) và điều phối nghiệp vụ.
+     + Services & AI Engine Layer: Xử lý logic nghiệp vụ, tính toán chỉ số WHO, tích hợp OpenAI API GPT-4.0 / Vision và RAG Engine.
 
+3. Tầng Dữ liệu (Data Layer):
+   - PostgreSQL: Cơ sở dữ liệu quan hệ đảm bảo tính toàn vẹn dữ liệu y tế (ACID), lưu trữ cấu trúc quan hệ giữa Users, Families, Members, Records, Medications, Vitals, Reminders, Insurances, Expenses.
+   - Vector Store (ChromaDB): Lưu trữ các embeddings vector của tài liệu y khoa phục vụ việc tra cứu tìm kiếm ngữ nghĩa Cosine Similarity trong cơ chế RAG.
+
+2.2 THIẾT KẾ CƠ SỞ DỮ LIỆU QUAN HỆ (DATABASE SCHEMA)
+Hệ thống bao gồm các bảng thực thể chính được chuẩn hóa:
+- Users (id, full_name, email, phone, password_hash, birth_date, gender, blood_type, height, weight, allergies, chronic_diseases, role, created_at, updated_at).
+- Families (id, name, join_code, owner_id, created_at, updated_at).
+- FamilyMembers (id, family_id, user_id, display_name, role_in_family ['OWNER', 'CO_HOST', 'MEMBER'], is_dependent, created_at).
+- MedicalRecords (id, member_id, created_by, exam_date, facility_name, doctor_name, diagnosis, conclusion, record_type, notes, image_urls, created_at).
+- Prescriptions & Medications (id, record_id, medication_name, dosage, quantity, instructions, frequency, morning, noon, afternoon, night, start_date, end_date).
+- Vitals (id, member_id, recorded_by, recorded_at, type ['BLOOD_PRESSURE', 'GLUCOSE', 'BODY_MASS', 'TEMPERATURE', 'SPO2'], value_primary, value_secondary, context, status ['NORMAL', 'WARNING', 'DANGER']).
+- Reminders (id, member_id, title, reminder_type, time_of_day, repeat_days, is_active, notes, created_at).
+- ReminderLogs (id, reminder_id, log_time, status ['COMPLETED', 'SKIPPED', 'PENDING']).
+- Insurances (id, member_id, card_number, facility_name, expire_date, card_image_url).
+- MedicalExpenses (id, record_id, member_id, exam_cost, lab_cost, medicine_cost, insurance_covered, total_paid, expense_date).
+
+================================================================================
+CHƯƠNG 3: HIỆN THỰC HÓA VÀ KẾT QUẢ KIỂM THỬ HỆ THỐNG
+================================================================================
+
+3.1 KẾT QUẢ HIỆN THỰC HÓA
+Hệ thống đã được lập trình hoàn thiện 100% cả 30 chức năng thuộc 7 phân hệ nghiệp vụ, đạt tiêu chuẩn thẩm mỹ và kỹ thuật cao:
+- Ứng dụng đã chạy thành công trên nền tảng di động và Expo Web (Port 8081).
+- Backend RESTful API hoạt động ổn định trên Node.js/Express (Port 5000) với đầy đủ cơ chế bảo vệ và xử lý tham số linh hoạt.
+- Toàn bộ mã nguồn được biên dịch sạch bằng TypeScript (0 lỗi type check trên cả Mobile và Backend).
+- Trợ lý AI thế hệ 4.0 (OpenAI GPT-4.0 / GPT-4o Multimodal) hoạt động mượt mà, phản hồi tiếng Việt chuẩn y khoa và bóc tách đơn thuốc chính xác.
+- Đã trang bị đầy đủ các thành phần cao cấp: Bong bóng AI (AIAssistantBubble), Bộ chọn giờ bánh xe (Wheel Time Picker), Thanh chọn thành viên (MemberSelectorBar), Modal thông báo ToastContext tùy biến.
+
+3.2 KẾT QUẢ KIỂM THỬ CA ĐIỂN HÌNH (TEST CASES)
+- TC-01: Đăng ký tài khoản và xác thực OTP 6 số trong 60s -> Kết quả: Đạt (Pass), hệ thống sinh OTP chính xác, chặn đăng ký khi quá hạn.
+- TC-02: Phân quyền vai trò gia đình (Chủ hộ - Phó chủ hộ - Thành viên) -> Kết quả: Đạt (Pass), Chủ hộ có toàn quyền bổ nhiệm/bãi nhiệm; Phó chủ hộ không thể giải tán nhóm hay phân quyền.
+- TC-03: Bàn giao quyền Chủ hộ trước khi rời nhóm -> Kết quả: Đạt (Pass), ngăn chặn nhóm mồ côi, dữ liệu nhóm được bảo toàn nguyên vẹn.
+- TC-04: Số hóa đơn thuốc bằng AI Vision 4.0 -> Kết quả: Đạt (Pass), trích xuất chính xác tên thuốc, liều dùng và thời điểm uống qua màn hình Preview.
+- TC-05: Cảnh báo chỉ số sinh hiệu vượt ngưỡng chuẩn WHO -> Kết quả: Đạt (Pass), giao diện đổi màu cảnh báo, Bong bóng AI chủ động hiện thông tin gợi ý chăm sóc ngay trên trang chủ.
+- TC-06: Đổi mật khẩu với mã hóa bcrypt -> Kết quả: Đạt (Pass), đối soát mật khẩu cũ chính xác, mã hóa một chiều an toàn tuyệt đối.
+- TC-07: Đăng xuất hệ thống có Modal xác nhận -> Kết quả: Đạt (Pass), hủy bỏ JWT token khỏi bộ nhớ thiết bị.
 
 ================================================================================
 CHƯƠNG 4: KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 ================================================================================
 
-4.1 Kết quả đạt được
-- Đã hoàn thành 100% mục tiêu đề tài: Xây dựng thành công hệ thống quản lý sức khỏe gia đình đa thế hệ hoạt động mượt mà trên nền tảng di động và web.
-- Hoàn thiện đầy đủ 30 chức năng thuộc 7 phân hệ cốt lõi, phục vụ trọn vẹn 3 đối tượng tác nhân: Chủ hộ, Phó chủ hộ và Thành viên.
-- Ứng dụng thành công công nghệ AI tiên tiến (Google Gemini 2.0 Flash LLM + Multimodal Vision OCR) kết hợp kỹ thuật RAG trên kho dữ liệu y khoa chuẩn để giải quyết bài toán tư vấn y tế và số hóa tài liệu bệnh án.
-- Sáng tạo thành phần Bong bóng Trợ lý AI (AIAssistantBubble) mang tính đột phá, chuyển đổi từ mô hình AI thụ động (phải hỏi mới trả lời) sang mô hình AI chủ động (tự động phân tích chỉ số sinh hiệu theo chuẩn WHO và cảnh báo ngay lập tức).
-- Cơ sở dữ liệu và Backend API được triển khai hoàn chỉnh trên môi trường điện toán đám mây (Railway Cloud), đảm bảo tính khả dụng cao và kết nối mọi lúc mọi nơi.
+4.1 KẾT LUẬN ĐẠT ĐƯỢC
+- Đề tài đã xây dựng thành công giải pháp "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" toàn diện, giải quyết trọn vẹn bài toán chăm sóc sức khỏe gia đình liên thế hệ tại Việt Nam.
+- Ứng dụng tích hợp thành công mô hình AI thế hệ 4.0 (OpenAI GPT-4.0 / GPT-4o) kết hợp RAG, đưa trải nghiệm y tế số từ mức lưu trữ dữ liệu thụ động sang tương tác tư vấn thông minh và cảnh báo chủ động.
+- Cấu trúc hệ thống chặt chẽ, phân quyền 03 tác nhân (Chủ hộ, Phó chủ hộ, Thành viên) rõ ràng, đáp ứng đầy đủ các tiêu chuẩn học thuật của Khoa Công nghệ Thông tin - Bộ môn Kỹ thuật Phần mềm, Trường Đại học Công nghiệp TP.HCM (IUH).
 
-4.2 Hạn chế hiện tại
-- Tính năng OCR phụ thuộc vào chất lượng ánh sáng và độ sắc nét của ảnh chụp tài liệu y tế thực tế; chữ viết tay của một số bác sĩ quá mờ hoặc cách điệu có thể cần người dùng chỉnh sửa lại ở bước Preview.
-- Do chính sách an toàn y tế và đạo đức AI, Trợ lý AI chỉ đóng vai trò hỗ trợ tham khảo và giải thích thông tin, chưa thể thay thế hoàn toàn chỉ định chuyên môn của bác sĩ.
-
-4.3 Hướng phát triển trong tương lai
-- Tích hợp chuẩn giao tiếp Bluetooth Low Energy (BLE) để tự động đồng bộ số liệu trực tiếp từ các thiết bị đo y tế gia đình (máy đo huyết áp Omron, máy đo đường huyết cá nhân, vòng đeo tay thông minh Apple Watch/Garmin).
-- Mở rộng kho tri thức RAG y khoa chuẩn với hàng chục nghìn tài liệu dược thư quốc gia và phác đồ điều trị của Bộ Y tế Việt Nam.
-- Phát triển tính năng cuộc gọi video tư vấn sức khỏe từ xa (Telemedicine) kết nối người dùng với các bác sĩ chuyên khoa.
-
+4.2 HƯỚNG PHÁT TRIỂN TRONG TƯƠNG LAI
+- Tích hợp kết nối trực tiếp với các thiết bị đo y tế thông minh (IoT) qua Bluetooth BLE (Máy đo huyết áp Omron, Máy đo đường huyết Accu-Chek, Vòng đeo tay sức khỏe).
+- Mở rộng mạng lưới liên kết với Cổng dữ liệu y tế quốc gia và các bệnh viện để đồng bộ sổ khám bệnh điện tử tự động.
+- Nâng cấp mô hình AI RAG chuyên sâu hơn với các phác đồ điều trị lâm sàng chính thức của Bộ Y Tế.
 
 ================================================================================
-PHỤ LỤC: BỘ CÂU HỎI VẤN ĐÁP BẢO VỆ ĐỒ ÁN CHUYÊN NGÀNH KỸ THUẬT PHẦN MỀM (IUH)
+PHỤ LỤC: CÂU HỎI VẤN ĐÁP BẢO VỆ ĐỒ ÁN CHUYÊN NGÀNH KTPM (IUH)
 ================================================================================
 
-Nhóm 1: Về Kiến trúc phần mềm và Công nghệ
-Câu 1: Tại sao nhóm lựa chọn kiến trúc 3 tầng (Three-Tier) thay vì kiến trúc Microservices?
-Trả lời: 
-Đối với quy mô đồ án quản lý sức khỏe gia đình, kiến trúc 3 tầng là sự lựa chọn tối ưu vì: (1) Đảm bảo tính phân tách rõ ràng giữa Tầng giao diện (React Native), Tầng logic nghiệp vụ (Node.js/Express) và Tầng dữ liệu (PostgreSQL); (2) Giảm thiểu độ phức tạp trong triển khai, vận hành, kiểm thử và đồng bộ dữ liệu giao dịch (ACID); (3) Tiết kiệm tài nguyên hạ tầng và chi phí mạng so với Microservices, trong khi vẫn đáp ứng tốt yêu cầu mở rộng phục vụ hàng chục nghìn hộ gia đình.
+Câu 1: Tại sao hệ thống lại chia thành 3 tác nhân Chủ hộ, Phó chủ hộ và Thành viên thay vì chỉ có 2 vai trò Quản trị và Người dùng thông thường?
+Trả lời: Trong mô hình gia đình Việt Nam truyền thống, thường có một người trụ cột gia đình (Chủ hộ) chịu trách nhiệm chính về tài chính và pháp lý, và một người chăm sóc phụ tá (Phó chủ hộ - thường là vợ/chồng hoặc con trưởng) phụ trách việc chăm sóc sức khỏe hàng ngày cho ông bà, con nhỏ. Việc thiết kế vai trò Phó chủ hộ giúp chia sẻ công việc chăm sóc (nhập liệu, đặt lịch, theo dõi thuốc) nhưng vẫn bảo vệ tính toàn vẹn của nhóm (chỉ Chủ hộ mới có quyền giải tán nhóm, phân chia vai trò hay chuyển giao quyền chủ hộ), ngăn ngừa rủi ro mất mát dữ liệu gia đình.
 
-Câu 2: Tại sao ứng dụng sử dụng React Context API thay vì Redux Toolkit?
-Trả lời: 
-Hệ thống có 3 phạm vi trạng thái toàn cục chính: Xác thực (AuthContext), Nhóm gia đình (FamilyContext) và Thông báo (ToastContext). React Context API được tích hợp sẵn trong React core, không làm tăng kích thước bundle của ứng dụng, giảm thiểu boilerplate code và hoàn toàn đáp ứng tốt tần suất cập nhật dữ liệu của ứng dụng mà không gây re-render lãng phí.
+Câu 2: Dữ liệu hiện tại đang lưu trữ ở đâu? Khi triển khai thực tế sẽ ra sao?
+Trả lời: Ở môi trường phát triển hiện tại, hệ thống sử dụng Node.js RESTful API kết hợp cơ sở dữ liệu quan hệ PostgreSQL cục bộ (Localhost:5000) và bộ nhớ phiên có cấu trúc để phục vụ thử nghiệm và kiểm thử chức năng nhanh chóng. Khi triển khai sản phẩm thực tế, toàn bộ Backend và PostgreSQL được đóng gói bằng Docker và deploy lên nền tảng Cloud (Railway / AWS ECS), cơ sở dữ liệu sử dụng Managed PostgreSQL (AWS RDS / Supabase) đảm bảo tính sẵn sàng cao (High Availability), sao lưu dự phòng tự động và bảo mật đường truyền qua SSL/HTTPS.
 
-Câu 3: Hệ thống xử lý đa nền tảng (Android, iOS, Web) như thế nào?
-Trả lời: 
-Nhóm sử dụng Expo Framework với kiến trúc React Native Web. Các thành phần giao diện được xây dựng từ các component nguyên tử của React Native (View, Text, TouchableOpacity, ScrollView, Modal). Các API hệ thống như Camera, Barcode Scanner, Storage đều được trừu tượng hóa thông qua Expo SDK, cho phép cùng một codebase chạy đồng nhất trên cả 3 nền tảng.
+Câu 3: Tại sao nhóm lại lựa chọn mô hình AI GPT-4.0 thay vì các phiên bản thấp hơn?
+Trả lời: Dữ liệu y tế đòi hỏi tính chính xác, độ tin cậy và khả năng suy luận logic cực kỳ cao. Mô hình GPT-4.0 (OpenAI GPT-4o) là mô hình đa phương thức hàng đầu hiện nay, vượt trội ở khả năng đọc hiểu thị giác OCR từ các đơn thuốc viết tay hoặc in nhiệt mờ, hiểu sâu thuật ngữ y khoa chuyên ngành bằng tiếng Việt, và loại bỏ hiện tượng ảo giác (hallucination) khi được kết hợp với kỹ thuật RAG (Retrieval-Augmented Generation) tra cứu từ cơ sở dữ liệu y văn chuẩn.
 
-Nhóm 2: Về Cơ sở dữ liệu và Triển khai Cloud
-Câu 4: Dữ liệu của ứng dụng hiện tại đang được lưu trữ ở đâu? Có chạy trên localhost không?
-Trả lời: 
-Dữ liệu của hệ thống hoàn toàn KHÔNG chạy trên localhost. Hệ thống đã được triển khai 100% trên nền tảng điện toán đám mây Railway:
-- Cơ sở dữ liệu PostgreSQL được host độc lập trên Railway Cloud Database, đảm bảo lưu trữ dữ liệu an toàn, persistent 24/7 và hỗ trợ kết nối từ xa qua chuỗi kết nối bảo mật SSL.
-- Backend API được đóng gói và triển khai trên Railway Cloud Service với tên miền bảo mật HTTPS. Vì vậy giảng viên và người dùng có thể cài đặt ứng dụng trên điện thoại di động thực tế và sử dụng đầy đủ mọi tính năng ở bất kỳ đâu có mạng Internet.
-
-Câu 5: Tại sao nhóm chọn PostgreSQL thay vì MongoDB (NoSQL)?
-Trả lời: 
-Dữ liệu y tế gia đình có tính ràng buộc quan hệ rất chặt chẽ: Tài khoản -> Nhóm gia đình -> Thành viên -> Hồ sơ bệnh án -> Đơn thuốc -> Chi phí y tế. PostgreSQL hỗ trợ mô hình quan hệ mạnh mẽ, đảm bảo tính toàn vẹn dữ liệu (Foreign Keys, Constraints) và tính chất ACID trong giao dịch tài chính/y tế. Đồng thời, PostgreSQL hỗ trợ kiểu dữ liệu JSONB giúp lưu trữ linh hoạt các trường tùy biến như danh sách giờ nhắc nhở hay metadata thuốc.
-
-Câu 6: Làm thế nào để giải quyết bài toán toàn vẹn dữ liệu khi Chủ hộ rời nhóm hoặc xóa thành viên?
-Trả lời: 
-Trong CSDL, quan hệ giữa users và family_members được thiết lập khóa ngoại với các chính sách thích hợp:
-- Khi xóa một thành viên: Chỉ xóa liên kết trong bảng family_members, toàn bộ hồ sơ y tế lịch sử vẫn được giữ lại để phục vụ đối chiếu y khoa nhưng được đánh dấu trạng thái inactive.
-- Khi Chủ hộ muốn rời nhóm: Hệ thống kiểm tra ràng buộc nghiệp vụ. Chủ hộ bắt buộc phải thực hiện thao tác chuyển nhượng vai trò Chủ hộ (Owner) cho một Phó chủ hộ hoặc Thành viên hợp lệ khác trong nhóm trước khi hệ thống cho phép rời nhóm.
-
-Nhóm 3: Về Trí tuệ nhân tạo (AI) và Kỹ thuật RAG
-Câu 7: Tại sao nhóm chọn Google Gemini 2.0 Flash thay vì OpenAI GPT-4o-mini?
-Trả lời: 
-Gemini 2.0 Flash có nhiều ưu thế vượt trội: (1) Tốc độ phản hồi cực nhanh (độ trễ chỉ bằng khoảng 1/2 so với các mô hình trước đây), rất phù hợp với trải nghiệm chat thời gian thực trên di động; (2) Hỗ trợ đa phương thức (Multimodal) nguyên bản xuất sắc, cho phép nhận diện ảnh chụp đơn thuốc, sổ khám và trích xuất JSON chính xác cao; (3) Khả năng hiểu và xử lý ngữ cảnh tiếng Việt trong lĩnh vực y tế tự nhiên, chính xác; (4) Chi phí tối ưu và hạn mức request linh hoạt cho giai đoạn phát triển.
-
-Câu 8: Cơ chế RAG trong ứng dụng hoạt động như thế nào và mang lại lợi ích gì?
-Trả lời: 
-RAG (Retrieval-Augmented Generation) là kỹ thuật tăng cường tri thức cho mô hình ngôn ngữ lớn. Thay vì để LLM tự trả lời dựa trên dữ liệu đào tạo tĩnh (dễ bị ảo giác hoặc lỗi thời), hệ thống:
-1. Trích xuất từ khóa ngữ nghĩa câu hỏi của người dùng.
-2. Tra cứu đối chiếu với kho tài liệu y khoa chuẩn (medical_vector_kb.json) chứa các định mức xét nghiệm, thông tin dược học và triệu chứng lâm sàng.
-3. Nạp tài liệu y khoa truy xuất được vào phần ngữ cảnh (Context) gửi tới Gemini API.
-Lợi ích: Giúp câu trả lời của AI luôn bám sát tài liệu y khoa chuẩn xác, loại bỏ nguy cơ tư vấn sai lệch nguy hiểm.
-
-Câu 9: Bong bóng Trợ lý AI (AIAssistantBubble) có điểm gì khác biệt so với AI Chat thông thường?
-Trả lời: 
-AI Chat thông thường là mô hình "kéo" (Pull) - thụ động, tức là người dùng phải tự mở màn hình chat và gõ câu hỏi thì AI mới trả lời. Trong khi đó, AIAssistantBubble là mô hình "đẩy" (Push) - chủ động:
-- Thành phần này luôn hiện diện trên màn hình chính và màn hình sinh hiệu.
-- Tự động lấy chỉ số sinh hiệu mới nhất của thành viên đang chọn, áp dụng thuật toán so khớp ngưỡng WHO để lập tức phân tích và đổi màu cảnh báo (Đỏ/Vàng/Xanh).
-- Khi chỉ số bất thường (như cơn tăng huyết áp 180/120 mmHg), Bubble lập tức phát cảnh báo khẩn cấp ngay trên màn hình mà người dùng không cần gõ bất kỳ câu hỏi nào.
-
-Nhóm 4: Về Bảo mật và Xác thực (Security & Authentication)
-Câu 10: Quy trình xác thực người dùng bằng JWT diễn ra như thế nào?
-Trả lời: 
-1. Người dùng gửi thông tin đăng nhập (email/SĐT + password) lên API /api/auth/login.
-2. Backend kiểm tra password_hash bằng bcrypt.
-3. Nếu hợp lệ, Backend sinh 02 token:
-   - Access Token: Ký bằng thuật toán HS256, thời hạn ngắn (15-60 phút), chứa userId và role.
-   - Refresh Token: Thời hạn dài hơn (7-30 ngày), lưu trữ an toàn trong DB.
-4. Client lưu Access Token vào AsyncStorage và đính kèm vào HTTP Header: `Authorization: Bearer <token>` trong mọi request sau đó. Middleware auth.middleware sẽ giải mã và xác thực token trước khi chuyển vào controller xử lý.
-
-Câu 11: Làm sao để bảo vệ mật khẩu người dùng trong trường hợp cơ sở dữ liệu bị lộ?
-Trả lời: 
-Mật khẩu người dùng KHÔNG BAO GIỜ được lưu dưới dạng văn bản thuần (plain text). Hệ thống sử dụng thư viện bcrypt để băm (hash) mật khẩu kết hợp với chuỗi muối ngẫu nhiên (salt rounds = 10). Thuật toán bcrypt là hàm băm một chiều chậm (slow hashing function), có khả năng chống lại các cuộc tấn công dò mật khẩu bằng bảng cầu vồng (Rainbow Table) và tấn công vét cạn (Brute-force).
-
-Câu 12: Cơ chế xác thực OTP đăng ký và khôi phục mật khẩu có an toàn không?
-Trả lời: 
-Cơ chế OTP được thiết kế theo tiêu chuẩn bảo mật:
-- Mã OTP gồm 6 chữ số ngẫu nhiên, sinh bằng bộ sinh số an toàn (crypto).
-- Giới hạn thời gian hiệu lực nghiêm ngặt: 60 giây đối với đăng ký và 10 phút đối với khôi phục mật khẩu.
-- Giới hạn số lần thử (rate limit) để chống brute-force.
-- Sau khi xác thực thành công hoặc hết hạn, mã OTP lập tức bị hủy hiệu lực (chỉ sử dụng 1 lần duy nhất - One Time Password).
-
-Nhóm 5: Về Trải nghiệm Người dùng và Thiết kế Giao diện (UI/UX)
-Câu 13: Thanh chọn thành viên (MemberSelectorBar) giải quyết vấn đề gì trong bài toán quản lý gia đình?
-Trả lời: 
-Trong một gia đình, một người chăm sóc thường phải theo dõi dữ liệu cho nhiều thế hệ (ông bà, bố mẹ, con cái). Nếu mỗi lần xem chỉ số hay bệnh án đều phải mở menu chọn lại từ đầu sẽ gây mất thời gian và nhầm lẫn dữ liệu. MemberSelectorBar hiển thị dạng dải chip ngang trực quan ngay trên đầu các màn hình chính. Người dùng chỉ cần chạm 1 lần vào avatar thành viên là toàn bộ số liệu, biểu đồ xu hướng và cảnh báo AI của màn hình đó lập tức đồng bộ theo thành viên được chọn.
-
-Câu 14: Tại sao nhóm thay thế Alert.alert bằng hệ thống Toast in-app (ToastContext)?
-Trả lời: 
-Phương thức `Alert.alert` mặc định của React Native sử dụng dialog hệ điều hành, có nhiều nhược điểm: trên Web thường bị lỗi hoặc chặn popup; trên điện thoại thì che khuất toàn bộ màn hình và chặn tương tác của người dùng. Nhóm đã tự phát triển `ToastContext` hiển thị banner thông báo mượt mà ở góc trên màn hình với màu sắc phân loại rõ ràng (xanh thành công, đỏ lỗi, vàng cảnh báo), tự động biến mất sau 3 giây và hỗ trợ thao tác vuốt đóng, đem lại trải nghiệm chuyên nghiệp, đồng nhất trên cả Android, iOS và Web.
-
-Nhóm 6: Về Quản lý dự án, Kiểm thử và Hướng phát triển
-Câu 15: Nhóm áp dụng quy trình phát triển phần mềm nào trong dự án?
-Trả lời: 
-Nhóm áp dụng mô hình Agile/Scrum kết hợp GitFlow:
-- Chia nhỏ dự án thành các Sprint (mỗi Sprint 1-2 tuần) tập trung giải quyết lần lượt từng phân hệ chức năng: Sprint 1 (Xác thực, Quản lý tài khoản, Nhóm gia đình), Sprint 2 (Sinh hiệu, Hồ sơ bệnh án, Đơn thuốc), Sprint 3 (Lịch nhắc nhở, Chi phí, BHYT), Sprint 4 (Trợ lý AI, RAG, Multimodal OCR, AI Bubble).
-- Sử dụng GitFlow với các nhánh rõ ràng: `main` (bản ổn định sẵn sàng demo), `develop` (bản tích hợp tính năng), các nhánh `feature/*` và `bugfix/*`.
-
-Câu 16: Nhóm đã thực hiện các phương pháp kiểm thử nào?
-Trả lời: 
-Nhóm đã kết hợp:
-- Kiểm thử đơn vị (Unit Testing) và kiểm tra kiểu tĩnh (Static Type Checking) với TypeScript trên cả frontend và backend, đảm bảo 0 lỗi biên dịch.
-- Kiểm thử tích hợp (Integration Testing): Kiểm thử luồng tương tác giữa Frontend - Backend API - PostgreSQL Cloud - Gemini AI API.
-- Kiểm thử hộp đen (Black-box Testing) theo 30 kịch bản kiểm thử chức năng (Test Cases) trên cả thiết bị thật và trình duyệt web.
-
-Câu 17: Giả sử hệ thống phát triển lên 100.000 gia đình cùng sử dụng, nhóm sẽ tối ưu hệ thống như thế nào?
-Trả lời: 
-1. Tầng CSDL: Thiết lập PostgreSQL Read Replicas (tách riêng luồng đọc và luồng ghi); đánh chỉ mục (Index) trên các trường thường xuyên tìm kiếm (`family_member_id`, `measured_at`, `invite_code`); phân vùng bảng (Table Partitioning) theo thời gian cho bảng `vital_signs`.
-2. Tầng Caching: Sử dụng Redis để lưu trữ phiên đăng nhập, danh sách thành viên gia đình và cache các kết quả hỏi đáp AI phổ biến.
-3. Tầng Ứng dụng: Chuyển đổi sang kiến trúc Stateless Backend, triển khai cụm cân bằng tải (Load Balancer) với Docker và Kubernetes trên AWS hoặc Google Cloud.
-
-Câu 18: Đạo đức AI và trách nhiệm pháp lý trong việc tư vấn y tế của ứng dụng được đảm bảo như thế nào?
-Trả lời: 
-Đây là vấn đề tối quan trọng trong các hệ thống y tế số:
-- Ứng dụng luôn hiển thị rõ ràng điều khoản từ chối trách nhiệm y khoa (Medical Disclaimer): Trợ lý AI chỉ đóng vai trò cung cấp kiến thức giáo dục y tế và hỗ trợ gợi ý sơ bộ, KHÔNG thay thế cho việc chẩn đoán, điều trị hay đơn thuốc của bác sĩ có chứng chỉ hành nghề.
-- System Prompt của AI được thiết kế nghiêm ngặt: Luôn khuyến cáo người bệnh đến bệnh viện/trung tâm y tế khi có triệu chứng đau ngực, khó thở, hôn mê hoặc co giật.
-- Dữ liệu y tế của người dùng được phân quyền cô lập theo nhóm gia đình, không chia sẻ cho bên thứ ba.
+Câu 4: Ứng dụng giải quyết vấn đề gì mới so với các ứng dụng sức khỏe hiện nay như Apple Health hay Medpro?
+Trả lời: Apple Health hay Google Fit chỉ tập trung vào cá nhân hóa đơn lẻ và theo dõi bước chân/sinh hiệu của một người dùng duy nhất có thiết bị. Medpro tập trung vào thủ tục hành chính đặt lịch khám bệnh viện. Ứng dụng của nhóm giải quyết bài toán cốt lõi: "Chăm sóc sức khỏe gia đình kết nối liên thế hệ", cho phép một người chăm sóc có thể quản lý trọn vẹn hồ sơ, đơn thuốc, lịch tiêm phòng và chỉ số cho người già và trẻ em (thành viên phụ thuộc), kết hợp Bong bóng Trợ lý AI chủ động cảnh báo sức khỏe theo thời gian thực theo chuẩn WHO.

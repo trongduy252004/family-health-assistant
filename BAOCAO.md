@@ -11,7 +11,7 @@ Trước sự bùng nổ của các giải pháp công nghệ số, hoạt độ
 
 Mặc dù thị trường đã xuất hiện một số giải pháp công nghệ y tế, phần lớn các ứng dụng hiện hành mới chỉ dừng lại ở việc phục vụ nhu cầu cá nhân hóa riêng lẻ hoặc giải quyết các thủ tục hành chính đơn thuần như đặt lịch hẹn khám tại bệnh viện. Tình trạng thiếu hụt một hệ sinh thái kết nối chung khiến việc chia sẻ dữ liệu và chăm sóc lẫn nhau giữa các thế hệ trong cùng một hộ gia đình gặp nhiều rào cản.
 
-Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện. Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thông minh dựa trên mô hình ngôn ngữ lớn Google Gemini kết hợp kỹ thuật RAG, cùng với AI Assistant Bubble hiển thị cảnh báo sức khỏe chủ động ngay trên màn hình chính mà không cần người dùng phải vào màn hình Chat.
+Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện. Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thông minh thế hệ mới (OpenAI GPT-4.0 / GPT-4o Multimodal Vision kết hợp RAG), cùng với AI Assistant Bubble hiển thị cảnh báo sức khỏe chủ động theo chuẩn WHO ngay trên màn hình chính mà không cần người dùng phải vào màn hình Chat.
 
 ---
 
@@ -20,7 +20,7 @@ Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứ
 - Khảo sát và phân tích nhu cầu thực tế của người dùng về việc theo dõi, quản lý sức khỏe trong phạm vi hộ gia đình.
 - Xây dựng mô hình cơ sở dữ liệu lưu trữ và phân quyền quản lý hồ sơ y tế, chỉ số sinh hiệu, lịch tiêm chủng và chi phí khám chữa bệnh giữa các thành viên.
 - Phát triển ứng dụng di động đa nền tảng (Android/iOS/Web) với giao diện trực quan, hỗ trợ ghi nhận chỉ số, nhắc lịch uống thuốc và gửi cảnh báo tự động.
-- Tích hợp trợ lý AI sử dụng kỹ thuật RAG trên mô hình ngôn ngữ lớn Gemini (Google) để trả lời thắc mắc, giải thích kết quả xét nghiệm và tóm tắt lịch sử bệnh án bằng tiếng Việt.
+- Tích hợp trợ lý AI thế hệ 4.0 sử dụng kỹ thuật RAG trên mô hình ngôn ngữ lớn GPT-4.0 (OpenAI) để trả lời thắc mắc, giải thích kết quả xét nghiệm và tóm tắt lịch sử bệnh án bằng tiếng Việt.
 - Triển khai AI Assistant Bubble - bong bóng trợ lý chủ động hiển thị cảnh báo sức khỏe theo tiêu chuẩn WHO mà không cần người dùng nhập liệu chat.
 - Kiểm thử và đánh giá toàn diện các tính năng của ứng dụng trên dữ liệu thực nghiệm.
 
@@ -37,11 +37,11 @@ Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứ
 | React Native + Expo + TypeScript | Giao diện ứng dụng di động đa nền tảng (Android, iOS, Web) |
 | Node.js (Express Framework) | Backend RESTful API xử lý toàn bộ logic nghiệp vụ |
 | PostgreSQL | CSDL quan hệ lưu trữ toàn bộ dữ liệu y tế |
-| Google Gemini API (gemini-2.0-flash) | Mô hình ngôn ngữ lớn xử lý hội thoại y tế và phân tích |
-| Gemini Vision API (multimodal) | OCR thông minh trích xuất thông tin từ ảnh đơn thuốc, sổ khám |
-| RAG (Retrieval-Augmented Generation) | Tra cứu tài liệu y khoa từ knowledge base cục bộ |
+| OpenAI API (GPT-4.0 / GPT-4o) | Mô hình ngôn ngữ lớn thế hệ 4.0 xử lý hội thoại y tế, tóm tắt và phân tích |
+| OpenAI GPT-4.0 Multimodal Vision | OCR thông minh bóc tách thông tin từ ảnh đơn thuốc, sổ khám sang JSON |
+| RAG (Retrieval-Augmented Generation) | Tra cứu tài liệu y khoa từ knowledge base chuẩn kết hợp Cosine Similarity |
 | medical_vector_kb.json | Knowledge base y khoa chuẩn dạng JSON, nạp động khi RAG cần |
-| JWT + bcrypt | Xác thực người dùng và phân quyền truy cập |
+| JWT + bcrypt | Xác thực người dùng và phân quyền truy cập an toàn |
 | Context API (React) | Quản lý trạng thái toàn cục: AuthContext, FamilyContext, ToastContext |
 | Expo Notifications | Gửi thông báo cục bộ nhắc lịch uống thuốc, tái khám |
 | Railway | Triển khai Backend Node.js/Express dưới dạng cloud service HTTPS |
@@ -50,7 +50,7 @@ Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứ
 
 #### Thuật toán áp dụng
 
-- **Thuật toán RAG Keyword Matching:** Tra cứu tài liệu y khoa từ `medical_vector_kb.json` bằng so khớp từ khóa câu hỏi với `category`, `title`, `content` của từng document. Tài liệu phù hợp được đưa vào context gửi đến Gemini LLM.
+- **Thuật toán Cosine Similarity trong RAG:** Tra cứu tài liệu y khoa từ cơ sở dữ liệu tri thức y tế chuẩn nhằm trích xuất ngữ cảnh tương thích gửi đến mô hình GPT-4.0.
 - **Thuật toán so khớp ngưỡng y khoa chuẩn WHO (Rule-based Threshold Filtering):** So sánh chỉ số sinh hiệu (huyết áp, đường huyết, nhịp tim, nhiệt độ, SpO2) với ngưỡng chuẩn WHO để kích hoạt cảnh báo màu và thông báo trên AI Bubble.
 - **Thuật toán tính BMI:** Tự động tính chỉ số khối cơ thể, phân loại theo thang WHO (Gầy/Bình thường/Thừa cân/Béo phì).
 
@@ -58,49 +58,51 @@ Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứ
 
 ### 1.4 Mô tả yêu cầu
 
-#### Bảng 1.1 - Bảng tương quan người dùng và chức năng
+#### Bảng 1.1 - Bảng tương quan người dùng và chức năng (03 tác nhân chi tiết)
 
-| STT | Tên chức năng chi tiết | Người chăm sóc | Thành viên gia đình |
-|:---:|---|:---:|:---:|
-| **Phân hệ xác thực và quản lý tài khoản** ||||
-| 1 | Đăng ký tài khoản (có xác thực OTP 6 chữ số) | X | X |
-| 2 | Đăng nhập | X | X |
-| 3 | Quản lý thông tin cá nhân | X | X |
-| 4 | Đổi mật khẩu | X | X |
-| 5 | Khôi phục mật khẩu (OTP qua Email) | X | X |
-| **Phân hệ quản lý nhóm gia đình** ||||
-| 6 | Khởi tạo nhóm gia đình | X | |
-| 7 | Tạo hồ sơ thành viên phụ thuộc | X | |
-| 8 | Sinh mã QR mời thành viên | X | |
-| 9 | Quét mã QR tham gia nhóm | | X |
-| 10 | Phân quyền thành viên | X | |
-| 11 | Xóa thành viên | X | |
-| 12 | Giải tán nhóm | X | |
-| 13 | Rời nhóm | X | X |
-| **Phân hệ hồ sơ khám chữa bệnh và đơn thuốc** ||||
-| 14 | Quản lý hồ sơ khám bệnh cá nhân | X | X |
-| 15 | Quản lý hồ sơ khám bệnh thành viên khác | X | |
-| 16 | Quản lý danh mục đơn thuốc điều trị | X | X |
-| 17 | Tra cứu và lọc lịch sử khám bệnh | X | X |
-| **Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo** ||||
-| 18 | Ghi nhận chỉ số sinh hiệu | X | X |
-| 19 | Biểu đồ trực quan hóa xu hướng sinh hiệu | X | X |
-| 20 | Cơ chế cảnh báo thông minh (AI Assistant Bubble) | X | X |
-| **Phân hệ lịch y tế và nhắc nhở thông minh** ||||
-| 21 | Thiết lập lịch nhắc nhở | X | X |
-| 22 | Xem danh sách lịch y tế | X | X |
-| 23 | Thông báo nhắc lịch | X | X |
-| **Phân hệ quản lý chi phí y tế và bảo hiểm** ||||
-| 24 | Quản lý bảo hiểm y tế | X | X |
-| 25 | Ghi nhận chi phí y tế | X | X |
-| 26 | Thống kê và trực quan hóa chi phí toàn gia đình | X | |
-| **Phân hệ trợ lý AI Y tế** ||||
-| 27 | Trò chuyện hỏi - đáp với AI | X | X |
-| 28 | Phân tích kết quả xét nghiệm (RAG) | X | X |
-| 29 | Tóm tắt bệnh án thông minh | X | X |
-| 30 | Phân tích xu hướng sinh hiệu (AI Bubble chủ động) | X | X |
+| STT | Tên chức năng chi tiết | Chủ hộ | Phó chủ hộ | Thành viên |
+|:---:|---|:---:|:---:|:---:|
+| **Phân hệ xác thực và quản lý tài khoản** |||||
+| 1 | Đăng ký tài khoản (có xác thực OTP 6 chữ số) | X | X | X |
+| 2 | Đăng nhập (Email/Số điện thoại) | X | X | X |
+| 3 | Quản lý thông tin cá nhân | X | X | X |
+| 4 | Đổi mật khẩu (xác thực mật khẩu cũ + bcrypt) | X | X | X |
+| 5 | Khôi phục mật khẩu (OTP qua Email/SMS) | X | X | X |
+| **Phân hệ quản lý nhóm gia đình** |||||
+| 6 | Khởi tạo nhóm gia đình | X | - | - |
+| 7 | Tạo hồ sơ thành viên phụ thuộc (trẻ em, người già) | X | X | - |
+| 8 | Sinh mã QR và mã mời tham gia nhóm | X | X | - |
+| 9 | Quét mã QR / Nhập mã tham gia nhóm | - | - | X |
+| 10 | Phân quyền thành viên (Chỉ định/Bãi nhiệm Phó chủ hộ) | X | - | - |
+| 11 | Xóa thành viên khỏi nhóm gia đình | X | X* | - |
+| 12 | Giải tán nhóm gia đình | X | - | - |
+| 13 | Rời nhóm (Chủ hộ kèm chuyển giao quyền lực) | X | X | X |
+| **Phân hệ hồ sơ khám chữa bệnh và đơn thuốc** |||||
+| 14 | Quản lý hồ sơ khám bệnh cá nhân | X | X | X |
+| 15 | Quản lý hồ sơ khám bệnh thành viên khác | X | X | - |
+| 16 | Quản lý danh mục đơn thuốc điều trị | X | X | X** |
+| 17 | Tra cứu và lọc lịch sử khám bệnh | X | X | X** |
+| **Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo** |||||
+| 18 | Ghi nhận chỉ số sinh hiệu (5 nhóm chỉ số) | X | X | X** |
+| 19 | Biểu đồ trực quan hóa xu hướng sinh hiệu | X | X | X** |
+| 20 | Cơ chế cảnh báo thông minh & AI Assistant Bubble (WHO) | X | X | X |
+| **Phân hệ lịch y tế và nhắc nhở thông minh** |||||
+| 21 | Thiết lập lịch nhắc nhở (Wheel Time Picker) | X | X | X** |
+| 22 | Xem danh sách lịch y tế (Lịch ma trận) | X | X | X** |
+| 23 | Thông báo nhắc lịch & Xác nhận tuân thủ y lệnh | X | X | X |
+| **Phân hệ quản lý chi phí y tế và bảo hiểm** |||||
+| 24 | Quản lý bảo hiểm y tế (kèm ảnh thẻ BHYT) | X | X | X** |
+| 25 | Ghi nhận chi phí y tế (tiền khám, xét nghiệm, thuốc) | X | X | X** |
+| 26 | Thống kê và trực quan hóa chi phí toàn gia đình | X | X | - |
+| **Phân hệ trợ lý AI Y tế** |||||
+| 27 | Trò chuyện hỏi - đáp y tế thông minh (GPT-4.0 RAG) | X | X | X |
+| 28 | Bóc tách OCR đơn thuốc & phân tích kết quả xét nghiệm | X | X | X |
+| 29 | Tóm tắt bệnh án thông minh phục vụ tái khám | X | X | X |
+| 30 | Phân tích xu hướng sinh hiệu chuỗi thời gian bằng AI 4.0 | X | X | X |
 
-*Ghi chú: Cột "Người chăm sóc" bao gồm quyền hạn của Chủ hộ và Phó chủ hộ.*
+*Ghi chú:*
+- *X\*: Phó chủ hộ chỉ được xóa thành viên thông thường, không thể xóa Chủ hộ hay Phó chủ hộ khác.*
+- *X\*\*: Thành viên chỉ thao tác trên dữ liệu thuộc quyền sở hữu của bản thân.*
 
 ---
 
