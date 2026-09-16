@@ -5,7 +5,8 @@ import { pool } from '../config/db';
 
 export const askAssistant = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { familyMemberId, question, presetIntent } = req.body;
+  const question = req.body.question || req.body.message;
+  const { familyMemberId, presetIntent } = req.body;
 
   if (!userId || !question) {
     res.status(400).json({ message: 'Vui lòng cung cấp nội dung câu hỏi.' });

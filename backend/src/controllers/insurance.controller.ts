@@ -4,7 +4,11 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 
 // 1. Thêm hoặc cập nhật Thẻ BHYT
 export const addOrUpdateInsurance = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl } = req.body;
+  const familyMemberId = req.body.familyMemberId;
+  const cardNumber = req.body.cardNumber || req.body.insuranceNumber;
+  const registeredHospital = req.body.registeredHospital;
+  const expiryDate = req.body.expiryDate;
+  const cardImageUrl = req.body.cardImageUrl;
 
   if (!familyMemberId || !cardNumber || !registeredHospital || !expiryDate) {
     res.status(400).json({ message: 'Vui lòng điền đầy đủ: thành viên, mã thẻ BHYT, nơi ĐKKCB ban đầu và ngày hết hạn.' });

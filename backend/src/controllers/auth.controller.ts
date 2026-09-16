@@ -227,7 +227,8 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
 
 // 6. Đăng nhập
 export const login = async (req: Request, res: Response): Promise<void> => {
-  const { account, password } = req.body;
+  const account = req.body.account || req.body.email || req.body.phone || req.body.identifier;
+  const { password } = req.body;
 
   if (!account || !password) {
     res.status(400).json({ message: 'Vui lòng nhập tài khoản (email/số điện thoại) và mật khẩu.' });

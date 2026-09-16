@@ -21,7 +21,9 @@ router.post('/verify-otp', verifyOtp);
 router.post('/reset-password', resetPassword);
 router.post('/login', login);
 router.get('/me', authenticateToken, getProfile);
+router.get('/profile', authenticateToken, getProfile);
 router.put('/profile', authenticateToken, updateProfile);
 router.put('/change-password', authenticateToken, changePassword);
+router.post('/change-password', authenticateToken, changePassword);
 
 export default router;
