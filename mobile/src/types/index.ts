@@ -9,16 +9,20 @@ export type ReminderStatus = 'pending' | 'completed' | 'skipped';
 
 export interface UserProfile {
   id: string;
-  fullName: string;
+  fullName?: string;
+  full_name?: string;
   email?: string;
   phone?: string;
   dateOfBirth?: string;
+  date_of_birth?: string;
   gender?: 'male' | 'female' | 'other';
   bloodType?: string;
+  blood_type?: string;
   height?: number;
   weight?: number;
   allergies?: string;
   underlyingConditions?: string;
+  underlying_conditions?: string;
   created_at?: string;
 }
 

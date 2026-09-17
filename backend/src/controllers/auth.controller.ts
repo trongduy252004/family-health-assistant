@@ -279,7 +279,16 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    res.status(200).json({ user: result.rows[0] });
+    const u = result.rows[0];
+    const formattedUser = {
+      ...u,
+      fullName: u.full_name,
+      dateOfBirth: u.date_of_birth ? String(u.date_of_birth).split('T')[0] : null,
+      bloodType: u.blood_type,
+      underlyingConditions: u.underlying_conditions,
+    };
+
+    res.status(200).json({ user: formattedUser });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi lấy dữ liệu hồ sơ.', error: (error as Error).message });
   }
@@ -288,7 +297,14 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
 // 8. Cập nhật hồ sơ cá nhân
 export const updateProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { fullName, dateOfBirth, gender, bloodType, height, weight, allergies, underlyingConditions } = req.body;
+  const fullName = req.body.fullName || req.body.full_name;
+  const dateOfBirth = req.body.dateOfBirth || req.body.date_of_birth;
+  const gender = req.body.gender;
+  const bloodType = req.body.bloodType || req.body.blood_type;
+  const height = req.body.height;
+  const weight = req.body.weight;
+  const allergies = req.body.allergies;
+  const underlyingConditions = req.body.underlyingConditions || req.body.underlying_conditions;
 
   try {
     const result = await pool.query(
@@ -322,9 +338,18 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    const u = result.rows[0];
+    const formattedUser = {
+      ...u,
+      fullName: u.full_name,
+      dateOfBirth: u.date_of_birth ? String(u.date_of_birth).split('T')[0] : null,
+      bloodType: u.blood_type,
+      underlyingConditions: u.underlying_conditions,
+    };
+
     res.status(200).json({
       message: 'Cập nhật thông tin cá nhân thành công.',
-      user: result.rows[0],
+      user: formattedUser,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi cập nhật hồ sơ.', error: (error as Error).message });

@@ -56,6 +56,22 @@ const getReminderTargetDate = (item: Reminder): Date => {
   return new Date(item.created_at || Date.now());
 };
 
+// Helper format date to YYYY-MM-DD
+const getDateKey = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+// Check if a date is strictly in the future compared to today
+const isFutureDate = (targetDate: Date): boolean => {
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const startOfTarget = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
+  return startOfTarget > startOfToday;
+};
+
 // Check if a date is within +/- 15 days of base date
 const isWithin15Days = (itemDate: Date, baseDate: Date): boolean => {
   const startOfDayBase = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate()).getTime();
@@ -102,12 +118,24 @@ export const RemindersScreen: React.FC = () => {
   const handleCheckIn = async (
     reminderId: string,
     scheduledTime: string,
-    status: 'completed' | 'skipped'
+    status: 'completed' | 'skipped',
+    targetDate?: Date
   ) => {
-    setLocalStatuses((prev) => ({ ...prev, [reminderId]: status }));
+    const dateToUse = targetDate || selectedDate;
+    if (isFutureDate(dateToUse)) {
+      Alert.alert('Thông báo', 'Chỉ có thể hoàn thành hoặc bỏ qua lịch nhắc của ngày hôm nay (hoặc ngày trong quá khứ).');
+      return;
+    }
+
+    const dateKey = getDateKey(dateToUse);
+    const timeClean = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime;
+    const fullScheduledTime = `${dateKey}T${timeClean}`;
+
+    const localKey = `${reminderId}_${dateKey}`;
+    setLocalStatuses((prev) => ({ ...prev, [localKey]: status }));
 
     try {
-      await remindersService.logReminderAction(reminderId, scheduledTime, status);
+      await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
       Alert.alert(
         'Thành công',
         status === 'completed' ? 'Đã ghi nhận Hoàn thành!' : 'Đã ghi nhận Đã hủy.'
@@ -117,7 +145,7 @@ export const RemindersScreen: React.FC = () => {
       Alert.alert('Lỗi', 'Không thể ghi nhận trạng thái nhắc nhở.');
       setLocalStatuses((prev) => {
         const next = { ...prev };
-        delete next[reminderId];
+        delete next[localKey];
         return next;
       });
     }
@@ -147,18 +175,27 @@ export const RemindersScreen: React.FC = () => {
     );
   };
 
-  const getReminderCardStatus = (item: Reminder): ReminderCardStatus => {
-    const localStatus = localStatuses[item.id];
+  const getReminderCardStatus = (item: Reminder, cardTargetDate?: Date): ReminderCardStatus => {
+    const targetDate = cardTargetDate || selectedDate;
+    const dateKey = getDateKey(targetDate);
+    const localKey = `${item.id}_${dateKey}`;
+    const localStatus = localStatuses[localKey];
     if (localStatus === 'completed') return 'completed';
     if (localStatus === 'skipped') return 'cancelled';
 
     const recentLogs = item.recent_logs || [];
-    const lastLog = recentLogs.length > 0 ? recentLogs[0] : null;
+    const logForDate = recentLogs.find((log) => {
+      const dateStr = log.scheduled_time || log.action_time;
+      if (!dateStr) return false;
+      const logDate = new Date(dateStr);
+      if (isNaN(logDate.getTime())) return false;
+      return getDateKey(logDate) === dateKey;
+    });
 
-    if (lastLog?.status === 'completed') {
+    if (logForDate?.status === 'completed') {
       return 'completed';
     }
-    if (lastLog?.status === 'skipped') {
+    if (logForDate?.status === 'skipped') {
       return 'cancelled';
     }
 
@@ -171,7 +208,7 @@ export const RemindersScreen: React.FC = () => {
     const h = parseInt(parts[0], 10);
     const m = parseInt(parts[1], 10);
 
-    const scheduledToday = new Date(selectedDate);
+    const scheduledToday = new Date(targetDate);
     scheduledToday.setHours(isNaN(h) ? 0 : h, isNaN(m) ? 0 : m, 0, 0);
 
     if (now.getTime() > scheduledToday.getTime()) {
@@ -227,8 +264,9 @@ export const RemindersScreen: React.FC = () => {
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày
   const renderTimelineCard = (item: Reminder) => {
     const times = item.reminder_times || [];
-    const cardStatus = getReminderCardStatus(item);
+    const cardStatus = getReminderCardStatus(item, selectedDate);
     const timeDisplay = formatTimeHHMM(times[0]);
+    const isFuture = isFutureDate(selectedDate);
 
     return (
       <View
@@ -303,20 +341,20 @@ export const RemindersScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* 2 nút Hoàn thành và Bỏ qua */}
-        {(cardStatus === 'upcoming' || cardStatus === 'late') && (
+        {/* 2 nút Hoàn thành và Bỏ qua - Chỉ hiển thị nếu không phải ngày trong tương lai */}
+        {!isFuture && (cardStatus === 'upcoming' || cardStatus === 'late') && (
           <View style={styles.actionRow}>
             <Button
               title="✓ Hoàn thành"
               size="sm"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed')}
+              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed', selectedDate)}
               style={styles.checkInBtn}
             />
             <Button
               title="Bỏ qua"
               size="sm"
               variant="outline"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped')}
+              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped', selectedDate)}
               style={styles.skipBtn}
             />
           </View>
@@ -328,10 +366,11 @@ export const RemindersScreen: React.FC = () => {
   // Render Card cho Lịch Tiêm Chủng & Tái Khám (+/- 15 ngày, có thông tin ngày, giờ HH:MM và 2 nút bấm)
   const renderVaccinationCard = (item: Reminder) => {
     const times = item.reminder_times || [];
-    const cardStatus = getReminderCardStatus(item);
-    const timeDisplay = formatTimeHHMM(times[0]);
     const targetDate = getReminderTargetDate(item);
+    const cardStatus = getReminderCardStatus(item, targetDate);
+    const timeDisplay = formatTimeHHMM(times[0]);
     const formattedTargetDate = formatDateDDMMYYYY(targetDate);
+    const isFuture = isFutureDate(targetDate);
 
     return (
       <View
@@ -395,20 +434,20 @@ export const RemindersScreen: React.FC = () => {
           📅 Ngày khám/tiêm: <Text style={styles.boldText}>{formattedTargetDate}</Text> · Giờ: <Text style={styles.boldText}>{timeDisplay}</Text>
         </Text>
 
-        {/* Có 2 nút Hoàn thành và Bỏ qua */}
-        {(cardStatus === 'upcoming' || cardStatus === 'late') && (
+        {/* Có 2 nút Hoàn thành và Bỏ qua - Chỉ hiển thị nếu không phải ngày trong tương lai */}
+        {!isFuture && (cardStatus === 'upcoming' || cardStatus === 'late') && (
           <View style={styles.actionRowVaccination}>
             <Button
               title="✓ Hoàn thành"
               size="sm"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed')}
+              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed', targetDate)}
               style={styles.checkInBtn}
             />
             <Button
               title="Bỏ qua"
               size="sm"
               variant="outline"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped')}
+              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped', targetDate)}
               style={styles.skipBtn}
             />
           </View>
@@ -765,7 +804,8 @@ const styles = StyleSheet.create({
     color: '#CBD5E1',
   },
   statusColumn: {
-    alignItems: 'flex-end',
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   statusRightGroup: {
     flexDirection: 'row',
@@ -824,8 +864,8 @@ const styles = StyleSheet.create({
     color: '#DC2626',
   },
   threeDotsBtn: {
-    marginTop: 6,
-    paddingLeft: 6,
+    marginLeft: 6,
+    paddingHorizontal: 4,
     paddingVertical: 2,
   },
   threeDotsIcon: {

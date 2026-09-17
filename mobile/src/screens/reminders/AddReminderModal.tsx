@@ -120,8 +120,8 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   const [tempHour, setTempHour] = useState('08');
   const [tempMinute, setTempMinute] = useState('00');
 
-  const openTimePicker = (index: number) => {
-    const currentTime = reminderTimes[index] || '08:00';
+  const openTimePicker = (index: number, initialTime?: string) => {
+    const currentTime = initialTime || reminderTimes[index] || '08:00';
     const parts = currentTime.split(':');
     setTempHour(parts[0] || '08');
     setTempMinute(parts[1] || '00');
@@ -174,7 +174,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     }
     const updated = [...reminderTimes, nextTime];
     setReminderTimes(updated);
-    openTimePicker(newIndex);
+    openTimePicker(newIndex, nextTime);
   };
 
   const handleRemoveTime = (index: number) => {
@@ -413,6 +413,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               snapToInterval={ITEM_HEIGHT}
               decelerationRate="fast"
               showsVerticalScrollIndicator={false}
+              contentOffset={{ y: (parseInt(tempHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
               onMomentumScrollEnd={handleHourScroll}
               onScrollEndDrag={handleHourScroll}
               contentContainerStyle={{
@@ -446,6 +447,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               snapToInterval={ITEM_HEIGHT}
               decelerationRate="fast"
               showsVerticalScrollIndicator={false}
+              contentOffset={{ y: (parseInt(tempMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
               onMomentumScrollEnd={handleMinuteScroll}
               onScrollEndDrag={handleMinuteScroll}
               contentContainerStyle={{

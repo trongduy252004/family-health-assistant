@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { WarningBadge } from '../../components/common/WarningBadge';
-import { TrendChart, ChartDataPoint } from '../../components/common/TrendChart';
+import { TrendChart, ChartDataPoint, TimeRange } from '../../components/common/TrendChart';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
@@ -48,7 +48,7 @@ export const VitalsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
-  const [timeframe, setTimeframe] = useState<'7d' | '1m' | '3m' | '1y'>('7d');
+  const [timeframe, setTimeframe] = useState<TimeRange>('7d');
   const [selectedVitalType, setSelectedVitalType] = useState<VitalTypeKey>('blood_pressure');
   const [showVitalTypeModal, setShowVitalTypeModal] = useState(false);
 
@@ -87,17 +87,37 @@ export const VitalsScreen: React.FC = () => {
   const currentVitalOption =
     VITAL_TYPE_OPTIONS.find((v) => v.key === selectedVitalType) || VITAL_TYPE_OPTIONS[0];
 
-  // Convert vitals data into TrendChart format dynamically based on selectedVitalType
+  // Convert vitals data into TrendChart format dynamically based on selectedVitalType & timeframe
   const getChartPoints = (): ChartDataPoint[] => {
     if (!vitals || vitals.length === 0) return [];
 
+    const now = new Date().getTime();
+
     const filtered = vitals.filter((v) => {
-      if (selectedVitalType === 'blood_pressure') return Boolean(v.systolic_bp || v.systolicBp);
-      if (selectedVitalType === 'blood_glucose') return Boolean(v.blood_glucose || v.bloodGlucose);
-      if (selectedVitalType === 'weight') return Boolean(v.weight);
-      if (selectedVitalType === 'height') return Boolean(v.height);
-      if (selectedVitalType === 'temperature') return Boolean(v.temperature);
-      if (selectedVitalType === 'heart_rate') return Boolean(v.heart_rate || v.heartRate);
+      // 1. Filter by vital type
+      let hasValue = false;
+      if (selectedVitalType === 'blood_pressure') hasValue = Boolean(v.systolic_bp || v.systolicBp);
+      else if (selectedVitalType === 'blood_glucose') hasValue = Boolean(v.blood_glucose || v.bloodGlucose);
+      else if (selectedVitalType === 'weight') hasValue = Boolean(v.weight);
+      else if (selectedVitalType === 'height') hasValue = Boolean(v.height);
+      else if (selectedVitalType === 'temperature') hasValue = Boolean(v.temperature);
+      else if (selectedVitalType === 'heart_rate') hasValue = Boolean(v.heart_rate || v.heartRate);
+
+      if (!hasValue) return false;
+
+      // 2. Filter by timeframe range (7d, 1m, 1y, 3y, all)
+      if (timeframe === 'all') return true;
+
+      const dateStr = v.measured_at || v.measuredAt || '';
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return true;
+
+      const diffDays = (now - d.getTime()) / (1000 * 60 * 60 * 24);
+      if (timeframe === '7d') return diffDays <= 7;
+      if (timeframe === '1m') return diffDays <= 30;
+      if (timeframe === '1y') return diffDays <= 365;
+      if (timeframe === '3y') return diffDays <= 1095;
+
       return true;
     });
 
@@ -304,11 +324,10 @@ export const VitalsScreen: React.FC = () => {
 
           {item.blood_glucose || item.bloodGlucose ? (
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Đường huyết</Text>
+              <Text style={styles.metricLabel}>Đường huyết: {item.glucose_state || item.glucoseState || 'fasting'} </Text>
               <Text style={styles.metricValue}>
                 {item.blood_glucose || item.bloodGlucose} <Text style={styles.unit}>mg/dL</Text>
               </Text>
-              <Text style={styles.subNote}>({item.glucose_state || item.glucoseState || 'fasting'})</Text>
             </View>
           ) : null}
 
@@ -323,37 +342,25 @@ export const VitalsScreen: React.FC = () => {
 
           {item.weight ? (
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Cân nặng</Text>
-              <Text style={styles.metricValue}>
-                {item.weight} <Text style={styles.unit}>kg</Text>
-              </Text>
+              <Text style={styles.metricLabel}>Cân nặng: {item.weight} kg</Text>
             </View>
           ) : null}
 
           {item.height ? (
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Chiều cao</Text>
-              <Text style={styles.metricValue}>
-                {item.height} <Text style={styles.unit}>cm</Text>
-              </Text>
+              <Text style={styles.metricLabel}>Chiều cao: {item.height} cm</Text>
             </View>
           ) : null}
 
           {item.temperature ? (
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Nhiệt độ</Text>
-              <Text style={styles.metricValue}>
-                {item.temperature} <Text style={styles.unit}>°C</Text>
-              </Text>
+              <Text style={styles.metricLabel}>Nhiệt độ: {item.temperature} °C</Text>
             </View>
           ) : null}
 
           {item.bmi ? (
             <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>BMI (Thể trạng)</Text>
-              <Text style={styles.metricValue}>
-                {item.bmi} <Text style={styles.unit}>kg/m²</Text>
-              </Text>
+              <Text style={styles.metricLabel}>BMI (Thể trạng): {item.bmi} kg/m²</Text>
             </View>
           ) : null}
         </View>

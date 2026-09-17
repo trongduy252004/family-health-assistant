@@ -283,14 +283,16 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const userId = params[8] || params[1];
     const user = inMemoryStore.users.find((u) => u.id === userId);
     if (user) {
-      if (params[0]) user.full_name = params[0];
-      if (params[1] && params.length > 8) user.date_of_birth = params[1];
-      if (params[2]) user.gender = params[2];
-      if (params[3]) user.blood_type = params[3];
-      if (params[4]) user.height = params[4];
-      if (params[5]) user.weight = params[5];
-      if (params[6]) user.allergies = params[6];
-      if (params[7]) user.underlying_conditions = params[7];
+      if (params.length >= 9) {
+        if (params[0] !== null && params[0] !== undefined) user.full_name = params[0];
+        if (params[1] !== null && params[1] !== undefined) user.date_of_birth = params[1];
+        if (params[2] !== null && params[2] !== undefined) user.gender = params[2];
+        if (params[3] !== null && params[3] !== undefined) user.blood_type = params[3];
+        if (params[4] !== null && params[4] !== undefined) user.height = params[4];
+        if (params[5] !== null && params[5] !== undefined) user.weight = params[5];
+        if (params[6] !== null && params[6] !== undefined) user.allergies = params[6];
+        if (params[7] !== null && params[7] !== undefined) user.underlying_conditions = params[7];
+      }
       return { rows: [user], rowCount: 1 };
     }
     return { rows: [], rowCount: 0 };

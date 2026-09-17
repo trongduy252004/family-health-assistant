@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 
-export type TimeRange = '7d' | '1m' | '3m' | '1y';
+export type TimeRange = '7d' | '1m' | '1y' | '3y' | 'all';
 
 export interface ChartDataPoint {
   label: string;
@@ -51,15 +51,16 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           {headerRight}
         </View>
 
-        {/* Mốc Thời gian: 7 ngày, 1 tháng, 3 tháng, 1 năm */}
+        {/* Mốc Thời gian: 7 ngày, 1 tháng, 1 năm, 3 năm, Tất cả */}
         <View style={styles.rangeSelector}>
-          {(['7d', '1m', '3m', '1y'] as TimeRange[]).map((range) => {
+          {(['7d', '1m', '1y', '3y', 'all'] as TimeRange[]).map((range) => {
             const isActive = selectedRange === range;
             const labels: Record<TimeRange, string> = {
-              '7d': '7 Ngày',
-              '1m': '1 Tháng',
-              '3m': '3 Tháng',
-              '1y': '1 Năm',
+              '7d': '7 ngày',
+              '1m': '1 tháng',
+              '1y': '1 năm',
+              '3y': '3 năm',
+              'all': 'Tất cả',
             };
             return (
               <TouchableOpacity

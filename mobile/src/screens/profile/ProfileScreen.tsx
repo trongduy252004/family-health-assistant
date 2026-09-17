@@ -26,25 +26,35 @@ export const ProfileScreen: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
 
   // Form fields matching Figma: cai-dat-tai-khoan
-  const [fullName, setFullName] = useState(user?.fullName || '');
-  const [dateOfBirth, setDateOfBirth] = useState(user?.dateOfBirth || '');
+  const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
+  const [dateOfBirth, setDateOfBirth] = useState(
+    user?.dateOfBirth || user?.date_of_birth
+      ? String(user.dateOfBirth || user.date_of_birth).split('T')[0]
+      : ''
+  );
   const [gender, setGender] = useState<'male' | 'female' | 'other'>(user?.gender || 'male');
-  const [bloodType, setBloodType] = useState(user?.bloodType || 'O');
+  const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'O');
   const [height, setHeight] = useState(user?.height ? String(user.height) : '');
   const [weight, setWeight] = useState(user?.weight ? String(user.weight) : '');
   const [allergies, setAllergies] = useState(user?.allergies || '');
-  const [underlyingConditions, setUnderlyingConditions] = useState(user?.underlyingConditions || '');
+  const [underlyingConditions, setUnderlyingConditions] = useState(
+    user?.underlyingConditions || user?.underlying_conditions || ''
+  );
 
   useEffect(() => {
     if (user) {
-      setFullName(user.fullName || '');
-      setDateOfBirth(user.dateOfBirth || '');
+      setFullName(user.fullName || user.full_name || '');
+      setDateOfBirth(
+        user.dateOfBirth || user.date_of_birth
+          ? String(user.dateOfBirth || user.date_of_birth).split('T')[0]
+          : ''
+      );
       setGender(user.gender || 'male');
-      setBloodType(user.bloodType || 'O');
+      setBloodType(user.bloodType || user.blood_type || 'O');
       setHeight(user.height ? String(user.height) : '');
       setWeight(user.weight ? String(user.weight) : '');
       setAllergies(user.allergies || '');
-      setUnderlyingConditions(user.underlyingConditions || '');
+      setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
     }
   }, [user]);
 

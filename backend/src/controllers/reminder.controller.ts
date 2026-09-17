@@ -92,7 +92,7 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
 
   try {
     let timestamp: Date;
-    if (typeof scheduledTime === 'string' && scheduledTime.includes('T')) {
+    if (typeof scheduledTime === 'string' && (scheduledTime.includes('T') || scheduledTime.includes('-'))) {
       timestamp = new Date(scheduledTime);
     } else {
       const todayStr = new Date().toISOString().split('T')[0];
