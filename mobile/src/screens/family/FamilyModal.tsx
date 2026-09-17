@@ -24,7 +24,7 @@ interface FamilyModalProps {
 
 export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) => {
   const { families, activeMember, setActiveMember, refreshFamilies } = useFamily();
-  const [tab, setTab] = useState<'select' | 'create' | 'join' | 'dependent' | 'manage'>('select');
+  const [tab, setTab] = useState<'select' | 'create' | 'join' | 'dependent' | 'manage' | 'edit'>('select');
 
   // Form states
   const [familyName, setFamilyName] = useState('');
@@ -33,9 +33,42 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Edit member state
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+
   // QR Code & Camera Scanner Modal States
   const [qrModalVisible, setQrModalVisible] = useState(false);
   const [cameraScannerVisible, setCameraScannerVisible] = useState(false);
+
+  const startEditMember = (member: any) => {
+    setEditingMemberId(member.member_id);
+    setDisplayName(member.display_name);
+    setRelationship(member.relationship || '');
+    setTab('edit');
+  };
+
+  const handleUpdateMember = async () => {
+    if (!editingMemberId || !displayName.trim()) {
+      Alert.alert('Lỗi', 'Vui lòng nhập tên hiển thị của thành viên.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await familyService.updateMember({
+        memberId: editingMemberId,
+        displayName: displayName.trim(),
+        relationship: relationship.trim() || 'Thành viên',
+      });
+      Alert.alert('Thành công', 'Đã cập nhật thông tin thành viên!');
+      await refreshFamilies();
+      setTab('select');
+      setEditingMemberId(null);
+    } catch (e: any) {
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật thành viên.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleCreateFamily = async () => {
     if (!familyName.trim() || !displayName.trim()) {
@@ -291,11 +324,42 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           </Text>
                           <Text style={styles.codeText}>Mã mời: {fam.invite_code}</Text>
                         </View>
+                        <TouchableOpacity
+                          style={styles.editBtn}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            startEditMember(fam);
+                          }}
+                        >
+                          <Text style={styles.editBtnText}>✏️</Text>
+                        </TouchableOpacity>
                         {isSelected ? <Text style={styles.checkIcon}>✓</Text> : null}
                       </TouchableOpacity>
                     );
                   })
                 )}
+              </View>
+            )}
+
+            {tab === 'edit' && (
+              <View style={styles.section}>
+                <Text style={styles.sectionTitle}>Chỉnh sửa thông tin thành viên</Text>
+                <InputField
+                  label="Tên hiển thị *"
+                  placeholder="VD: Ba Văn / Bé Bo"
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                />
+                <InputField
+                  label="Quan hệ trong gia đình *"
+                  placeholder="VD: Chủ hộ / Vợ / Con trai / Ông nội"
+                  value={relationship}
+                  onChangeText={setRelationship}
+                />
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                  <Button title="Lưu thay đổi" onPress={handleUpdateMember} loading={loading} style={{ flex: 1 }} />
+                  <Button title="Hủy" variant="outline" onPress={() => setTab('select')} style={{ flex: 1 }} />
+                </View>
               </View>
             )}
 
@@ -575,6 +639,16 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontSize: 18,
     fontWeight: '700',
+  },
+  editBtn: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.sm,
+    backgroundColor: '#f1f5f9',
+    marginRight: spacing.xs,
+  },
+  editBtnText: {
+    fontSize: 14,
   },
   roleDesc: {
     ...typography.caption,

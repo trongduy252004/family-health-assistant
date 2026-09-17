@@ -487,6 +487,28 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [], rowCount: 1 };
   }
 
+  if (sql.includes('UPDATE family_members') && sql.includes('display_name')) {
+    const dispName = params[0];
+    const rel = params[1];
+    const memId = params[2];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
+    if (m) {
+      m.display_name = dispName;
+      if (rel) m.relationship = rel;
+    }
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM family_members') && sql.includes('WHERE fm.id = $1')) {
+    const memId = params[0];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
+    if (m) {
+      const fam = inMemoryStore.families.find((f) => f.id === m.family_id) || { name: 'Gia đình' };
+      return { rows: [{ ...m, family_name: fam.name }], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
   if (sql.includes('UPDATE family_members SET role')) {
     const newRole = params[0];
     const memberId = params[1];

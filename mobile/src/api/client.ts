@@ -8,20 +8,21 @@ const TOKEN_KEY = 'user_token';
 
 const getBaseUrl = (): string => {
   if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+      return `http://${window.location.hostname}:5000/api`;
+    }
     return 'http://localhost:5000/api';
   }
   // Tự động lấy IP của máy tính từ Expo Host để kết nối với Backend khi chạy trên Điện thoại thật
   const hostUri = Constants.expoConfig?.hostUri || (Constants as any).manifest?.debuggerHost || (Constants as any).manifest2?.extra?.expoGo?.developer?.tool;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
-    if (ip && ip !== 'localhost' && ip !== '127.0.0.1') {
+    if (ip && ip !== 'localhost' && ip !== '127.0.0.1' && !ip.includes('exp.direct') && !ip.includes('ngrok')) {
       return `http://${ip}:5000/api`;
     }
   }
-  if (Platform.OS === 'android') {
-    return 'http://10.0.2.2:5000/api';
-  }
-  return 'http://localhost:5000/api';
+  // Fallback LAN IP của máy tính phát triển để điện thoại thật luôn gọi đúng Backend
+  return 'http://192.168.1.43:5000/api';
 };
 
 export const apiClient = axios.create({

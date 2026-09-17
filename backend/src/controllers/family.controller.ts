@@ -391,3 +391,61 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
     res.status(500).json({ message: 'Lỗi khi rời nhóm gia đình.', error: (error as Error).message });
   }
 };
+
+// 11. Chỉnh sửa thông tin thành viên / người phụ thuộc
+export const updateMemberProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { memberId, displayName, relationship } = req.body;
+
+  if (!memberId || !displayName) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên và tên hiển thị.' });
+    return;
+  }
+
+  try {
+    const checkMember = await pool.query(
+      `SELECT fm.*, f.name as family_name FROM family_members fm
+       JOIN families f ON fm.family_id = f.id
+       WHERE fm.id = $1`,
+      [memberId]
+    );
+
+    if (checkMember.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy thành viên cần chỉnh sửa.' });
+      return;
+    }
+
+    const member = checkMember.rows[0];
+    const familyId = member.family_id;
+
+    // Kiểm tra quyền của người đang gọi API
+    const requesterRes = await pool.query(
+      `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
+      [familyId, userId]
+    );
+
+    const requesterRole = requesterRes.rows[0]?.role;
+    const isSelf = member.user_id === userId;
+    const canManage = requesterRole === 'owner' || requesterRole === 'deputy' || isSelf;
+
+    if (!canManage) {
+      res.status(403).json({ message: 'Chỉ Chủ hộ, Phó chủ hộ hoặc chính thành viên mới có quyền chỉnh sửa thông tin này.' });
+      return;
+    }
+
+    const updated = await pool.query(
+      `UPDATE family_members
+       SET display_name = $1, relationship = $2
+       WHERE id = $3
+       RETURNING id, family_id, display_name, role, is_dependent, relationship`,
+      [displayName.trim(), relationship?.trim() || 'Thành viên', memberId]
+    );
+
+    res.status(200).json({
+      message: 'Cập nhật thông tin thành viên thành công.',
+      member: updated.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi cập nhật thông tin thành viên.', error: (error as Error).message });
+  }
+};

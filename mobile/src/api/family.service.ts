@@ -19,7 +19,18 @@ export interface CreateDependentPayload {
   relationship?: string;
 }
 
+export interface UpdateMemberPayload {
+  memberId: string;
+  displayName: string;
+  relationship?: string;
+}
+
 export const familyService = {
+  async updateMember(payload: UpdateMemberPayload): Promise<{ message: string; member: FamilyMember }> {
+    const response = await apiClient.post('/family/update-member', payload);
+    return response.data;
+  },
+
   async createFamily(payload: CreateFamilyPayload): Promise<{ message: string; family: any; membership: FamilyMember }> {
     const response = await apiClient.post('/family/create', payload);
     return response.data;
