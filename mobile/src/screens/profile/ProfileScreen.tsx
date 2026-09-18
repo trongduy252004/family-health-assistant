@@ -5,17 +5,17 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Alert,
+  TextInput,
   ActivityIndicator,
-  Platform,
   Modal,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { authService } from '../../api/auth.service';
 import { Button } from '../../components/common/Button';
-import { InputField } from '../../components/common/InputField';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const ProfileScreen: React.FC = () => {
@@ -24,15 +24,19 @@ export const ProfileScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
+  const [showDatePickerModal, setShowDatePickerModal] = useState(false);
 
-  // Form fields matching Figma: cai-dat-tai-khoan
+  // Form fields
   const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
   const [dateOfBirth, setDateOfBirth] = useState(
     user?.dateOfBirth || user?.date_of_birth
       ? String(user.dateOfBirth || user.date_of_birth).split('T')[0]
       : ''
   );
-  const [gender, setGender] = useState<'male' | 'female' | 'other'>(user?.gender || 'male');
+  // Restrict gender to 2 options: 'male' | 'female'
+  const [gender, setGender] = useState<'male' | 'female'>(
+    user?.gender === 'female' ? 'female' : 'male'
+  );
   const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'O');
   const [height, setHeight] = useState(user?.height ? String(user.height) : '');
   const [weight, setWeight] = useState(user?.weight ? String(user.weight) : '');
@@ -41,15 +45,36 @@ export const ProfileScreen: React.FC = () => {
     user?.underlyingConditions || user?.underlying_conditions || ''
   );
 
+  // Date Picker Modal State
+  const [calendarViewMode, setCalendarViewMode] = useState<'days' | 'years'>('days');
+  const [quickYearInput, setQuickYearInput] = useState('');
+
+  const [dobDateObj, setDobDateObj] = useState<Date>(() => {
+    const rawDob = user?.dateOfBirth || user?.date_of_birth;
+    if (rawDob) {
+      const parsed = new Date(rawDob);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date(1995, 0, 1);
+  });
+  const [calMonth, setCalMonth] = useState(dobDateObj.getMonth() + 1);
+  const [calYear, setCalYear] = useState(dobDateObj.getFullYear());
+
   useEffect(() => {
     if (user) {
       setFullName(user.fullName || user.full_name || '');
-      setDateOfBirth(
-        user.dateOfBirth || user.date_of_birth
-          ? String(user.dateOfBirth || user.date_of_birth).split('T')[0]
-          : ''
-      );
-      setGender(user.gender || 'male');
+      const rawDob = user.dateOfBirth || user.date_of_birth;
+      if (rawDob) {
+        const dobStr = String(rawDob).split('T')[0];
+        setDateOfBirth(dobStr);
+        const parsed = new Date(dobStr);
+        if (!isNaN(parsed.getTime())) {
+          setDobDateObj(parsed);
+          setCalYear(parsed.getFullYear());
+          setCalMonth(parsed.getMonth() + 1);
+        }
+      }
+      setGender(user.gender === 'female' ? 'female' : 'male');
       setBloodType(user.bloodType || user.blood_type || 'O');
       setHeight(user.height ? String(user.height) : '');
       setWeight(user.weight ? String(user.weight) : '');
@@ -57,6 +82,29 @@ export const ProfileScreen: React.FC = () => {
       setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
     }
   }, [user]);
+
+  // Format date display (DD/MM/YYYY)
+  const formatDateDisplay = (dateStrOrObj: Date | string) => {
+    if (!dateStrOrObj) return '';
+    const d = typeof dateStrOrObj === 'string' ? new Date(dateStrOrObj) : dateStrOrObj;
+    if (isNaN(d.getTime())) return dateStrOrObj.toString();
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  };
+
+  // Format date for API (YYYY-MM-DD)
+  const formatDateISO = (d: Date) => {
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+
+  const openDatePickerModal = () => {
+    setCalMonth(dobDateObj.getMonth() + 1);
+    setCalYear(dobDateObj.getFullYear());
+    setQuickYearInput(String(dobDateObj.getFullYear()));
+    setCalendarViewMode('days');
+    setShowDatePickerModal(true);
+  };
 
   // Calculate BMI
   const hM = Number(height) > 0 ? Number(height) / 100 : 0;
@@ -100,6 +148,201 @@ export const ProfileScreen: React.FC = () => {
     await logout();
   };
 
+  // Visual Calendar Matrix Generator with Fast Year Selection
+  const renderCalendarMatrix = () => {
+    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
+    const totalDays = new Date(calYear, calMonth, 0).getDate();
+
+    const cells: (number | null)[] = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push(d);
+    }
+
+    const handlePrevMonth = () => {
+      if (calMonth === 1) {
+        setCalMonth(12);
+        setCalYear(calYear - 1);
+      } else {
+        setCalMonth(calMonth - 1);
+      }
+    };
+
+    const handleNextMonth = () => {
+      if (calMonth === 12) {
+        setCalMonth(1);
+        setCalYear(calYear + 1);
+      } else {
+        setCalMonth(calMonth + 1);
+      }
+    };
+
+    const handleSelectDay = (dayNum: number) => {
+      const selected = new Date(calYear, calMonth - 1, dayNum);
+      setDobDateObj(selected);
+      setDateOfBirth(formatDateISO(selected));
+      setShowDatePickerModal(false);
+    };
+
+    return (
+      <View style={styles.calendarContainer}>
+        {/* Nav tháng năm */}
+        <View style={styles.calHeaderNav}>
+          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>‹</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.calTitleDropdownBtn}
+            onPress={() => setCalendarViewMode(calendarViewMode === 'days' ? 'years' : 'days')}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.calHeaderTitle}>
+              Tháng {calMonth}, {calYear}
+            </Text>
+            <Text style={styles.calHeaderChevron}> {calendarViewMode === 'days' ? '▾' : '▴'}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
+            <Text style={styles.calNavArrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Thanh phím tắt nhảy năm nhanh (-10năm, -1năm, Chọn nhanh năm, +1năm, +10năm) */}
+        <View style={styles.quickYearStepRow}>
+          <TouchableOpacity onPress={() => setCalYear((prev) => Math.max(1930, prev - 10))} style={styles.yearStepChip}>
+            <Text style={styles.yearStepChipText}>-10 năm</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setCalYear((prev) => Math.max(1930, prev - 1))} style={styles.yearStepChip}>
+            <Text style={styles.yearStepChipText}>-1 năm</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setCalendarViewMode(calendarViewMode === 'days' ? 'years' : 'days')}
+            style={[styles.yearStepChip, styles.yearStepChipActive]}
+          >
+            <Text style={styles.yearStepChipTextActive}>
+              {calendarViewMode === 'days' ? '⚡ Chọn năm' : '📅 Chọn ngày'}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setCalYear((prev) => Math.min(new Date().getFullYear(), prev + 1))} style={styles.yearStepChip}>
+            <Text style={styles.yearStepChipText}>+1 năm</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setCalYear((prev) => Math.min(new Date().getFullYear(), prev + 10))} style={styles.yearStepChip}>
+            <Text style={styles.yearStepChipText}>+10 năm</Text>
+          </TouchableOpacity>
+        </View>
+
+        {calendarViewMode === 'years' ? (
+          /* CHẾ ĐỘ CHỌN NĂM NHANH */
+          <View style={styles.yearsViewContainer}>
+            {/* Nhập năm trực tiếp */}
+            <View style={styles.quickInputYearRow}>
+              <Text style={styles.quickInputYearLabel}>Nhập số năm sinh:</Text>
+              <TextInput
+                style={styles.quickInputYearBox}
+                keyboardType="numeric"
+                maxLength={4}
+                placeholder="VD: 1990"
+                placeholderTextColor={colors.textMuted}
+                value={quickYearInput}
+                onChangeText={(text) => {
+                  setQuickYearInput(text);
+                  if (text.length === 4) {
+                    const yr = parseInt(text, 10);
+                    if (yr >= 1930 && yr <= new Date().getFullYear()) {
+                      setCalYear(yr);
+                    }
+                  }
+                }}
+              />
+            </View>
+
+            {/* Chọn thập niên */}
+            <Text style={styles.decadeTitle}>Chọn nhanh thập niên:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.decadeScroll}>
+              {[1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((decade) => (
+                <TouchableOpacity
+                  key={decade}
+                  style={[styles.decadeChip, calYear >= decade && calYear < decade + 10 && styles.decadeChipActive]}
+                  onPress={() => {
+                    setCalYear(decade + 5);
+                    setQuickYearInput(String(decade + 5));
+                  }}
+                >
+                  <Text style={[styles.decadeChipText, calYear >= decade && calYear < decade + 10 && styles.decadeChipTextActive]}>
+                    {decade}s
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+
+            {/* Lưới chọn danh sách các năm */}
+            <Text style={styles.decadeTitle}>Hoặc chạm chọn 1 năm cụ thể:</Text>
+            <ScrollView style={styles.yearsGridScroll} nestedScrollEnabled>
+              <View style={styles.yearsGrid}>
+                {Array.from({ length: new Date().getFullYear() - 1935 + 1 }, (_, i) => new Date().getFullYear() - i).map(
+                  (yr) => (
+                    <TouchableOpacity
+                      key={yr}
+                      style={[styles.yearCellPill, calYear === yr && styles.yearCellPillActive]}
+                      onPress={() => {
+                        setCalYear(yr);
+                        setQuickYearInput(String(yr));
+                        setCalendarViewMode('days');
+                      }}
+                    >
+                      <Text style={[styles.yearCellText, calYear === yr && styles.yearCellTextActive]}>
+                        {yr}
+                      </Text>
+                    </TouchableOpacity>
+                  )
+                )}
+              </View>
+            </ScrollView>
+          </View>
+        ) : (
+          /* CHẾ ĐỘ CHỌN NGÀY THƯỜNG */
+          <>
+            <View style={styles.calWeekDaysRow}>
+              {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
+                <Text key={idx} style={styles.calWeekDayText}>
+                  {w}
+                </Text>
+              ))}
+            </View>
+
+            <View style={styles.calGrid}>
+              {cells.map((dayNum, idx) => {
+                if (dayNum === null) {
+                  return <View key={idx} style={styles.calCellEmpty} />;
+                }
+
+                const isSelected =
+                  dobDateObj.getDate() === dayNum &&
+                  dobDateObj.getMonth() + 1 === calMonth &&
+                  dobDateObj.getFullYear() === calYear;
+
+                return (
+                  <TouchableOpacity
+                    key={idx}
+                    style={[styles.calCell, isSelected && styles.calCellSelected]}
+                    onPress={() => handleSelectDay(dayNum)}
+                  >
+                    <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
+                      {dayNum}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        )}
+      </View>
+    );
+  };
+
   return (
     <View style={styles.container}>
       {/* Header bar */}
@@ -109,7 +352,7 @@ export const ProfileScreen: React.FC = () => {
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Avatar & User summary matching Figma */}
+        {/* Avatar & User Summary */}
         <View style={styles.avatarSection}>
           <View style={styles.avatarCircle}>
             <Text style={styles.avatarText}>
@@ -136,96 +379,165 @@ export const ProfileScreen: React.FC = () => {
           ) : null}
         </View>
 
-        {/* Section: Thông tin cá nhân cơ bản */}
-        <View style={[styles.cardSection, shadows.soft]}>
-          <Text style={styles.sectionTitle}>Thông tin nhận dạng</Text>
-
-          <InputField
-            label="Họ và tên *"
-            placeholder="VD: Nguyễn Văn A"
-            value={fullName}
-            onChangeText={setFullName}
-          />
-
-          <InputField
-            label="Ngày sinh (YYYY-MM-DD)"
-            placeholder="VD: 1990-05-20"
-            value={dateOfBirth}
-            onChangeText={setDateOfBirth}
-          />
-
-          <Text style={styles.fieldLabel}>Giới tính:</Text>
-          <View style={styles.genderRow}>
-            {(['male', 'female', 'other'] as const).map((g) => (
-              <TouchableOpacity
-                key={g}
-                style={[styles.genderPill, gender === g && styles.genderPillActive]}
-                onPress={() => setGender(g)}
-              >
-                <Text style={[styles.genderText, gender === g && styles.genderTextActive]}>
-                  {g === 'male' ? 'Nam' : g === 'female' ? 'Nữ' : 'Khác'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+        {/* SECTION 1: THÔNG TIN CÁ NHÂN */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={styles.sectionHeaderLabel}>THÔNG TIN CÁ NHÂN</Text>
         </View>
 
-        {/* Section: Chỉ số thể trạng & Y tế */}
-        <View style={[styles.cardSection, shadows.soft]}>
-          <Text style={styles.sectionTitle}>Chỉ số Thể trạng & Nhóm máu</Text>
-
-          <View style={styles.rowTwo}>
-            <InputField
-              label="Chiều cao (cm)"
-              placeholder="VD: 172"
-              keyboardType="numeric"
-              value={height}
-              onChangeText={setHeight}
-              containerStyle={styles.halfCol}
-            />
-            <InputField
-              label="Cân nặng (kg)"
-              placeholder="VD: 65"
-              keyboardType="numeric"
-              value={weight}
-              onChangeText={setWeight}
-              containerStyle={styles.halfCol}
+        <View style={styles.infoCard}>
+          {/* Họ và tên - Label & Input Nằm trên cùng 1 hàng */}
+          <View style={styles.inlineRowContainer}>
+            <Text style={styles.infoLabel}>
+              Họ và tên <Text style={styles.requiredStar}>*</Text>
+            </Text>
+            <TextInput
+              style={styles.inlineTextInput}
+              placeholder="Nhập họ và tên..."
+              placeholderTextColor={colors.textMuted}
+              value={fullName}
+              onChangeText={setFullName}
+              textAlign="right"
             />
           </View>
 
-          <Text style={styles.fieldLabel}>Nhóm máu:</Text>
-          <View style={styles.bloodRow}>
-            {['A', 'B', 'AB', 'O'].map((b) => (
+          <View style={styles.hairlineDivider} />
+
+          {/* Ngày sinh - Chọn từ Lịch trực quan */}
+          <TouchableOpacity style={styles.infoRow} onPress={openDatePickerModal} activeOpacity={0.7}>
+            <Text style={styles.infoLabel}>Ngày sinh</Text>
+            <View style={styles.infoValueContainer}>
+              <Text style={styles.infoValueHighlight}>
+                {dateOfBirth ? formatDateDisplay(dateOfBirth) : 'Chọn ngày sinh'}
+              </Text>
+              <Text style={styles.dropdownChevron}>›</Text>
+            </View>
+          </TouchableOpacity>
+
+          <View style={styles.hairlineDivider} />
+
+          {/* Giới tính: Nam hoặc Nữ */}
+          <View style={styles.inputRow}>
+            <Text style={styles.inputSubLabel}>Giới tính *</Text>
+            <View style={styles.genderRow}>
               <TouchableOpacity
-                key={b}
-                style={[styles.bloodPill, bloodType === b && styles.bloodPillActive]}
-                onPress={() => setBloodType(b)}
+                style={[styles.genderPill, gender === 'male' && styles.genderPillActive]}
+                onPress={() => setGender('male')}
+                activeOpacity={0.8}
               >
-                <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
-                  Nhóm {b}
+                <Text style={[styles.genderText, gender === 'male' && styles.genderTextActive]}>
+                  ♂️ Nam
                 </Text>
               </TouchableOpacity>
-            ))}
+
+              <TouchableOpacity
+                style={[styles.genderPill, gender === 'female' && styles.genderPillActive]}
+                onPress={() => setGender('female')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.genderText, gender === 'female' && styles.genderTextActive]}>
+                  ♀️ Nữ
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
 
-        {/* Section: Tiền sử & Dị ứng */}
-        <View style={[styles.cardSection, shadows.soft]}>
-          <Text style={styles.sectionTitle}>Tiền sử Bệnh & Dị ứng thuốc</Text>
+        {/* SECTION 2: CHỈ SỐ THỂ TRẠNG & NHÓM MÁU */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={styles.sectionHeaderLabel}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
+        </View>
 
-          <InputField
-            label="Bệnh nền / Tiền sử bệnh án"
-            placeholder="VD: Tăng huyết áp nhẹ, viêm dạ dày..."
-            value={underlyingConditions}
-            onChangeText={setUnderlyingConditions}
-          />
+        <View style={styles.infoCard}>
+          {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
+          <View style={styles.compactDualRow}>
+            <View style={styles.compactInputCol}>
+              <Text style={styles.inputSubLabel}>Chiều cao</Text>
+              <View style={styles.compactUnderlineBox}>
+                <TextInput
+                  style={styles.compactInput}
+                  placeholder="172"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="numeric"
+                  value={height}
+                  onChangeText={setHeight}
+                />
+                <Text style={styles.unitSuffix}>cm</Text>
+              </View>
+            </View>
 
-          <InputField
-            label="Dị ứng thuốc & Thực phẩm"
-            placeholder="VD: Dị ứng Penicillin, tôm cua..."
-            value={allergies}
-            onChangeText={setAllergies}
-          />
+            <View style={styles.compactVerticalDivider} />
+
+            <View style={styles.compactInputCol}>
+              <Text style={styles.inputSubLabel}>Cân nặng</Text>
+              <View style={styles.compactUnderlineBox}>
+                <TextInput
+                  style={styles.compactInput}
+                  placeholder="65"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="numeric"
+                  value={weight}
+                  onChangeText={setWeight}
+                />
+                <Text style={styles.unitSuffix}>kg</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.hairlineDivider} />
+
+          {/* Nhóm máu */}
+          <View style={styles.inputRow}>
+            <Text style={styles.inputSubLabel}>Nhóm máu</Text>
+            <View style={styles.bloodRow}>
+              {['A', 'B', 'AB', 'O'].map((b) => (
+                <TouchableOpacity
+                  key={b}
+                  style={[styles.bloodPill, bloodType === b && styles.bloodPillActive]}
+                  onPress={() => setBloodType(b)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
+                    Nhóm {b}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* SECTION 3: TIỀN SỬ BỆNH & DỊ ỨNG */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={styles.sectionHeaderLabel}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
+        </View>
+
+        <View style={styles.infoCard}>
+          <View style={styles.inputRow}>
+            <Text style={styles.inputSubLabel}>Bệnh nền / Tiền sử bệnh án</Text>
+            <View style={styles.underlineInputContainer}>
+              <TextInput
+                style={styles.underlineInput}
+                placeholder="VD: Tăng huyết áp nhẹ, viêm dạ dày..."
+                placeholderTextColor={colors.textMuted}
+                value={underlyingConditions}
+                onChangeText={setUnderlyingConditions}
+              />
+            </View>
+          </View>
+
+          <View style={styles.hairlineDivider} />
+
+          <View style={styles.inputRow}>
+            <Text style={styles.inputSubLabel}>Dị ứng thuốc & Thực phẩm</Text>
+            <View style={styles.underlineInputContainer}>
+              <TextInput
+                style={styles.underlineInput}
+                placeholder="VD: Dị ứng Penicillin, tôm cua..."
+                placeholderTextColor={colors.textMuted}
+                value={allergies}
+                onChangeText={setAllergies}
+              />
+            </View>
+          </View>
         </View>
 
         <Button
@@ -235,21 +547,27 @@ export const ProfileScreen: React.FC = () => {
           style={styles.saveBtn}
         />
 
-        {/* Section: Tài khoản & Bảo mật */}
-        <View style={[styles.cardSection, shadows.soft, { marginTop: spacing.md }]}>
-          <Text style={styles.sectionTitle}>Tài khoản & Bảo mật</Text>
+        {/* SECTION 4: TÀI KHOẢN & BẢO MẬT */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={styles.sectionHeaderLabel}>TÀI KHOẢN & BẢO MẬT</Text>
+        </View>
 
+        <View style={styles.infoCard}>
           <TouchableOpacity
             style={styles.actionRow}
             onPress={() => setShowPasswordModal(true)}
+            activeOpacity={0.7}
           >
             <Text style={styles.actionRowText}>🔑 Đổi mật khẩu đăng nhập</Text>
             <Text style={styles.actionRowChevron}>›</Text>
           </TouchableOpacity>
 
+          <View style={styles.hairlineDivider} />
+
           <TouchableOpacity
-            style={[styles.actionRow, { borderBottomWidth: 0 }]}
+            style={styles.actionRow}
             onPress={handleLogout}
+            activeOpacity={0.7}
           >
             <Text style={[styles.actionRowText, { color: colors.error }]}>🚪 Đăng xuất</Text>
             <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
@@ -261,6 +579,40 @@ export const ProfileScreen: React.FC = () => {
         visible={showPasswordModal}
         onClose={() => setShowPasswordModal(false)}
       />
+
+      {/* Date Picker Modal for DOB */}
+      <Modal
+        visible={showDatePickerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDatePickerModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDatePickerModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.pickerSheetCard}>
+              <View style={styles.pickerSheetHeader}>
+                <Text style={styles.pickerSheetTitle}>Chọn ngày sinh (Lịch trực quan)</Text>
+                <TouchableOpacity onPress={() => setShowDatePickerModal(false)}>
+                  <Text style={styles.pickerCloseText}>Xong</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={dateOfBirth || '1995-01-01'}
+                onDateChange={(dateStr) => {
+                  setDateOfBirth(dateStr);
+                  const parts = dateStr.split('-').map(Number);
+                  setDobDateObj(new Date(parts[0], parts[1] - 1, parts[2]));
+                  setShowDatePickerModal(false);
+                }}
+              />
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* In-app Logout Confirmation Modal */}
       <Modal visible={showLogoutModal} animationType="fade" transparent onRequestClose={() => setShowLogoutModal(false)}>
@@ -319,7 +671,7 @@ const styles = StyleSheet.create({
   },
   avatarSection: {
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
   },
   avatarCircle: {
     width: 80,
@@ -374,27 +726,109 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontWeight: '700',
   },
-  cardSection: {
+  sectionHeaderContainer: {
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.sm,
+    paddingBottom: 6,
+  },
+  sectionHeaderLabel: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    letterSpacing: 0.5,
+  },
+  infoCard: {
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+    borderRadius: borderRadius.lg,
     borderWidth: 1,
     borderColor: colors.border,
-  },
-  sectionTitle: {
-    ...typography.h3,
-    color: colors.primaryDark,
     marginBottom: spacing.sm,
+    overflow: 'hidden',
+    ...shadows.soft,
   },
-  fieldLabel: {
+  inlineRowContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    minHeight: 48,
+  },
+  inlineTextInput: {
+    flex: 1,
+    height: 38,
     ...typography.bodyBold,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
+    paddingVertical: 2,
+    marginLeft: spacing.sm,
+    fontSize: 15,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    minHeight: 48,
+  },
+  infoLabel: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  infoValueContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  infoValueHighlight: {
+    ...typography.bodyBold,
+    color: colors.primaryDark,
+    fontSize: 15,
+  },
+  dropdownChevron: {
+    fontSize: 18,
+    color: colors.textSecondary,
+    marginLeft: 6,
+    fontWeight: '300',
+  },
+  inputRow: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  inputSubLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
+    marginBottom: 4,
+  },
+  requiredStar: {
+    color: colors.error,
+    fontWeight: '700',
+  },
+  underlineInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  underlineInput: {
+    flex: 1,
+    height: 38,
+    ...typography.bodyRegular,
+    color: colors.textPrimary,
+    paddingVertical: 2,
+  },
+  unitSuffix: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    marginLeft: 4,
+  },
+  hairlineDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginLeft: spacing.md,
   },
   genderRow: {
     flexDirection: 'row',
-    marginBottom: spacing.sm,
+    marginTop: 4,
   },
   genderPill: {
     flex: 1,
@@ -404,31 +838,52 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surfaceSecondary,
-    marginHorizontal: 3,
+    marginHorizontal: 4,
   },
   genderPillActive: {
     backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
   genderText: {
-    ...typography.caption,
+    ...typography.bodyBold,
     color: colors.textSecondary,
   },
   genderTextActive: {
     color: colors.primaryDark,
     fontWeight: '700',
   },
-  rowTwo: {
+  compactDualRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
   },
-  halfCol: {
-    width: '48%',
+  compactInputCol: {
+    flex: 1,
+    paddingHorizontal: spacing.xs,
+  },
+  compactVerticalDivider: {
+    width: 1,
+    height: 36,
+    backgroundColor: colors.border,
+  },
+  compactUnderlineBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minWidth: 0,
+  },
+  compactInput: {
+    flex: 1,
+    height: 36,
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+    paddingVertical: 2,
+    fontSize: 15,
   },
   bloodRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
+    marginTop: 4,
   },
   bloodPill: {
     flex: 1,
@@ -454,15 +909,15 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   saveBtn: {
-    marginTop: spacing.xs,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
   },
   actionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.sm + 2,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceSecondary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
   },
   actionRowText: {
     ...typography.bodyBold,
@@ -478,6 +933,226 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.md,
+  },
+  pickerSheetCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    ...shadows.medium,
+  },
+  pickerSheetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  pickerSheetTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    flex: 1,
+  },
+  pickerCloseText: {
+    ...typography.bodyBold,
+    color: colors.primary,
+    marginLeft: spacing.sm,
+  },
+  calendarContainer: {
+    paddingVertical: spacing.xs,
+  },
+  calHeaderNav: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.xs,
+  },
+  calNavArrow: {
+    padding: 6,
+  },
+  calNavArrowText: {
+    fontSize: 22,
+    color: colors.primary,
+    fontWeight: '300',
+  },
+  calHeaderTitle: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  calTitleDropdownBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  calHeaderChevron: {
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  quickYearStepRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+    paddingVertical: 4,
+  },
+  yearStepChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 5,
+    borderRadius: borderRadius.sm,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  yearStepChipActive: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+  },
+  yearStepChipText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  yearStepChipTextActive: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  yearsViewContainer: {
+    paddingVertical: spacing.xs,
+  },
+  quickInputYearRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surfaceSecondary,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.xs,
+  },
+  quickInputYearLabel: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  quickInputYearBox: {
+    width: 80,
+    height: 34,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    textAlign: 'center',
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+    paddingVertical: 0,
+  },
+  decadeTitle: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
+    marginBottom: 4,
+  },
+  decadeScroll: {
+    flexDirection: 'row',
+    marginBottom: spacing.xs,
+  },
+  decadeChip: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: 6,
+  },
+  decadeChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  decadeChipText: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  decadeChipTextActive: {
+    color: colors.textInverted,
+    fontWeight: '700',
+  },
+  yearsGridScroll: {
+    maxHeight: 180,
+    marginTop: 4,
+  },
+  yearsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+  },
+  yearCellPill: {
+    width: '23%',
+    paddingVertical: 8,
+    marginVertical: 3,
+    alignItems: 'center',
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  yearCellPillActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  yearCellText: {
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  yearCellTextActive: {
+    color: colors.textInverted,
+    fontWeight: '700',
+  },
+  calWeekDaysRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  calWeekDayText: {
+    width: 38,
+    textAlign: 'center',
+    ...typography.caption,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  calGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  calCellEmpty: {
+    width: '14.28%',
+    height: 36,
+  },
+  calCell: {
+    width: '14.28%',
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  calCellSelected: {
+    backgroundColor: colors.primary,
+    borderRadius: 18,
+  },
+  calCellText: {
+    ...typography.bodyRegular,
+    color: colors.textPrimary,
+  },
+  calCellTextSelected: {
+    color: colors.textInverted,
+    fontWeight: '700',
   },
   logoutModalCard: {
     width: '100%',

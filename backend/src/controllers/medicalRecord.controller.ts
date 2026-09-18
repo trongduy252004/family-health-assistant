@@ -197,3 +197,142 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
     });
   }
 };
+
+// 4. Cập nhật hồ sơ khám bệnh
+export const updateMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const {
+    medicalFacility,
+    recordType,
+    reasonForVisit,
+    preliminaryDiagnosis,
+    doctorConclusion,
+    documentImageUrl,
+    examinationDate,
+    prescription,
+  } = req.body;
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const updateResult = await client.query(
+      `UPDATE medical_records
+       SET medical_facility = COALESCE($1, medical_facility),
+           record_type = COALESCE($2, record_type),
+           reason_for_visit = COALESCE($3, reason_for_visit),
+           preliminary_diagnosis = $4,
+           doctor_conclusion = $5,
+           document_image_url = $6,
+           examination_date = COALESCE($7, examination_date),
+           updated_at = CURRENT_TIMESTAMP
+       WHERE id = $8
+       RETURNING *`,
+      [
+        medicalFacility || null,
+        recordType || null,
+        reasonForVisit || null,
+        preliminaryDiagnosis || null,
+        doctorConclusion || null,
+        documentImageUrl || null,
+        examinationDate || null,
+        id,
+      ]
+    );
+
+    if (updateResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      res.status(404).json({ message: 'Không tìm thấy hồ sơ khám bệnh để cập nhật.' });
+      return;
+    }
+
+    const updatedRecord = updateResult.rows[0];
+
+    if (prescription && prescription.medications) {
+      await client.query(
+        'DELETE FROM medications WHERE prescription_id IN (SELECT id FROM prescriptions WHERE medical_record_id = $1)',
+        [id]
+      );
+      await client.query('DELETE FROM prescriptions WHERE medical_record_id = $1', [id]);
+
+      if (prescription.medications.length > 0) {
+        const presResult = await client.query(
+          `INSERT INTO prescriptions (medical_record_id, prescription_name)
+           VALUES ($1, $2)
+           RETURNING *`,
+          [id, prescription.prescriptionName || 'Đơn thuốc điều trị']
+        );
+        const createdPrescription = presResult.rows[0];
+
+        for (const med of prescription.medications as MedicationItem[]) {
+          await client.query(
+            `INSERT INTO medications (
+              prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+            [
+              createdPrescription.id,
+              med.name,
+              med.dosage,
+              med.frequency,
+              JSON.stringify(med.timing),
+              med.instructions,
+              med.startDate,
+              med.endDate || null,
+            ]
+          );
+        }
+      }
+    }
+
+    await client.query('COMMIT');
+
+    res.status(200).json({
+      message: 'Cập nhật hồ sơ khám bệnh thành công.',
+      medicalRecord: updatedRecord,
+    });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({
+      message: 'Lỗi khi cập nhật hồ sơ khám bệnh.',
+      error: (error as Error).message,
+    });
+  } finally {
+    client.release();
+  }
+};
+
+// 5. Xóa hồ sơ khám bệnh (kèm đơn thuốc và thuốc)
+export const deleteMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      'DELETE FROM medications WHERE prescription_id IN (SELECT id FROM prescriptions WHERE medical_record_id = $1)',
+      [id]
+    );
+    await client.query('DELETE FROM prescriptions WHERE medical_record_id = $1', [id]);
+
+    const result = await client.query('DELETE FROM medical_records WHERE id = $1 RETURNING *', [id]);
+
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      res.status(404).json({ message: 'Không tìm thấy hồ sơ khám bệnh để xóa.' });
+      return;
+    }
+
+    await client.query('COMMIT');
+    res.status(200).json({ message: 'Đã xóa hồ sơ khám bệnh thành công.' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({
+      message: 'Lỗi khi xóa hồ sơ khám bệnh.',
+      error: (error as Error).message,
+    });
+  } finally {
+    client.release();
+  }
+};

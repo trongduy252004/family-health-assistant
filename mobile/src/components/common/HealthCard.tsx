@@ -12,9 +12,18 @@ interface HealthCardProps {
   warningLevel?: WarningLevel;
   icon?: React.ReactNode;
   onPress?: () => void;
+  onMenuPress?: () => void;
   subtitle?: string;
   style?: ViewStyle;
 }
+
+const formatTimeMinute = (timeStr?: string) => {
+  if (!timeStr) return '';
+  const d = new Date(timeStr);
+  if (isNaN(d.getTime())) return timeStr;
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 export const HealthCard: React.FC<HealthCardProps> = ({
   title,
@@ -24,6 +33,7 @@ export const HealthCard: React.FC<HealthCardProps> = ({
   warningLevel = 'normal',
   icon,
   onPress,
+  onMenuPress,
   subtitle,
   style,
 }) => {
@@ -39,6 +49,8 @@ export const HealthCard: React.FC<HealthCardProps> = ({
     }
   };
 
+  const formattedTime = formatTimeMinute(measuredAt);
+
   const Content = (
     <View
       style={[
@@ -52,8 +64,24 @@ export const HealthCard: React.FC<HealthCardProps> = ({
         <View style={styles.titleContainer}>
           {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
           <Text style={styles.title}>{title}</Text>
+          {formattedTime ? <Text style={styles.headerTime}> ({formattedTime})</Text> : null}
         </View>
-        <WarningBadge level={warningLevel} size="sm" />
+
+        <View style={styles.headerRightRow}>
+          <WarningBadge level={warningLevel} size="sm" />
+          {onMenuPress ? (
+            <TouchableOpacity
+              style={styles.menuBtn}
+              onPress={(e) => {
+                e.stopPropagation();
+                onMenuPress();
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.menuIcon}>⋮</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.valueRow}>
@@ -62,10 +90,6 @@ export const HealthCard: React.FC<HealthCardProps> = ({
       </View>
 
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-
-      {measuredAt ? (
-        <Text style={styles.timeText}>Đo lúc: {measuredAt}</Text>
-      ) : null}
     </View>
   );
 
@@ -96,12 +120,33 @@ const styles = StyleSheet.create({
   titleContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    flex: 1,
+    marginRight: spacing.xs,
   },
   iconContainer: {
     marginRight: spacing.xs,
   },
   title: {
     ...typography.bodyBold,
+    color: colors.textSecondary,
+  },
+  headerTime: {
+    ...typography.caption,
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  headerRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  menuBtn: {
+    marginLeft: spacing.xs,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  menuIcon: {
+    fontSize: 20,
+    fontWeight: '700',
     color: colors.textSecondary,
   },
   valueRow: {
@@ -122,10 +167,5 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     marginBottom: spacing.xs,
-  },
-  timeText: {
-    ...typography.caption,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
   },
 });

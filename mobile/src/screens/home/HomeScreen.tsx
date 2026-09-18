@@ -7,6 +7,7 @@ import {
   RefreshControl,
   TouchableOpacity,
   Alert,
+  Modal,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { HealthCard } from '../../components/common/HealthCard';
@@ -28,12 +29,15 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { activeMember, refreshFamilies } = useFamily();
-  const { showWarning } = useToast();
+  const { showWarning, showSuccess, showError } = useToast();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showAddVitalModal, setShowAddVitalModal] = useState(false);
+  const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
+  const [showActionsModal, setShowActionsModal] = useState(false);
+  const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
 
   const fetchLatestVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -61,6 +65,45 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
   const latestVital = vitals.length > 0 ? vitals[0] : null;
 
+  const handleOpenVitalMenu = (vital: VitalSign) => {
+    setSelectedVitalForActions(vital);
+    setShowActionsModal(true);
+  };
+
+  const handleEditVital = () => {
+    if (!selectedVitalForActions) return;
+    setEditingVital(selectedVitalForActions);
+    setShowActionsModal(false);
+    setShowAddVitalModal(true);
+  };
+
+  const handleDeleteVital = () => {
+    if (!selectedVitalForActions) return;
+    const target = selectedVitalForActions;
+    setShowActionsModal(false);
+
+    Alert.alert(
+      'Xác nhận xóa',
+      'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await vitalsService.deleteVitalSign(target.id);
+              showSuccess('Đã xóa bản ghi sinh hiệu thành công!');
+              fetchLatestVitals();
+            } catch (e: any) {
+              showError(e?.response?.data?.message || 'Không thể xóa bản ghi sinh hiệu.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <View style={styles.container}>
       <Header
@@ -82,7 +125,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           memberName={activeMember?.displayName || 'Thành viên'}
           latestVital={latestVital}
           onNavigateToChat={() => navigation.navigate('AITab')}
-          onRecordVital={() => setShowAddVitalModal(true)}
+          onRecordVital={() => {
+            setEditingVital(null);
+            setShowAddVitalModal(true);
+          }}
         />
 
         {/* Banner Khẩn cấp SOS */}
@@ -107,7 +153,13 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Hành động nhanh</Text>
         </View>
         <View style={styles.actionGrid}>
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowAddVitalModal(true)}>
+          <TouchableOpacity
+            style={styles.actionItem}
+            onPress={() => {
+              setEditingVital(null);
+              setShowAddVitalModal(true);
+            }}
+          >
             <View style={[styles.actionIconCircle, { backgroundColor: colors.primaryLight }]}>
               <Text style={styles.actionSymbol}>🩸</Text>
             </View>
@@ -165,7 +217,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             title="Chưa có dữ liệu sinh hiệu"
             description="Hãy ghi nhận các chỉ số như Huyết áp, Đường huyết, Nhịp tim để AI theo dõi sức khỏe."
             actionTitle="+ Nhập chỉ số ngay"
-            onAction={() => setShowAddVitalModal(true)}
+            onAction={() => {
+              setEditingVital(null);
+              setShowAddVitalModal(true);
+            }}
           />
         ) : (
           <View style={styles.vitalsSummaryGrid}>
@@ -178,6 +233,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
                 icon={<Text>🫀</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
+                onMenuPress={() => handleOpenVitalMenu(latestVital)}
               />
             ) : null}
 
@@ -186,11 +242,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 title="Đường huyết"
                 value={latestVital.blood_glucose ?? latestVital.bloodGlucose ?? 0}
                 unit="mg/dL"
-                subtitle={`Trạng thái: ${latestVital.glucose_state || latestVital.glucoseState || 'Nẫu'}`}
+                subtitle={`Trạng thái: ${latestVital.glucose_state || latestVital.glucoseState || 'Mẫu'}`}
                 measuredAt={latestVital.measured_at || latestVital.measuredAt}
                 warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
                 icon={<Text>🩸</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
+                onMenuPress={() => handleOpenVitalMenu(latestVital)}
               />
             ) : null}
 
@@ -203,6 +260,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
                 icon={<Text>💓</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
+                onMenuPress={() => handleOpenVitalMenu(latestVital)}
               />
             ) : null}
           </View>
@@ -211,11 +269,46 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
       {/* Modals */}
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
       <AddVitalModal
         visible={showAddVitalModal}
-        onClose={() => setShowAddVitalModal(false)}
-        onSuccess={() => fetchLatestVitals()}
+        initialData={editingVital}
+        onClose={() => {
+          setShowAddVitalModal(false);
+          setEditingVital(null);
+        }}
+        onSuccess={() => {
+          setEditingVital(null);
+          fetchLatestVitals();
+        }}
       />
+
+      {/* Modal Tùy chọn 3 Chấm (Chỉnh sửa / Xóa sinh hiệu) */}
+      <Modal visible={showActionsModal} transparent animationType="fade" onRequestClose={() => setShowActionsModal(false)}>
+        <TouchableOpacity
+          style={styles.actionsOverlay}
+          activeOpacity={1}
+          onPress={() => setShowActionsModal(false)}
+        >
+          <View style={styles.actionsSheetCard}>
+            <Text style={styles.actionsSheetTitle}>Tùy chọn sinh hiệu</Text>
+
+            <TouchableOpacity style={styles.actionRowBtn} onPress={handleEditVital}>
+              <Text style={styles.actionRowIcon}>✏️</Text>
+              <Text style={styles.actionRowText}>Chỉnh sửa chỉ số</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.actionRowBtn, styles.actionDeleteRowBtn]} onPress={handleDeleteVital}>
+              <Text style={styles.actionRowIcon}>🗑️</Text>
+              <Text style={styles.actionDeleteRowText}>Xóa bản ghi này</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.closeActionsBtn} onPress={() => setShowActionsModal(false)}>
+              <Text style={styles.closeActionsText}>Hủy</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -318,5 +411,63 @@ const styles = StyleSheet.create({
   },
   vitalsSummaryGrid: {
     marginTop: spacing.xs,
+  },
+  actionsOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  actionsSheetCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    ...shadows.medium,
+  },
+  actionsSheetTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  actionRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.xs,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  actionDeleteRowBtn: {
+    backgroundColor: colors.statusDangerBg,
+  },
+  actionRowIcon: {
+    fontSize: 18,
+    marginRight: spacing.xs + 2,
+  },
+  actionRowText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  actionDeleteRowText: {
+    ...typography.bodyBold,
+    color: colors.statusDanger,
+  },
+  closeActionsBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs + 4,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  closeActionsText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
   },
 });

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
+import { NotificationBellButton } from './NotificationBellButton';
 import { useFamily } from '../../context/FamilyContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
@@ -42,7 +43,10 @@ export const Header: React.FC<HeaderProps> = ({
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
 
-        {rightAction ? <View style={styles.rightContainer}>{rightAction}</View> : null}
+        <View style={styles.rightControlsRow}>
+          {rightAction ? <View style={styles.rightContainer}>{rightAction}</View> : null}
+          <NotificationBellButton />
+        </View>
       </View>
 
       {showMemberSelector ? (
@@ -107,8 +111,13 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
   },
+  rightControlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginLeft: spacing.xs,
+  },
   rightContainer: {
-    marginLeft: spacing.sm,
+    marginLeft: spacing.xs,
   },
   memberRow: {
     marginTop: spacing.sm,

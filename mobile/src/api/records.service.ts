@@ -32,4 +32,14 @@ export const recordsService = {
     const response = await apiClient.get<{ medicalRecord: MedicalRecord }>(`/medical-records/${recordId}`);
     return response.data.medicalRecord;
   },
+
+  async updateMedicalRecord(recordId: string, payload: Partial<CreateMedicalRecordPayload>): Promise<{ message: string; medicalRecord: MedicalRecord }> {
+    const response = await apiClient.put(`/medical-records/${recordId}`, payload);
+    return response.data;
+  },
+
+  async deleteMedicalRecord(recordId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete(`/medical-records/${recordId}`);
+    return response.data;
+  },
 };

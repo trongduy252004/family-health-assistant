@@ -97,3 +97,90 @@ export const getMemberVitalSigns = async (req: AuthRequest, res: Response): Prom
     res.status(500).json({ message: 'Lỗi khi truy vấn lịch sử sinh hiệu.', error: (error as Error).message });
   }
 };
+
+// 3. Cập nhật chỉ số sinh hiệu
+export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const {
+    systolicBp,
+    diastolicBp,
+    bloodGlucose,
+    glucoseState,
+    heartRate,
+    height,
+    weight,
+    notes,
+    measuredAt,
+  } = req.body;
+
+  try {
+    const bmi = calculateBMI(height, weight);
+    const warningLevel = assessVitalWarningLevel({
+      systolicBp,
+      diastolicBp,
+      bloodGlucose,
+      glucoseState,
+      heartRate,
+      height,
+      weight,
+    });
+
+    const result = await pool.query(
+      `UPDATE vital_signs SET
+        systolic_bp = COALESCE($1, systolic_bp),
+        diastolic_bp = COALESCE($2, diastolic_bp),
+        blood_glucose = COALESCE($3, blood_glucose),
+        glucose_state = COALESCE($4, glucose_state),
+        heart_rate = COALESCE($5, heart_rate),
+        height = COALESCE($6, height),
+        weight = COALESCE($7, weight),
+        bmi = COALESCE($8, bmi),
+        warning_level = $9,
+        notes = COALESCE($10, notes),
+        measured_at = COALESCE($11, measured_at)
+       WHERE id = $12
+       RETURNING *`,
+      [
+        systolicBp || null,
+        diastolicBp || null,
+        bloodGlucose || null,
+        glucoseState || null,
+        heartRate || null,
+        height || null,
+        weight || null,
+        bmi || null,
+        warningLevel,
+        notes || null,
+        measuredAt || null,
+        id,
+      ]
+    );
+
+    if (result.rowCount === 0) {
+      res.status(404).json({ message: 'Không tìm thấy bản ghi sinh hiệu.' });
+      return;
+    }
+
+    res.status(200).json({
+      message: 'Cập nhật chỉ số sinh hiệu thành công.',
+      vitalSign: result.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi cập nhật sinh hiệu.', error: (error as Error).message });
+  }
+};
+
+// 4. Xóa chỉ số sinh hiệu
+export const deleteVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const result = await pool.query('DELETE FROM vital_signs WHERE id = $1 RETURNING *', [id]);
+    if (result.rowCount === 0) {
+      res.status(404).json({ message: 'Không tìm thấy bản ghi sinh hiệu.' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã xóa bản ghi sinh hiệu.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi xóa bản ghi sinh hiệu.', error: (error as Error).message });
+  }
+};

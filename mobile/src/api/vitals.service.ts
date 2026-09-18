@@ -26,4 +26,14 @@ export const vitalsService = {
     const response = await apiClient.get<{ vitalSigns: VitalSign[] }>(`/vitals/member/${familyMemberId}`);
     return response.data.vitalSigns;
   },
+
+  async updateVitalSign(id: string, payload: Partial<AddVitalSignPayload>): Promise<{ message: string; vitalSign: VitalSign }> {
+    const response = await apiClient.put<{ message: string; vitalSign: VitalSign }>(`/vitals/${id}`, payload);
+    return response.data;
+  },
+
+  async deleteVitalSign(id: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/vitals/${id}`);
+    return response.data;
+  },
 };

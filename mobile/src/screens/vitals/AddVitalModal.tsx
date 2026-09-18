@@ -15,13 +15,15 @@ import {
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
-import { GlucoseState, TempLocation, MyFamilyItem } from '../../types';
+import { VitalSign, GlucoseState, TempLocation, MyFamilyItem } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 interface AddVitalModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initialData?: VitalSign | null;
 }
 
 export type VitalType =
@@ -67,6 +69,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  initialData,
 }) => {
   const { families, activeMember, setActiveMember } = useFamily();
 
@@ -116,12 +119,54 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   }, [activeMember, visible]);
 
-  // Reset date on open
+  // Pre-fill initialData or reset on open
   useEffect(() => {
     if (visible) {
-      setMeasuredAt(new Date());
+      if (initialData) {
+        const sys = initialData.systolic_bp || initialData.systolicBp;
+        const dia = initialData.diastolic_bp || initialData.diastolicBp;
+        const glu = initialData.blood_glucose || initialData.bloodGlucose;
+        const hr = initialData.heart_rate || initialData.heartRate;
+        const w = initialData.weight;
+        const h = initialData.height;
+        const t = initialData.temperature;
+
+        if (sys || dia) {
+          setVitalType('blood_pressure');
+          if (sys) setSystolicBp(String(sys));
+          if (dia) setDiastolicBp(String(dia));
+        } else if (glu !== undefined && glu !== null) {
+          setVitalType('blood_glucose');
+          setBloodGlucose(String(glu));
+          if (initialData.glucose_state || initialData.glucoseState) {
+            setGlucoseState((initialData.glucose_state || initialData.glucoseState) as GlucoseState);
+          }
+        } else if (hr !== undefined && hr !== null) {
+          setVitalType('heart_rate');
+          setHeartRate(String(hr));
+        } else if (w) {
+          setVitalType('weight');
+          setWeight(String(w));
+        } else if (h) {
+          setVitalType('height');
+          setHeight(String(h));
+        } else if (t) {
+          setVitalType('temperature');
+          setTemperature(String(t));
+        }
+
+        if (initialData.notes) setNotes(initialData.notes);
+
+        const mAt = initialData.measured_at || initialData.measuredAt;
+        if (mAt) {
+          const parsed = new Date(mAt);
+          if (!isNaN(parsed.getTime())) setMeasuredAt(parsed);
+        }
+      } else {
+        setMeasuredAt(new Date());
+      }
     }
-  }, [visible]);
+  }, [initialData, visible]);
 
   // Formatters
   const formatDateOnly = (d: Date) => {
@@ -184,7 +229,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
     setLoading(true);
     try {
-      await vitalsService.addVitalSign({
+      const payload = {
         familyMemberId: selectedMember.memberId,
         weight: vitalType === 'weight' && weight ? Number(weight) : undefined,
         height: vitalType === 'height' && height ? Number(height) : undefined,
@@ -197,9 +242,16 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         heartRate: vitalType === 'heart_rate' && heartRate ? Number(heartRate) : undefined,
         notes: notes.trim() || undefined,
         measuredAt: measuredAt.toISOString(),
-      });
+      };
 
-      Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu!');
+      if (initialData?.id) {
+        await vitalsService.updateVitalSign(initialData.id, payload);
+        Alert.alert('Thành công', 'Đã cập nhật chỉ số sinh hiệu!');
+      } else {
+        await vitalsService.addVitalSign(payload);
+        Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu!');
+      }
+
       setWeight('');
       setHeight('');
       setSystolicBp('');
@@ -831,7 +883,17 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       </TouchableOpacity>
                     ))}
 
-                  {pickerType === 'date' && renderCalendarMatrix()}
+                  {pickerType === 'date' && (
+                    <CalendarPicker
+                      value={`${measuredAt.getFullYear()}-${String(measuredAt.getMonth() + 1).padStart(2, '0')}-${String(measuredAt.getDate()).padStart(2, '0')}`}
+                      onDateChange={(dateStr) => {
+                        const parts = dateStr.split('-').map(Number);
+                        const updated = new Date(parts[0], parts[1] - 1, parts[2], measuredAt.getHours(), measuredAt.getMinutes());
+                        setMeasuredAt(updated);
+                        setPickerType(null);
+                      }}
+                    />
+                  )}
 
                   {pickerType === 'time' && renderiOSAlarmWheel()}
                 </ScrollView>

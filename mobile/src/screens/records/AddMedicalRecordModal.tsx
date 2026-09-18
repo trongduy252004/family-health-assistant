@@ -17,14 +17,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { recordsService } from '../../api/records.service';
-import { RecordType, MedicationItem, OCRResultData, MyFamilyItem } from '../../types';
+import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord } from '../../types';
 import { colors, borderRadius, spacing, shadows } from '../../theme';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 interface AddMedicalRecordModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
   initialData?: OCRResultData | null;
+  editingRecord?: MedicalRecord | null;
 }
 
 export interface RecordTypeOption {
@@ -45,6 +47,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   onClose,
   onSuccess,
   initialData,
+  editingRecord,
 }) => {
   const { families, activeMember, setActiveMember } = useFamily();
   const toast = useToast();
@@ -93,26 +96,59 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     }
   }, [activeMember, visible]);
 
-  // Reset & Tự động điền dữ liệu khi có initialData từ AI OCR
+  // Reset & Tự động điền dữ liệu khi có initialData hoặc editingRecord
   useEffect(() => {
     if (visible) {
-      if (initialData) {
+      if (editingRecord) {
+        setMedicalFacility(editingRecord.medical_facility || editingRecord.medicalFacility || '');
+        setRecordType((editingRecord.record_type || editingRecord.recordType || 'new_exam') as RecordType);
+        setReasonForVisit(editingRecord.reason_for_visit || editingRecord.reasonForVisit || '');
+        setPreliminaryDiagnosis(editingRecord.preliminary_diagnosis || editingRecord.preliminaryDiagnosis || '');
+        setDoctorConclusion(editingRecord.doctor_conclusion || editingRecord.doctorConclusion || '');
+
+        const examDate = editingRecord.examination_date || editingRecord.examinationDate;
+        if (examDate) {
+          const parsed = new Date(examDate);
+          if (!isNaN(parsed.getTime())) setExamDateObj(parsed);
+        }
+
+        const rawDocs = editingRecord.document_images || editingRecord.documentImages || editingRecord.document_image_url || editingRecord.documentImageUrl;
+        const documentImgs: string[] = Array.isArray(rawDocs)
+          ? rawDocs
+          : typeof rawDocs === 'string' && rawDocs.trim()
+          ? rawDocs.split(',').filter(Boolean)
+          : [];
+        setAttachments(documentImgs);
+
+        if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
+          setMedications(editingRecord.prescriptions[0].medications);
+        } else {
+          setMedications([]);
+        }
+      } else if (initialData) {
         if (initialData.medicalFacility) setMedicalFacility(initialData.medicalFacility);
         if (initialData.reasonForVisit) setReasonForVisit(initialData.reasonForVisit);
         if (initialData.preliminaryDiagnosis) setPreliminaryDiagnosis(initialData.preliminaryDiagnosis);
         if (initialData.doctorConclusion) setDoctorConclusion(initialData.doctorConclusion);
         if (initialData.examinationDate) {
           const parsed = new Date(initialData.examinationDate);
-          if (!isNaN(parsed.getTime())) {
-            setExamDateObj(parsed);
-          }
+          if (!isNaN(parsed.getTime())) setExamDateObj(parsed);
         }
         if (initialData.medications && initialData.medications.length > 0) {
           setMedications(initialData.medications);
         }
+      } else {
+        setMedicalFacility('');
+        setRecordType('new_exam');
+        setReasonForVisit('');
+        setPreliminaryDiagnosis('');
+        setDoctorConclusion('');
+        setMedications([]);
+        setAttachments([]);
+        setExamDateObj(new Date());
       }
     }
-  }, [initialData, visible]);
+  }, [initialData, editingRecord, visible]);
 
   // Format hiển thị ngày (DD/MM/YYYY)
   const formatDateDisplay = (d: Date) => {
@@ -244,7 +280,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setLoading(true);
     try {
       const examDateStr = formatDateISO(examDateObj);
-      await recordsService.createMedicalRecord({
+      const payload = {
         familyMemberId: selectedMember.memberId,
         medicalFacility: medicalFacility.trim(),
         recordType,
@@ -260,9 +296,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               medications,
             }
           : undefined,
-      });
+      };
 
-      toast.showSuccess('Đã lưu hồ sơ khám bệnh thành công!');
+      if (editingRecord) {
+        await recordsService.updateMedicalRecord(editingRecord.id, payload);
+        toast.showSuccess('Đã cập nhật hồ sơ khám bệnh thành công!');
+      } else {
+        await recordsService.createMedicalRecord(payload);
+        toast.showSuccess('Đã lưu hồ sơ khám bệnh thành công!');
+      }
+
       // Reset form
       setMedicalFacility('');
       setReasonForVisit('');
@@ -716,7 +759,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     ))}
 
                   {/* Exam Date Picker (Visual Calendar Matrix) */}
-                  {pickerModal === 'examDate' && renderCalendarMatrix()}
+                  {pickerModal === 'examDate' && (
+                    <CalendarPicker
+                      value={`${examDateObj.getFullYear()}-${String(examDateObj.getMonth() + 1).padStart(2, '0')}-${String(examDateObj.getDate()).padStart(2, '0')}`}
+                      onDateChange={(dateStr) => {
+                        const parts = dateStr.split('-').map(Number);
+                        setExamDateObj(new Date(parts[0], parts[1] - 1, parts[2]));
+                        setPickerModal(null);
+                      }}
+                    />
+                  )}
                 </ScrollView>
               </View>
             </TouchableWithoutFeedback>

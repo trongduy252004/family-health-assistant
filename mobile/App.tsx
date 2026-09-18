@@ -5,6 +5,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
+import { NotificationProvider } from './src/context/NotificationContext';
+import { NotificationModal } from './src/components/common/NotificationModal';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
@@ -16,8 +18,11 @@ export default function App() {
           <ToastProvider>
             <AuthProvider>
               <FamilyProvider>
-                <RootNavigator />
-                <StatusBar style="dark" />
+                <NotificationProvider>
+                  <RootNavigator />
+                  <NotificationModal />
+                  <StatusBar style="dark" />
+                </NotificationProvider>
               </FamilyProvider>
             </AuthProvider>
           </ToastProvider>

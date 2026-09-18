@@ -18,12 +18,15 @@ import { AddMedicalRecordModal } from './AddMedicalRecordModal';
 import { MedicalDocumentCameraModal } from '../../components/common/MedicalDocumentCameraModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
+import { useToast } from '../../context/ToastContext';
+import { Button } from '../../components/common/Button';
 import { recordsService } from '../../api/records.service';
 import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const MedicalRecordsScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { showSuccess, showError } = useToast();
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,6 +34,13 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [ocrExtractedData, setOcrExtractedData] = useState<OCRResultData | null>(null);
+
+  // 3-dots menu & action states
+  const [selectedRecordForAction, setSelectedRecordForAction] = useState<MedicalRecord | null>(null);
+  const [showActionModal, setShowActionModal] = useState(false);
+  const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
+  const [editingRecord, setEditingRecord] = useState<MedicalRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +70,22 @@ export const MedicalRecordsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
+  const handleDeleteRecord = async () => {
+    if (!selectedRecordForAction) return;
+    setDeleting(true);
+    try {
+      await recordsService.deleteMedicalRecord(selectedRecordForAction.id);
+      showSuccess('Đã xóa hồ sơ khám bệnh thành công!');
+      setShowDeleteConfirmModal(false);
+      setSelectedRecordForAction(null);
+      fetchRecords();
+    } catch (e: any) {
+      showError(e?.response?.data?.message || 'Không thể xóa hồ sơ khám bệnh.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // Called when phone camera snaps document and AI OCR extracts JSON
   const handleCameraScanCompleted = (ocrData: OCRResultData) => {
     setOcrExtractedData(ocrData);
@@ -83,8 +109,50 @@ export const MedicalRecordsScreen: React.FC = () => {
     return facility.includes(q) || reason.includes(q) || diagnosis.includes(q);
   });
 
+  const formatExamDateTime = (examDateStr?: string, createdAtStr?: string) => {
+    const str = examDateStr || createdAtStr || '';
+    if (!str) return '';
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str.trim())) {
+      const [y, m, d] = str.trim().split('-');
+      if (createdAtStr) {
+        const createdDate = new Date(createdAtStr);
+        if (!isNaN(createdDate.getTime())) {
+          const hh = String(createdDate.getHours()).padStart(2, '0');
+          const mm = String(createdDate.getMinutes()).padStart(2, '0');
+          return `${d}/${m}/${y} ${hh}:${mm}`;
+        }
+      }
+      return `${d}/${m}/${y}`;
+    }
+
+    const parsed = new Date(str);
+    if (isNaN(parsed.getTime())) {
+      return str;
+    }
+
+    const d = String(parsed.getDate()).padStart(2, '0');
+    const m = String(parsed.getMonth() + 1).padStart(2, '0');
+    const y = parsed.getFullYear();
+    const hh = String(parsed.getHours()).padStart(2, '0');
+    const mm = String(parsed.getMinutes()).padStart(2, '0');
+
+    if (hh === '00' && mm === '00' && createdAtStr) {
+      const createdDate = new Date(createdAtStr);
+      if (!isNaN(createdDate.getTime())) {
+        const cHH = String(createdDate.getHours()).padStart(2, '0');
+        const cMM = String(createdDate.getMinutes()).padStart(2, '0');
+        return `${d}/${m}/${y} ${cHH}:${cMM}`;
+      }
+    }
+
+    return `${d}/${m}/${y} ${hh}:${mm}`;
+  };
+
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
     const examDate = item.examination_date || item.examinationDate || '';
+    const createdAt = item.created_at || (item as any).createdAt || '';
+    const formattedDate = formatExamDateTime(examDate, createdAt);
     const facility = item.medical_facility || item.medicalFacility || '';
     const reason = item.reason_for_visit || item.reasonForVisit || '';
     const diagnosis = item.preliminary_diagnosis || item.preliminaryDiagnosis || '';
@@ -95,17 +163,17 @@ export const MedicalRecordsScreen: React.FC = () => {
       recordType === 're_exam'
         ? '🔄 Tái khám'
         : recordType === 'periodic_exam'
-        ? '📅 Khám định kỳ'
-        : recordType === 'vaccination'
-        ? '💉 Tiêm chủng'
-        : '🩺 Khám mới';
+          ? '📅 Khám định kỳ'
+          : recordType === 'vaccination'
+            ? '💉 Tiêm chủng'
+            : '🩺 Khám mới';
 
     const rawDocs = item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl;
     const documentImgs: string[] = Array.isArray(rawDocs)
       ? rawDocs
       : typeof rawDocs === 'string' && rawDocs.trim()
-      ? rawDocs.split(',').filter(Boolean)
-      : [];
+        ? rawDocs.split(',').filter(Boolean)
+        : [];
 
     return (
       <View style={styles.timelineRow}>
@@ -116,12 +184,30 @@ export const MedicalRecordsScreen: React.FC = () => {
 
         <View style={styles.timelineCard}>
           <View style={styles.cardHeader}>
-            <Text style={styles.facilityName}>🏥 {facility}</Text>
+            <View style={styles.facilityRow}>
+              <Text style={styles.facilityIcon}>🏥</Text>
+              <Text style={styles.facilityName} numberOfLines={1}>{facility} </Text>
+            </View>
             <View style={styles.headerBadgesRow}>
               <Text style={styles.typeBadge}>{typeLabel}</Text>
-              <Text style={styles.dateBadge}>{examDate}</Text>
+              <TouchableOpacity
+                style={styles.moreOptionsBtn}
+                onPress={() => {
+                  setSelectedRecordForAction(item);
+                  setShowActionModal(true);
+                }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.moreOptionsText}>⋮</Text>
+              </TouchableOpacity>
             </View>
           </View>
+
+          {formattedDate ? (
+            <View style={styles.timeSubRow}>
+              <Text style={styles.dateBadgeText}>{formattedDate}</Text>
+            </View>
+          ) : null}
 
           <Text style={styles.reasonText}>Lý do khám: <Text style={styles.textBold}>{reason}</Text></Text>
 
@@ -224,12 +310,12 @@ export const MedicalRecordsScreen: React.FC = () => {
               {selectedRecordType === 'all'
                 ? 'Lọc'
                 : selectedRecordType === 'new_exam'
-                ? 'Khám mới'
-                : selectedRecordType === 're_exam'
-                ? 'Tái khám'
-                : selectedRecordType === 'periodic_exam'
-                ? 'Khám định kỳ'
-                : 'Tiêm chủng'}
+                  ? 'Khám mới'
+                  : selectedRecordType === 're_exam'
+                    ? 'Tái khám'
+                    : selectedRecordType === 'periodic_exam'
+                      ? 'Khám định kỳ'
+                      : 'Tiêm chủng'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -267,16 +353,84 @@ export const MedicalRecordsScreen: React.FC = () => {
       <AddMedicalRecordModal
         visible={showAddModal}
         initialData={ocrExtractedData}
+        editingRecord={editingRecord}
         onClose={() => {
           setShowAddModal(false);
           setOcrExtractedData(null);
+          setEditingRecord(null);
         }}
         onSuccess={() => {
           setOcrExtractedData(null);
+          setEditingRecord(null);
           fetchRecords();
         }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      {/* Action Menu Modal (3 dots options: Sửa / Xóa) */}
+      <Modal visible={showActionModal} transparent animationType="fade" onRequestClose={() => setShowActionModal(false)}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowActionModal(false)}>
+          <View style={styles.actionModalCard}>
+            <Text style={styles.actionModalTitle}>Tùy chọn hồ sơ khám</Text>
+
+            <TouchableOpacity
+              style={styles.actionModalRow}
+              onPress={() => {
+                setEditingRecord(selectedRecordForAction);
+                setShowActionModal(false);
+                setShowAddModal(true);
+              }}
+            >
+              <Text style={styles.actionModalIcon}>✏️</Text>
+              <Text style={styles.actionModalText}>Chỉnh sửa hồ sơ khám</Text>
+            </TouchableOpacity>
+
+            <View style={styles.actionHairline} />
+
+            <TouchableOpacity
+              style={styles.actionModalRow}
+              onPress={() => {
+                setShowActionModal(false);
+                setShowDeleteConfirmModal(true);
+              }}
+            >
+              <Text style={styles.actionModalIcon}>🗑️</Text>
+              <Text style={[styles.actionModalText, { color: colors.error }]}>Xóa hồ sơ khám</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.actionCancelBtn} onPress={() => setShowActionModal(false)}>
+              <Text style={styles.actionCancelText}>Hủy</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Confirmation Modal for Delete Record */}
+      <Modal visible={showDeleteConfirmModal} transparent animationType="fade" onRequestClose={() => setShowDeleteConfirmModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.deleteConfirmCard, shadows.medium]}>
+            <Text style={styles.deleteIcon}>🗑️</Text>
+            <Text style={styles.deleteTitle}>Xóa hồ sơ khám bệnh</Text>
+            <Text style={styles.deleteSub}>
+              Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medical_facility || selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
+            </Text>
+            <View style={styles.deleteActions}>
+              <Button
+                title="Hủy"
+                variant="outline"
+                onPress={() => setShowDeleteConfirmModal(false)}
+                style={{ flex: 1, marginRight: spacing.xs }}
+              />
+              <Button
+                title="Xóa hồ sơ"
+                loading={deleting}
+                onPress={handleDeleteRecord}
+                style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
+              />
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Filter Modal by Record Type */}
       <Modal visible={showFilterModal} transparent animationType="fade" onRequestClose={() => setShowFilterModal(false)}>
@@ -489,7 +643,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     backgroundColor: colors.primary,
-    marginTop: 6,
+    marginTop: 18,
   },
   timelineLine: {
     flex: 1,
@@ -511,17 +665,41 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
+    marginBottom: 4,
+  },
+  facilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    marginRight: spacing.xs,
+  },
+  facilityIcon: {
+    fontSize: 18,
+    marginRight: 6,
   },
   facilityName: {
     ...typography.h3,
     color: colors.primaryDark,
-    flex: 1,
-    marginRight: 4,
+    flexShrink: 1,
   },
   headerBadgesRow: {
     flexDirection: 'row',
     alignItems: 'center',
+  },
+  timeSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xs + 2,
+  },
+  timeSubIcon: {
+    fontSize: 12,
+    marginRight: 4,
+    color: colors.textSecondary,
+  },
+  dateBadgeText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontWeight: '600',
   },
   typeBadge: {
     ...typography.caption,
@@ -684,5 +862,89 @@ const styles = StyleSheet.create({
   closeFilterBtnText: {
     ...typography.bodyBold,
     color: colors.textPrimary,
+  },
+  moreOptionsBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginLeft: 6,
+  },
+  moreOptionsText: {
+    fontSize: 20,
+    color: colors.textSecondary,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
+  actionModalCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+  },
+  actionModalTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  actionModalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm + 2,
+  },
+  actionModalIcon: {
+    fontSize: 20,
+    marginRight: spacing.sm,
+  },
+  actionModalText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+    fontSize: 15,
+  },
+  actionHairline: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginVertical: 4,
+  },
+  actionCancelBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs + 4,
+    alignItems: 'center',
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  actionCancelText: {
+    ...typography.bodyBold,
+    color: colors.textSecondary,
+  },
+  deleteConfirmCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    alignItems: 'center',
+  },
+  deleteIcon: {
+    fontSize: 40,
+    marginBottom: spacing.xs,
+  },
+  deleteTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  deleteSub: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.lg,
+  },
+  deleteActions: {
+    flexDirection: 'row',
+    width: '100%',
   },
 });
