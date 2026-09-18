@@ -2,7 +2,7 @@ export type UserRole = 'owner' | 'deputy' | 'member';
 export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
 export type TempLocation = 'mouth' | 'axillary' | 'ear' | 'forehead' | 'other';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
-export type RecordType = 'new_exam' | 're_exam' | 'vaccination';
+export type RecordType = 'new_exam' | 're_exam' | 'periodic_exam' | 'vaccination';
 export type ReminderType = 'medication' | 'appointment' | 'vital_check' | 'vaccination' | 'buy_medicine' | 'other';
 export type FrequencyType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 export type ReminderStatus = 'pending' | 'completed' | 'skipped';
@@ -135,6 +135,8 @@ export interface MedicalRecord {
   doctor_conclusion?: string;
   documentImageUrl?: string;
   document_image_url?: string;
+  documentImages?: string[];
+  document_images?: string[];
   examinationDate?: string;
   examination_date?: string;
   prescriptions?: Prescription[];

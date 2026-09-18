@@ -7,6 +7,9 @@ import {
   RefreshControl,
   TouchableOpacity,
   TextInput,
+  Modal,
+  ScrollView,
+  Image,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
@@ -16,7 +19,7 @@ import { MedicalDocumentCameraModal } from '../../components/common/MedicalDocum
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { recordsService } from '../../api/records.service';
-import { MedicalRecord, OCRResultData } from '../../types';
+import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const MedicalRecordsScreen: React.FC = () => {
@@ -31,6 +34,8 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRecordType, setSelectedRecordType] = useState<'all' | RecordType>('all');
+  const [showFilterModal, setShowFilterModal] = useState(false);
 
   const fetchRecords = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -61,8 +66,15 @@ export const MedicalRecordsScreen: React.FC = () => {
     setShowAddModal(true);
   };
 
-  // Filter records by keyword search
+  // Filter records by keyword search & record type
   const filteredRecords = records.filter((r) => {
+    // 1. Record type filter
+    const rType = r.record_type || r.recordType || 'new_exam';
+    if (selectedRecordType !== 'all' && rType !== selectedRecordType) {
+      return false;
+    }
+
+    // 2. Keyword search
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
     const facility = (r.medical_facility || r.medicalFacility || '').toLowerCase();
@@ -78,6 +90,22 @@ export const MedicalRecordsScreen: React.FC = () => {
     const diagnosis = item.preliminary_diagnosis || item.preliminaryDiagnosis || '';
     const conclusion = item.doctor_conclusion || item.doctorConclusion || '';
     const prescriptions = item.prescriptions || [];
+    const recordType = item.record_type || item.recordType || 'new_exam';
+    const typeLabel =
+      recordType === 're_exam'
+        ? '🔄 Tái khám'
+        : recordType === 'periodic_exam'
+        ? '📅 Khám định kỳ'
+        : recordType === 'vaccination'
+        ? '💉 Tiêm chủng'
+        : '🩺 Khám mới';
+
+    const rawDocs = item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl;
+    const documentImgs: string[] = Array.isArray(rawDocs)
+      ? rawDocs
+      : typeof rawDocs === 'string' && rawDocs.trim()
+      ? rawDocs.split(',').filter(Boolean)
+      : [];
 
     return (
       <View style={styles.timelineRow}>
@@ -89,7 +117,10 @@ export const MedicalRecordsScreen: React.FC = () => {
         <View style={styles.timelineCard}>
           <View style={styles.cardHeader}>
             <Text style={styles.facilityName}>🏥 {facility}</Text>
-            <Text style={styles.dateBadge}>{examDate}</Text>
+            <View style={styles.headerBadgesRow}>
+              <Text style={styles.typeBadge}>{typeLabel}</Text>
+              <Text style={styles.dateBadge}>{examDate}</Text>
+            </View>
           </View>
 
           <Text style={styles.reasonText}>Lý do khám: <Text style={styles.textBold}>{reason}</Text></Text>
@@ -103,6 +134,17 @@ export const MedicalRecordsScreen: React.FC = () => {
 
           {conclusion ? (
             <Text style={styles.conclusionText}>👨‍⚕️ Kết luận bác sĩ: {conclusion}</Text>
+          ) : null}
+
+          {documentImgs.length > 0 ? (
+            <View style={styles.attachedImagesContainer}>
+              <Text style={styles.attachedImagesTitle}>📎 Ảnh đính kèm ({documentImgs.length}):</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachedImagesScroll}>
+                {documentImgs.map((imgUri, imgIdx) => (
+                  <Image key={imgIdx} source={{ uri: imgUri }} style={styles.attachedImageThumb} />
+                ))}
+              </ScrollView>
+            </View>
           ) : null}
 
           {prescriptions.length > 0 && prescriptions[0].medications ? (
@@ -139,7 +181,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.xs }} />
 
-        {/* Top Control Bar: AI OCR Scan & Search */}
+        {/* Top Control Bar: AI OCR Scan */}
         <View style={styles.topControlRow}>
           <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>
             <Text style={styles.ocrBtnIcon}>📸</Text>
@@ -147,27 +189,61 @@ export const MedicalRecordsScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.searchBox}>
-          <Text style={styles.searchIcon}>🔍</Text>
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={styles.clearIcon}>✕</Text>
-            </TouchableOpacity>
-          ) : null}
+        {/* Search & Filter Row */}
+        <View style={styles.searchFilterRow}>
+          <View style={styles.searchBox}>
+            <Text style={styles.searchIcon}>🔍</Text>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <Text style={styles.clearIcon}>✕</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <TouchableOpacity
+            style={[
+              styles.filterBtn,
+              selectedRecordType !== 'all' && styles.filterBtnActive,
+            ]}
+            onPress={() => setShowFilterModal(true)}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.filterBtnIcon}>🌪️</Text>
+            <Text
+              style={[
+                styles.filterBtnText,
+                selectedRecordType !== 'all' && styles.filterBtnTextActive,
+              ]}
+            >
+              {selectedRecordType === 'all'
+                ? 'Lọc'
+                : selectedRecordType === 'new_exam'
+                ? 'Khám mới'
+                : selectedRecordType === 're_exam'
+                ? 'Tái khám'
+                : selectedRecordType === 'periodic_exam'
+                ? 'Khám định kỳ'
+                : 'Tiêm chủng'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />
         ) : filteredRecords.length === 0 ? (
           <EmptyState
-            title={searchQuery ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
-            description={searchQuery ? `Không có kết quả nào khớp với từ khóa "${searchQuery}"` : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."}
+            title={searchQuery || selectedRecordType !== 'all' ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
+            description={
+              searchQuery || selectedRecordType !== 'all'
+                ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại.`
+                : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."
+            }
             actionTitle="📸 Chụp ảnh bệnh án"
             onAction={() => setShowCameraModal(true)}
           />
@@ -201,6 +277,96 @@ export const MedicalRecordsScreen: React.FC = () => {
         }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      {/* Filter Modal by Record Type */}
+      <Modal visible={showFilterModal} transparent animationType="fade" onRequestClose={() => setShowFilterModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowFilterModal(false)}
+        >
+          <View style={styles.filterModalCard}>
+            <Text style={styles.filterModalTitle}>Lọc theo loại khám</Text>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 'all' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('all');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>📋</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 'all' && styles.filterOptionTextActive]}>
+                Tất cả loại khám
+              </Text>
+              {selectedRecordType === 'all' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 'new_exam' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('new_exam');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>🩺</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 'new_exam' && styles.filterOptionTextActive]}>
+                Khám mới
+              </Text>
+              {selectedRecordType === 'new_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 're_exam' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('re_exam');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>🔄</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 're_exam' && styles.filterOptionTextActive]}>
+                Tái khám
+              </Text>
+              {selectedRecordType === 're_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 'periodic_exam' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('periodic_exam');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>📅</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 'periodic_exam' && styles.filterOptionTextActive]}>
+                Khám định kỳ
+              </Text>
+              {selectedRecordType === 'periodic_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 'vaccination' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('vaccination');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>💉</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 'vaccination' && styles.filterOptionTextActive]}>
+                Tiêm chủng
+              </Text>
+              {selectedRecordType === 'vaccination' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.closeFilterBtn}
+              onPress={() => setShowFilterModal(false)}
+            >
+              <Text style={styles.closeFilterBtnText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -249,15 +415,21 @@ const styles = StyleSheet.create({
     ...typography.bodyBold,
     color: colors.textInverted,
   },
+  searchFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: spacing.sm,
+  },
   searchBox: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderRadius: borderRadius.lg,
     paddingHorizontal: spacing.md,
-    marginVertical: spacing.sm,
     borderWidth: 1,
     borderColor: colors.border,
+    marginRight: spacing.xs + 2,
   },
   searchIcon: {
     fontSize: 16,
@@ -273,6 +445,33 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: colors.textSecondary,
     padding: spacing.xs,
+  },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    paddingHorizontal: spacing.sm + 2,
+    height: 40,
+    borderRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  filterBtnActive: {
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+  },
+  filterBtnIcon: {
+    fontSize: 14,
+    marginRight: 4,
+  },
+  filterBtnText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    fontWeight: '600',
+  },
+  filterBtnTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '700',
   },
   listContent: {
     paddingVertical: spacing.sm,
@@ -318,6 +517,23 @@ const styles = StyleSheet.create({
     ...typography.h3,
     color: colors.primaryDark,
     flex: 1,
+    marginRight: 4,
+  },
+  headerBadgesRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  typeBadge: {
+    ...typography.caption,
+    backgroundColor: colors.surfaceSecondary,
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.xs + 2,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+    fontWeight: '600',
+    marginRight: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
   dateBadge: {
     ...typography.caption,
@@ -357,6 +573,27 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: spacing.xs,
   },
+  attachedImagesContainer: {
+    marginTop: spacing.xs,
+    paddingTop: spacing.xs,
+  },
+  attachedImagesTitle: {
+    ...typography.caption,
+    fontWeight: '700',
+    color: colors.textPrimary,
+    marginBottom: 4,
+  },
+  attachedImagesScroll: {
+    flexDirection: 'row',
+  },
+  attachedImageThumb: {
+    width: 60,
+    height: 60,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: spacing.xs,
+  },
   prescriptionBox: {
     marginTop: spacing.sm,
     paddingTop: spacing.xs,
@@ -381,5 +618,71 @@ const styles = StyleSheet.create({
   medFreq: {
     ...typography.caption,
     color: colors.textSecondary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  filterModalCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    ...shadows.medium,
+  },
+  filterModalTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  filterOptionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.xs,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  filterOptionRowActive: {
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1,
+    borderColor: colors.primary + '40',
+  },
+  filterOptionIcon: {
+    fontSize: 18,
+    marginRight: spacing.xs + 2,
+  },
+  filterOptionText: {
+    flex: 1,
+    ...typography.bodyBold,
+    color: colors.textSecondary,
+  },
+  filterOptionTextActive: {
+    color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  checkmarkIcon: {
+    fontSize: 16,
+    color: colors.primary,
+    fontWeight: '800',
+  },
+  closeFilterBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs + 4,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  closeFilterBtnText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
   },
 });
