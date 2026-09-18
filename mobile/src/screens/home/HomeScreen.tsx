@@ -17,6 +17,7 @@ import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { FamilyModal } from '../family/FamilyModal';
 import { AddVitalModal } from '../vitals/AddVitalModal';
+import { AddExpenseModal } from '../expenses/AddExpenseModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
@@ -35,6 +36,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [refreshing, setRefreshing] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showAddVitalModal, setShowAddVitalModal] = useState(false);
+  const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
   const [showActionsModal, setShowActionsModal] = useState(false);
   const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
@@ -187,11 +189,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={styles.actionLabel}>Trợ lý AI</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowFamilyModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: colors.primaryLight }]}>
-              <Text style={styles.actionSymbol}>📱</Text>
+          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ExpensesTab')}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7' }]}>
+              <Text style={styles.actionSymbol}>💳</Text>
             </View>
-            <Text style={styles.actionLabel}>Mã QR nhóm</Text>
+            <Text style={styles.actionLabel}>Chi phí & BHYT</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ProfileTab')}>
@@ -281,6 +283,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           setEditingVital(null);
           fetchLatestVitals();
         }}
+      />
+
+      <AddExpenseModal
+        visible={showAddExpenseModal}
+        onClose={() => setShowAddExpenseModal(false)}
+        onSuccess={() => fetchLatestVitals()}
       />
 
       {/* Modal Tùy chọn 3 Chấm (Chỉnh sửa / Xóa sinh hiệu) */}

@@ -3,7 +3,17 @@ import { pool } from '../config/db';
 import fs from 'fs';
 import path from 'path';
 
-const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+const isValidGeminiKey = (key?: string): boolean => {
+  if (!key) return false;
+  const trimmed = key.trim();
+  // Valid Google Gemini API keys start with AIzaSy or similar, and are not OAuth tokens (starting with AQ.)
+  if (trimmed.startsWith('AQ.')) return false;
+  return trimmed.length > 20;
+};
+
+const ai = isValidGeminiKey(process.env.GEMINI_API_KEY)
+  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() })
+  : null;
 
 // Lấy tri thức y khoa chuẩn RAG từ file Vector Knowledge Base
 const loadVectorKnowledgeBase = () => {

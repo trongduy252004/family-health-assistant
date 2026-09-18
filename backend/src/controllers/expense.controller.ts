@@ -46,11 +46,16 @@ export const addMedicalExpense = async (req: AuthRequest, res: Response): Promis
   const {
     familyMemberId,
     medicalRecordId,
+    category = 'Khám bệnh',
+    amount,
     consultationFee = 0,
     labTestFee = 0,
     medicineFee = 0,
     insuranceCovered = 0,
     expenseDate,
+    notes,
+    receiptUrl,
+    receiptImageUrl,
   } = req.body;
 
   if (!familyMemberId || !expenseDate) {
@@ -58,24 +63,40 @@ export const addMedicalExpense = async (req: AuthRequest, res: Response): Promis
     return;
   }
 
-  const totalAmount = Math.max(0, Number(consultationFee) + Number(labTestFee) + Number(medicineFee) - Number(insuranceCovered));
+  let cFee = Number(consultationFee || 0);
+  let lFee = Number(labTestFee || 0);
+  let mFee = Number(medicineFee || 0);
+
+  if (amount && Number(amount) > 0) {
+    const numAmt = Number(amount);
+    if (category === 'Khám bệnh') cFee = numAmt;
+    else if (category === 'Mua thuốc') mFee = numAmt;
+    else if (category === 'Xét nghiệm') lFee = numAmt;
+  }
+
+  const finalAmount = amount
+    ? Number(amount)
+    : Math.max(0, cFee + lFee + mFee - Number(insuranceCovered));
 
   try {
     const result = await pool.query(
       `INSERT INTO medical_expenses (
-        family_member_id, medical_record_id, consultation_fee, lab_test_fee,
-        medicine_fee, insurance_covered, total_amount, expense_date
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        family_member_id, medical_record_id, category, consultation_fee, lab_test_fee,
+        medicine_fee, insurance_covered, total_amount, expense_date, notes, receipt_url
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       RETURNING *`,
       [
         familyMemberId,
         medicalRecordId || null,
-        consultationFee,
-        labTestFee,
-        medicineFee,
+        category,
+        cFee,
+        lFee,
+        mFee,
         insuranceCovered,
-        totalAmount,
+        finalAmount,
         expenseDate,
+        notes || null,
+        receiptUrl || receiptImageUrl || null,
       ]
     );
 

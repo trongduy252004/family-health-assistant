@@ -18,12 +18,22 @@ interface AddInsuranceModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  memberId?: string;
+  memberName?: string;
+  initialInsurance?: {
+    card_number?: string;
+    registered_hospital?: string;
+    expiry_date?: string;
+  } | null;
 }
 
 export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  memberId,
+  memberName,
+  initialInsurance,
 }) => {
   const { activeMember } = useFamily();
   const [cardNumber, setCardNumber] = useState('');
@@ -31,8 +41,26 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   const [expiryDate, setExpiryDate] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const targetMemberId = memberId || activeMember?.memberId;
+  const targetMemberName = memberName || activeMember?.displayName || 'Thành viên';
+
+  React.useEffect(() => {
+    if (visible) {
+      if (initialInsurance) {
+        setCardNumber(initialInsurance.card_number || '');
+        setRegisteredHospital(initialInsurance.registered_hospital || '');
+        const rawExpiry = initialInsurance.expiry_date ? String(initialInsurance.expiry_date).split('T')[0] : '';
+        setExpiryDate(rawExpiry);
+      } else {
+        setCardNumber('');
+        setRegisteredHospital('');
+        setExpiryDate('');
+      }
+    }
+  }, [visible, initialInsurance]);
+
   const handleSubmit = async () => {
-    if (!activeMember?.memberId) {
+    if (!targetMemberId) {
       Alert.alert('Lỗi', 'Vui lòng chọn thành viên.');
       return;
     }
@@ -44,16 +72,13 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
     setLoading(true);
     try {
       await insuranceService.addOrUpdateInsurance({
-        family_member_id: activeMember.memberId,
+        family_member_id: targetMemberId,
         card_number: cardNumber.trim().toUpperCase(),
         registered_hospital: registeredHospital.trim(),
         expiry_date: expiryDate.trim(),
       });
 
       Alert.alert('Thành công', 'Đã cập nhật thông tin thẻ BHYT!');
-      setCardNumber('');
-      setRegisteredHospital('');
-      setExpiryDate('');
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -75,7 +100,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
           </View>
 
           <Text style={styles.targetMemberText}>
-            Thành viên: <Text style={styles.memberNameBold}>{activeMember?.displayName || 'Thành viên'}</Text>
+            Thành viên: <Text style={styles.memberNameBold}>{targetMemberName}</Text>
           </Text>
 
           <ScrollView style={styles.content}>

@@ -6,6 +6,7 @@ import { HomeScreen } from '../screens/home/HomeScreen';
 import { VitalsScreen } from '../screens/vitals/VitalsScreen';
 import { MedicalRecordsScreen } from '../screens/records/MedicalRecordsScreen';
 import { RemindersScreen } from '../screens/reminders/RemindersScreen';
+import { ExpensesScreen } from '../screens/expenses/ExpensesScreen';
 import { AIChatScreen } from '../screens/ai/AIChatScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors, typography, spacing } from '../theme';
@@ -56,6 +57,13 @@ export const MainTabNavigator = () => {
         component={RemindersScreen}
         options={{
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="⏰" focused={focused} label="Lịch nhắc" />,
+        }}
+      />
+      <Tab.Screen
+        name="ExpensesTab"
+        component={ExpensesScreen}
+        options={{
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="💳" focused={focused} label="Chi phí" />,
         }}
       />
       <Tab.Screen

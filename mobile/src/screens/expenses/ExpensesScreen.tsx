@@ -6,28 +6,35 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
+  Modal,
+  Image,
+  Platform,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
-import { TrendChart, ChartDataPoint } from '../../components/common/TrendChart';
 import { AddExpenseModal } from './AddExpenseModal';
 import { AddInsuranceModal } from './AddInsuranceModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { expensesService } from '../../api/expenses.service';
 import { insuranceService } from '../../api/insurance.service';
-import { FamilyExpenseStats, HealthInsurance } from '../../types';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types';
 
 export const ExpensesScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const [stats, setStats] = useState<FamilyExpenseStats | null>(null);
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
+  const [memberExpenses, setMemberExpenses] = useState<MedicalExpense[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
+  const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
+
+  // Dropdown filter state
+  const [selectedMemberFilter, setSelectedMemberFilter] = useState('Tất cả');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('Tổng');
 
   const fetchData = useCallback(async () => {
     if (!activeMember?.familyId) return;
@@ -39,6 +46,9 @@ export const ExpensesScreen: React.FC = () => {
       if (activeMember.memberId) {
         const insData = await insuranceService.getMemberInsurance(activeMember.memberId);
         setInsurance(insData);
+
+        const expData = await expensesService.getMemberExpenses(activeMember.memberId);
+        setMemberExpenses(expData.expenses || []);
       }
     } catch (e) {
       console.warn('Lỗi lấy dữ liệu chi phí & BHYT:', e);
@@ -57,137 +67,301 @@ export const ExpensesScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  const formatVND = (num: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num || 0);
+  const formatVND = (num?: number) => {
+    const val = num !== undefined && num !== null ? num : 0;
+    return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
   };
 
-  // Convert breakdown stats into chart format
-  const getCategoryChartData = (): ChartDataPoint[] => {
-    if (!stats?.overall) return [];
-    return [
-      { label: 'Tiền khám', value: stats.overall.total_consultation, warningLevel: 'normal' },
-      { label: 'Xét nghiệm', value: stats.overall.total_lab_tests, warningLevel: 'normal' },
-      { label: 'Tiền thuốc', value: stats.overall.total_medicine, warningLevel: 'normal' },
-      { label: 'BHYT chi trả', value: stats.overall.total_insurance_covered, warningLevel: 'normal' },
-    ];
-  };
+  // Dynamic 12 months bar chart data calculated from real user expenses
+  const currentMonthIdx = new Date().getMonth();
+  const monthLabels = ['Th 1', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7', 'Th 8', 'Th 9', 'Th 10', 'Th 11', 'Th 12'];
+  const monthlySums = Array(12).fill(0);
+  const monthlyCategoryTotals: Record<number, { consultation: number; medicine: number; lab: number }> = {};
+
+  for (let i = 0; i < 12; i++) {
+    monthlyCategoryTotals[i] = { consultation: 0, medicine: 0, lab: 0 };
+  }
+
+  memberExpenses.forEach((exp) => {
+    const rawDate = exp.expense_date;
+    if (rawDate) {
+      const d = new Date(rawDate);
+      if (!isNaN(d.getTime())) {
+        const m = d.getMonth();
+        const amt = Number(exp.total_amount || 0);
+        monthlySums[m] += amt;
+
+        monthlyCategoryTotals[m].consultation += Number(exp.consultation_fee || 0);
+        monthlyCategoryTotals[m].medicine += Number(exp.medicine_fee || 0);
+        monthlyCategoryTotals[m].lab += Number(exp.lab_test_fee || 0);
+      }
+    }
+  });
+
+  const maxMonthSum = Math.max(...monthlySums, 0);
+
+  const monthsList = monthLabels.map((label, idx) => {
+    const sum = monthlySums[idx];
+    const height = maxMonthSum > 0 && sum > 0 ? Math.round((sum / maxMonthSum) * 100) : 0;
+
+    const cat = monthlyCategoryTotals[idx];
+    let color = '#10B981';
+    if (cat.consultation > cat.medicine && cat.consultation > cat.lab) color = '#EF4444';
+    else if (cat.medicine > cat.consultation && cat.medicine > cat.lab) color = '#3B82F6';
+    else if (cat.lab > cat.consultation && cat.lab > cat.medicine) color = '#F59E0B';
+
+    return {
+      label,
+      height,
+      color,
+      highlighted: idx === currentMonthIdx,
+    };
+  });
 
   return (
     <View style={styles.container}>
-      <Header
-        title="Quản lý Chi phí & BHYT"
-        subtitle="Thống kê chi tiêu y tế gia đình"
-        showMemberSelector
-        onMemberSelectorPress={() => setShowFamilyModal(true)}
-        rightAction={
-          <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAddExpenseModal(true)}>
-            <Text style={styles.addIconText}>+</Text>
-          </TouchableOpacity>
-        }
-      />
+      {/* Top Bar Header */}
+      <View style={styles.topHeader}>
+        <View style={styles.headerLeftGroup}>
+          <Text style={styles.pageTitle}>Chi phí & bảo hiểm</Text>
+          <Text style={styles.pageSubtitle}>
+            {activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          style={styles.editHeaderBtn}
+          onPress={() => setShowAddExpenseModal(true)}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.editHeaderIcon}>✏️</Text>
+        </TouchableOpacity>
+      </View>
 
       <ScrollView
         style={styles.body}
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#10B981']} />}
       >
         {loading && !refreshing ? (
-          <LoadingState message="Đang thống kê chi phí y tế..." />
+          <LoadingState message="Đang tải dữ liệu chi phí y tế & BHYT..." />
         ) : (
           <>
-            {/* Widget Thẻ BHYT */}
-            <View style={[styles.cardWidget, shadows.soft]}>
-              <View style={styles.cardWidgetHeader}>
-                <View style={styles.bhytTag}>
-                  <Text style={styles.bhytTagText}>💳 BẢO HIỂM Y TẾ (BHYT)</Text>
-                </View>
-                <TouchableOpacity onPress={() => setShowAddInsuranceModal(true)}>
-                  <Text style={styles.editCardText}>{insurance ? 'Cập nhật' : '+ Thêm thẻ'}</Text>
+            {/* THẺ TỔNG QUAN CHI PHÍ (Thẻ bo góc màu xanh lá cây đậm) */}
+            <View style={styles.heroDarkCard}>
+              <Text style={styles.heroCardLabel}>Tổng chi phí y tế</Text>
+              <Text style={styles.heroCardNumber}>
+                {stats?.overall?.total_out_of_pocket !== undefined && stats?.overall?.total_out_of_pocket !== null
+                  ? formatVND(Number(stats.overall.total_out_of_pocket))
+                  : '0 đ'}
+              </Text>
+              <View style={styles.heroCardSubRow}>
+                <Text style={styles.heroCardSubText}>
+                  BHYT chi trả{' '}
+                  {stats?.overall?.total_insurance_covered !== undefined && stats?.overall?.total_insurance_covered !== null
+                    ? formatVND(Number(stats.overall.total_insurance_covered))
+                    : '0 đ'}
+                </Text>
+                <Text style={styles.heroCardSubText}>
+                  Gia đình chi{' '}
+                  {stats?.overall?.total_out_of_pocket !== undefined && stats?.overall?.total_out_of_pocket !== null
+                    ? formatVND(Number(stats.overall.total_out_of_pocket))
+                    : '0 đ'}
+                </Text>
+              </View>
+            </View>
+
+            {/* PHẦN CHI PHÍ THEO THÁNG (Thẻ trắng bo góc chứa biểu đồ) */}
+            <View style={styles.chartCard}>
+              <Text style={styles.sectionTitle}>Chi phí theo tháng</Text>
+
+              {/* Hai menu thả xuống (dropdown) màu xám nhạt */}
+              <View style={styles.filterDropdownRow}>
+                <TouchableOpacity style={styles.filterDropdownChip} onPress={() => setShowFamilyModal(true)}>
+                  <Text style={styles.filterDropdownText}>
+                    Thành viên: {activeMember?.displayName || 'Tất cả'}
+                  </Text>
+                  <Text style={styles.filterDropdownArrow}>▾</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.filterDropdownChip}>
+                  <Text style={styles.filterDropdownText}>Loại chi phí: {selectedCategoryFilter}</Text>
+                  <Text style={styles.filterDropdownArrow}>▾</Text>
                 </TouchableOpacity>
               </View>
 
-              {insurance ? (
-                <View style={styles.insuranceMeta}>
-                  <Text style={styles.cardNumberText}>{insurance.card_number}</Text>
-                  <Text style={styles.cardSub}>Nơi KCB ban đầu: <Text style={styles.boldText}>{insurance.registered_hospital}</Text></Text>
-                  <Text style={styles.cardSub}>Hạn sử dụng: <Text style={styles.boldText}>{insurance.expiry_date}</Text></Text>
+              {/* Biểu đồ cột (12 tháng Th 1 -> Th 12) */}
+              <View style={styles.barChartContainer}>
+                <View style={styles.barsRow}>
+                  {monthsList.map((m, idx) => (
+                    <View key={idx} style={styles.barColumnGroup}>
+                      <View style={styles.barTrack}>
+                        <View
+                          style={[
+                            styles.barFill,
+                            {
+                              height: `${m.height}%`,
+                              backgroundColor: m.color,
+                            },
+                            m.highlighted && styles.barHighlighted,
+                          ]}
+                        />
+                      </View>
+                      <Text style={[styles.barMonthText, m.highlighted && styles.barMonthHighlight]}>
+                        {m.label}
+                      </Text>
+                    </View>
+                  ))}
                 </View>
-              ) : (
-                <Text style={styles.noCardText}>Chưa có thông tin thẻ BHYT cho thành viên này.</Text>
-              )}
+
+                {/* Chú thích biểu đồ (Legend) */}
+                <View style={styles.chartLegendRow}>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+                    <Text style={styles.legendText}>Khám</Text>
+                  </View>
+
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+                    <Text style={styles.legendText}>Thuốc</Text>
+                  </View>
+
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                    <Text style={styles.legendText}>Xét nghiệm</Text>
+                  </View>
+
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                    <Text style={styles.legendText}>Tổng</Text>
+                  </View>
+                </View>
+              </View>
             </View>
 
-            {/* Thống kê Tổng chi phí y tế */}
-            {stats?.overall && (
-              <View style={styles.summaryContainer}>
-                <View style={styles.heroExpenseBox}>
-                  <Text style={styles.heroExpenseLabel}>Tổng tiền tự trả (Out-of-pocket):</Text>
-                  <Text style={styles.heroExpenseValue}>{formatVND(stats.overall.total_out_of_pocket)}</Text>
+            {/* PHẦN THÔNG TIN BẢO HIỂM (BHYT / Bảo hiểm) */}
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>BHYT / Bảo hiểm</Text>
+            </View>
+
+            {/* Thẻ thông tin BHYT (Thẻ xanh lá cây rất nhạt) */}
+            <View style={styles.insuranceCard}>
+              <View style={styles.insuranceCardHeader}>
+                <View style={styles.insuranceCardTitleGroup}>
+                  <Text style={styles.shieldIcon}>🛡️</Text>
+                  <Text style={styles.insuranceCardTitle}>
+                    {insurance?.card_number ? `BHYT · ${insurance.card_number}` : 'BHYT · Chưa cập nhật'}
+                  </Text>
                 </View>
 
-                <View style={styles.expenseGrid}>
-                  <View style={styles.gridItem}>
-                    <Text style={styles.gridLabel}>🩺 Tiền khám bệnh</Text>
-                    <Text style={styles.gridValue}>{formatVND(stats.overall.total_consultation)}</Text>
-                  </View>
-
-                  <View style={styles.gridItem}>
-                    <Text style={styles.gridLabel}>🧪 Tiền xét nghiệm</Text>
-                    <Text style={styles.gridValue}>{formatVND(stats.overall.total_lab_tests)}</Text>
-                  </View>
-
-                  <View style={styles.gridItem}>
-                    <Text style={styles.gridLabel}>💊 Tiền thuốc</Text>
-                    <Text style={styles.gridValue}>{formatVND(stats.overall.total_medicine)}</Text>
-                  </View>
-
-                  <View style={styles.gridItem}>
-                    <Text style={styles.gridLabel}>🛡️ BHYT chi trả</Text>
-                    <Text style={[styles.gridValue, { color: colors.secondary }]}>{formatVND(stats.overall.total_insurance_covered)}</Text>
-                  </View>
-                </View>
+                <TouchableOpacity onPress={() => setShowAddInsuranceModal(true)}>
+                  <Text style={styles.editInsuranceIcon}>✏️</Text>
+                </TouchableOpacity>
               </View>
-            )}
 
-            {/* Biểu đồ phân bổ chi phí */}
-            {stats?.overall && (
-              <TrendChart
-                title="Phân bổ Chi phí Y tế Gia đình"
-                data={getCategoryChartData()}
-                unit="VNĐ"
-                type="bar"
-              />
-            )}
+              <View style={styles.insuranceBodyContent}>
+                <Text style={styles.insuranceDetailText}>
+                  Nơi đăng ký:{' '}
+                  <Text style={styles.insuranceDetailBold}>
+                    {insurance?.registered_hospital || 'Chưa cập nhật'}
+                  </Text>
+                </Text>
 
-            {/* Bảng phân bổ theo thành viên */}
-            {stats?.memberBreakdown && stats.memberBreakdown.length > 0 && (
-              <View style={styles.breakdownSection}>
-                <Text style={styles.sectionTitle}>Chi phí theo thành viên gia đình:</Text>
-                {stats.memberBreakdown.map((m) => (
-                  <View key={m.member_id} style={styles.memberRow}>
-                    <Text style={styles.memberName}>{m.display_name}</Text>
-                    <Text style={styles.memberTotal}>{formatVND(m.member_total)}</Text>
-                  </View>
-                ))}
+                <Text style={styles.insuranceDetailText}>
+                  Hết hạn:{' '}
+                  <Text style={styles.insuranceDetailBold}>
+                    {insurance?.expiry_date ? String(insurance.expiry_date).split('T')[0] : 'Chưa cập nhật'}
+                  </Text>
+                </Text>
+
+                <TouchableOpacity
+                  style={styles.cardImageLinkContainer}
+                  onPress={() => {
+                    if (insurance?.card_image_url) {
+                      setShowInsuranceImageModal(true);
+                    } else {
+                      setShowAddInsuranceModal(true);
+                    }
+                  }}
+                >
+                  <Text style={styles.cardImageLinkText}>
+                    {insurance?.card_image_url ? 'Xem ảnh thẻ BHYT' : '+ Thêm / Cập nhật thẻ BHYT'}
+                  </Text>
+                </TouchableOpacity>
               </View>
-            )}
+            </View>
+
+            {/* NÚT HÀNH ĐỘNG: Ghi nhận khoản chi */}
+            <TouchableOpacity
+              style={styles.actionCardButton}
+              onPress={() => setShowAddExpenseModal(true)}
+              activeOpacity={0.8}
+            >
+              <View style={styles.plusIconCircle}>
+                <Text style={styles.plusIconText}>+</Text>
+              </View>
+              <Text style={styles.actionCardButtonText}>Ghi nhận khoản chi</Text>
+            </TouchableOpacity>
+
+            {/* DÒNG CHỮ CHÂN TRANG */}
+            <Text style={styles.footerNoteText}>
+              Theo dõi chi phí giúp chủ hộ chủ động ngân sách.
+            </Text>
           </>
         )}
       </ScrollView>
 
+      {/* Modal Form Ghi nhận Chi phí Y tế */}
       <AddExpenseModal
         visible={showAddExpenseModal}
         onClose={() => setShowAddExpenseModal(false)}
         onSuccess={() => fetchData()}
       />
 
+      {/* Modal Cập nhật Thẻ BHYT */}
       <AddInsuranceModal
         visible={showAddInsuranceModal}
         onClose={() => setShowAddInsuranceModal(false)}
         onSuccess={() => fetchData()}
+        initialInsurance={insurance}
       />
 
+      {/* Modal Chọn thành viên gia đình */}
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      {/* Modal xem Ảnh thẻ BHYT */}
+      <Modal
+        visible={showInsuranceImageModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowInsuranceImageModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.imageModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowInsuranceImageModal(false)}
+        >
+          <View style={styles.imageModalCard}>
+            <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
+            {insurance?.card_image_url ? (
+              <Image
+                source={{ uri: insurance.card_image_url }}
+                style={styles.fullCardImage}
+                resizeMode="contain"
+              />
+            ) : (
+              <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
+            )}
+            <TouchableOpacity
+              style={styles.closeImageModalBtn}
+              onPress={() => setShowInsuranceImageModal(false)}
+            >
+              <Text style={styles.closeImageModalText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -195,150 +369,329 @@ export const ExpensesScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: '#F8FAFC', // Soft light gray-blue background
+  },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: Platform.OS === 'ios' ? 50 : 20,
+    paddingBottom: 12,
+    backgroundColor: '#FFFFFF',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  headerLeftGroup: {
+    flex: 1,
+  },
+  pageTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#111827',
+  },
+  pageSubtitle: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  editHeaderBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editHeaderIcon: {
+    fontSize: 18,
   },
   body: {
     flex: 1,
   },
   scrollContent: {
-    padding: spacing.md,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 32,
   },
-  addIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  heroDarkCard: {
+    backgroundColor: '#047857', // Dark green header card
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    shadowColor: '#047857',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 10,
+    elevation: 4,
   },
-  addIconText: {
-    color: colors.textInverted,
-    fontSize: 22,
+  heroCardLabel: {
+    fontSize: 13,
     fontWeight: '600',
-    lineHeight: 24,
+    color: '#D1FAE5',
   },
-  cardWidget: {
-    backgroundColor: '#0f172a',
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
+  heroCardNumber: {
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    marginVertical: 6,
   },
-  cardWidgetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+  heroCardSubRow: {
+    marginTop: 6,
   },
-  bhytTag: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.xs + 2,
-    paddingVertical: 2,
-    borderRadius: borderRadius.sm,
-  },
-  bhytTagText: {
-    color: colors.textInverted,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  editCardText: {
-    ...typography.caption,
-    color: colors.secondary,
-    fontWeight: '600',
-  },
-  insuranceMeta: {
-    marginTop: spacing.xs,
-  },
-  cardNumberText: {
-    ...typography.h2,
-    color: '#38bdf8',
-    letterSpacing: 2,
-    marginBottom: 4,
-  },
-  cardSub: {
-    ...typography.caption,
-    color: '#94a3b8',
+  heroCardSubText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#ECFDF5',
     marginBottom: 2,
   },
-  boldText: {
-    color: '#f8fafc',
-    fontWeight: '600',
-  },
-  noCardText: {
-    ...typography.caption,
-    color: '#94a3b8',
-    fontStyle: 'italic',
-  },
-  summaryContainer: {
-    marginBottom: spacing.md,
-  },
-  heroExpenseBox: {
-    backgroundColor: colors.primaryLight,
-    padding: spacing.md,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.primary + '30',
-  },
-  heroExpenseLabel: {
-    ...typography.caption,
-    color: colors.primaryDark,
-    fontWeight: '600',
-  },
-  heroExpenseValue: {
-    ...typography.h1,
-    color: colors.primaryDark,
-    marginTop: 2,
-  },
-  expenseGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-  },
-  gridItem: {
-    width: '48%',
-    backgroundColor: colors.surface,
-    padding: spacing.sm + 2,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.xs,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  gridLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  gridValue: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-    marginTop: 2,
-  },
-  breakdownSection: {
-    backgroundColor: colors.surface,
-    padding: spacing.md,
-    borderRadius: borderRadius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    marginTop: spacing.md,
+  chartCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   sectionTitle: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 12,
   },
-  memberRow: {
+  sectionHeaderRow: {
+    marginTop: 4,
+    marginBottom: 4,
+  },
+  filterDropdownRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.xs + 2,
+    marginBottom: 16,
+  },
+  filterDropdownChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  filterDropdownText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  filterDropdownArrow: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginLeft: 4,
+  },
+  barChartContainer: {
+    paddingTop: 8,
+  },
+  barsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    height: 120,
     borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceSecondary,
+    borderBottomColor: '#F3F4F6',
+    paddingBottom: 4,
   },
-  memberName: {
-    ...typography.bodyRegular,
-    color: colors.textPrimary,
+  barColumnGroup: {
+    alignItems: 'center',
+    flex: 1,
   },
-  memberTotal: {
-    ...typography.bodyBold,
-    color: colors.primary,
+  barTrack: {
+    height: 95,
+    width: 14,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  barFill: {
+    width: 12,
+    borderRadius: 6,
+  },
+  barHighlighted: {
+    width: 14,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: '#047857',
+  },
+  barMonthText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: '#9CA3AF',
+    marginTop: 4,
+  },
+  barMonthHighlight: {
+    color: '#059669',
+    fontWeight: '800',
+  },
+  chartLegendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 8,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 4,
+  },
+  legendText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  insuranceCard: {
+    backgroundColor: '#ECFDF5', // Light green background
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 16,
+  },
+  insuranceCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  insuranceCardTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  shieldIcon: {
+    fontSize: 20,
+    marginRight: 6,
+  },
+  insuranceCardTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  editInsuranceIcon: {
+    fontSize: 18,
+  },
+  insuranceBodyContent: {
+    paddingLeft: 26,
+  },
+  insuranceDetailText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#047857',
+    marginBottom: 3,
+  },
+  insuranceDetailBold: {
+    fontWeight: '700',
+    color: '#064E3B',
+  },
+  cardImageLinkContainer: {
+    marginTop: 6,
+  },
+  cardImageLinkText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#059669',
+    textDecorationLine: 'underline',
+  },
+  actionCardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 16,
+    marginBottom: 20,
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  plusIconCircle: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#DCFCE7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  plusIconText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#059669',
+    marginTop: -1,
+  },
+  actionCardButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  footerNoteText: {
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#9CA3AF',
+    marginBottom: 20,
+  },
+  imageModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  imageModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  imageModalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 14,
+  },
+  fullCardImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: 8,
+    marginBottom: 14,
+  },
+  noCardImageText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontStyle: 'italic',
+    marginVertical: 20,
+  },
+  closeImageModalBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+  },
+  closeImageModalText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#374151',
   },
 });

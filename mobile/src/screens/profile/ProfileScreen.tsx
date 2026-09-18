@@ -9,22 +9,31 @@ import {
   ActivityIndicator,
   Modal,
   TouchableWithoutFeedback,
+  Image,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
+import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { authService } from '../../api/auth.service';
+import { insuranceService } from '../../api/insurance.service';
+import { HealthInsurance } from '../../types';
 import { Button } from '../../components/common/Button';
 import { ChangePasswordModal } from './ChangePasswordModal';
+import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
+  const { activeMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const [loading, setLoading] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
+  const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
+  const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
+  const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
 
   // Form fields
   const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
@@ -82,6 +91,21 @@ export const ProfileScreen: React.FC = () => {
       setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
     }
   }, [user]);
+
+  const fetchInsurance = React.useCallback(async () => {
+    if (activeMember?.memberId) {
+      try {
+        const insData = await insuranceService.getMemberInsurance(activeMember.memberId);
+        setInsurance(insData);
+      } catch (e) {
+        console.warn('Lỗi tải BHYT trong ProfileScreen:', e);
+      }
+    }
+  }, [activeMember]);
+
+  useEffect(() => {
+    fetchInsurance();
+  }, [fetchInsurance]);
 
   // Format date display (DD/MM/YYYY)
   const formatDateDisplay = (dateStrOrObj: Date | string) => {
@@ -372,8 +396,8 @@ export const ProfileScreen: React.FC = () => {
                 {Number(calculatedBmi) < 18.5
                   ? 'Gầy'
                   : Number(calculatedBmi) < 24.9
-                  ? 'Bình thường'
-                  : 'Tiền béo phì'}
+                    ? 'Bình thường'
+                    : 'Tiền béo phì'}
               </Text>
             </View>
           ) : null}
@@ -451,7 +475,7 @@ export const ProfileScreen: React.FC = () => {
           {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
           <View style={styles.compactDualRow}>
             <View style={styles.compactInputCol}>
-              <Text style={styles.inputSubLabel}>Chiều cao</Text>
+              <Text style={styles.inputSubLabel}>Chiều cao(cm)</Text>
               <View style={styles.compactUnderlineBox}>
                 <TextInput
                   style={styles.compactInput}
@@ -461,14 +485,13 @@ export const ProfileScreen: React.FC = () => {
                   value={height}
                   onChangeText={setHeight}
                 />
-                <Text style={styles.unitSuffix}>cm</Text>
               </View>
             </View>
 
             <View style={styles.compactVerticalDivider} />
 
             <View style={styles.compactInputCol}>
-              <Text style={styles.inputSubLabel}>Cân nặng</Text>
+              <Text style={styles.inputSubLabel}>Cân nặng(kg)</Text>
               <View style={styles.compactUnderlineBox}>
                 <TextInput
                   style={styles.compactInput}
@@ -478,7 +501,6 @@ export const ProfileScreen: React.FC = () => {
                   value={weight}
                   onChangeText={setWeight}
                 />
-                <Text style={styles.unitSuffix}>kg</Text>
               </View>
             </View>
           </View>
@@ -537,6 +559,57 @@ export const ProfileScreen: React.FC = () => {
                 onChangeText={setAllergies}
               />
             </View>
+          </View>
+        </View>
+
+        {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={styles.sectionHeaderLabel}>THÔNG TIN BẢO HIỂM Y TẾ (BHYT)</Text>
+        </View>
+
+        <View style={styles.insuranceCard}>
+          <View style={styles.insuranceCardHeader}>
+            <View style={styles.insuranceCardTitleGroup}>
+              <Text style={styles.shieldIcon}>🛡️</Text>
+              <Text style={styles.insuranceCardTitle}>
+                {insurance?.card_number ? `BHYT · ${insurance.card_number}` : 'BHYT · Chưa cập nhật'}
+              </Text>
+            </View>
+
+            <TouchableOpacity onPress={() => setShowAddInsuranceModal(true)}>
+              <Text style={styles.editInsuranceIcon}>✏️ Cập nhật</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.insuranceBodyContent}>
+            <Text style={styles.insuranceDetailText}>
+              Nơi đăng ký KCB:{' '}
+              <Text style={styles.insuranceDetailBold}>
+                {insurance?.registered_hospital || 'Chưa cập nhật'}
+              </Text>
+            </Text>
+
+            <Text style={styles.insuranceDetailText}>
+              Hạn sử dụng:{' '}
+              <Text style={styles.insuranceDetailBold}>
+                {insurance?.expiry_date ? String(insurance.expiry_date).split('T')[0] : 'Chưa cập nhật'}
+              </Text>
+            </Text>
+
+            <TouchableOpacity
+              style={styles.cardImageLinkContainer}
+              onPress={() => {
+                if (insurance?.card_image_url) {
+                  setShowInsuranceImageModal(true);
+                } else {
+                  setShowAddInsuranceModal(true);
+                }
+              }}
+            >
+              <Text style={styles.cardImageLinkText}>
+                {insurance?.card_image_url ? '📷 Xem ảnh thẻ BHYT' : '+ Thêm / Cập nhật thẻ BHYT'}
+              </Text>
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -618,7 +691,6 @@ export const ProfileScreen: React.FC = () => {
       <Modal visible={showLogoutModal} animationType="fade" transparent onRequestClose={() => setShowLogoutModal(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.logoutModalCard, shadows.medium]}>
-            <Text style={styles.logoutIcon}>🚪</Text>
             <Text style={styles.logoutTitle}>Đăng xuất tài khoản</Text>
             <Text style={styles.logoutSub}>
               Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?
@@ -639,11 +711,152 @@ export const ProfileScreen: React.FC = () => {
           </View>
         </View>
       </Modal>
+
+      {/* Modal Cập nhật BHYT */}
+      <AddInsuranceModal
+        visible={showAddInsuranceModal}
+        onClose={() => setShowAddInsuranceModal(false)}
+        onSuccess={() => fetchInsurance()}
+        memberId={activeMember?.memberId}
+        memberName={user?.fullName || user?.full_name || activeMember?.displayName}
+        initialInsurance={insurance}
+      />
+
+      {/* Modal xem Ảnh thẻ BHYT */}
+      <Modal
+        visible={showInsuranceImageModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowInsuranceImageModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.imageModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowInsuranceImageModal(false)}
+        >
+          <View style={styles.imageModalCard}>
+            <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
+            {insurance?.card_image_url ? (
+              <Image
+                source={{ uri: insurance.card_image_url }}
+                style={styles.fullCardImage}
+                resizeMode="contain"
+              />
+            ) : (
+              <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
+            )}
+            <TouchableOpacity
+              style={styles.closeImageModalBtn}
+              onPress={() => setShowInsuranceImageModal(false)}
+            >
+              <Text style={styles.closeImageModalText}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  insuranceCard: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  insuranceCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  insuranceCardTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  shieldIcon: {
+    fontSize: 20,
+    marginRight: 6,
+  },
+  insuranceCardTitle: {
+    ...typography.bodyBold,
+    color: '#065F46',
+    fontSize: 15,
+  },
+  editInsuranceIcon: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  insuranceBodyContent: {
+    paddingLeft: 26,
+  },
+  insuranceDetailText: {
+    ...typography.bodyRegular,
+    color: '#047857',
+    marginBottom: 4,
+    fontSize: 14,
+  },
+  insuranceDetailBold: {
+    fontWeight: '700',
+    color: '#064E3B',
+  },
+  cardImageLinkContainer: {
+    marginTop: 6,
+  },
+  cardImageLinkText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#059669',
+    textDecorationLine: 'underline',
+  },
+  imageModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  imageModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+  },
+  imageModalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 14,
+  },
+  fullCardImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: 8,
+    marginBottom: 14,
+  },
+  noCardImageText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontStyle: 'italic',
+    marginVertical: 20,
+  },
+  closeImageModalBtn: {
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 8,
+  },
+  closeImageModalText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#374151',
+  },
   container: {
     flex: 1,
     backgroundColor: colors.background,

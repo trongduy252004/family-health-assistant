@@ -172,6 +172,10 @@ const initDbSchema = async () => {
         intent VARCHAR(50),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS category VARCHAR(100) DEFAULT 'Khám bệnh';
+      ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS notes TEXT;
+      ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS receipt_url TEXT;
     `);
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {

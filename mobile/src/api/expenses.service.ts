@@ -17,6 +17,8 @@ export interface AddExpensePayload {
   familyMemberId?: string;
   family_member_id?: string;
   medicalRecordId?: string;
+  category?: string;
+  amount?: number;
   consultationFee?: number;
   consultation_fee?: number;
   labTestFee?: number;
@@ -27,6 +29,9 @@ export interface AddExpensePayload {
   insurance_covered?: number;
   expenseDate?: string;
   expense_date?: string;
+  notes?: string;
+  receiptUrl?: string;
+  receipt_url?: string;
 }
 
 export const expensesService = {
@@ -46,11 +51,15 @@ export const expensesService = {
     const formatted = {
       familyMemberId: payload.familyMemberId || payload.family_member_id,
       medicalRecordId: payload.medicalRecordId,
+      category: payload.category || 'Khám bệnh',
+      amount: payload.amount,
       consultationFee: payload.consultationFee ?? payload.consultation_fee,
       labTestFee: payload.labTestFee ?? payload.lab_test_fee,
       medicineFee: payload.medicineFee ?? payload.medicine_fee,
       insuranceCovered: payload.insuranceCovered ?? payload.insurance_covered,
       expenseDate: payload.expenseDate || payload.expense_date,
+      notes: payload.notes,
+      receiptUrl: payload.receiptUrl || payload.receipt_url,
     };
     const response = await apiClient.post('/expenses', formatted);
     return response.data;
