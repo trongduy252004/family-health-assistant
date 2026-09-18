@@ -31,10 +31,11 @@ export const ExpensesScreen: React.FC = () => {
   const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
 
   // Dropdown filter state
   const [selectedMemberFilter, setSelectedMemberFilter] = useState('Tất cả');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('Tổng');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'Tất cả' | 'Khám' | 'Thuốc' | 'Xét nghiệm'>('Tất cả');
 
   const fetchData = useCallback(async () => {
     if (!activeMember?.familyId) return;
@@ -88,12 +89,24 @@ export const ExpensesScreen: React.FC = () => {
       const d = new Date(rawDate);
       if (!isNaN(d.getTime())) {
         const m = d.getMonth();
-        const amt = Number(exp.total_amount || 0);
-        monthlySums[m] += amt;
+        const consultation = Number(exp.consultation_fee || 0);
+        const medicine = Number(exp.medicine_fee || 0);
+        const lab = Number(exp.lab_test_fee || 0);
+        const total = Number(exp.total_amount || 0);
 
-        monthlyCategoryTotals[m].consultation += Number(exp.consultation_fee || 0);
-        monthlyCategoryTotals[m].medicine += Number(exp.medicine_fee || 0);
-        monthlyCategoryTotals[m].lab += Number(exp.lab_test_fee || 0);
+        monthlyCategoryTotals[m].consultation += consultation;
+        monthlyCategoryTotals[m].medicine += medicine;
+        monthlyCategoryTotals[m].lab += lab;
+
+        if (selectedCategoryFilter === 'Khám') {
+          monthlySums[m] += consultation;
+        } else if (selectedCategoryFilter === 'Thuốc') {
+          monthlySums[m] += medicine;
+        } else if (selectedCategoryFilter === 'Xét nghiệm') {
+          monthlySums[m] += lab;
+        } else {
+          monthlySums[m] += total > 0 ? total : (consultation + medicine + lab);
+        }
       }
     }
   });
@@ -104,11 +117,19 @@ export const ExpensesScreen: React.FC = () => {
     const sum = monthlySums[idx];
     const height = maxMonthSum > 0 && sum > 0 ? Math.round((sum / maxMonthSum) * 100) : 0;
 
-    const cat = monthlyCategoryTotals[idx];
     let color = '#10B981';
-    if (cat.consultation > cat.medicine && cat.consultation > cat.lab) color = '#EF4444';
-    else if (cat.medicine > cat.consultation && cat.medicine > cat.lab) color = '#3B82F6';
-    else if (cat.lab > cat.consultation && cat.lab > cat.medicine) color = '#F59E0B';
+    if (selectedCategoryFilter === 'Khám') {
+      color = '#EF4444';
+    } else if (selectedCategoryFilter === 'Thuốc') {
+      color = '#3B82F6';
+    } else if (selectedCategoryFilter === 'Xét nghiệm') {
+      color = '#F59E0B';
+    } else {
+      const cat = monthlyCategoryTotals[idx];
+      if (cat.consultation > cat.medicine && cat.consultation > cat.lab) color = '#EF4444';
+      else if (cat.medicine > cat.consultation && cat.medicine > cat.lab) color = '#3B82F6';
+      else if (cat.lab > cat.consultation && cat.lab > cat.medicine) color = '#F59E0B';
+    }
 
     return {
       label,
@@ -130,11 +151,11 @@ export const ExpensesScreen: React.FC = () => {
         </View>
 
         <TouchableOpacity
-          style={styles.editHeaderBtn}
+          style={styles.addHeaderBtn}
           onPress={() => setShowAddExpenseModal(true)}
           activeOpacity={0.7}
         >
-          <Text style={styles.editHeaderIcon}>✏️</Text>
+          <Text style={styles.addHeaderBtnText}>+ Thêm</Text>
         </TouchableOpacity>
       </View>
 
@@ -185,7 +206,11 @@ export const ExpensesScreen: React.FC = () => {
                   <Text style={styles.filterDropdownArrow}>▾</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.filterDropdownChip}>
+                <TouchableOpacity
+                  style={styles.filterDropdownChip}
+                  onPress={() => setShowCategoryModal(true)}
+                  activeOpacity={0.7}
+                >
                   <Text style={styles.filterDropdownText}>Loại chi phí: {selectedCategoryFilter}</Text>
                   <Text style={styles.filterDropdownArrow}>▾</Text>
                 </TouchableOpacity>
@@ -362,14 +387,110 @@ export const ExpensesScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* Modal Chọn Loại Chi Phí */}
+      <Modal
+        visible={showCategoryModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCategoryModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.categoryModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowCategoryModal(false)}
+        >
+          <View style={styles.categoryModalCard}>
+            <Text style={styles.categoryModalTitle}>Chọn loại chi phí</Text>
+            {[
+              { id: 'Tất cả', label: 'Tất cả loại chi phí', icon: '📊' },
+              { id: 'Khám', label: 'Khám bệnh', icon: '🩺' },
+              { id: 'Thuốc', label: 'Thuốc', icon: '💊' },
+              { id: 'Xét nghiệm', label: 'Xét nghiệm', icon: '🧪' },
+            ].map((cat) => {
+              const isSelected = selectedCategoryFilter === cat.id;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.categoryOptionItem, isSelected && styles.categoryOptionItemActive]}
+                  onPress={() => {
+                    setSelectedCategoryFilter(cat.id as any);
+                    setShowCategoryModal(false);
+                  }}
+                >
+                  <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
+                  <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
+                    {cat.label}
+                  </Text>
+                  {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  categoryModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  categoryModalCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 20,
+  },
+  categoryModalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111827',
+    marginBottom: 16,
+    textAlign: 'center',
+  },
+  categoryOptionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    marginBottom: 6,
+    backgroundColor: '#F9FAFB',
+  },
+  categoryOptionItemActive: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  categoryOptionIcon: {
+    fontSize: 18,
+    marginRight: 10,
+  },
+  categoryOptionText: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#374151',
+    flex: 1,
+  },
+  categoryOptionTextActive: {
+    color: '#059669',
+    fontWeight: '700',
+  },
+  categoryOptionCheck: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#059669',
+  },
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC', // Soft light gray-blue background
+    backgroundColor: '#F8FAFC',
   },
   topHeader: {
     flexDirection: 'row',
@@ -396,16 +517,20 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     marginTop: 2,
   },
-  editHeaderBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#F1F5F9',
+  addHeaderBtn: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  editHeaderIcon: {
-    fontSize: 18,
+  addHeaderBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#059669',
   },
   body: {
     flex: 1,
