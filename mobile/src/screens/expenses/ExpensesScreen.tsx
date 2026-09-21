@@ -14,6 +14,7 @@ import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
 import { AddExpenseModal } from './AddExpenseModal';
 import { AddInsuranceModal } from './AddInsuranceModal';
+import { AIFinanceModal } from '../../components/common/AIFinanceModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { expensesService } from '../../api/expenses.service';
@@ -32,6 +33,7 @@ export const ExpensesScreen: React.FC = () => {
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showAIFinanceModal, setShowAIFinanceModal] = useState(false);
 
   // Dropdown filter state
   const [selectedMemberFilter, setSelectedMemberFilter] = useState('Tất cả');
@@ -192,6 +194,24 @@ export const ExpensesScreen: React.FC = () => {
                 </Text>
               </View>
             </View>
+
+            {/* Banner Cố vấn AI Tối ưu BHYT & Viện phí */}
+            <TouchableOpacity
+              style={styles.aiFinanceBanner}
+              onPress={() => setShowAIFinanceModal(true)}
+              activeOpacity={0.85}
+            >
+              <View style={styles.aiFinanceBannerLeft}>
+                <Text style={styles.aiFinanceBannerIcon}>🤖</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.aiFinanceBannerTitle}>AI Cố vấn Tối ưu BHYT & Viện phí</Text>
+                  <Text style={styles.aiFinanceBannerSub}>
+                    Phân tích quyền lợi BHYT đúng tuyến & chiến lược giảm gánh nặng viện phí
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.aiFinanceBannerArrow}>Khám phá ›</Text>
+            </TouchableOpacity>
 
             {/* PHẦN CHI PHÍ THEO THÁNG (Thẻ trắng bo góc chứa biểu đồ) */}
             <View style={styles.chartCard}>
@@ -429,11 +449,56 @@ export const ExpensesScreen: React.FC = () => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      <AIFinanceModal
+        visible={showAIFinanceModal}
+        onClose={() => setShowAIFinanceModal(false)}
+        stats={stats}
+        insurance={insurance}
+        expenses={memberExpenses}
+      />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  aiFinanceBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FAF5FF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: '#E9D5FF',
+  },
+  aiFinanceBannerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  aiFinanceBannerIcon: {
+    fontSize: 24,
+    marginRight: 10,
+  },
+  aiFinanceBannerTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#6B21A8',
+  },
+  aiFinanceBannerSub: {
+    fontSize: 11,
+    color: '#7E22CE',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  aiFinanceBannerArrow: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7E22CE',
+    marginLeft: 8,
+  },
   categoryModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

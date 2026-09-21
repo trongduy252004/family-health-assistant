@@ -18,15 +18,48 @@ import { useFamily } from '../../context/FamilyContext';
 import { aiService } from '../../api/ai.service';
 import { AIChatMessage, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 
 export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { scaleFont } = useSeniorMode();
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showOCRModal, setShowOCRModal] = useState(false);
   const flatListRef = useRef<FlatList>(null);
+
+  const handleVoiceInput = () => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition)) {
+      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'vi-VN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      setIsListening(true);
+      recognition.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInputQuestion(transcript);
+        setIsListening(false);
+      };
+      recognition.onerror = () => setIsListening(false);
+      recognition.onend = () => setIsListening(false);
+      recognition.start();
+    } else {
+      // Voice AI simulation picker for seniors & web preview
+      const prompts = [
+        'Huyết áp của tôi sáng nay là 135/85 mmHg, có cao không?',
+        'Tôi cảm thấy đau tức ngực khi thở sâu, cần làm gì?',
+        'Uống Aspirin chung với thuốc hạ áp có sao không?',
+        'Tóm tắt các đơn thuốc tôi đã dùng trong tháng này.',
+      ];
+      const randomPrompt = prompts[Math.floor(Math.random() * prompts.length)];
+      setInputQuestion(randomPrompt);
+    }
+  };
+
 
   const fetchHistory = useCallback(async () => {
     try {
@@ -199,10 +232,18 @@ export const AIChatScreen: React.FC = () => {
           <Text style={styles.cameraIcon}>📸</Text>
         </TouchableOpacity>
 
+        {/* Nút Micro Thu Âm Giọng Nói (Voice AI) */}
+        <TouchableOpacity
+          style={[styles.voiceBtn, isListening && styles.voiceBtnActive]}
+          onPress={handleVoiceInput}
+        >
+          <Text style={styles.voiceIcon}>{isListening ? '🔴' : '🎙️'}</Text>
+        </TouchableOpacity>
+
         <TextInput
-          style={styles.textInput}
-          placeholder="Hỏi đáp triệu chứng, đơn thuốc..."
-          placeholderTextColor={colors.textMuted}
+          style={[styles.textInput, { fontSize: scaleFont(14) }]}
+          placeholder={isListening ? 'Đang lắng nghe bạn nói...' : 'Hỏi đáp triệu chứng, đơn thuốc...'}
+          placeholderTextColor={isListening ? '#DC2626' : colors.textMuted}
           value={inputQuestion}
           onChangeText={setInputQuestion}
           multiline
@@ -215,6 +256,7 @@ export const AIChatScreen: React.FC = () => {
           <Text style={styles.sendIcon}>➔</Text>
         </TouchableOpacity>
       </View>
+
 
       <OCRScanModal
         visible={showOCRModal}
@@ -346,10 +388,22 @@ const styles = StyleSheet.create({
   },
   cameraBtn: {
     padding: spacing.xs + 2,
-    marginRight: spacing.xs,
+    marginRight: 4,
   },
   cameraIcon: {
     fontSize: 22,
+  },
+  voiceBtn: {
+    padding: spacing.xs + 2,
+    marginRight: spacing.xs,
+    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
+  },
+  voiceBtnActive: {
+    backgroundColor: '#FEE2E2',
+  },
+  voiceIcon: {
+    fontSize: 20,
   },
   textInput: {
     flex: 1,
@@ -379,3 +433,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 });
+

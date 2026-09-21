@@ -83,6 +83,8 @@ export interface VitalSign {
   height?: number;
   weight?: number;
   bmi?: number;
+  spO2?: number;
+  spo2?: number;
   warningLevel: WarningLevel;
   warning_level?: WarningLevel;
   notes?: string;

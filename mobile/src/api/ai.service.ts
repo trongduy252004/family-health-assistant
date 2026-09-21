@@ -28,4 +28,28 @@ export const aiService = {
     const response = await apiClient.get<{ history: AIChatMessage[] }>('/ai/history');
     return response.data.history;
   },
+
+  async symptomTriage(payload: {
+    bodyPart?: string;
+    symptoms: string[];
+    duration?: string;
+    severity?: string;
+    patientAge?: number;
+    patientGender?: string;
+    underlyingConditions?: string;
+  }) {
+    const response = await apiClient.post<{ success: boolean; data: any }>('/ai/symptom-triage', payload);
+    return response.data.data;
+  },
+
+  async checkDrugInteractions(medications: string[]) {
+    const response = await apiClient.post<{ success: boolean; data: any }>('/ai/drug-interaction', { medications });
+    return response.data.data;
+  },
+
+  async getFamilyHealthScore(familyId: string) {
+    const response = await apiClient.get<{ success: boolean; data: any }>(`/ai/family-health-score/${familyId}`);
+    return response.data.data;
+  },
 };
+

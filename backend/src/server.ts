@@ -10,6 +10,8 @@ import reminderRoutes from './routes/reminder.routes';
 import expenseRoutes from './routes/expense.routes';
 import insuranceRoutes from './routes/insurance.routes';
 import aiRoutes from './routes/ai.routes';
+import emergencyRoutes from './routes/emergency.routes';
+import reportRoutes from './routes/report.routes';
 
 dotenv.config();
 
@@ -29,6 +31,9 @@ app.use('/api/reminders', reminderRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/insurances', insuranceRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/emergency', emergencyRoutes);
+app.use('/api/reports', reportRoutes);
+
 
 app.get('/api/health', async (req: Request, res: Response) => {
   try {

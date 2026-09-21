@@ -25,12 +25,18 @@ import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../../types';
+import { useSeniorMode } from '../../context/SeniorModeContext';
+import { FamilyHealthScoreCard } from '../../components/common/FamilyHealthScoreCard';
+import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
+import { SOSModal } from '../../components/common/SOSModal';
+import { DoctorReportModal } from '../../components/common/DoctorReportModal';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { activeMember, refreshFamilies } = useFamily();
   const { showWarning, showSuccess, showError } = useToast();
+  const { isSeniorMode, toggleSeniorMode, scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,6 +46,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
   const [showActionsModal, setShowActionsModal] = useState(false);
   const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
+
+  // Big Update Modals
+  const [showSymptomModal, setShowSymptomModal] = useState(false);
+  const [showSOSModal, setShowSOSModal] = useState(false);
+  const [showDoctorReportModal, setShowDoctorReportModal] = useState(false);
+
 
   const fetchLatestVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -119,8 +131,29 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
+        {/* Chế độ Người cao tuổi (Senior Mode Toggle) */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={toggleSeniorMode}
+          style={[styles.seniorModeToggleBar, isSeniorMode && styles.seniorModeToggleBarActive]}
+        >
+          <Text style={styles.seniorModeIcon}>👴</Text>
+          <Text style={[styles.seniorModeText, { fontSize: scaleFont(12) }]}>
+            {isSeniorMode ? 'Chế độ Người cao tuổi: Đang BẬT (Cỡ chữ to)' : 'Bật Chế độ Người cao tuổi (Senior Mode)'}
+          </Text>
+          <View style={[styles.seniorModeSwitch, isSeniorMode && styles.seniorModeSwitchActive]}>
+            <Text style={styles.switchDotText}>{isSeniorMode ? 'BẬT' : 'TẮT'}</Text>
+          </View>
+        </TouchableOpacity>
+
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
+
+        {/* ĐIỂM SỨC KHỎE GIA ĐÌNH (APPLE HEALTH INDEX WIDGET) */}
+        <FamilyHealthScoreCard
+          familyId={activeMember?.familyId}
+          onPressDetails={() => setShowDoctorReportModal(true)}
+        />
 
         {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
         <AIAssistantBubble
@@ -133,20 +166,20 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           }}
         />
 
-        {/* Banner Khẩn cấp SOS */}
+        {/* Banner Khẩn cấp SOS (Life360) */}
         <View style={styles.sosCard}>
           <View style={styles.sosHeader}>
             <Text style={styles.sosIcon}>🚨</Text>
             <View style={styles.sosTextCol}>
-              <Text style={styles.sosTitle}>Lối tắt Khẩn cấp SOS</Text>
-              <Text style={styles.sosDesc}>Liên hệ hỗ trợ y tế & cảnh báo người thân</Text>
+              <Text style={styles.sosTitle}>Cứu Hộ Khẩn Cấp (SOS)</Text>
+              <Text style={styles.sosDesc}>Phát cảnh báo GPS & Thẻ Y Tế Cấp Cứu cho gia đình</Text>
             </View>
           </View>
           <TouchableOpacity
             style={styles.sosButton}
-            onPress={() => showWarning('Hệ thống đã chuẩn bị cuộc gọi khẩn cấp cho bác sĩ gia đình và người giám hộ.')}
+            onPress={() => setShowSOSModal(true)}
           >
-            <Text style={styles.sosButtonText}>GỌI KHẨN CẤP</Text>
+            <Text style={styles.sosButtonText}>KÍCH HOẠT SOS</Text>
           </TouchableOpacity>
         </View>
 
@@ -155,6 +188,22 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.sectionTitle}>Hành động nhanh</Text>
         </View>
         <View style={styles.actionGrid}>
+          {/* Sàng lọc triệu chứng Ada Health */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowSymptomModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#FEE2E2' }]}>
+              <Text style={styles.actionSymbol}>🩺</Text>
+            </View>
+            <Text style={styles.actionLabel}>Khám bệnh AI</Text>
+          </TouchableOpacity>
+
+          {/* Xuất hồ sơ lâm sàng Bác sĩ */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowDoctorReportModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#DBEAFE' }]}>
+              <Text style={styles.actionSymbol}>📄</Text>
+            </View>
+            <Text style={styles.actionLabel}>Hồ sơ Bác sĩ</Text>
+          </TouchableOpacity>
+
           <TouchableOpacity
             style={styles.actionItem}
             onPress={() => {
@@ -188,21 +237,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <Text style={styles.actionLabel}>Trợ lý AI</Text>
           </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ExpensesTab')}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7' }]}>
-              <Text style={styles.actionSymbol}>💳</Text>
-            </View>
-            <Text style={styles.actionLabel}>Chi phí & BHYT</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('ProfileTab')}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#F3E8FF' }]}>
-              <Text style={styles.actionSymbol}>👤</Text>
-            </View>
-            <Text style={styles.actionLabel}>Hồ sơ cá nhân</Text>
-          </TouchableOpacity>
         </View>
+
 
         {/* Tóm tắt Sinh hiệu Mới nhất */}
         <View style={styles.sectionHeader}>
@@ -317,9 +353,42 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {/* BIG UPDATE MODALS */}
+      <SymptomCheckerModal
+        visible={showSymptomModal}
+        onClose={() => setShowSymptomModal(false)}
+        onOpenChatWithIntent={(q) => navigation.navigate('AITab')}
+      />
+
+      <SOSModal
+        visible={showSOSModal}
+        onClose={() => setShowSOSModal(false)}
+        familyId={activeMember?.familyId}
+        memberId={activeMember?.memberId}
+        memberName={activeMember?.displayName}
+      />
+
+      <DoctorReportModal
+        visible={showDoctorReportModal}
+        onClose={() => setShowDoctorReportModal(false)}
+        memberId={activeMember?.memberId}
+        memberName={activeMember?.displayName}
+      />
+
+      {/* Floating SOS Quick Button (Life360) */}
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => setShowSOSModal(true)}
+        style={styles.floatingSosBtn}
+      >
+        <Text style={styles.floatingSosIcon}>🚨</Text>
+        <Text style={styles.floatingSosText}>SOS</Text>
+      </TouchableOpacity>
     </View>
   );
 };
+
 
 const styles = StyleSheet.create({
   container: {
@@ -478,4 +547,72 @@ const styles = StyleSheet.create({
     ...typography.bodyBold,
     color: colors.textPrimary,
   },
+  seniorModeToggleBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  seniorModeToggleBarActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  seniorModeIcon: {
+    fontSize: 18,
+    marginRight: 8,
+  },
+  seniorModeText: {
+    flex: 1,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  seniorModeSwitch: {
+    backgroundColor: '#E2E8F0',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  seniorModeSwitchActive: {
+    backgroundColor: '#D97706',
+  },
+  switchDotText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#475569',
+  },
+  floatingSosBtn: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#DC2626',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.45,
+    shadowRadius: 12,
+    elevation: 8,
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+    zIndex: 999,
+  },
+  floatingSosIcon: {
+    fontSize: 18,
+  },
+  floatingSosText: {
+    color: '#FFFFFF',
+    fontWeight: '900',
+    fontSize: 11,
+    letterSpacing: 1,
+    marginTop: -2,
+  },
 });
+

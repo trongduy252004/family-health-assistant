@@ -63,3 +63,63 @@ export const getConversationHistory = async (req: AuthRequest, res: Response): P
     res.status(500).json({ message: 'Lỗi khi lấy lịch sử tư vấn AI.', error: (error as Error).message });
   }
 };
+
+export const symptomTriageHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { bodyPart, symptoms, duration, severity, patientAge, patientGender, underlyingConditions } = req.body;
+
+  if (!symptoms || !Array.isArray(symptoms) || symptoms.length === 0) {
+    res.status(400).json({ message: 'Vui lòng chọn hoặc nhập ít nhất một triệu chứng.' });
+    return;
+  }
+
+  try {
+    const triage = await import('../services/ai.service').then((m) =>
+      m.conductSymptomTriage({
+        bodyPart,
+        symptoms,
+        duration,
+        severity,
+        patientAge,
+        patientGender,
+        underlyingConditions,
+      })
+    );
+    res.status(200).json({ success: true, data: triage });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi sàng lọc triệu chứng.', error: (error as Error).message });
+  }
+};
+
+export const drugInteractionHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { medications } = req.body;
+
+  if (!medications || !Array.isArray(medications)) {
+    res.status(400).json({ message: 'Vui lòng cung cấp danh sách tên thuốc (mảng chuỗi).' });
+    return;
+  }
+
+  try {
+    const result = await import('../services/ai.service').then((m) => m.checkDrugInteractions(medications));
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi kiểm tra tương tác thuốc.', error: (error as Error).message });
+  }
+};
+
+export const familyHealthScoreHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyId } = req.params;
+
+  if (!familyId) {
+    res.status(400).json({ message: 'Thiếu mã nhóm gia đình (familyId).' });
+    return;
+  }
+
+  try {
+    const score = await import('../services/ai.service').then((m) =>
+      m.calculateFamilyHealthScore(familyId as string)
+    );
+    res.status(200).json({ success: true, data: score });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tính điểm sức khỏe gia đình.', error: (error as Error).message });
+  }
+};

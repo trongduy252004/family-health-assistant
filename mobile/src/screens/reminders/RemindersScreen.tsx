@@ -19,10 +19,12 @@ import { useFamily } from '../../context/FamilyContext';
 import { remindersService } from '../../api/reminders.service';
 import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+
 
 // Helper format time to HH:MM only
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -509,6 +511,13 @@ export const RemindersScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
 
+              {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
+              <DrugInteractionBanner
+                medicationNames={reminders
+                  .filter((r) => r.reminder_type === 'medication')
+                  .map((r) => r.title)}
+              />
+
               {dailyReminders.length === 0 ? (
                 <View style={styles.emptyCard}>
                   <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
@@ -516,6 +525,7 @@ export const RemindersScreen: React.FC = () => {
               ) : (
                 dailyReminders.map(renderTimelineCard)
               )}
+
             </View>
 
             {/* Mục lịch tiêm chủng & tái khám (+/- 15 ngày) */}

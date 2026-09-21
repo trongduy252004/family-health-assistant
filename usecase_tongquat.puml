@@ -1,0 +1,194 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI", Arial, sans-serif
+
+' Tùy biến màu sắc trang nhã, rõ nét theo chuẩn UML IUH
+skinparam actor {
+    BackgroundColor #E8F0FE
+    BorderColor #1A73E8
+}
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #333333
+    ArrowColor #555555
+}
+
+' ==============================================================================
+' CÁC TÁC NHÂN (ACTORS) KHỚP 100% VỚI BẢNG 1.1 TRONG TAILIEU.DOCX
+' ==============================================================================
+actor "Thành viên gia đình" as Member
+actor "Phó chủ hộ" as Deputy
+actor "Chủ hộ" as Owner
+actor "Trợ lý AI Y tế\n<<system>>" as AIActor <<system>>
+
+' Quan hệ thừa kế phân quyền: Chủ hộ kế thừa Phó chủ hộ, Phó chủ hộ kế thừa Thành viên
+Owner -up-|> Deputy
+Deputy -up-|> Member
+
+' ==============================================================================
+' KHUNG HỆ THỐNG DUY NHẤT (KHÔNG CHIA PACKAGE PHÂN HỆ VÀO SƠ ĐỒ)
+' ==============================================================================
+rectangle "Family Health Assistant" {
+
+    ' --- USE CASE TRUNG TÂM ---
+    usecase "Đăng nhập" as UC_Login #FFF2CC
+
+    ' --- PHÂN HỆ 1: XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN ---
+    usecase "Quản lý tài khoản" as UC_Account #D5E8D4
+    usecase "Đăng ký tài khoản" as UC1
+    usecase "Quản lý hồ sơ sức khỏe cá nhân" as UC3
+    usecase "Đổi mật khẩu" as UC4
+    usecase "Khôi phục mật khẩu" as UC5
+    usecase "Chuyển đổi giao diện người cao tuổi" as UC6
+    usecase "Đăng xuất" as UC_Logout
+
+    ' --- PHÂN HỆ 2: QUẢN LÝ NHÓM GIA ĐÌNH ---
+    usecase "Quản lý nhóm gia đình" as UC_Family #D5E8D4
+    usecase "Khởi tạo không gian nhóm gia đình" as UC7
+    usecase "Tạo hồ sơ thành viên phụ thuộc" as UC8
+    usecase "Chỉnh sửa thông tin thành viên trong nhóm gia đình" as UC9
+    usecase "Sinh mã QR định danh và chuỗi mã mời tham gia nhóm" as UC10
+    usecase "Quét mã QR camera hoặc nhập mã tham gia nhóm" as UC11
+    usecase "Phân quyền thành viên" as UC12
+    usecase "Xóa thành viên ra khỏi nhóm gia đình" as UC13
+    usecase "Giải tán không gian nhóm gia đình" as UC14
+    usecase "Rời nhóm gia đình" as UC15
+
+    ' --- PHÂN HỆ 3: HỒ SƠ KHÁM CHỮA BỆNH VÀ ĐƠN THUỐC ---
+    usecase "Quản lý hồ sơ khám chữa bệnh và đơn thuốc" as UC_MedicalRecord #D5E8D4
+    usecase "Quản lý hồ sơ khám bệnh của bản thân" as UC16
+    usecase "Quản lý hồ sơ khám bệnh của thành viên khác" as UC17
+    usecase "Số hóa đơn thuốc bằng AI Vision" as UC18
+    usecase "Quản lý danh mục đơn thuốc điều trị theo 4 buổi" as UC19
+    usecase "Cảnh báo tương tác thuốc tự động" as UC20
+    usecase "Tra cứu và lọc lịch sử khám chữa bệnh" as UC21
+
+    ' --- PHÂN HỆ 4: THEO DÕI CHỈ SỐ SINH HIỆU VÀ CẢNH BÁO ---
+    usecase "Theo dõi chỉ số sinh hiệu và cảnh báo" as UC_Vitals #D5E8D4
+    usecase "Ghi nhận 5 nhóm chỉ số sinh hiệu" as UC22
+    usecase "Biểu đồ trực quan hóa xu hướng sinh hiệu chuỗi ngày" as UC23
+    usecase "Cảnh báo chủ động thông minh và Bong bóng AI WHO" as UC24
+    usecase "Tổng hợp điểm số sức khỏe gia đình" as UC25
+    usecase "Kích hoạt cảnh báo khẩn cấp SOS và Thẻ y tế GPS" as UC26
+
+    ' --- PHÂN HỆ 5: LỊCH Y TẾ VÀ NHẮC NHỞ THÔNG MINH ---
+    usecase "Quản lý lịch y tế và nhắc nhở" as UC_Schedule #D5E8D4
+    usecase "Thiết lập lịch nhắc nhở y tế" as UC27
+    usecase "Xem ma trận lịch y tế theo ngày/tuần/tháng" as UC28
+    usecase "Thông báo nhắc lịch và xác nhận tuân thủ y lệnh" as UC29
+
+    ' --- PHÂN HỆ 6: QUẢN LÝ CHI PHÍ Y TẾ VÀ BẢO HIỂM ---
+    usecase "Quản lý chi phí y tế và bảo hiểm" as UC_Finance #D5E8D4
+    usecase "Quản lý bảo hiểm y tế" as UC30
+    usecase "Ghi nhận chi tiết chi phí y tế" as UC31
+    usecase "Thống kê và trực quan hóa chi phí toàn gia đình" as UC32
+    usecase "Xuất báo cáo y tế lâm sàng kèm mã QR bác sĩ" as UC33
+
+    ' --- PHÂN HỆ 7: TRỢ LÝ AI Y TẾ THẾ HỆ 4.0 ---
+    usecase "Tương tác trợ lý AI y tế" as UC_AI #E1D5E7
+    usecase "Trò chuyện hỏi - đáp y tế thông minh" as UC34
+    usecase "Sàng lọc triệu chứng lâm sàng thông minh" as UC35
+    usecase "Tương tác nhập liệu bằng giọng nói" as UC36
+    usecase "Phân tích kết quả xét nghiệm cận lâm sàng" as UC37
+    usecase "Tóm tắt lịch sử bệnh án phục vụ tái khám" as UC38
+    usecase "Phân tích xu hướng sức khỏe đa biến bằng AI 4.0" as UC39
+}
+
+' ==============================================================================
+' QUAN HỆ <<INCLUDE>> (Mũi tên nét đứt từ Use Case chính trỏ VỀ "Đăng nhập")
+' Phải đăng nhập trước khi sử dụng các phân hệ
+' ==============================================================================
+UC_Account ..> UC_Login : <<include>>
+UC_Family ..> UC_Login : <<include>>
+UC_MedicalRecord ..> UC_Login : <<include>>
+UC_Vitals ..> UC_Login : <<include>>
+UC_Schedule ..> UC_Login : <<include>>
+UC_Finance ..> UC_Login : <<include>>
+UC_AI ..> UC_Login : <<include>>
+
+' ==============================================================================
+' QUAN HỆ <<EXTEND>> (Mũi tên nét đứt từ Use Case con trỏ VỀ Use Case chính)
+' Khớp 100% từng chức năng chi tiết trong Bảng 1.1 tailieu.docx
+' ==============================================================================
+
+' 1. Mở rộng Quản lý tài khoản
+UC1 ..> UC_Account : <<extend>>
+UC3 ..> UC_Account : <<extend>>
+UC4 ..> UC_Account : <<extend>>
+UC5 ..> UC_Account : <<extend>>
+UC6 ..> UC_Account : <<extend>>
+UC_Logout ..> UC_Account : <<extend>>
+
+' 2. Mở rộng Quản lý nhóm gia đình
+UC7 ..> UC_Family : <<extend>>
+UC8 ..> UC_Family : <<extend>>
+UC9 ..> UC_Family : <<extend>>
+UC10 ..> UC_Family : <<extend>>
+UC11 ..> UC_Family : <<extend>>
+UC12 ..> UC_Family : <<extend>>
+UC13 ..> UC_Family : <<extend>>
+UC14 ..> UC_Family : <<extend>>
+UC15 ..> UC_Family : <<extend>>
+
+' 3. Mở rộng Quản lý hồ sơ khám chữa bệnh và đơn thuốc
+UC16 ..> UC_MedicalRecord : <<extend>>
+UC17 ..> UC_MedicalRecord : <<extend>>
+UC18 ..> UC_MedicalRecord : <<extend>>
+UC19 ..> UC_MedicalRecord : <<extend>>
+UC20 ..> UC_MedicalRecord : <<extend>>
+UC21 ..> UC_MedicalRecord : <<extend>>
+
+' 4. Mở rộng Theo dõi chỉ số sinh hiệu và cảnh báo
+UC22 ..> UC_Vitals : <<extend>>
+UC23 ..> UC_Vitals : <<extend>>
+UC24 ..> UC_Vitals : <<extend>>
+UC25 ..> UC_Vitals : <<extend>>
+UC26 ..> UC_Vitals : <<extend>>
+
+' 5. Mở rộng Quản lý lịch y tế và nhắc nhở
+UC27 ..> UC_Schedule : <<extend>>
+UC28 ..> UC_Schedule : <<extend>>
+UC29 ..> UC_Schedule : <<extend>>
+
+' 6. Mở rộng Quản lý chi phí y tế và bảo hiểm
+UC30 ..> UC_Finance : <<extend>>
+UC31 ..> UC_Finance : <<extend>>
+UC32 ..> UC_Finance : <<extend>>
+UC33 ..> UC_Finance : <<extend>>
+
+' 7. Mở rộng Tương tác trợ lý AI y tế
+UC34 ..> UC_AI : <<extend>>
+UC35 ..> UC_AI : <<extend>>
+UC36 ..> UC_AI : <<extend>>
+UC37 ..> UC_AI : <<extend>>
+UC38 ..> UC_AI : <<extend>>
+UC39 ..> UC_AI : <<extend>>
+
+' ==============================================================================
+' LIÊN KẾT TÁC NHÂN (ACTOR ASSOCIATIONS - ĐƯỜNG NÉT LIỀN)
+' Chuẩn phân quyền theo Bảng 1.1 trong tailieu.docx
+' ==============================================================================
+
+' Thành viên gia đình (Member) thực hiện các ca sử dụng nền tảng
+Member -- UC_Account
+Member -- UC_MedicalRecord
+Member -- UC_Vitals
+Member -- UC_Schedule
+Member -- UC_Finance
+Member -- UC_AI
+
+' Phó chủ hộ (Deputy) kế thừa Member và đảm nhận quản lý gia đình
+Deputy -- UC_Family
+
+' Tác nhân Hệ thống: Trợ lý AI Y tế (<<system>>) phối hợp thông minh (ký hiệu [T] trong Bảng 1.1)
+AIActor -- UC18
+AIActor -- UC20
+AIActor -- UC24
+AIActor -- UC25
+AIActor -- UC27
+AIActor -- UC29
+AIActor -- UC_AI
+
+@enduml

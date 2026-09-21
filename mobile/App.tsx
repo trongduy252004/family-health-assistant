@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
+import { SeniorModeProvider } from './src/context/SeniorModeContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { NotificationModal } from './src/components/common/NotificationModal';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -16,21 +17,24 @@ export default function App() {
       <View style={styles.outerContainer}>
         <View style={Platform.OS === 'web' ? styles.webFrame : styles.mobileFrame}>
           <ToastProvider>
-            <AuthProvider>
-              <FamilyProvider>
-                <NotificationProvider>
-                  <RootNavigator />
-                  <NotificationModal />
-                  <StatusBar style="dark" />
-                </NotificationProvider>
-              </FamilyProvider>
-            </AuthProvider>
+            <SeniorModeProvider>
+              <AuthProvider>
+                <FamilyProvider>
+                  <NotificationProvider>
+                    <RootNavigator />
+                    <NotificationModal />
+                    <StatusBar style="dark" />
+                  </NotificationProvider>
+                </FamilyProvider>
+              </AuthProvider>
+            </SeniorModeProvider>
           </ToastProvider>
         </View>
       </View>
     </SafeAreaProvider>
   );
 }
+
 
 const styles = StyleSheet.create({
   outerContainer: {

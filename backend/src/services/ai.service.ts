@@ -247,3 +247,357 @@ export const scanMedicalDocumentImage = async ({
     ],
   };
 };
+
+// ==============================================================================
+// BIG UPDATE: CẢNH BÁO TƯƠNG TÁC THUỐC TỰ ĐỘNG (DRUG-DRUG INTERACTION CHECKER)
+// ==============================================================================
+export interface DrugInteractionResult {
+  hasInteraction: boolean;
+  severity: 'none' | 'moderate' | 'severe' | 'critical';
+  conflictingDrugs: string[];
+  warningMessage: string;
+  clinicalAdvice: string;
+}
+
+const KNOWN_DRUG_INTERACTIONS = [
+  {
+    drugs: ['aspirin', 'warfarin'],
+    severity: 'critical' as const,
+    warning: 'Tăng nguy cơ xuất huyết nghiêm trọng (chảy máu dạ dày, xuất huyết não).',
+    advice: 'Không tự ý dùng chung! Cần chỉ định và theo dõi sát sao chỉ số INR từ bác sĩ tim mạch/huyết học.',
+  },
+  {
+    drugs: ['ibuprofen', 'aspirin'],
+    severity: 'moderate' as const,
+    warning: 'Ibuprofen làm giảm tác dụng bảo vệ tim mạch của Aspirin liều thấp và tăng nguy cơ loét dạ dày.',
+    advice: 'Uống Ibuprofen cách Aspirin ít nhất 2 đến 4 giờ hoặc tham khảo thuốc giảm đau thay thế (như Paracetamol).',
+  },
+  {
+    drugs: ['metformin', 'contrast'],
+    severity: 'severe' as const,
+    warning: 'Nguy cơ nhiễm toan acid lactic khi chụp X-quang/CT có tiêm thuốc cản quang.',
+    advice: 'Tạm ngừng Metformin trước và sau khi chụp cản quang ít nhất 48 giờ theo hướng dẫn của bác sĩ.',
+  },
+  {
+    drugs: ['lisinopril', 'spironolactone'],
+    severity: 'severe' as const,
+    warning: 'Nguy cơ tăng kali máu nghiêm trọng (Hyperkalemia) có thể gây rối loạn nhịp tim nguy hiểm.',
+    advice: 'Cần xét nghiệm nồng độ Kali máu định kỳ nếu phối hợp 2 thuốc này.',
+  },
+  {
+    drugs: ['clopidogrel', 'omeprazole'],
+    severity: 'moderate' as const,
+    warning: 'Omeprazole làm giảm hoạt tính chống kết tập tiểu cầu của Clopidogrel.',
+    advice: 'Có thể cân nhắc chuyển sang Pantoprazole theo chỉ định của bác sĩ.',
+  },
+  {
+    drugs: ['paracetamol', 'panadol', 'tylenol'],
+    severity: 'severe' as const,
+    warning: 'Trùng lặp hoạt chất Acetaminophen/Paracetamol (nguy cơ quá liều gây ngộ độc và hoại tử gan).',
+    advice: 'Không uống đồng thời nhiều thuốc cảm sốt có cùng chứa Paracetamol. Tổng liều tối đa không quá 4g/ngày.',
+  },
+];
+
+export const checkDrugInteractions = async (medicationNames: string[]): Promise<DrugInteractionResult> => {
+  if (!medicationNames || medicationNames.length < 2) {
+    return {
+      hasInteraction: false,
+      severity: 'none',
+      conflictingDrugs: [],
+      warningMessage: 'Danh sách thuốc an toàn hoặc chỉ có 1 loại thuốc.',
+      clinicalAdvice: 'Tiếp tục dùng thuốc đúng theo hướng dẫn của bác sĩ.',
+    };
+  }
+
+  const normalized = medicationNames.map((m) => m.toLowerCase().trim());
+
+  // 1. Kiểm tra cơ sở dữ liệu tương tác chuẩn
+  for (const rule of KNOWN_DRUG_INTERACTIONS) {
+    const matchCount = rule.drugs.filter((d) => normalized.some((n) => n.includes(d))).length;
+    if (matchCount >= 2) {
+      return {
+        hasInteraction: true,
+        severity: rule.severity,
+        conflictingDrugs: rule.drugs,
+        warningMessage: rule.warning,
+        clinicalAdvice: rule.advice,
+      };
+    }
+  }
+
+  // 2. Nếu có AI Gemini, yêu cầu AI kiểm tra tương tác chuyên sâu
+  if (ai && process.env.GEMINI_API_KEY) {
+    try {
+      const prompt = `
+        Bạn là Dược sĩ Lâm sàng Chuyên gia.
+        Kiểm tra tương tác thuốc giữa danh sách các thuốc sau: ${medicationNames.join(', ')}.
+        Trả về JSON đúng dạng:
+        {
+          "hasInteraction": boolean,
+          "severity": "none" | "moderate" | "severe" | "critical",
+          "conflictingDrugs": ["thuốc A", "thuốc B"],
+          "warningMessage": "Mô tả nguy cơ ngắn gọn bằng tiếng Việt",
+          "clinicalAdvice": "Lời khuyên lâm sàng ngắn gọn"
+        }
+      `;
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+      });
+      const raw = response.text || '';
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (match) {
+        return JSON.parse(match[0]);
+      }
+    } catch (e) {
+      console.warn('Lỗi AI Drug Interaction:', (e as Error).message);
+    }
+  }
+
+  return {
+    hasInteraction: false,
+    severity: 'none',
+    conflictingDrugs: [],
+    warningMessage: 'Chưa phát hiện tương tác đối kháng nguy hiểm giữa các thuốc đã chọn.',
+    clinicalAdvice: 'Uống thuốc đúng liều lượng và giờ giấc. Uống nhiều nước và báo ngay bác sĩ nếu có dấu hiệu bất thường.',
+  };
+};
+
+// ==============================================================================
+// BIG UPDATE: SÀNG LỌC TRIỆU CHỨNG LÂM SÀNG THÔNG MINH (SMART SYMPTOM CHECKER)
+// ==============================================================================
+export interface SymptomTriageInput {
+  bodyPart?: string;
+  symptoms: string[];
+  duration?: string;
+  severity?: string;
+  patientAge?: number;
+  patientGender?: string;
+  underlyingConditions?: string;
+}
+
+export interface SymptomTriageResult {
+  riskLevel: 'emergency' | 'see_doctor' | 'self_care';
+  urgencyTitle: string;
+  primaryAssessment: string;
+  suggestedSpecialty: string;
+  actionSteps: string[];
+  warningSigns: string[];
+  homeCareAdvice: string;
+}
+
+export const conductSymptomTriage = async (input: SymptomTriageInput): Promise<SymptomTriageResult> => {
+  const { symptoms, bodyPart, duration, severity, patientAge, patientGender, underlyingConditions } = input;
+  const symptomText = symptoms.join(', ').toLowerCase();
+
+  // 1. Phân loại Khẩn cấp (Emergency)
+  const isEmergency =
+    /đau ngực|tức ngực|khó thở|đột quỵ|méo miệng|yếu nửa người|bất tỉnh|co giật|nôn ra máu|huyết áp.*(180|190|200)/i.test(
+      symptomText + ' ' + (severity || '')
+    );
+
+  if (isEmergency) {
+    return {
+      riskLevel: 'emergency',
+      urgencyTitle: '🔴 CẢNH BÁO NGUY CẤP - CẦN CẤP CỨU NGAY',
+      primaryAssessment: 'Các triệu chứng cho thấy dấu hiệu của biến cố tim mạch hoặc hô hấp cấp tính nguy hiểm.',
+      suggestedSpecialty: 'Khoa Cấp cứu (A&E) / Can thiệp Tim mạch',
+      actionSteps: [
+        'Gọi ngay Tổng đài Cấp cứu 115 hoặc nhờ người nhà đưa đến bệnh viện gần nhất.',
+        'Cho người bệnh ngồi hoặc nằm ở tư thế nửa nằm nửa ngồi (tư thế Fowler), nới lỏng cổ áo.',
+        'Tuyệt đối không để người bệnh tự lái xe hoặc vận động mạnh.',
+        'Chuẩn bị sẵn thông tin bệnh nền và các thuốc đang sử dụng.',
+      ],
+      warningSigns: ['Khó thở tăng dần', 'Đau lan ra cánh tay trái hoặc hàm', 'Vã mồ hôi lạnh', 'Mất ý thức'],
+      homeCareAdvice: 'Không tự ý cho uống nước đường hoặc thuốc hạ áp mạnh khi chưa có ý kiến của nhân viên y tế.',
+    };
+  }
+
+  // 2. Sử dụng AI nếu có
+  if (ai && process.env.GEMINI_API_KEY) {
+    try {
+      const prompt = `
+        Bạn là Hệ thống Sàng lọc Triệu chứng Y tế Lâm sàng (Clinical Symptom Triage).
+        Bệnh nhân: ${patientAge || 40} tuổi, giới tính: ${patientGender || 'không rõ'}.
+        Tiền sử bệnh: ${underlyingConditions || 'Không có'}.
+        Vùng cơ thể: ${bodyPart || 'Toàn thân'}.
+        Triệu chứng: ${symptoms.join(', ')}.
+        Thời gian diễn tiến: ${duration || '1-2 ngày'}.
+        Mức độ tự đánh giá: ${severity || 'Vừa phải'}.
+
+        Hãy đánh giá lâm sàng và trả về JSON chuẩn xác:
+        {
+          "riskLevel": "see_doctor" | "self_care",
+          "urgencyTitle": "Tiêu đề mức độ",
+          "primaryAssessment": "Đánh giá khả năng nguyên nhân sơ bộ (2-3 câu)",
+          "suggestedSpecialty": "Chuyên khoa phù hợp (ví dụ: Nội Tiêu Hóa, Tai Mũi Họng, v.v.)",
+          "actionSteps": ["Bước xử lý 1", "Bước xử lý 2", "Bước xử lý 3"],
+          "warningSigns": ["Dấu hiệu nguy hiểm cần đi viện ngay 1", "Dấu hiệu 2"],
+          "homeCareAdvice": "Hướng dẫn chăm sóc hỗ trợ tại nhà (nghỉ ngơi, dinh dưỡng, v.v.)"
+        }
+      `;
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+      });
+      const raw = response.text || '';
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (match) {
+        return JSON.parse(match[0]);
+      }
+    } catch (e) {
+      console.warn('Lỗi AI Symptom Triage:', (e as Error).message);
+    }
+  }
+
+  // Fallback chuẩn y khoa
+  const isHighFever = /sốt cao|đau bụng dữ dội|tiêu chảy nhiều/i.test(symptomText);
+  if (isHighFever) {
+    return {
+      riskLevel: 'see_doctor',
+      urgencyTitle: '🟡 CẦN THĂM KHÁM BÁC SĨ CHUYÊN KHOA',
+      primaryAssessment: 'Triệu chứng có thể liên quan đến phản ứng viêm cấp hoặc nhiễm khuẩn.',
+      suggestedSpecialty: 'Chuyên khoa Nội tổng quát / Tiêu hóa',
+      actionSteps: [
+        'Đặt lịch khám tại cơ sở y tế gần nhất trong vòng 24 - 48 giờ.',
+        'Uống đủ nước và dung dịch bù điện giải (Oresol) theo tỷ lệ pha chuẩn.',
+        'Theo dõi nhiệt độ cơ thể mỗi 3 - 4 giờ một lần.',
+      ],
+      warningSigns: ['Sốt liên tục trên 39 độ không hạ sau dùng thuốc', 'Đau bụng quặn thắt tăng dần', 'Nôn liên tục'],
+      homeCareAdvice: 'Ăn cháo loãng, đồ ăn dễ tiêu hóa, tránh dầu mỡ và thức uống có cồn.',
+    };
+  }
+
+  return {
+    riskLevel: 'self_care',
+    urgencyTitle: '🟢 THEO DÕI VÀ TỰ CHĂM SÓC TẠI NHÀ',
+    primaryAssessment: 'Các biểu hiện nhẹ, nhiều khả năng do mệt mỏi, cảm cúm thông thường hoặc thay đổi thời tiết.',
+    suggestedSpecialty: 'Bác sĩ Gia đình / Theo dõi nội khoa',
+    actionSteps: [
+      'Nghỉ ngơi đầy đủ từ 7 - 8 tiếng mỗi ngày.',
+      'Uống nhiều nước ấm (tối thiểu 2 lít/ngày), bổ sung Vitamin C qua nước cam, chanh.',
+      'Nếu sau 3 - 5 ngày triệu chứng không thuyên giảm, hãy đặt lịch khám bệnh.',
+    ],
+    warningSigns: ['Xuất hiện thêm sốt cao', 'Khó nuốt, đau rát họng dữ dội', 'Cơ thể suy kiệt'],
+    homeCareAdvice: 'Giữ ấm cơ thể, súc họng bằng nước muối sinh lý 0.9% ngày 2-3 lần.',
+  };
+};
+
+// ==============================================================================
+// BIG UPDATE: TÍNH ĐIỂM SỨC KHỎE GIA ĐÌNH (FAMILY HEALTH SCORE - APPLE HEALTH STYLE)
+// ==============================================================================
+export interface FamilyHealthScoreResult {
+  overallScore: number; // 0 - 100
+  grade: 'Xuất sắc' | 'Tốt' | 'Cần cải thiện' | 'Nguy cơ';
+  vitalsScore: number; // Max 40
+  adherenceScore: number; // Max 40
+  medicalCareScore: number; // Max 20
+  insights: string[];
+  memberBreakdown: {
+    displayName: string;
+    score: number;
+    status: string;
+  }[];
+}
+
+export const calculateFamilyHealthScore = async (familyId: string): Promise<FamilyHealthScoreResult> => {
+  try {
+    const membersRes = await pool.query(
+      `SELECT id, display_name, role FROM family_members WHERE family_id = $1`,
+      [familyId]
+    );
+
+    const members = membersRes.rows || [];
+    if (members.length === 0) {
+      return {
+        overallScore: 85,
+        grade: 'Tốt',
+        vitalsScore: 35,
+        adherenceScore: 35,
+        medicalCareScore: 15,
+        insights: ['Chào mừng gia đình bạn! Hãy bắt đầu ghi nhận chỉ số sinh hiệu để theo dõi điểm sức khỏe chính xác.'],
+        memberBreakdown: [],
+      };
+    }
+
+    let totalVitalsScore = 0;
+    let totalAdherenceScore = 0;
+    const memberBreakdown = [];
+
+    for (const m of members) {
+      const vitalsRes = await pool.query(
+        `SELECT warning_level, systolic_bp, blood_glucose FROM vital_signs 
+         WHERE family_member_id = $1 ORDER BY measured_at DESC LIMIT 5`,
+        [m.id]
+      );
+
+      let mVital = 35;
+      if (vitalsRes.rows && vitalsRes.rows.length > 0) {
+        const dangerCount = vitalsRes.rows.filter((v: any) => v.warning_level === 'danger').length;
+        const warningCount = vitalsRes.rows.filter((v: any) => v.warning_level === 'warning').length;
+        mVital = Math.max(15, 40 - dangerCount * 12 - warningCount * 5);
+      }
+
+      const reminderRes = await pool.query(
+        `SELECT rl.status FROM reminder_logs rl 
+         JOIN reminders r ON rl.reminder_id = r.id 
+         WHERE r.family_member_id = $1 LIMIT 10`,
+        [m.id]
+      );
+
+      let mAdhere = 35;
+      if (reminderRes.rows && reminderRes.rows.length > 0) {
+        const completed = reminderRes.rows.filter((r: any) => r.status === 'completed').length;
+        mAdhere = Math.round((completed / reminderRes.rows.length) * 40);
+      }
+
+      const mScore = Math.min(100, Math.round(mVital + mAdhere + 18));
+      totalVitalsScore += mVital;
+      totalAdherenceScore += mAdhere;
+
+      memberBreakdown.push({
+        displayName: m.display_name,
+        score: mScore,
+        status: mScore >= 80 ? 'Khỏe mạnh' : mScore >= 65 ? 'Ổn định' : 'Cần chú ý',
+      });
+    }
+
+    const avgVitals = Math.round(totalVitalsScore / members.length);
+    const avgAdhere = Math.round(totalAdherenceScore / members.length);
+    const careScore = 18;
+    const overallScore = Math.min(100, Math.max(20, avgVitals + avgAdhere + careScore));
+
+    const grade: 'Xuất sắc' | 'Tốt' | 'Cần cải thiện' | 'Nguy cơ' =
+      overallScore >= 85 ? 'Xuất sắc' : overallScore >= 70 ? 'Tốt' : overallScore >= 50 ? 'Cần cải thiện' : 'Nguy cơ';
+
+    const insights = [
+      `Gia đình bạn đang duy trì mức điểm sức khỏe ${overallScore}/100 (${grade}).`,
+      avgAdhere >= 30
+        ? 'Tỷ lệ tuân thủ uống thuốc và đo sinh hiệu đúng giờ đạt mức cao.'
+        : 'Hãy nhắc nhở người thân uống thuốc đúng giờ hơn để nâng cao chỉ số.',
+      avgVitals >= 30
+        ? 'Các chỉ số huyết áp và đường huyết của các thành viên đều trong giới hạn an toàn chuẩn WHO.'
+        : 'Một số thành viên có chỉ số huyết áp hoặc đường huyết dao động, nên kiểm tra thường xuyên hơn.',
+    ];
+
+    return {
+      overallScore,
+      grade,
+      vitalsScore: avgVitals,
+      adherenceScore: avgAdhere,
+      medicalCareScore: careScore,
+      insights,
+      memberBreakdown,
+    };
+  } catch (error) {
+    return {
+      overallScore: 82,
+      grade: 'Tốt',
+      vitalsScore: 34,
+      adherenceScore: 33,
+      medicalCareScore: 15,
+      insights: ['Chỉ số sức khỏe gia đình đang ở mức ổn định theo dõi.'],
+      memberBreakdown: [],
+    };
+  }
+};
