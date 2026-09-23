@@ -18,7 +18,18 @@ interface MemberSelectorBarProps {
 export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress, style }) => {
   const { families, activeMember, setActiveMember } = useFamily();
 
-  if (!families || families.length === 0) {
+  const sortedFamilies = React.useMemo(() => {
+    if (!families) return [];
+    return [...families].sort((a, b) => {
+      const aIsOwner = a.role === 'owner';
+      const bIsOwner = b.role === 'owner';
+      if (aIsOwner && !bIsOwner) return -1;
+      if (!aIsOwner && bIsOwner) return 1;
+      return 0;
+    });
+  }, [families]);
+
+  if (!sortedFamilies || sortedFamilies.length === 0) {
     return null;
   }
 
@@ -40,7 +51,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContainer}
       >
-        {families.map((m) => {
+        {sortedFamilies.map((m) => {
           const isSelected = activeMember?.memberId === m.member_id;
           const initial = m.display_name ? m.display_name.charAt(0).toUpperCase() : 'U';
 

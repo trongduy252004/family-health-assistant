@@ -10,6 +10,7 @@ import {
   Modal,
   TextInput,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { Button } from '../../components/common/Button';
@@ -112,6 +113,12 @@ export const RemindersScreen: React.FC = () => {
   useEffect(() => {
     fetchReminders();
   }, [fetchReminders]);
+
+  useFocusEffect(
+    useCallback(() => {
+      fetchReminders();
+    }, [fetchReminders])
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);

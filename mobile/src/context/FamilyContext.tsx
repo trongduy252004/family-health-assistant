@@ -38,11 +38,18 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
     setIsLoading(true);
     try {
       const list = await familyService.getMyFamilies();
-      setFamilies(list);
+      const sortedList = [...list].sort((a, b) => {
+        const aIsOwner = a.role === 'owner';
+        const bIsOwner = b.role === 'owner';
+        if (aIsOwner && !bIsOwner) return -1;
+        if (!aIsOwner && bIsOwner) return 1;
+        return 0;
+      });
+      setFamilies(sortedList);
 
-      // Nếu chưa chọn active member, tự động chọn thành viên đầu tiên trong danh sách gia đình
-      if (list.length > 0 && !activeMember) {
-        const first = list[0];
+      // Nếu chưa chọn active member, tự động chọn chủ tài khoản (thành viên đầu tiên)
+      if (sortedList.length > 0 && !activeMember) {
+        const first = sortedList[0];
         setActiveMember({
           memberId: first.member_id,
           displayName: first.display_name,

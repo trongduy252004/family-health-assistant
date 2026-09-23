@@ -59,13 +59,31 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
+    const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+    const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+    const tomorrowDisplay = `${String(tomorrow.getDate()).padStart(2, '0')}/${String(tomorrow.getMonth() + 1).padStart(2, '0')}`;
+
+    const normalizeDateStr = (rawDate?: string): string => {
+      if (!rawDate) return todayStr;
+      if (rawDate.includes('/')) {
+        const parts = rawDate.split('/');
+        if (parts.length === 3) {
+          return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+      }
+      return rawDate.substring(0, 10);
+    };
+
     try {
-      // 1. Lịch nhắc đã tới và chưa được xác nhận hoàn tất
+      // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
       const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
       reminderList.forEach((rem: Reminder) => {
         if (rem.is_active === false) return;
 
         const times = rem.reminder_times || [];
+        const remYMD = normalizeDateStr(rem.start_date || (rem as any).startDate);
+        const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
+
         times.forEach((timeStr: string) => {
           const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
           const notifId = `rem_${rem.id}_${shortTime}`;
@@ -94,22 +112,62 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             return false;
           });
 
-          // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY KHOẢI NÚT THÔNG BÁO
+          // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY
           if (isDoneToday) return;
 
-          // Nếu đã đến hoặc qua giờ nhắc hôm nay
-          if (shortTime <= nowHHmm) {
-            aggregated.push({
-              id: notifId,
-              type: 'reminder_due',
-              category: 'reminders',
-              title: `⏰ Lịch nhắc chưa xác nhận: ${rem.title}`,
-              description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
-              timeLabel: `Hôm nay ${shortTime}`,
-              icon: rem.reminder_type === 'medication' ? '💊' : rem.reminder_type === 'vaccination' ? '💉' : '⏰',
-              isRead: readIds.includes(notifId),
-              data: { reminderId: rem.id, scheduledTime: shortTime },
-            });
+          if (isMedOrVital) {
+            // Lịch uống thuốc & đo chỉ số: Gửi thông báo vào ĐÚNG KHUNG GIỜ đã thiết lập trong ngày
+            if (shortTime <= nowHHmm) {
+              const isMed = rem.reminder_type === 'medication';
+              aggregated.push({
+                id: notifId,
+                type: 'reminder_due',
+                category: 'reminders',
+                title: `${isMed ? '💊 Lịch uống thuốc' : '📊 Lịch đo sinh hiệu'}: ${rem.title}`,
+                description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
+                timeLabel: `Hôm nay ${shortTime}`,
+                icon: isMed ? '💊' : '📊',
+                isRead: readIds.includes(notifId),
+                data: { reminderId: rem.id, scheduledTime: shortTime },
+              });
+            }
+          } else {
+            // Lịch tái khám, khám bệnh, tiêm chủng, mua thuốc... -> Thông báo BÁO TRƯỚC 1 NGÀY & thông báo HÔM NAY
+            const isVaccine = rem.reminder_type === 'vaccination';
+            const isAppt = rem.reminder_type === 'appointment';
+            const isBuyMed = rem.reminder_type === 'buy_medicine';
+            const iconStr = isVaccine ? '💉' : isAppt ? '🏥' : isBuyMed ? '🛒' : '📌';
+            const typeLabel = isVaccine ? 'Lịch tiêm chủng' : isAppt ? 'Lịch tái khám' : isBuyMed ? 'Lịch mua thuốc' : 'Lịch nhắc';
+
+            if (remYMD === tomorrowStr) {
+              // Thông báo trước 1 ngày!
+              aggregated.push({
+                id: notifId,
+                type: 'reminder_due',
+                category: 'reminders',
+                title: `📅 [Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
+                description: `Sự kiện diễn ra vào NGÀY MAI (${tomorrowDisplay}) lúc ${shortTime}. ${rem.notes ? 'Ghi chú: ' + rem.notes : 'Vui lòng chuẩn bị trước.'}`,
+                timeLabel: `Ngày mai ${shortTime}`,
+                icon: iconStr,
+                isRead: readIds.includes(notifId),
+                data: { reminderId: rem.id, scheduledTime: shortTime },
+              });
+            } else if (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none') {
+              // Thông báo trong ngày diễn ra sự kiện
+              if (shortTime <= nowHHmm) {
+                aggregated.push({
+                  id: notifId,
+                  type: 'reminder_due',
+                  category: 'reminders',
+                  title: `${iconStr} ${typeLabel} hôm nay: ${rem.title}`,
+                  description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
+                  timeLabel: `Hôm nay ${shortTime}`,
+                  icon: iconStr,
+                  isRead: readIds.includes(notifId),
+                  data: { reminderId: rem.id, scheduledTime: shortTime },
+                });
+              }
+            }
           }
         });
       });

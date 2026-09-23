@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Modal,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { WarningBadge } from '../../components/common/WarningBadge';
@@ -50,6 +51,9 @@ export const VitalsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
+  const [showActionsModal, setShowActionsModal] = useState(false);
+  const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [timeframe, setTimeframe] = useState<TimeRange>('7d');
   const [selectedVitalType, setSelectedVitalType] = useState<VitalTypeKey>('blood_pressure');
@@ -86,6 +90,45 @@ export const VitalsScreen: React.FC = () => {
     setRefreshing(true);
     await fetchVitals();
     setRefreshing(false);
+  };
+
+  const handleOpenVitalMenu = (vital: VitalSign) => {
+    setSelectedVitalForActions(vital);
+    setShowActionsModal(true);
+  };
+
+  const handleEditVital = () => {
+    if (!selectedVitalForActions) return;
+    setEditingVital(selectedVitalForActions);
+    setShowActionsModal(false);
+    setShowAddModal(true);
+  };
+
+  const handleDeleteVital = () => {
+    if (!selectedVitalForActions) return;
+    const target = selectedVitalForActions;
+    setShowActionsModal(false);
+
+    Alert.alert(
+      'Xác nhận xóa',
+      'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await vitalsService.deleteVitalSign(target.id);
+              Alert.alert('Thành công', 'Đã xóa bản ghi sinh hiệu thành công!');
+              fetchVitals();
+            } catch (e: any) {
+              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa bản ghi sinh hiệu.');
+            }
+          },
+        },
+      ]
+    );
   };
 
   const currentVitalOption =
@@ -313,7 +356,16 @@ export const VitalsScreen: React.FC = () => {
       <View style={styles.historyCard}>
         <View style={styles.cardTop}>
           <Text style={styles.dateText}>📅 {new Date(measuredDate).toLocaleString('vi-VN')}</Text>
-          <WarningBadge level={warningLevel} size="sm" />
+          <View style={styles.cardTopRight}>
+            <WarningBadge level={warningLevel} size="sm" />
+            <TouchableOpacity
+              style={styles.threeDotsBtn}
+              onPress={() => handleOpenVitalMenu(item)}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.threeDotsIcon}>⋮</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={styles.metricsGrid}>
@@ -664,10 +716,44 @@ export const VitalsScreen: React.FC = () => {
       />
       <AddVitalModal
         visible={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSuccess={() => fetchVitals()}
+        initialData={editingVital}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingVital(null);
+        }}
+        onSuccess={() => {
+          setEditingVital(null);
+          fetchVitals();
+        }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      {/* Modal Tùy chọn 3 Chấm (Chỉnh sửa / Xóa sinh hiệu) */}
+      <Modal visible={showActionsModal} transparent animationType="fade" onRequestClose={() => setShowActionsModal(false)}>
+        <TouchableOpacity
+          style={styles.actionsOverlay}
+          activeOpacity={1}
+          onPress={() => setShowActionsModal(false)}
+        >
+          <View style={styles.actionsSheetCard}>
+            <Text style={styles.actionsSheetTitle}>Tùy chọn sinh hiệu</Text>
+
+            <TouchableOpacity style={styles.actionRowBtn} onPress={handleEditVital}>
+              <Text style={styles.actionRowIcon}>✏️</Text>
+              <Text style={styles.actionRowText}>Chỉnh sửa chỉ số</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={[styles.actionRowBtn, styles.actionDeleteRowBtn]} onPress={handleDeleteVital}>
+              <Text style={styles.actionRowIcon}>🗑️</Text>
+              <Text style={styles.actionDeleteRowText}>Xóa bản ghi này</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.closeActionsBtn} onPress={() => setShowActionsModal(false)}>
+              <Text style={styles.closeActionsText}>Hủy</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -837,6 +923,77 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: spacing.xs,
+  },
+  cardTopRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  threeDotsBtn: {
+    paddingLeft: spacing.sm,
+    paddingVertical: 2,
+  },
+  threeDotsIcon: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textSecondary,
+  },
+  actionsOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  actionsSheetCard: {
+    width: '100%',
+    maxWidth: 320,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
+    ...shadows.medium,
+  },
+  actionsSheetTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.md,
+    textAlign: 'center',
+  },
+  actionRowBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    borderRadius: borderRadius.md,
+    marginBottom: spacing.xs,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  actionDeleteRowBtn: {
+    backgroundColor: colors.statusDangerBg,
+  },
+  actionRowIcon: {
+    fontSize: 18,
+    marginRight: spacing.xs + 2,
+  },
+  actionRowText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
+  },
+  actionDeleteRowText: {
+    ...typography.bodyBold,
+    color: colors.statusDanger,
+  },
+  closeActionsBtn: {
+    marginTop: spacing.md,
+    paddingVertical: spacing.xs + 4,
+    alignItems: 'center',
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  closeActionsText: {
+    ...typography.bodyBold,
+    color: colors.textPrimary,
   },
   dateText: {
     ...typography.caption,
