@@ -9,6 +9,7 @@ import {
   TouchableOpacityProps,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger';
 export type ButtonSize = 'sm' | 'md' | 'lg';
@@ -36,6 +37,8 @@ export const Button: React.FC<ButtonProps> = ({
   onPress,
   ...props
 }) => {
+  const { scaleFont } = useSeniorMode();
+
   const getContainerStyle = (): ViewStyle => {
     let bg = colors.primary;
     let border = 'transparent';
@@ -99,7 +102,7 @@ export const Button: React.FC<ButtonProps> = ({
 
     return {
       color,
-      fontSize,
+      fontSize: scaleFont(fontSize || 14),
       fontWeight: '600',
     };
   };

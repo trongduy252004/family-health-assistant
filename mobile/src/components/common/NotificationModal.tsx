@@ -21,6 +21,8 @@ export const NotificationModal: React.FC = () => {
     setActiveCategory,
     markAsRead,
     markAllAsRead,
+    completeReminderNotif,
+    dismissNotification,
   } = useNotifications();
 
   if (!showModal) return null;
@@ -92,11 +94,9 @@ export const NotificationModal: React.FC = () => {
                 </View>
               ) : (
                 filteredNotifications.map((item) => (
-                  <TouchableOpacity
+                  <View
                     key={item.id}
                     style={[styles.notifCard, !item.isRead && styles.notifCardUnread]}
-                    onPress={() => handleNotificationPress(item)}
-                    activeOpacity={0.8}
                   >
                     {!item.isRead ? <View style={styles.unreadDot} /> : null}
 
@@ -105,18 +105,43 @@ export const NotificationModal: React.FC = () => {
                     </View>
 
                     <View style={styles.notifMainContent}>
-                      <View style={styles.notifTopRow}>
-                        <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
-                          {item.title}
-                        </Text>
-                        <Text style={styles.timeLabel}>{item.timeLabel}</Text>
-                      </View>
+                      <TouchableOpacity
+                        onPress={() => handleNotificationPress(item)}
+                        activeOpacity={0.8}
+                      >
+                        <View style={styles.notifTopRow}>
+                          <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.timeLabel}>{item.timeLabel}</Text>
+                        </View>
 
-                      <Text style={styles.notifDesc} numberOfLines={2}>
-                        {item.description}
-                      </Text>
+                        <Text style={styles.notifDesc} numberOfLines={2}>
+                          {item.description}
+                        </Text>
+                      </TouchableOpacity>
+
+                      <View style={styles.notifActionsRow}>
+                        {item.type === 'reminder_due' && item.data?.reminderId ? (
+                          <TouchableOpacity
+                            style={styles.completeNotifBtn}
+                            onPress={() => {
+                              completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime);
+                            }}
+                          >
+                            <Text style={styles.completeNotifBtnText}>✓ Xác nhận hoàn thành</Text>
+                          </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                          style={styles.dismissNotifBtn}
+                          onPress={() => dismissNotification(item.id)}
+                        >
+                          <Text style={styles.dismissNotifBtnText}>✕ Bỏ qua</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                  </TouchableOpacity>
+                  </View>
                 ))
               )}
             </ScrollView>
@@ -311,5 +336,36 @@ const styles = StyleSheet.create({
     ...typography.caption,
     color: colors.textSecondary,
     lineHeight: 18,
+  },
+  notifActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginTop: spacing.xs + 2,
+  },
+  completeNotifBtn: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: borderRadius.md,
+    marginRight: spacing.xs,
+  },
+  completeNotifBtnText: {
+    color: colors.textInverted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  dismissNotifBtn: {
+    backgroundColor: colors.surfaceSecondary,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  dismissNotifBtnText: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
 });

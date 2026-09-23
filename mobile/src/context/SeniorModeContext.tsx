@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { applySeniorTypography } from '../theme/typography';
 
 interface SeniorModeContextType {
   isSeniorMode: boolean;
@@ -24,13 +25,16 @@ export const SeniorModeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         const saved = await SecureStore.getItemAsync('fha_senior_mode');
         if (saved === 'true') {
           setIsSeniorMode(true);
+          applySeniorTypography(true);
         }
       } catch (e) {
-        // Fallback cho web hoặc nếu SecureStore không khả dụng
         try {
           if (typeof localStorage !== 'undefined') {
             const webSaved = localStorage.getItem('fha_senior_mode');
-            if (webSaved === 'true') setIsSeniorMode(true);
+            if (webSaved === 'true') {
+              setIsSeniorMode(true);
+              applySeniorTypography(true);
+            }
           }
         } catch (err) {}
       }
@@ -41,6 +45,7 @@ export const SeniorModeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const toggleSeniorMode = async () => {
     const nextState = !isSeniorMode;
     setIsSeniorMode(nextState);
+    applySeniorTypography(nextState);
     try {
       await SecureStore.setItemAsync('fha_senior_mode', nextState ? 'true' : 'false');
     } catch (e) {

@@ -9,6 +9,7 @@ import {
   ViewStyle,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 
 interface InputFieldProps extends TextInputProps {
   label?: string;
@@ -34,6 +35,7 @@ export const InputField: React.FC<InputFieldProps> = ({
 }) => {
   const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(!isPassword);
+  const { scaleFont } = useSeniorMode();
 
   const getBorderColor = () => {
     if (error) return colors.error;
@@ -43,7 +45,7 @@ export const InputField: React.FC<InputFieldProps> = ({
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, { fontSize: scaleFont(14) }]}>{label}</Text> : null}
       <View
         style={[
           styles.inputContainer,
@@ -53,7 +55,7 @@ export const InputField: React.FC<InputFieldProps> = ({
       >
         {leftIcon ? <View style={styles.iconLeft}>{leftIcon}</View> : null}
         <TextInput
-          style={[styles.input, style]}
+          style={[styles.input, { fontSize: scaleFont(14) }, style]}
           placeholderTextColor={colors.textMuted}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
@@ -65,7 +67,7 @@ export const InputField: React.FC<InputFieldProps> = ({
             onPress={() => setShowPassword(!showPassword)}
             style={styles.iconRight}
           >
-            <Text style={styles.passwordToggleText}>
+            <Text style={[styles.passwordToggleText, { fontSize: scaleFont(12) }]}>
               {showPassword ? 'Ẩn' : 'Hiện'}
             </Text>
           </TouchableOpacity>
@@ -74,9 +76,9 @@ export const InputField: React.FC<InputFieldProps> = ({
         ) : null}
       </View>
       {error ? (
-        <Text style={styles.errorText}>{error}</Text>
+        <Text style={[styles.errorText, { fontSize: scaleFont(12) }]}>{error}</Text>
       ) : helperText ? (
-        <Text style={styles.helperText}>{helperText}</Text>
+        <Text style={[styles.helperText, { fontSize: scaleFont(12) }]}>{helperText}</Text>
       ) : null}
     </View>
   );

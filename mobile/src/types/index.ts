@@ -186,12 +186,16 @@ export interface MedicalExpense {
   id: string;
   family_member_id: string;
   medical_record_id?: string;
+  category?: string;
+  amount?: number;
   consultation_fee: number;
   lab_test_fee: number;
   medicine_fee: number;
   insurance_covered: number;
   total_amount: number;
   expense_date: string;
+  notes?: string;
+  receipt_url?: string;
 }
 
 export interface ExpenseSummary {

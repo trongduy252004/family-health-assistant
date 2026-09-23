@@ -10,10 +10,13 @@ import {
   Modal,
   TouchableWithoutFeedback,
   Image,
+  Switch,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useThemeMode } from '../../context/ThemeContext';
 import { authService } from '../../api/auth.service';
 import { insuranceService } from '../../api/insurance.service';
 import { HealthInsurance } from '../../types';
@@ -27,6 +30,8 @@ export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
   const { activeMember } = useFamily();
   const { showSuccess, showError } = useToast();
+  const { isSeniorMode, toggleSeniorMode } = useSeniorMode();
+  const { isDarkMode, toggleDarkMode, colors: themeColors } = useThemeMode();
   const [loading, setLoading] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -367,12 +372,29 @@ export const ProfileScreen: React.FC = () => {
     );
   };
 
+  const fontScale = isSeniorMode ? 1.25 : 1.0;
+
+  const dynHeaderTitle = { fontSize: Math.round(20 * fontScale) };
+  const dynHeaderSub = { fontSize: Math.round(12 * fontScale) };
+  const dynUserName = { fontSize: Math.round(20 * fontScale) };
+  const dynUserEmail = { fontSize: Math.round(12 * fontScale) };
+  const dynSectionLabel = { fontSize: Math.round(12 * fontScale) };
+  const dynLabel = { fontSize: Math.round(14 * fontScale) };
+  const dynValueHighlight = { fontSize: Math.round(15 * fontScale) };
+  const dynInputSubLabel = { fontSize: Math.round(12 * fontScale) };
+  const dynTextInput = { fontSize: Math.round(14 * fontScale) };
+  const dynActionText = { fontSize: Math.round(14 * fontScale) };
+  const dynSettingSubText = { fontSize: Math.round(12 * fontScale) };
+  const dynInsuranceTitle = { fontSize: Math.round(15 * fontScale) };
+  const dynInsuranceDetailText = { fontSize: Math.round(14 * fontScale) };
+  const dynInsuranceDetailBold = { fontSize: Math.round(14 * fontScale) };
+
   return (
     <View style={styles.container}>
       {/* Header bar */}
       <View style={[styles.header, shadows.soft]}>
-        <Text style={styles.headerTitle}>Hồ sơ Cá nhân & Cài đặt</Text>
-        <Text style={styles.headerSub}>Quản lý thông tin sức khỏe của bạn</Text>
+        <Text style={[styles.headerTitle, dynHeaderTitle]}>Hồ sơ Cá nhân & Cài đặt</Text>
+        <Text style={[styles.headerSub, dynHeaderSub]}>Quản lý thông tin sức khỏe của bạn</Text>
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -386,8 +408,8 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.cameraIcon}>📷</Text>
             </View>
           </View>
-          <Text style={styles.userName}>{fullName || 'Người dùng'}</Text>
-          <Text style={styles.userEmail}>{user?.email || user?.phone || 'Chưa cập nhật tài khoản'}</Text>
+          <Text style={[styles.userName, dynUserName]}>{fullName || 'Người dùng'}</Text>
+          <Text style={[styles.userEmail, dynUserEmail]}>{user?.email || user?.phone || 'Chưa cập nhật tài khoản'}</Text>
 
           {calculatedBmi ? (
             <View style={styles.bmiBadge}>
@@ -405,19 +427,19 @@ export const ProfileScreen: React.FC = () => {
 
         {/* SECTION 1: THÔNG TIN CÁ NHÂN */}
         <View style={styles.sectionHeaderContainer}>
-          <Text style={styles.sectionHeaderLabel}>THÔNG TIN CÁ NHÂN</Text>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>THÔNG TIN CÁ NHÂN</Text>
         </View>
 
         <View style={styles.infoCard}>
           {/* Họ và tên - Label & Input Nằm trên cùng 1 hàng */}
           <View style={styles.inlineRowContainer}>
-            <Text style={styles.infoLabel}>
+            <Text style={[styles.infoLabel, dynLabel]}>
               Họ và tên <Text style={styles.requiredStar}>*</Text>
             </Text>
             <TextInput
-              style={styles.inlineTextInput}
+              style={[styles.inlineTextInput, dynTextInput]}
               placeholder="Nhập họ và tên..."
-              placeholderTextColor={colors.textMuted}
+              placeholderTextColor={themeColors.textMuted}
               value={fullName}
               onChangeText={setFullName}
               textAlign="right"
@@ -468,19 +490,19 @@ export const ProfileScreen: React.FC = () => {
 
         {/* SECTION 2: CHỈ SỐ THỂ TRẠNG & NHÓM MÁU */}
         <View style={styles.sectionHeaderContainer}>
-          <Text style={styles.sectionHeaderLabel}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
         </View>
 
         <View style={styles.infoCard}>
           {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
           <View style={styles.compactDualRow}>
             <View style={styles.compactInputCol}>
-              <Text style={styles.inputSubLabel}>Chiều cao(cm)</Text>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Chiều cao(cm)</Text>
               <View style={styles.compactUnderlineBox}>
                 <TextInput
-                  style={styles.compactInput}
+                  style={[styles.compactInput, dynTextInput]}
                   placeholder="172"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor={themeColors.textMuted}
                   keyboardType="numeric"
                   value={height}
                   onChangeText={setHeight}
@@ -491,12 +513,12 @@ export const ProfileScreen: React.FC = () => {
             <View style={styles.compactVerticalDivider} />
 
             <View style={styles.compactInputCol}>
-              <Text style={styles.inputSubLabel}>Cân nặng(kg)</Text>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Cân nặng(kg)</Text>
               <View style={styles.compactUnderlineBox}>
                 <TextInput
-                  style={styles.compactInput}
+                  style={[styles.compactInput, dynTextInput]}
                   placeholder="65"
-                  placeholderTextColor={colors.textMuted}
+                  placeholderTextColor={themeColors.textMuted}
                   keyboardType="numeric"
                   value={weight}
                   onChangeText={setWeight}
@@ -509,7 +531,7 @@ export const ProfileScreen: React.FC = () => {
 
           {/* Nhóm máu */}
           <View style={styles.inputRow}>
-            <Text style={styles.inputSubLabel}>Nhóm máu</Text>
+            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu</Text>
             <View style={styles.bloodRow}>
               {['A', 'B', 'AB', 'O'].map((b) => (
                 <TouchableOpacity
@@ -529,17 +551,17 @@ export const ProfileScreen: React.FC = () => {
 
         {/* SECTION 3: TIỀN SỬ BỆNH & DỊ ỨNG */}
         <View style={styles.sectionHeaderContainer}>
-          <Text style={styles.sectionHeaderLabel}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
         </View>
 
         <View style={styles.infoCard}>
           <View style={styles.inputRow}>
-            <Text style={styles.inputSubLabel}>Bệnh nền / Tiền sử bệnh án</Text>
+            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Bệnh nền / Tiền sử bệnh án</Text>
             <View style={styles.underlineInputContainer}>
               <TextInput
-                style={styles.underlineInput}
+                style={[styles.underlineInput, dynTextInput]}
                 placeholder="VD: Tăng huyết áp nhẹ, viêm dạ dày..."
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={underlyingConditions}
                 onChangeText={setUnderlyingConditions}
               />
@@ -549,12 +571,12 @@ export const ProfileScreen: React.FC = () => {
           <View style={styles.hairlineDivider} />
 
           <View style={styles.inputRow}>
-            <Text style={styles.inputSubLabel}>Dị ứng thuốc & Thực phẩm</Text>
+            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Dị ứng thuốc & Thực phẩm</Text>
             <View style={styles.underlineInputContainer}>
               <TextInput
-                style={styles.underlineInput}
+                style={[styles.underlineInput, dynTextInput]}
                 placeholder="VD: Dị ứng Penicillin, tôm cua..."
-                placeholderTextColor={colors.textMuted}
+                placeholderTextColor={themeColors.textMuted}
                 value={allergies}
                 onChangeText={setAllergies}
               />
@@ -564,14 +586,14 @@ export const ProfileScreen: React.FC = () => {
 
         {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
         <View style={styles.sectionHeaderContainer}>
-          <Text style={styles.sectionHeaderLabel}>THÔNG TIN BẢO HIỂM Y TẾ (BHYT)</Text>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>THÔNG TIN BẢO HIỂM Y TẾ (BHYT)</Text>
         </View>
 
         <View style={styles.insuranceCard}>
           <View style={styles.insuranceCardHeader}>
             <View style={styles.insuranceCardTitleGroup}>
               <Text style={styles.shieldIcon}>🛡️</Text>
-              <Text style={styles.insuranceCardTitle}>
+              <Text style={[styles.insuranceCardTitle, dynInsuranceTitle]}>
                 {insurance?.card_number ? `BHYT · ${insurance.card_number}` : 'BHYT · Chưa cập nhật'}
               </Text>
             </View>
@@ -582,16 +604,16 @@ export const ProfileScreen: React.FC = () => {
           </View>
 
           <View style={styles.insuranceBodyContent}>
-            <Text style={styles.insuranceDetailText}>
+            <Text style={[styles.insuranceDetailText, dynInsuranceDetailText]}>
               Nơi đăng ký KCB:{' '}
-              <Text style={styles.insuranceDetailBold}>
+              <Text style={[styles.insuranceDetailBold, dynInsuranceDetailBold]}>
                 {insurance?.registered_hospital || 'Chưa cập nhật'}
               </Text>
             </Text>
 
-            <Text style={styles.insuranceDetailText}>
+            <Text style={[styles.insuranceDetailText, dynInsuranceDetailText]}>
               Hạn sử dụng:{' '}
-              <Text style={styles.insuranceDetailBold}>
+              <Text style={[styles.insuranceDetailBold, dynInsuranceDetailBold]}>
                 {insurance?.expiry_date ? String(insurance.expiry_date).split('T')[0] : 'Chưa cập nhật'}
               </Text>
             </Text>
@@ -620,9 +642,58 @@ export const ProfileScreen: React.FC = () => {
           style={styles.saveBtn}
         />
 
-        {/* SECTION 4: TÀI KHOẢN & BẢO MẬT */}
+        {/* SECTION 4: CÀI ĐẶT HỆ THỐNG */}
         <View style={styles.sectionHeaderContainer}>
-          <Text style={styles.sectionHeaderLabel}>TÀI KHOẢN & BẢO MẬT</Text>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CÀI ĐẶT HỆ THỐNG</Text>
+        </View>
+
+        <View style={styles.infoCard}>
+          {/* Chế độ người cao tuổi (tăng kích thước chữ) */}
+          <TouchableOpacity
+            style={styles.settingActionRow}
+            onPress={toggleSeniorMode}
+            activeOpacity={0.8}
+          >
+            <View style={styles.settingTextContainer}>
+              <Text style={[styles.actionRowText, dynActionText]}>👵 Chế độ người cao tuổi</Text>
+              <Text style={[styles.settingSubLabel, dynSettingSubText]}>Tăng kích thước chữ toàn bộ giao diện dễ đọc hơn</Text>
+            </View>
+            <Switch
+              value={isSeniorMode}
+              onValueChange={toggleSeniorMode}
+              trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
+              thumbColor={isSeniorMode ? themeColors.primary : '#94A3B8'}
+            />
+          </TouchableOpacity>
+
+          <View style={styles.hairlineDivider} />
+
+          {/* Giao diện sáng / tối */}
+          <TouchableOpacity
+            style={styles.settingActionRow}
+            onPress={toggleDarkMode}
+            activeOpacity={0.8}
+          >
+            <View style={styles.settingTextContainer}>
+              <Text style={[styles.actionRowText, dynActionText]}>
+                {isDarkMode ? '🌙 Giao diện tối (Dark Mode)' : '☀️ Giao diện sáng (Light Mode)'}
+              </Text>
+              <Text style={[styles.settingSubLabel, dynSettingSubText]}>
+                {isDarkMode ? 'Đang bật chế độ nền tối dịu mắt' : 'Đang bật chế độ nền sáng tiêu chuẩn'}
+              </Text>
+            </View>
+            <Switch
+              value={isDarkMode}
+              onValueChange={toggleDarkMode}
+              trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
+              thumbColor={isDarkMode ? themeColors.primary : '#94A3B8'}
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* SECTION 5: TÀI KHOẢN & BẢO MẬT */}
+        <View style={styles.sectionHeaderContainer}>
+          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TÀI KHOẢN & BẢO MẬT</Text>
         </View>
 
         <View style={styles.infoCard}>
@@ -631,7 +702,7 @@ export const ProfileScreen: React.FC = () => {
             onPress={() => setShowPasswordModal(true)}
             activeOpacity={0.7}
           >
-            <Text style={styles.actionRowText}>🔑 Đổi mật khẩu đăng nhập</Text>
+            <Text style={[styles.actionRowText, dynActionText]}>🔑 Đổi mật khẩu đăng nhập</Text>
             <Text style={styles.actionRowChevron}>›</Text>
           </TouchableOpacity>
 
@@ -642,7 +713,7 @@ export const ProfileScreen: React.FC = () => {
             onPress={handleLogout}
             activeOpacity={0.7}
           >
-            <Text style={[styles.actionRowText, { color: colors.error }]}>🚪 Đăng xuất</Text>
+            <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🚪 Đăng xuất</Text>
             <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
           </TouchableOpacity>
         </View>
@@ -1394,5 +1465,23 @@ const styles = StyleSheet.create({
   logoutActions: {
     flexDirection: 'row',
     width: '100%',
+  },
+  settingActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 2,
+    minHeight: 56,
+  },
+  settingTextContainer: {
+    flex: 1,
+    paddingRight: spacing.sm,
+  },
+  settingSubLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    marginTop: 2,
+    fontSize: 12,
   },
 });

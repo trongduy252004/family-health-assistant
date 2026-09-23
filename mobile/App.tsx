@@ -6,40 +6,55 @@ import { AuthProvider } from './src/context/AuthContext';
 import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
 import { SeniorModeProvider } from './src/context/SeniorModeContext';
+import { ThemeProvider, useThemeMode } from './src/context/ThemeContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { NotificationModal } from './src/components/common/NotificationModal';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
+function AppFrame() {
+  const { isDarkMode } = useThemeMode();
+
+  return (
+    <View
+      style={[
+        Platform.OS === 'web' ? styles.webFrame : styles.mobileFrame,
+        { backgroundColor: colors.background }
+      ]}
+    >
+      <AuthProvider>
+        <FamilyProvider>
+          <NotificationProvider>
+            <RootNavigator />
+            <NotificationModal />
+            <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+          </NotificationProvider>
+        </FamilyProvider>
+      </AuthProvider>
+    </View>
+  );
+}
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <View style={styles.outerContainer}>
-        <View style={Platform.OS === 'web' ? styles.webFrame : styles.mobileFrame}>
-          <ToastProvider>
+        <ToastProvider>
+          <ThemeProvider>
             <SeniorModeProvider>
-              <AuthProvider>
-                <FamilyProvider>
-                  <NotificationProvider>
-                    <RootNavigator />
-                    <NotificationModal />
-                    <StatusBar style="dark" />
-                  </NotificationProvider>
-                </FamilyProvider>
-              </AuthProvider>
+              <AppFrame />
             </SeniorModeProvider>
-          </ToastProvider>
-        </View>
+          </ThemeProvider>
+        </ToastProvider>
       </View>
     </SafeAreaProvider>
   );
 }
 
-
 const styles = StyleSheet.create({
   outerContainer: {
     flex: 1,
-    backgroundColor: Platform.OS === 'web' ? '#0F172A' : colors.background, // Sleek dark slate background on web preview
+    backgroundColor: Platform.OS === 'web' ? '#0F172A' : colors.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -49,7 +64,6 @@ const styles = StyleSheet.create({
     height: '100%',
     maxHeight: '100%',
     backgroundColor: colors.background,
-    // Box shadow for sleek device card look
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.35,

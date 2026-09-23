@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { NotificationBellButton } from './NotificationBellButton';
 import { useFamily } from '../../context/FamilyContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 interface HeaderProps {
@@ -26,21 +27,22 @@ export const Header: React.FC<HeaderProps> = ({
   style,
 }) => {
   const { activeMember } = useFamily();
+  const { scaleFont } = useSeniorMode();
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
       <View style={styles.topRow}>
         {showBack ? (
           <TouchableOpacity style={styles.backButton} onPress={onBackPress}>
-            <Text style={styles.backText}>‹</Text>
+            <Text style={[styles.backText, { fontSize: scaleFont(28) }]}>‹</Text>
           </TouchableOpacity>
         ) : null}
 
         <View style={styles.titleContainer}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { fontSize: scaleFont(20) }]} numberOfLines={1}>
             {title}
           </Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={[styles.subtitle, { fontSize: scaleFont(12) }]}>{subtitle}</Text> : null}
         </View>
 
         <View style={styles.rightControlsRow}>
@@ -57,17 +59,17 @@ export const Header: React.FC<HeaderProps> = ({
             activeOpacity={0.7}
           >
             <View style={styles.avatarCircle}>
-              <Text style={styles.avatarText}>
+              <Text style={[styles.avatarText, { fontSize: scaleFont(12) }]}>
                 {activeMember?.displayName ? activeMember.displayName.charAt(0).toUpperCase() : 'G'}
               </Text>
             </View>
             <View style={styles.memberInfo}>
-              <Text style={styles.memberLabel}>Đang xem hồ sơ:</Text>
-              <Text style={styles.memberName} numberOfLines={1}>
+              <Text style={[styles.memberLabel, { fontSize: scaleFont(12) }]}>Đang xem hồ sơ:</Text>
+              <Text style={[styles.memberName, { fontSize: scaleFont(13) }]} numberOfLines={1}>
                 {activeMember ? `${activeMember.displayName} (${activeMember.relationship || 'Thành viên'})` : 'Chọn thành viên'}
               </Text>
             </View>
-            <Text style={styles.chevronText}>▾</Text>
+            <Text style={[styles.chevronText, { fontSize: scaleFont(14) }]}>▾</Text>
           </TouchableOpacity>
         </View>
       ) : null}

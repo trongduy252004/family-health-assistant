@@ -32,6 +32,8 @@ interface NotificationContextType {
   refreshNotifications: () => Promise<void>;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
+  completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string) => Promise<void>;
+  dismissNotification: (id: string) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -40,6 +42,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { activeMember, families } = useFamily();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
+  const [completedNotifIds, setCompletedNotifIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
@@ -52,20 +55,50 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     setLoading(true);
     const aggregated: AppNotification[] = [];
-    const todayStr = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-    const nowHHmm = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
     try {
-      // 1. Lịch nhắc đã tới và chưa được xác nhận
+      // 1. Lịch nhắc đã tới và chưa được xác nhận hoàn tất
       const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
       reminderList.forEach((rem: Reminder) => {
+        if (rem.is_active === false) return;
+
         const times = rem.reminder_times || [];
         times.forEach((timeStr: string) => {
-          // Rút gọn HH:mm
           const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
+          const notifId = `rem_${rem.id}_${shortTime}`;
+
+          // Nếu đã xác nhận hoàn thành/bỏ qua trong phiên này -> Bỏ thông báo
+          if (completedNotifIds.includes(notifId)) return;
+
+          // Kiểm tra xem lịch nhắc này hôm nay đã được ghi nhận hoàn tất ở backend chưa
+          const isDoneToday = (rem.recent_logs || []).some((log) => {
+            if (log.status !== 'completed' && log.status !== 'skipped') return false;
+            const logTime = log.scheduled_time || log.action_time || '';
+            if (!logTime) return false;
+
+            if (logTime.includes(todayStr) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))) {
+              return true;
+            }
+
+            const d = new Date(logTime);
+            if (!isNaN(d.getTime())) {
+              const logYMD = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              const logHHmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+              if (logYMD === todayStr && (logHHmm === shortTime || shortTime.startsWith(logHHmm.substring(0, 2)))) {
+                return true;
+              }
+            }
+            return false;
+          });
+
+          // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY KHOẢI NÚT THÔNG BÁO
+          if (isDoneToday) return;
+
           // Nếu đã đến hoặc qua giờ nhắc hôm nay
           if (shortTime <= nowHHmm) {
-            const notifId = `rem_${rem.id}_${shortTime}`;
             aggregated.push({
               id: notifId,
               type: 'reminder_due',
@@ -91,6 +124,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const examDate = rec.examination_date || rec.examinationDate || '';
         if (examDate.startsWith(todayStr) || examDate === todayStr) {
           const notifId = `rec_${rec.id}`;
+          if (completedNotifIds.includes(notifId)) return;
+
           aggregated.push({
             id: notifId,
             type: 'medical_exam',
@@ -113,6 +148,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (families && families.length > 0) {
         families.forEach((mem) => {
           const notifId = `mem_${mem.member_id}`;
+          if (completedNotifIds.includes(notifId)) return;
+
           aggregated.push({
             id: notifId,
             type: 'new_member',
@@ -139,6 +176,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       warningVitals.slice(0, 3).forEach((v: VitalSign) => {
         const notifId = `vit_${v.id}`;
+        if (completedNotifIds.includes(notifId)) return;
+
         const isDanger = (v.warning_level || v.warningLevel) === 'danger';
         aggregated.push({
           id: notifId,
@@ -158,7 +197,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     setNotifications(aggregated);
     setLoading(false);
-  }, [activeMember, families, readIds]);
+  }, [activeMember, families, readIds, completedNotifIds]);
 
   useEffect(() => {
     refreshNotifications();
@@ -177,6 +216,26 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
+  const completeReminderNotif = async (notifId: string, reminderId: string, scheduledTimeStr: string) => {
+    setCompletedNotifIds((prev) => (prev.includes(notifId) ? prev : [...prev, notifId]));
+    setNotifications((prev) => prev.filter((n) => n.id !== notifId));
+
+    try {
+      const now = new Date();
+      const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const timeClean = scheduledTimeStr.length === 5 ? `${scheduledTimeStr}:00` : scheduledTimeStr;
+      const fullScheduledTime = `${todayYMD}T${timeClean}`;
+      await remindersService.logReminderAction(reminderId, fullScheduledTime, 'completed');
+    } catch (e) {
+      console.warn('Lỗi ghi nhận hoàn thành lịch nhắc từ thông báo:', e);
+    }
+  };
+
+  const dismissNotification = (id: string) => {
+    setCompletedNotifIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
@@ -193,6 +252,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         refreshNotifications,
         markAsRead,
         markAllAsRead,
+        completeReminderNotif,
+        dismissNotification,
       }}
     >
       {children}

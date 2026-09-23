@@ -19,6 +19,7 @@ import { AIVitalsModal } from '../../components/common/AIVitalsModal';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -44,6 +45,7 @@ const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon
 
 export const VitalsScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

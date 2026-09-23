@@ -148,7 +148,7 @@ export const AIChatScreen: React.FC = () => {
         ) : null}
 
         <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
-          <Text style={[styles.messageContent, isUser ? styles.userText : styles.aiText]}>
+          <Text style={[styles.messageContent, isUser ? styles.userText : styles.aiText, { fontSize: scaleFont(14), lineHeight: scaleFont(22) }]}>
             {item.content}
           </Text>
         </View>

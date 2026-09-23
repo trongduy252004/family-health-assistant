@@ -1,7 +1,6 @@
 import { TextStyle } from 'react-native';
 
-export const typography: Record<string, TextStyle> = {
-  // Display typography dành riêng cho các chỉ số sinh hiệu to (Huyết áp 120/80, Đường huyết)
+const baseTypography: Record<string, { fontSize: number; lineHeight: number; fontWeight: TextStyle['fontWeight']; letterSpacing?: number }> = {
   display: {
     fontSize: 32,
     lineHeight: 40,
@@ -48,4 +47,20 @@ export const typography: Record<string, TextStyle> = {
     lineHeight: 22,
     fontWeight: '600',
   },
+};
+
+export const typography: Record<string, TextStyle> = {
+  ...baseTypography,
+};
+
+export const applySeniorTypography = (isSeniorMode: boolean) => {
+  const scale = isSeniorMode ? 1.3 : 1.0;
+  Object.keys(baseTypography).forEach((key) => {
+    const base = baseTypography[key];
+    typography[key] = {
+      ...base,
+      fontSize: Math.round(base.fontSize * scale),
+      lineHeight: Math.round(base.lineHeight * scale),
+    };
+  });
 };

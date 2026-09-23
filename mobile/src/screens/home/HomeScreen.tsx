@@ -36,7 +36,7 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { activeMember, refreshFamilies } = useFamily();
   const { showWarning, showSuccess, showError } = useToast();
-  const { isSeniorMode, toggleSeniorMode, scaleFont } = useSeniorMode();
+  const { isSeniorMode, scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -77,7 +77,58 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     setRefreshing(false);
   };
 
-  const latestVital = vitals.length > 0 ? vitals[0] : null;
+  const formatGlucoseState = (state?: string) => {
+    if (!state) return undefined;
+    switch (state) {
+      case 'fasting': return 'Trạng thái: Lúc đói';
+      case 'before_meal': return 'Trạng thái: Trước ăn';
+      case 'after_meal': return 'Trạng thái: Sau ăn';
+      case 'before_sleep': return 'Trạng thái: Trước khi ngủ';
+      case 'random': return 'Trạng thái: Bất kỳ';
+      case 'other': return 'Trạng thái: Khác';
+      default: return `Trạng thái: ${state}`;
+    }
+  };
+
+  const latestBP = vitals.find((v) => {
+    const sys = v.systolic_bp ?? v.systolicBp;
+    return sys != null && Number(sys) > 0;
+  });
+
+  const latestGlucose = vitals.find((v) => {
+    const glu = v.blood_glucose ?? v.bloodGlucose;
+    return glu != null && Number(glu) > 0;
+  });
+
+  const latestHeartRate = vitals.find((v) => {
+    const hr = v.heart_rate ?? v.heartRate;
+    return hr != null && Number(hr) > 0;
+  });
+
+  const latestTemp = vitals.find((v) => {
+    const temp = v.temperature;
+    return temp != null && Number(temp) > 0;
+  });
+
+  const latestWeight = vitals.find((v) => {
+    const w = v.weight;
+    return w != null && Number(w) > 0;
+  });
+
+  const hasAnyVital = Boolean(latestBP || latestGlucose || latestHeartRate || latestTemp || latestWeight);
+
+  const compositeLatestVital: VitalSign | null = vitals.length > 0 ? {
+    id: vitals[0].id,
+    warningLevel: vitals[0].warning_level || vitals[0].warningLevel || 'normal',
+    systolic_bp: latestBP?.systolic_bp ?? latestBP?.systolicBp,
+    diastolic_bp: latestBP?.diastolic_bp ?? latestBP?.diastolicBp,
+    blood_glucose: latestGlucose?.blood_glucose ?? latestGlucose?.bloodGlucose,
+    glucose_state: latestGlucose?.glucose_state ?? latestGlucose?.glucoseState,
+    heart_rate: latestHeartRate?.heart_rate ?? latestHeartRate?.heartRate,
+    temperature: latestTemp?.temperature,
+    weight: latestWeight?.weight,
+    measured_at: vitals[0].measured_at || vitals[0].measuredAt,
+  } : null;
 
   const handleOpenVitalMenu = (vital: VitalSign) => {
     setSelectedVitalForActions(vital);
@@ -131,21 +182,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
-        {/* Chế độ Người cao tuổi (Senior Mode Toggle) */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={toggleSeniorMode}
-          style={[styles.seniorModeToggleBar, isSeniorMode && styles.seniorModeToggleBarActive]}
-        >
-          <Text style={styles.seniorModeIcon}>👴</Text>
-          <Text style={[styles.seniorModeText, { fontSize: scaleFont(12) }]}>
-            {isSeniorMode ? 'Chế độ Người cao tuổi: Đang BẬT (Cỡ chữ to)' : 'Bật Chế độ Người cao tuổi (Senior Mode)'}
-          </Text>
-          <View style={[styles.seniorModeSwitch, isSeniorMode && styles.seniorModeSwitchActive]}>
-            <Text style={styles.switchDotText}>{isSeniorMode ? 'BẬT' : 'TẮT'}</Text>
-          </View>
-        </TouchableOpacity>
-
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
 
@@ -158,7 +194,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
         <AIAssistantBubble
           memberName={activeMember?.displayName || 'Thành viên'}
-          latestVital={latestVital}
+          latestVital={compositeLatestVital}
           onNavigateToChat={() => navigation.navigate('AITab')}
           onRecordVital={() => {
             setEditingVital(null);
@@ -171,21 +207,21 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.sosHeader}>
             <Text style={styles.sosIcon}>🚨</Text>
             <View style={styles.sosTextCol}>
-              <Text style={styles.sosTitle}>Cứu Hộ Khẩn Cấp (SOS)</Text>
-              <Text style={styles.sosDesc}>Phát cảnh báo GPS & Thẻ Y Tế Cấp Cứu cho gia đình</Text>
+              <Text style={[styles.sosTitle, { fontSize: scaleFont(16) }]}>Cứu Hộ Khẩn Cấp (SOS)</Text>
+              <Text style={[styles.sosDesc, { fontSize: scaleFont(12) }]}>Phát cảnh báo GPS & Thẻ Y Tế Cấp Cứu cho gia đình</Text>
             </View>
           </View>
           <TouchableOpacity
             style={styles.sosButton}
             onPress={() => setShowSOSModal(true)}
           >
-            <Text style={styles.sosButtonText}>KÍCH HOẠT SOS</Text>
+            <Text style={[styles.sosButtonText, { fontSize: scaleFont(14) }]}>KÍCH HOẠT SOS</Text>
           </TouchableOpacity>
         </View>
 
         {/* Lối tắt hành động nhanh */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Hành động nhanh</Text>
+          <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Hành động nhanh</Text>
         </View>
         <View style={styles.actionGrid}>
           {/* Sàng lọc triệu chứng Ada Health */}
@@ -193,7 +229,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.actionIconCircle, { backgroundColor: '#FEE2E2' }]}>
               <Text style={styles.actionSymbol}>🩺</Text>
             </View>
-            <Text style={styles.actionLabel}>Khám bệnh AI</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
           </TouchableOpacity>
 
           {/* Xuất hồ sơ lâm sàng Bác sĩ */}
@@ -201,7 +237,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.actionIconCircle, { backgroundColor: '#DBEAFE' }]}>
               <Text style={styles.actionSymbol}>📄</Text>
             </View>
-            <Text style={styles.actionLabel}>Hồ sơ Bác sĩ</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Hồ sơ Bác sĩ</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -214,43 +250,43 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.actionIconCircle, { backgroundColor: colors.primaryLight }]}>
               <Text style={styles.actionSymbol}>🩸</Text>
             </View>
-            <Text style={styles.actionLabel}>Đo sinh hiệu</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('RecordsTab')}>
             <View style={[styles.actionIconCircle, { backgroundColor: colors.secondaryLight }]}>
               <Text style={styles.actionSymbol}>📋</Text>
             </View>
-            <Text style={styles.actionLabel}>Xem bệnh án</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Xem bệnh án</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('RemindersTab')}>
             <View style={[styles.actionIconCircle, { backgroundColor: '#FEF3C7' }]}>
               <Text style={styles.actionSymbol}>⏰</Text>
             </View>
-            <Text style={styles.actionLabel}>Lịch nhắc</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Lịch nhắc</Text>
           </TouchableOpacity>
 
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('AITab')}>
             <View style={[styles.actionIconCircle, { backgroundColor: '#E0F2FE' }]}>
               <Text style={styles.actionSymbol}>🤖</Text>
             </View>
-            <Text style={styles.actionLabel}>Trợ lý AI</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Trợ lý AI</Text>
           </TouchableOpacity>
         </View>
 
 
         {/* Tóm tắt Sinh hiệu Mới nhất */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Sinh hiệu ghi nhận gần nhất</Text>
+          <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Sinh hiệu ghi nhận gần nhất</Text>
           <TouchableOpacity onPress={() => navigation.navigate('VitalsTab')}>
-            <Text style={styles.linkText}>Xem tất cả ›</Text>
+            <Text style={[styles.linkText, { fontSize: scaleFont(12) }]}>Xem tất cả ›</Text>
           </TouchableOpacity>
         </View>
 
         {loading && !refreshing ? (
           <LoadingState message="Đang tải chỉ số sinh hiệu..." />
-        ) : !latestVital ? (
+        ) : !hasAnyVital ? (
           <EmptyState
             title="Chưa có dữ liệu sinh hiệu"
             description="Hãy ghi nhận các chỉ số như Huyết áp, Đường huyết, Nhịp tim để AI theo dõi sức khỏe."
@@ -262,43 +298,71 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           />
         ) : (
           <View style={styles.vitalsSummaryGrid}>
-            {latestVital.systolic_bp || latestVital.systolicBp ? (
+            {latestBP ? (
               <HealthCard
                 title="Huyết áp"
-                value={`${latestVital.systolic_bp || latestVital.systolicBp}/${latestVital.diastolic_bp || latestVital.diastolicBp}`}
+                value={`${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`}
                 unit="mmHg"
-                measuredAt={latestVital.measured_at || latestVital.measuredAt}
-                warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
+                measuredAt={latestBP.measured_at || latestBP.measuredAt}
+                warningLevel={latestBP.warning_level || latestBP.warningLevel || 'normal'}
                 icon={<Text>🫀</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestVital)}
+                onMenuPress={() => handleOpenVitalMenu(latestBP)}
               />
             ) : null}
 
-            {latestVital.blood_glucose !== undefined || latestVital.bloodGlucose !== undefined ? (
+            {latestGlucose ? (
               <HealthCard
                 title="Đường huyết"
-                value={latestVital.blood_glucose ?? latestVital.bloodGlucose ?? 0}
+                value={latestGlucose.blood_glucose ?? latestGlucose.bloodGlucose ?? 0}
                 unit="mg/dL"
-                subtitle={`Trạng thái: ${latestVital.glucose_state || latestVital.glucoseState || 'Mẫu'}`}
-                measuredAt={latestVital.measured_at || latestVital.measuredAt}
-                warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
+                subtitle={formatGlucoseState(latestGlucose.glucose_state || latestGlucose.glucoseState)}
+                measuredAt={latestGlucose.measured_at || latestGlucose.measuredAt}
+                warningLevel={latestGlucose.warning_level || latestGlucose.warningLevel || 'normal'}
                 icon={<Text>🩸</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestVital)}
+                onMenuPress={() => handleOpenVitalMenu(latestGlucose)}
               />
             ) : null}
 
-            {latestVital.heart_rate !== undefined || latestVital.heartRate !== undefined ? (
+            {latestHeartRate ? (
               <HealthCard
                 title="Nhịp tim"
-                value={latestVital.heart_rate ?? latestVital.heartRate ?? 0}
+                value={latestHeartRate.heart_rate ?? latestHeartRate.heartRate ?? 0}
                 unit="nhịp/phút"
-                measuredAt={latestVital.measured_at || latestVital.measuredAt}
-                warningLevel={latestVital.warning_level || latestVital.warningLevel || 'normal'}
+                measuredAt={latestHeartRate.measured_at || latestHeartRate.measuredAt}
+                warningLevel={latestHeartRate.warning_level || latestHeartRate.warningLevel || 'normal'}
                 icon={<Text>💓</Text>}
                 onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestVital)}
+                onMenuPress={() => handleOpenVitalMenu(latestHeartRate)}
+              />
+            ) : null}
+
+            {latestTemp ? (
+              <HealthCard
+                title="Nhiệt độ"
+                value={latestTemp.temperature ?? 0}
+                unit="°C"
+                subtitle={latestTemp.tempLocation ? `Vị trí: ${latestTemp.tempLocation}` : undefined}
+                measuredAt={latestTemp.measured_at || latestTemp.measuredAt}
+                warningLevel={latestTemp.warning_level || latestTemp.warningLevel || 'normal'}
+                icon={<Text>🌡️</Text>}
+                onPress={() => navigation.navigate('VitalsTab')}
+                onMenuPress={() => handleOpenVitalMenu(latestTemp)}
+              />
+            ) : null}
+
+            {latestWeight ? (
+              <HealthCard
+                title="Cân nặng"
+                value={latestWeight.weight ?? 0}
+                unit="kg"
+                subtitle={latestWeight.bmi ? `BMI: ${latestWeight.bmi}` : undefined}
+                measuredAt={latestWeight.measured_at || latestWeight.measuredAt}
+                warningLevel={latestWeight.warning_level || latestWeight.warningLevel || 'normal'}
+                icon={<Text>⚖️</Text>}
+                onPress={() => navigation.navigate('VitalsTab')}
+                onMenuPress={() => handleOpenVitalMenu(latestWeight)}
               />
             ) : null}
           </View>

@@ -19,6 +19,7 @@ import { MedicalDocumentCameraModal } from '../../components/common/MedicalDocum
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 import { Button } from '../../components/common/Button';
 import { recordsService } from '../../api/records.service';
 import { MedicalRecord, OCRResultData, RecordType } from '../../types';
@@ -27,6 +28,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 export const MedicalRecordsScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { showSuccess, showError } = useToast();
+  const { scaleFont } = useSeniorMode();
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);

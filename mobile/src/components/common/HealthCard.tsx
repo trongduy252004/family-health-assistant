@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ViewStyle, TouchableOpacity } from 'react-nativ
 import { WarningBadge } from './WarningBadge';
 import { WarningLevel } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 
 interface HealthCardProps {
   title: string;
@@ -37,6 +38,8 @@ export const HealthCard: React.FC<HealthCardProps> = ({
   subtitle,
   style,
 }) => {
+  const { scaleFont } = useSeniorMode();
+
   const getBorderColor = () => {
     switch (warningLevel) {
       case 'danger':
@@ -63,8 +66,8 @@ export const HealthCard: React.FC<HealthCardProps> = ({
       <View style={styles.headerRow}>
         <View style={styles.titleContainer}>
           {icon ? <View style={styles.iconContainer}>{icon}</View> : null}
-          <Text style={styles.title}>{title}</Text>
-          {formattedTime ? <Text style={styles.headerTime}> ({formattedTime})</Text> : null}
+          <Text style={[styles.title, { fontSize: scaleFont(14) }]}>{title}</Text>
+          {formattedTime ? <Text style={[styles.headerTime, { fontSize: scaleFont(12) }]}> ({formattedTime})</Text> : null}
         </View>
 
         <View style={styles.headerRightRow}>
@@ -85,11 +88,11 @@ export const HealthCard: React.FC<HealthCardProps> = ({
       </View>
 
       <View style={styles.valueRow}>
-        <Text style={styles.displayValue}>{value}</Text>
-        <Text style={styles.unitText}>{unit}</Text>
+        <Text style={[styles.displayValue, { fontSize: scaleFont(32) }]}>{value}</Text>
+        <Text style={[styles.unitText, { fontSize: scaleFont(14) }]}>{unit}</Text>
       </View>
 
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={[styles.subtitle, { fontSize: scaleFont(12) }]}>{subtitle}</Text> : null}
     </View>
   );
 

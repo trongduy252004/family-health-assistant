@@ -17,12 +17,26 @@ import { AddInsuranceModal } from './AddInsuranceModal';
 import { AIFinanceModal } from '../../components/common/AIFinanceModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
 import { expensesService } from '../../api/expenses.service';
 import { insuranceService } from '../../api/insurance.service';
 import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types';
 
+const EXPENSE_CATEGORY_FILTER_OPTIONS: { id: string; label: string; icon: string; color: string }[] = [
+  { id: 'Tất cả', label: 'Tất cả loại chi phí', icon: '📊', color: '#10B981' },
+  { id: 'Khám bệnh', label: 'Khám bệnh', icon: '🩺', color: '#EF4444' },
+  { id: 'Mua thuốc', label: 'Mua thuốc', icon: '💊', color: '#3B82F6' },
+  { id: 'Xét nghiệm', label: 'Xét nghiệm', icon: '🧪', color: '#F59E0B' },
+  { id: 'Tiền viện phí', label: 'Tiền viện phí', icon: '🏥', color: '#8B5CF6' },
+  { id: 'Tiêm phòng', label: 'Tiêm phòng', icon: '💉', color: '#EC4899' },
+  { id: 'Thiết bị y tế', label: 'Thiết bị y tế', icon: '🩻', color: '#06B6D4' },
+  { id: 'Bảo hiểm', label: 'Bảo hiểm', icon: '🛡️', color: '#10B981' },
+  { id: 'Khác', label: 'Khác', icon: '📋', color: '#6B7280' },
+];
+
 export const ExpensesScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { scaleFont } = useSeniorMode();
   const [stats, setStats] = useState<FamilyExpenseStats | null>(null);
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
   const [memberExpenses, setMemberExpenses] = useState<MedicalExpense[]>([]);
@@ -37,7 +51,7 @@ export const ExpensesScreen: React.FC = () => {
 
   // Dropdown filter state
   const [selectedMemberFilter, setSelectedMemberFilter] = useState('Tất cả');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<'Tất cả' | 'Khám' | 'Thuốc' | 'Xét nghiệm'>('Tất cả');
+  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('Tất cả');
 
   const fetchData = useCallback(async () => {
     if (!activeMember?.familyId) return;
@@ -94,20 +108,37 @@ export const ExpensesScreen: React.FC = () => {
         const consultation = Number(exp.consultation_fee || 0);
         const medicine = Number(exp.medicine_fee || 0);
         const lab = Number(exp.lab_test_fee || 0);
-        const total = Number(exp.total_amount || 0);
+        const total = Number(exp.total_amount || exp.amount || 0);
+        const expCat = exp.category;
 
         monthlyCategoryTotals[m].consultation += consultation;
         monthlyCategoryTotals[m].medicine += medicine;
         monthlyCategoryTotals[m].lab += lab;
 
-        if (selectedCategoryFilter === 'Khám') {
-          monthlySums[m] += consultation;
-        } else if (selectedCategoryFilter === 'Thuốc') {
-          monthlySums[m] += medicine;
-        } else if (selectedCategoryFilter === 'Xét nghiệm') {
-          monthlySums[m] += lab;
-        } else {
+        if (selectedCategoryFilter === 'Tất cả') {
           monthlySums[m] += total > 0 ? total : (consultation + medicine + lab);
+        } else if (selectedCategoryFilter === 'Khám bệnh' || selectedCategoryFilter === 'Khám') {
+          if (expCat === 'Khám bệnh' || expCat === 'Khám') {
+            monthlySums[m] += total > 0 ? total : consultation;
+          } else if (!expCat && consultation > 0) {
+            monthlySums[m] += consultation;
+          }
+        } else if (selectedCategoryFilter === 'Mua thuốc' || selectedCategoryFilter === 'Thuốc') {
+          if (expCat === 'Mua thuốc' || expCat === 'Thuốc') {
+            monthlySums[m] += total > 0 ? total : medicine;
+          } else if (!expCat && medicine > 0) {
+            monthlySums[m] += medicine;
+          }
+        } else if (selectedCategoryFilter === 'Xét nghiệm') {
+          if (expCat === 'Xét nghiệm') {
+            monthlySums[m] += total > 0 ? total : lab;
+          } else if (!expCat && lab > 0) {
+            monthlySums[m] += lab;
+          }
+        } else {
+          if (expCat === selectedCategoryFilter) {
+            monthlySums[m] += total;
+          }
         }
       }
     }
@@ -120,12 +151,9 @@ export const ExpensesScreen: React.FC = () => {
     const height = maxMonthSum > 0 && sum > 0 ? Math.round((sum / maxMonthSum) * 100) : 0;
 
     let color = '#10B981';
-    if (selectedCategoryFilter === 'Khám') {
-      color = '#EF4444';
-    } else if (selectedCategoryFilter === 'Thuốc') {
-      color = '#3B82F6';
-    } else if (selectedCategoryFilter === 'Xét nghiệm') {
-      color = '#F59E0B';
+    if (selectedCategoryFilter !== 'Tất cả') {
+      const matchCat = EXPENSE_CATEGORY_FILTER_OPTIONS.find((c) => c.id === selectedCategoryFilter);
+      if (matchCat) color = matchCat.color;
     } else {
       const cat = monthlyCategoryTotals[idx];
       if (cat.consultation > cat.medicine && cat.consultation > cat.lab) color = '#EF4444';
@@ -146,8 +174,8 @@ export const ExpensesScreen: React.FC = () => {
       {/* Top Bar Header */}
       <View style={styles.topHeader}>
         <View style={styles.headerLeftGroup}>
-          <Text style={styles.pageTitle}>Chi phí & bảo hiểm</Text>
-          <Text style={styles.pageSubtitle}>
+          <Text style={[styles.pageTitle, { fontSize: scaleFont(22) }]}>Chi phí & bảo hiểm</Text>
+          <Text style={[styles.pageSubtitle, { fontSize: scaleFont(13) }]}>
             {activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
           </Text>
         </View>
@@ -157,7 +185,7 @@ export const ExpensesScreen: React.FC = () => {
           onPress={() => setShowAddExpenseModal(true)}
           activeOpacity={0.7}
         >
-          <Text style={styles.addHeaderBtnText}>+ Thêm</Text>
+          <Text style={[styles.addHeaderBtnText, { fontSize: scaleFont(14) }]}>+ Thêm</Text>
         </TouchableOpacity>
       </View>
 
@@ -173,20 +201,20 @@ export const ExpensesScreen: React.FC = () => {
           <>
             {/* THẺ TỔNG QUAN CHI PHÍ (Thẻ bo góc màu xanh lá cây đậm) */}
             <View style={styles.heroDarkCard}>
-              <Text style={styles.heroCardLabel}>Tổng chi phí y tế</Text>
-              <Text style={styles.heroCardNumber}>
+              <Text style={[styles.heroCardLabel, { fontSize: scaleFont(13) }]}>Tổng chi phí y tế</Text>
+              <Text style={[styles.heroCardNumber, { fontSize: scaleFont(28) }]}>
                 {stats?.overall?.total_out_of_pocket !== undefined && stats?.overall?.total_out_of_pocket !== null
                   ? formatVND(Number(stats.overall.total_out_of_pocket))
                   : '0 đ'}
               </Text>
               <View style={styles.heroCardSubRow}>
-                <Text style={styles.heroCardSubText}>
+                <Text style={[styles.heroCardSubText, { fontSize: scaleFont(13) }]}>
                   BHYT chi trả{' '}
                   {stats?.overall?.total_insurance_covered !== undefined && stats?.overall?.total_insurance_covered !== null
                     ? formatVND(Number(stats.overall.total_insurance_covered))
                     : '0 đ'}
                 </Text>
-                <Text style={styles.heroCardSubText}>
+                <Text style={[styles.heroCardSubText, { fontSize: scaleFont(13) }]}>
                   Gia đình chi{' '}
                   {stats?.overall?.total_out_of_pocket !== undefined && stats?.overall?.total_out_of_pocket !== null
                     ? formatVND(Number(stats.overall.total_out_of_pocket))
@@ -264,12 +292,12 @@ export const ExpensesScreen: React.FC = () => {
                 <View style={styles.chartLegendRow}>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                    <Text style={styles.legendText}>Khám</Text>
+                    <Text style={styles.legendText}>Khám bệnh</Text>
                   </View>
 
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
-                    <Text style={styles.legendText}>Thuốc</Text>
+                    <Text style={styles.legendText}>Mua thuốc</Text>
                   </View>
 
                   <View style={styles.legendItem}>
@@ -422,30 +450,27 @@ export const ExpensesScreen: React.FC = () => {
         >
           <View style={styles.categoryModalCard}>
             <Text style={styles.categoryModalTitle}>Chọn loại chi phí</Text>
-            {[
-              { id: 'Tất cả', label: 'Tất cả loại chi phí', icon: '📊' },
-              { id: 'Khám', label: 'Khám bệnh', icon: '🩺' },
-              { id: 'Thuốc', label: 'Thuốc', icon: '💊' },
-              { id: 'Xét nghiệm', label: 'Xét nghiệm', icon: '🧪' },
-            ].map((cat) => {
-              const isSelected = selectedCategoryFilter === cat.id;
-              return (
-                <TouchableOpacity
-                  key={cat.id}
-                  style={[styles.categoryOptionItem, isSelected && styles.categoryOptionItemActive]}
-                  onPress={() => {
-                    setSelectedCategoryFilter(cat.id as any);
-                    setShowCategoryModal(false);
-                  }}
-                >
-                  <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
-                  <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
-                    {cat.label}
-                  </Text>
-                  {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
-                </TouchableOpacity>
-              );
-            })}
+            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+              {EXPENSE_CATEGORY_FILTER_OPTIONS.map((cat) => {
+                const isSelected = selectedCategoryFilter === cat.id;
+                return (
+                  <TouchableOpacity
+                    key={cat.id}
+                    style={[styles.categoryOptionItem, isSelected && styles.categoryOptionItemActive]}
+                    onPress={() => {
+                      setSelectedCategoryFilter(cat.id);
+                      setShowCategoryModal(false);
+                    }}
+                  >
+                    <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
+                    <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
+                      {cat.label}
+                    </Text>
+                    {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
           </View>
         </TouchableOpacity>
       </Modal>

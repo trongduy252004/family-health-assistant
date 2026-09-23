@@ -16,6 +16,8 @@ import { Button } from '../../components/common/Button';
 import { AddReminderModal } from './AddReminderModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
+import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { remindersService } from '../../api/reminders.service';
 import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
@@ -24,7 +26,6 @@ import { DrugInteractionBanner } from '../../components/common/DrugInteractionBa
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
-
 
 // Helper format time to HH:MM only
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -84,6 +85,7 @@ const isWithin15Days = (itemDate: Date, baseDate: Date): boolean => {
 
 export const RemindersScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { refreshNotifications } = useNotifications();
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -114,6 +116,7 @@ export const RemindersScreen: React.FC = () => {
   const onRefresh = async () => {
     setRefreshing(true);
     await fetchReminders();
+    await refreshNotifications();
     setRefreshing(false);
   };
 
@@ -143,6 +146,7 @@ export const RemindersScreen: React.FC = () => {
         status === 'completed' ? 'Đã ghi nhận Hoàn thành!' : 'Đã ghi nhận Đã hủy.'
       );
       fetchReminders();
+      refreshNotifications();
     } catch (e: any) {
       Alert.alert('Lỗi', 'Không thể ghi nhận trạng thái nhắc nhở.');
       setLocalStatuses((prev) => {
