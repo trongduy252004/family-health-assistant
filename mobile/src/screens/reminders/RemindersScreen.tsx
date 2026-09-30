@@ -15,6 +15,7 @@ import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { Button } from '../../components/common/Button';
 import { AddReminderModal } from './AddReminderModal';
+import { ReminderCard } from '../../components/reminders/ReminderCard';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -276,196 +277,37 @@ export const RemindersScreen: React.FC = () => {
 
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày
   const renderTimelineCard = (item: Reminder) => {
-    const times = item.reminder_times || [];
     const cardStatus = getReminderCardStatus(item, selectedDate);
-    const timeDisplay = formatTimeHHMM(times[0]);
-    const isFuture = isFutureDate(selectedDate);
+    const times = item.reminder_times || [];
 
     return (
-      <View
+      <ReminderCard
         key={item.id}
-        style={[
-          styles.timelineCard,
-          (cardStatus === 'completed' || cardStatus === 'cancelled') && styles.timelineCardCompleted,
-          cardStatus === 'late' && styles.timelineCardLate,
-        ]}
-      >
-        <View style={styles.timelineRow}>
-          {/* Cột thời gian HH:MM bên trái */}
-          <View style={styles.timeColumn}>
-            <Text style={styles.timeText}>{timeDisplay}</Text>
-            <Text style={styles.timeSubtext}>
-              {item.reminder_type === 'medication'
-                ? 'Uống thuốc'
-                : item.reminder_type === 'vital_check'
-                ? 'Đo sinh hiệu'
-                : 'Nhắc nhở'}
-            </Text>
-          </View>
-
-          {/* Cột nội dung ở giữa (Tiêu đề & Ghi chú trên 1 hàng) */}
-          <View style={styles.contentColumn}>
-            <Text
-              style={[
-                styles.cardTitle,
-                (cardStatus === 'completed' || cardStatus === 'cancelled') && styles.titleCompleted,
-              ]}
-              numberOfLines={1}
-            >
-              {item.title}
-              {item.notes ? (
-                <Text style={[styles.cardNotesInline, (cardStatus === 'completed' || cardStatus === 'cancelled') && styles.notesCompleted]}>
-                  {` · ${item.notes}`}
-                </Text>
-              ) : null}
-            </Text>
-          </View>
-
-          {/* Cột trạng thái bên phải */}
-          <View style={styles.statusColumn}>
-            {cardStatus === 'completed' && (
-              <View style={styles.statusBadgeCompleted}>
-                <Text style={styles.statusTextCompleted}>✓ Hoàn thành</Text>
-              </View>
-            )}
-            {cardStatus === 'cancelled' && (
-              <View style={styles.statusBadgeCancelled}>
-                <Text style={styles.statusTextCancelled}>✕ Đã hủy</Text>
-              </View>
-            )}
-            {cardStatus === 'upcoming' && (
-              <View style={styles.statusBadgeUpcoming}>
-                <Text style={styles.statusTextUpcoming}>⏰ Sắp tới</Text>
-              </View>
-            )}
-            {cardStatus === 'late' && (
-              <View style={styles.statusBadgeLate}>
-                <Text style={styles.statusTextLate}>⚠️ Trễ</Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={styles.threeDotsBtn}
-              onPress={() => handleCardMenu(item)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={styles.threeDotsIcon}>⋮</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* 2 nút Hoàn thành và Bỏ qua - Chỉ hiển thị nếu không phải ngày trong tương lai */}
-        {!isFuture && (cardStatus === 'upcoming' || cardStatus === 'late') && (
-          <View style={styles.actionRow}>
-            <Button
-              title="✓ Hoàn thành"
-              size="sm"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed', selectedDate)}
-              style={styles.checkInBtn}
-            />
-            <Button
-              title="Bỏ qua"
-              size="sm"
-              variant="outline"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped', selectedDate)}
-              style={styles.skipBtn}
-            />
-          </View>
-        )}
-      </View>
+        item={item}
+        status={cardStatus}
+        selectedDate={selectedDate}
+        onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
+        onOpenMenu={handleCardMenu}
+      />
     );
   };
 
-  // Render Card cho Lịch Tiêm Chủng & Tái Khám (+/- 15 ngày, có thông tin ngày, giờ HH:MM và 2 nút bấm)
+  // Render Card cho Lịch Tiêm Chủng & Tái Khám
   const renderVaccinationCard = (item: Reminder) => {
-    const times = item.reminder_times || [];
     const targetDate = getReminderTargetDate(item);
     const cardStatus = getReminderCardStatus(item, targetDate);
-    const timeDisplay = formatTimeHHMM(times[0]);
-    const formattedTargetDate = formatDateDDMMYYYY(targetDate);
-    const isFuture = isFutureDate(targetDate);
+    const times = item.reminder_times || [];
 
     return (
-      <View
+      <ReminderCard
         key={item.id}
-        style={[
-          styles.vaccinationCard,
-          (cardStatus === 'completed' || cardStatus === 'cancelled') && styles.vaccinationCardCompleted,
-        ]}
-      >
-        <View style={styles.vaccinationHeaderRow}>
-          <View style={styles.vaccinationTitleGroup}>
-            <Text style={styles.vaccinationBadgeType}>
-              {item.reminder_type === 'vaccination' ? '💉 Tiêm chủng' : '🏥 Tái khám'}
-            </Text>
-            <Text style={styles.vaccinationDateBadge}>
-              {formattedTargetDate} · {timeDisplay}
-            </Text>
-          </View>
-
-          <View style={styles.statusRightGroup}>
-            {cardStatus === 'completed' && (
-              <View style={styles.statusBadgeCompleted}>
-                <Text style={styles.statusTextCompleted}>✓ Hoàn thành</Text>
-              </View>
-            )}
-            {cardStatus === 'cancelled' && (
-              <View style={styles.statusBadgeCancelled}>
-                <Text style={styles.statusTextCancelled}>✕ Đã hủy</Text>
-              </View>
-            )}
-            {cardStatus === 'upcoming' && (
-              <View style={styles.statusBadgeUpcoming}>
-                <Text style={styles.statusTextUpcoming}>⏰ Sắp tới</Text>
-              </View>
-            )}
-            {cardStatus === 'late' && (
-              <View style={styles.statusBadgeLate}>
-                <Text style={styles.statusTextLate}>⚠️ Trễ</Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              style={styles.threeDotsBtn}
-              onPress={() => handleCardMenu(item)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={styles.threeDotsIcon}>⋮</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Tiêu đề & Ghi chú trên 1 hàng */}
-        <Text style={styles.vaccinationGreenText} numberOfLines={1}>
-          {item.title}
-          {item.notes ? (
-            <Text style={styles.vaccinationNotesInline}>{` · ${item.notes}`}</Text>
-          ) : null}
-        </Text>
-
-        <Text style={styles.vaccinationDetailDateText}>
-          📅 Ngày khám/tiêm: <Text style={styles.boldText}>{formattedTargetDate}</Text> · Giờ: <Text style={styles.boldText}>{timeDisplay}</Text>
-        </Text>
-
-        {/* Có 2 nút Hoàn thành và Bỏ qua - Chỉ hiển thị nếu không phải ngày trong tương lai */}
-        {!isFuture && (cardStatus === 'upcoming' || cardStatus === 'late') && (
-          <View style={styles.actionRowVaccination}>
-            <Button
-              title="✓ Hoàn thành"
-              size="sm"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'completed', targetDate)}
-              style={styles.checkInBtn}
-            />
-            <Button
-              title="Bỏ qua"
-              size="sm"
-              variant="outline"
-              onPress={() => handleCheckIn(item.id, times[0] || '08:00:00', 'skipped', targetDate)}
-              style={styles.skipBtn}
-            />
-          </View>
-        )}
-      </View>
+        item={item}
+        status={cardStatus}
+        targetDate={targetDate}
+        selectedDate={selectedDate}
+        onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
+        onOpenMenu={handleCardMenu}
+      />
     );
   };
 
@@ -549,15 +391,8 @@ export const RemindersScreen: React.FC = () => {
               {vaccinationReminders.length > 0 ? (
                 vaccinationReminders.map(renderVaccinationCard)
               ) : (
-                <View style={styles.vaccinationCard}>
-                  <View style={styles.vaccinationHeaderRow}>
-                    <Text style={styles.vaccinationBadgeType}>🏥 Tái khám / Tiêm chủng</Text>
-                    <Text style={styles.vaccinationDateBadge}>05/09 · 09:30</Text>
-                  </View>
-                  <Text style={styles.vaccinationGreenText}>05/09 · Tái khám tim mạch</Text>
-                  <Text style={styles.vaccinationDetailDateText}>
-                    📅 Ngày khám: <Text style={styles.boldText}>05/09/2026</Text> · Giờ: <Text style={styles.boldText}>09:30</Text>
-                  </Text>
+                <View style={styles.emptyCard}>
+                  <Text style={styles.emptyCardText}>Không có lịch tiêm chủng hoặc tái khám nào sắp tới.</Text>
                 </View>
               )}
             </View>
@@ -759,162 +594,6 @@ const styles = StyleSheet.create({
     color: '#15803D',
   },
   // TIMELINE CARDS
-  timelineCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  timelineCardCompleted: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-  timelineCardLate: {
-    borderColor: '#FECACA',
-    backgroundColor: '#FFF5F5',
-  },
-  timelineRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  timeColumn: {
-    width: 56,
-    marginRight: 10,
-  },
-  timeText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  timeSubtext: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  contentColumn: {
-    flex: 1,
-    paddingRight: 6,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-    lineHeight: 20,
-  },
-  titleCompleted: {
-    color: '#94A3B8',
-    textDecorationLine: 'line-through',
-  },
-  cardNotes: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  notesCompleted: {
-    color: '#CBD5E1',
-  },
-  statusColumn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusRightGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statusBadgeCompleted: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  statusTextCompleted: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  statusBadgeCancelled: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  statusTextCancelled: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  statusBadgeUpcoming: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FDE68A',
-  },
-  statusTextUpcoming: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#D97706',
-  },
-  statusBadgeLate: {
-    backgroundColor: '#FEE2E2',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
-  },
-  statusTextLate: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#DC2626',
-  },
-  threeDotsBtn: {
-    marginLeft: 6,
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-  },
-  threeDotsIcon: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#94A3B8',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    justifyContent: 'flex-end',
-  },
-  checkInBtn: {
-    backgroundColor: '#129477',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    height: 34,
-    marginRight: 8,
-  },
-  skipBtn: {
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    height: 34,
-    borderColor: '#CBD5E1',
-  },
   emptyCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
@@ -949,77 +628,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
     borderRadius: 10,
   },
-  vaccinationCard: {
-    backgroundColor: '#E8F5E9',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#C8E6C9',
-    marginBottom: 12,
-  },
-  vaccinationCardCompleted: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-  },
-  vaccinationHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  vaccinationTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  vaccinationBadgeType: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#15803D',
-    marginRight: 8,
-  },
-  vaccinationDateBadge: {
-    fontSize: 12,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  vaccinationGreenText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#15803D',
-    marginBottom: 6,
-  },
-  vaccinationDetailDateText: {
-    fontSize: 13,
-    color: '#334155',
-    marginBottom: 4,
-  },
-  boldText: {
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  vaccinationNotesText: {
-    fontSize: 13,
-    color: '#64748B',
-    marginBottom: 8,
-  },
-  cardNotesInline: {
-    fontSize: 13,
-    fontWeight: '400',
-    color: '#64748B',
-  },
-  vaccinationNotesInline: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#475569',
-  },
-  actionRowVaccination: {
-    flexDirection: 'row',
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(200, 230, 201, 0.6)',
-    justifyContent: 'flex-end',
-  },
+
   // FOOTER NOTIFICATION CARD
   footerNotificationCard: {
     flexDirection: 'row',

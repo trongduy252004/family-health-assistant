@@ -38,18 +38,13 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
     });
 
     const { temperature, tempLocation } = req.body;
-    let formattedNotes = notes || '';
-    if (temperature) {
-      const locText = tempLocation ? ` (${tempLocation})` : '';
-      const tempString = `[Nhiệt độ: ${temperature}°C${locText}]`;
-      formattedNotes = formattedNotes ? `${tempString} - ${formattedNotes}` : tempString;
-    }
+    const cleanNotes = notes || null;
 
     const result = await pool.query(
       `INSERT INTO vital_signs (
         family_member_id, recorded_by, systolic_bp, diastolic_bp, blood_glucose,
-        glucose_state, heart_rate, height, weight, bmi, warning_level, notes, measured_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, COALESCE($13, CURRENT_TIMESTAMP))
+        glucose_state, heart_rate, temperature, temp_location, height, weight, bmi, warning_level, notes, measured_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15, CURRENT_TIMESTAMP))
       RETURNING *`,
       [
         familyMemberId,
@@ -59,11 +54,13 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
         bloodGlucose || null,
         glucoseState || null,
         heartRate || null,
+        temperature || null,
+        tempLocation || null,
         height || null,
         weight || null,
         bmi || null,
         warningLevel,
-        formattedNotes || null,
+        cleanNotes,
         measuredAt || null,
       ]
     );
@@ -107,6 +104,8 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
     bloodGlucose,
     glucoseState,
     heartRate,
+    temperature,
+    tempLocation,
     height,
     weight,
     notes,
@@ -132,13 +131,15 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
         blood_glucose = COALESCE($3, blood_glucose),
         glucose_state = COALESCE($4, glucose_state),
         heart_rate = COALESCE($5, heart_rate),
-        height = COALESCE($6, height),
-        weight = COALESCE($7, weight),
-        bmi = COALESCE($8, bmi),
-        warning_level = $9,
-        notes = COALESCE($10, notes),
-        measured_at = COALESCE($11, measured_at)
-       WHERE id = $12
+        temperature = COALESCE($6, temperature),
+        temp_location = COALESCE($7, temp_location),
+        height = COALESCE($8, height),
+        weight = COALESCE($9, weight),
+        bmi = COALESCE($10, bmi),
+        warning_level = $11,
+        notes = COALESCE($12, notes),
+        measured_at = COALESCE($13, measured_at)
+       WHERE id = $14
        RETURNING *`,
       [
         systolicBp || null,
@@ -146,6 +147,8 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
         bloodGlucose || null,
         glucoseState || null,
         heartRate || null,
+        temperature || null,
+        tempLocation || null,
         height || null,
         weight || null,
         bmi || null,

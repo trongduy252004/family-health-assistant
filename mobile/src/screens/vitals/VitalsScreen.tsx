@@ -17,6 +17,8 @@ import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { AIVitalsModal } from '../../components/common/AIVitalsModal';
+import { ActionMenuModal } from '../../components/common/ActionMenuModal';
+import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
@@ -348,83 +350,9 @@ export const VitalsScreen: React.FC = () => {
     );
   };
 
-  const renderVitalItem = ({ item }: { item: VitalSign }) => {
-    const measuredDate = item.measured_at || item.measuredAt || '';
-    const warningLevel = item.warning_level || item.warningLevel || 'normal';
-
-    return (
-      <View style={styles.historyCard}>
-        <View style={styles.cardTop}>
-          <Text style={styles.dateText}>📅 {new Date(measuredDate).toLocaleString('vi-VN')}</Text>
-          <View style={styles.cardTopRight}>
-            <WarningBadge level={warningLevel} size="sm" />
-            <TouchableOpacity
-              style={styles.threeDotsBtn}
-              onPress={() => handleOpenVitalMenu(item)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={styles.threeDotsIcon}>⋮</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        <View style={styles.metricsGrid}>
-          {item.systolic_bp || item.systolicBp ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Huyết áp</Text>
-              <Text style={styles.metricValue}>
-                {item.systolic_bp || item.systolicBp}/{item.diastolic_bp || item.diastolicBp} <Text style={styles.unit}>mmHg</Text>
-              </Text>
-            </View>
-          ) : null}
-
-          {item.blood_glucose || item.bloodGlucose ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Đường huyết: {item.glucose_state || item.glucoseState || 'fasting'} </Text>
-              <Text style={styles.metricValue}>
-                {item.blood_glucose || item.bloodGlucose} <Text style={styles.unit}>mg/dL</Text>
-              </Text>
-            </View>
-          ) : null}
-
-          {item.heart_rate || item.heartRate ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Nhịp tim</Text>
-              <Text style={styles.metricValue}>
-                {item.heart_rate || item.heartRate} <Text style={styles.unit}>bpm</Text>
-              </Text>
-            </View>
-          ) : null}
-
-          {item.weight ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Cân nặng: {item.weight} kg</Text>
-            </View>
-          ) : null}
-
-          {item.height ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Chiều cao: {item.height} cm</Text>
-            </View>
-          ) : null}
-
-          {item.temperature ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>Nhiệt độ: {item.temperature} °C</Text>
-            </View>
-          ) : null}
-
-          {item.bmi ? (
-            <View style={styles.metricItem}>
-              <Text style={styles.metricLabel}>BMI (Thể trạng): {item.bmi} kg/m²</Text>
-            </View>
-          ) : null}
-        </View>
-
-        {item.notes ? <Text style={styles.notesText}>📝 {item.notes}</Text> : null}
-      </View>
-    );
-  };
+  const renderVitalItem = ({ item }: { item: VitalSign }) => (
+    <VitalHistoryCard item={item} onOpenMenu={handleOpenVitalMenu} />
+  );
 
   const chartData = getChartPoints();
   const historyVitals = getFilteredVitalsHistory();
@@ -728,32 +656,24 @@ export const VitalsScreen: React.FC = () => {
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
 
-      {/* Modal Tùy chọn 3 Chấm (Chỉnh sửa / Xóa sinh hiệu) */}
-      <Modal visible={showActionsModal} transparent animationType="fade" onRequestClose={() => setShowActionsModal(false)}>
-        <TouchableOpacity
-          style={styles.actionsOverlay}
-          activeOpacity={1}
-          onPress={() => setShowActionsModal(false)}
-        >
-          <View style={styles.actionsSheetCard}>
-            <Text style={styles.actionsSheetTitle}>Tùy chọn sinh hiệu</Text>
-
-            <TouchableOpacity style={styles.actionRowBtn} onPress={handleEditVital}>
-              <Text style={styles.actionRowIcon}>✏️</Text>
-              <Text style={styles.actionRowText}>Chỉnh sửa chỉ số</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.actionRowBtn, styles.actionDeleteRowBtn]} onPress={handleDeleteVital}>
-              <Text style={styles.actionRowIcon}>🗑️</Text>
-              <Text style={styles.actionDeleteRowText}>Xóa bản ghi này</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.closeActionsBtn} onPress={() => setShowActionsModal(false)}>
-              <Text style={styles.closeActionsText}>Hủy</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <ActionMenuModal
+        visible={showActionsModal}
+        onClose={() => setShowActionsModal(false)}
+        title="Tùy chọn sinh hiệu"
+        actions={[
+          {
+            label: 'Chỉnh sửa chỉ số',
+            icon: '✏️',
+            onPress: handleEditVital,
+          },
+          {
+            label: 'Xóa bản ghi này',
+            icon: '🗑️',
+            style: 'destructive',
+            onPress: handleDeleteVital,
+          },
+        ]}
+      />
     </View>
   );
 };
@@ -909,130 +829,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#15803D',
   },
-  historyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...shadows.sm,
-  },
-  cardTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  cardTopRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  threeDotsBtn: {
-    paddingLeft: spacing.sm,
-    paddingVertical: 2,
-  },
-  threeDotsIcon: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.textSecondary,
-  },
-  actionsOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.md,
-  },
-  actionsSheetCard: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    padding: spacing.lg,
-    ...shadows.medium,
-  },
-  actionsSheetTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
-    textAlign: 'center',
-  },
-  actionRowBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.xs,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  actionDeleteRowBtn: {
-    backgroundColor: colors.statusDangerBg,
-  },
-  actionRowIcon: {
-    fontSize: 18,
-    marginRight: spacing.xs + 2,
-  },
-  actionRowText: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-  },
-  actionDeleteRowText: {
-    ...typography.bodyBold,
-    color: colors.statusDanger,
-  },
-  closeActionsBtn: {
-    marginTop: spacing.md,
-    paddingVertical: spacing.xs + 4,
-    alignItems: 'center',
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  closeActionsText: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-  },
-  dateText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    fontWeight: '600',
-  },
-  metricsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginVertical: spacing.xs,
-  },
-  metricItem: {
-    width: '50%',
-    marginBottom: spacing.xs,
-  },
-  metricLabel: {
-    ...typography.caption,
-    color: colors.textMuted,
-  },
-  metricValue: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-  },
-  unit: {
-    ...typography.caption,
-    fontWeight: 'normal',
-    color: colors.textSecondary,
-  },
-  subNote: {
-    ...typography.caption,
-    fontSize: 10,
-    color: colors.textMuted,
-  },
-  notesText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-    fontStyle: 'italic',
-  },
+
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.4)',

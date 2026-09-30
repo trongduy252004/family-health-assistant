@@ -15,6 +15,8 @@ import { Button } from '../../components/common/Button';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
+import { ActionMenuModal } from '../../components/common/ActionMenuModal';
+import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { FamilyModal } from '../family/FamilyModal';
 import { AddVitalModal } from '../vitals/AddVitalModal';
 import { AddExpenseModal } from '../expenses/AddExpenseModal';
@@ -202,23 +204,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           }}
         />
 
-        {/* Banner Khẩn cấp SOS (Life360) */}
-        <View style={styles.sosCard}>
-          <View style={styles.sosHeader}>
-            <Text style={styles.sosIcon}>🚨</Text>
-            <View style={styles.sosTextCol}>
-              <Text style={[styles.sosTitle, { fontSize: scaleFont(16) }]}>Cứu Hộ Khẩn Cấp (SOS)</Text>
-              <Text style={[styles.sosDesc, { fontSize: scaleFont(12) }]}>Phát cảnh báo GPS & Thẻ Y Tế Cấp Cứu cho gia đình</Text>
-            </View>
-          </View>
-          <TouchableOpacity
-            style={styles.sosButton}
-            onPress={() => setShowSOSModal(true)}
-          >
-            <Text style={[styles.sosButtonText, { fontSize: scaleFont(14) }]}>KÍCH HOẠT SOS</Text>
-          </TouchableOpacity>
-        </View>
-
         {/* Lối tắt hành động nhanh */}
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Hành động nhanh</Text>
@@ -286,7 +271,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
         {loading && !refreshing ? (
           <LoadingState message="Đang tải chỉ số sinh hiệu..." />
-        ) : !hasAnyVital ? (
+        ) : vitals.length === 0 ? (
           <EmptyState
             title="Chưa có dữ liệu sinh hiệu"
             description="Hãy ghi nhận các chỉ số như Huyết áp, Đường huyết, Nhịp tim để AI theo dõi sức khỏe."
@@ -297,74 +282,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             }}
           />
         ) : (
-          <View style={styles.vitalsSummaryGrid}>
-            {latestBP ? (
-              <HealthCard
-                title="Huyết áp"
-                value={`${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`}
-                unit="mmHg"
-                measuredAt={latestBP.measured_at || latestBP.measuredAt}
-                warningLevel={latestBP.warning_level || latestBP.warningLevel || 'normal'}
-                icon={<Text>🫀</Text>}
-                onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestBP)}
+          <View style={{ marginTop: spacing.xs }}>
+            {vitals.slice(0, 3).map((item) => (
+              <VitalHistoryCard
+                key={item.id}
+                item={item}
+                onOpenMenu={handleOpenVitalMenu}
               />
-            ) : null}
-
-            {latestGlucose ? (
-              <HealthCard
-                title="Đường huyết"
-                value={latestGlucose.blood_glucose ?? latestGlucose.bloodGlucose ?? 0}
-                unit="mg/dL"
-                subtitle={formatGlucoseState(latestGlucose.glucose_state || latestGlucose.glucoseState)}
-                measuredAt={latestGlucose.measured_at || latestGlucose.measuredAt}
-                warningLevel={latestGlucose.warning_level || latestGlucose.warningLevel || 'normal'}
-                icon={<Text>🩸</Text>}
-                onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestGlucose)}
-              />
-            ) : null}
-
-            {latestHeartRate ? (
-              <HealthCard
-                title="Nhịp tim"
-                value={latestHeartRate.heart_rate ?? latestHeartRate.heartRate ?? 0}
-                unit="nhịp/phút"
-                measuredAt={latestHeartRate.measured_at || latestHeartRate.measuredAt}
-                warningLevel={latestHeartRate.warning_level || latestHeartRate.warningLevel || 'normal'}
-                icon={<Text>💓</Text>}
-                onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestHeartRate)}
-              />
-            ) : null}
-
-            {latestTemp ? (
-              <HealthCard
-                title="Nhiệt độ"
-                value={latestTemp.temperature ?? 0}
-                unit="°C"
-                subtitle={latestTemp.tempLocation ? `Vị trí: ${latestTemp.tempLocation}` : undefined}
-                measuredAt={latestTemp.measured_at || latestTemp.measuredAt}
-                warningLevel={latestTemp.warning_level || latestTemp.warningLevel || 'normal'}
-                icon={<Text>🌡️</Text>}
-                onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestTemp)}
-              />
-            ) : null}
-
-            {latestWeight ? (
-              <HealthCard
-                title="Cân nặng"
-                value={latestWeight.weight ?? 0}
-                unit="kg"
-                subtitle={latestWeight.bmi ? `BMI: ${latestWeight.bmi}` : undefined}
-                measuredAt={latestWeight.measured_at || latestWeight.measuredAt}
-                warningLevel={latestWeight.warning_level || latestWeight.warningLevel || 'normal'}
-                icon={<Text>⚖️</Text>}
-                onPress={() => navigation.navigate('VitalsTab')}
-                onMenuPress={() => handleOpenVitalMenu(latestWeight)}
-              />
-            ) : null}
+            ))}
           </View>
         )}
       </ScrollView>
@@ -391,32 +316,24 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         onSuccess={() => fetchLatestVitals()}
       />
 
-      {/* Modal Tùy chọn 3 Chấm (Chỉnh sửa / Xóa sinh hiệu) */}
-      <Modal visible={showActionsModal} transparent animationType="fade" onRequestClose={() => setShowActionsModal(false)}>
-        <TouchableOpacity
-          style={styles.actionsOverlay}
-          activeOpacity={1}
-          onPress={() => setShowActionsModal(false)}
-        >
-          <View style={styles.actionsSheetCard}>
-            <Text style={styles.actionsSheetTitle}>Tùy chọn sinh hiệu</Text>
-
-            <TouchableOpacity style={styles.actionRowBtn} onPress={handleEditVital}>
-              <Text style={styles.actionRowIcon}>✏️</Text>
-              <Text style={styles.actionRowText}>Chỉnh sửa chỉ số</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={[styles.actionRowBtn, styles.actionDeleteRowBtn]} onPress={handleDeleteVital}>
-              <Text style={styles.actionRowIcon}>🗑️</Text>
-              <Text style={styles.actionDeleteRowText}>Xóa bản ghi này</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.closeActionsBtn} onPress={() => setShowActionsModal(false)}>
-              <Text style={styles.closeActionsText}>Hủy</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+      <ActionMenuModal
+        visible={showActionsModal}
+        onClose={() => setShowActionsModal(false)}
+        title="Tùy chọn sinh hiệu"
+        actions={[
+          {
+            label: 'Chỉnh sửa chỉ số',
+            icon: '✏️',
+            onPress: handleEditVital,
+          },
+          {
+            label: 'Xóa bản ghi này',
+            icon: '🗑️',
+            style: 'destructive',
+            onPress: handleDeleteVital,
+          },
+        ]}
+      />
 
       {/* BIG UPDATE MODALS */}
       <SymptomCheckerModal
@@ -461,45 +378,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.md,
-  },
-  sosCard: {
-    backgroundColor: colors.statusDangerBg,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.statusDanger + '40',
-    ...shadows.soft,
-  },
-  sosHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: spacing.sm,
-  },
-  sosIcon: {
-    fontSize: 28,
-    marginRight: spacing.sm,
-  },
-  sosTextCol: {
-    flex: 1,
-  },
-  sosTitle: {
-    ...typography.h3,
-    color: colors.statusDanger,
-  },
-  sosDesc: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  sosButton: {
-    backgroundColor: colors.statusDanger,
-    borderRadius: borderRadius.md,
-    paddingVertical: spacing.xs + 4,
-    alignItems: 'center',
-  },
-  sosButtonText: {
-    ...typography.bodyBold,
-    color: colors.textInverted,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -553,102 +431,7 @@ const styles = StyleSheet.create({
   vitalsSummaryGrid: {
     marginTop: spacing.xs,
   },
-  actionsOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.md,
-  },
-  actionsSheetCard: {
-    width: '100%',
-    maxWidth: 320,
-    backgroundColor: colors.surface,
-    borderRadius: borderRadius.xl,
-    padding: spacing.lg,
-    ...shadows.medium,
-  },
-  actionsSheetTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.md,
-    textAlign: 'center',
-  },
-  actionRowBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: spacing.sm + 2,
-    paddingHorizontal: spacing.md,
-    borderRadius: borderRadius.md,
-    marginBottom: spacing.xs,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  actionDeleteRowBtn: {
-    backgroundColor: colors.statusDangerBg,
-  },
-  actionRowIcon: {
-    fontSize: 18,
-    marginRight: spacing.xs + 2,
-  },
-  actionRowText: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-  },
-  actionDeleteRowText: {
-    ...typography.bodyBold,
-    color: colors.statusDanger,
-  },
-  closeActionsBtn: {
-    marginTop: spacing.md,
-    paddingVertical: spacing.xs + 4,
-    alignItems: 'center',
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: borderRadius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  closeActionsText: {
-    ...typography.bodyBold,
-    color: colors.textPrimary,
-  },
-  seniorModeToggleBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  seniorModeToggleBarActive: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#F59E0B',
-  },
-  seniorModeIcon: {
-    fontSize: 18,
-    marginRight: 8,
-  },
-  seniorModeText: {
-    flex: 1,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  seniorModeSwitch: {
-    backgroundColor: '#E2E8F0',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  seniorModeSwitchActive: {
-    backgroundColor: '#D97706',
-  },
-  switchDotText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#475569',
-  },
+
   floatingSosBtn: {
     position: 'absolute',
     bottom: 24,

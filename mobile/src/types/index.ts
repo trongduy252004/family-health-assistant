@@ -65,6 +65,8 @@ export interface VitalSign {
   id: string;
   familyMemberId?: string;
   family_member_id?: string;
+  memberName?: string;
+  member_name?: string;
   recordedBy?: string;
   recorded_by?: string;
   recorder_name?: string;
