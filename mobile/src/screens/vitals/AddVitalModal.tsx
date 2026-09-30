@@ -491,7 +491,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Đo sinh hiệu</Text>
+            <Text style={styles.headerTitle}>
+              {initialData ? 'Chỉnh sửa sinh hiệu' : 'Đo sinh hiệu'}
+            </Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
               <Text style={styles.closeIcon}>✕</Text>
             </TouchableOpacity>
@@ -751,7 +753,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 disabled={loading}
               >
                 <Text style={styles.saveButtonText}>
-                  {loading ? 'Đang lưu...' : 'Lưu'}
+                  {loading ? 'Đang lưu...' : initialData ? 'Cập nhật' : 'Lưu'}
                 </Text>
               </TouchableOpacity>
             </View>

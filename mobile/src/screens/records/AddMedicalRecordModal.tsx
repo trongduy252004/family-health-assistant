@@ -9,6 +9,7 @@ import {
   ScrollView,
   Alert,
   Image,
+  Switch,
   Platform,
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
@@ -17,9 +18,36 @@ import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { recordsService } from '../../api/records.service';
-import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord } from '../../types';
+import { expensesService } from '../../api/expenses.service';
+import { remindersService } from '../../api/reminders.service';
+import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType } from '../../types';
 import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+
+export interface MedicalExpenseInputItem {
+  id: string;
+  category: string;
+  amount: number;
+  notes?: string;
+  receiptUrl?: string;
+}
+
+const MED_REPEAT_OPTIONS: { key: FrequencyType; label: string }[] = [
+  { key: 'daily', label: 'Hàng ngày' },
+  { key: 'weekly', label: 'Hàng tuần' },
+  { key: 'monthly', label: 'Hàng tháng' },
+  { key: 'custom', label: 'Tùy chỉnh' },
+];
+
+const MED_DAYS_OF_WEEK = [
+  { day: 1, label: 'T2' },
+  { day: 2, label: 'T3' },
+  { day: 3, label: 'T4' },
+  { day: 4, label: 'T5' },
+  { day: 5, label: 'T6' },
+  { day: 6, label: 'T7' },
+  { day: 0, label: 'CN' },
+];
 
 interface AddMedicalRecordModalProps {
   visible: boolean;
@@ -40,6 +68,7 @@ const RECORD_TYPE_OPTIONS: RecordTypeOption[] = [
   { key: 're_exam', label: 'Tái khám', icon: '🔄' },
   { key: 'periodic_exam', label: 'Khám định kỳ', icon: '📅' },
   { key: 'vaccination', label: 'Tiêm chủng', icon: '💉' },
+  { key: 'lab_test', label: 'Xét nghiệm', icon: '🧪' },
 ];
 
 export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
@@ -71,16 +100,34 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // 4. Ảnh / tài liệu đính kèm (Cho phép 1 hoặc nhiều ảnh)
   const [attachments, setAttachments] = useState<string[]>([]);
 
-  // 5. Đơn thuốc đi kèm
+  // 5. Đơn thuốc đi kèm & Đặt lịch nhắc uống thuốc (Tương tự AddReminderModal)
   const [medName, setMedName] = useState('');
   const [medDosage, setMedDosage] = useState('');
-  const [medFrequency, setMedFrequency] = useState('2 lần/ngày');
   const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
+  const [medCreateReminder, setMedCreateReminder] = useState<boolean>(true);
+  const [medReminderTimes, setMedReminderTimes] = useState<string[]>(['08:00', '20:00']);
+  const [medFrequencyType, setMedFrequencyType] = useState<FrequencyType>('daily');
+  const [medCustomDays, setMedCustomDays] = useState<number[]>([1, 2, 3, 4, 5]);
+  const [medHasEndDate, setMedHasEndDate] = useState<boolean>(false);
+  const [medEndDateDays, setMedEndDateDays] = useState<number>(7);
+  const [medEnableNotification, setMedEnableNotification] = useState<boolean>(true);
+  const [editingMedTimeIndex, setEditingMedTimeIndex] = useState<number | null>(null);
+  const [tempMedHour, setTempMedHour] = useState('08');
+  const [tempMedMinute, setTempMedMinute] = useState('00');
   const [medications, setMedications] = useState<MedicationItem[]>([]);
+
+  // 6. Danh sách Chi phí y tế nhập kèm (Cho phép nhập nhiều khoản)
+  const [expensesList, setExpensesList] = useState<MedicalExpenseInputItem[]>([]);
+  const [expCategory, setExpCategory] = useState<string>('Khám bệnh');
+  const [expAmount, setExpAmount] = useState<string>('');
+  const [expNotes, setExpNotes] = useState<string>('');
+  const [expReceiptUrl, setExpReceiptUrl] = useState<string>('');
 
   // Loading & Modals
   const [loading, setLoading] = useState(false);
-  const [pickerModal, setPickerModal] = useState<'member' | 'type' | 'examDate' | null>(null);
+  const [pickerModal, setPickerModal] = useState<
+    'member' | 'type' | 'examDate' | 'expenseCategory' | 'medRepeat' | 'medTimePicker' | null
+  >(null);
 
   // State Lịch ngày khám (Visual Calendar)
   const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
@@ -116,8 +163,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         const documentImgs: string[] = Array.isArray(rawDocs)
           ? rawDocs
           : typeof rawDocs === 'string' && rawDocs.trim()
-          ? rawDocs.split(',').filter(Boolean)
-          : [];
+            ? rawDocs.split(',').filter(Boolean)
+            : [];
         setAttachments(documentImgs);
 
         if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
@@ -221,29 +268,185 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setAttachments((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // Quản lý giờ nhắc uống thuốc (Tương tự AddReminderModal)
+  const handleAddMedTime = () => {
+    let nextTime = '12:00';
+    if (medReminderTimes.length === 1) nextTime = '12:00';
+    else if (medReminderTimes.length === 2) nextTime = '18:00';
+    else if (medReminderTimes.length === 3) nextTime = '21:00';
+    else {
+      const last = medReminderTimes[medReminderTimes.length - 1];
+      const parts = last.split(':');
+      const h = (parseInt(parts[0], 10) + 2) % 24;
+      nextTime = `${h < 10 ? '0' : ''}${h}:${parts[1] || '00'}`;
+    }
+    const updated = [...medReminderTimes, nextTime];
+    setMedReminderTimes(updated);
+    openMedTimePicker(updated.length - 1, nextTime);
+  };
+
+  const handleRemoveMedTime = (index: number) => {
+    if (medReminderTimes.length <= 1) {
+      toast.showWarning('Lịch nhắc cần ít nhất một khung giờ.');
+      return;
+    }
+    setMedReminderTimes(medReminderTimes.filter((_, i) => i !== index));
+  };
+
+  const openMedTimePicker = (index: number, initialTime?: string) => {
+    const currentTime = initialTime || medReminderTimes[index] || '08:00';
+    const parts = currentTime.split(':');
+    setTempMedHour(parts[0] || '08');
+    setTempMedMinute(parts[1] || '00');
+    setEditingMedTimeIndex(index);
+    setPickerModal('medTimePicker');
+  };
+
+  const toggleMedCustomDay = (day: number) => {
+    if (medCustomDays.includes(day)) {
+      if (medCustomDays.length <= 1) {
+        toast.showWarning('Vui lòng chọn ít nhất một ngày trong tuần.');
+        return;
+      }
+      setMedCustomDays(medCustomDays.filter((d) => d !== day));
+    } else {
+      setMedCustomDays([...medCustomDays, day].sort());
+    }
+  };
+
   // Thêm thuốc vào đơn
   const handleAddMedication = () => {
     if (!medName.trim() || !medDosage.trim()) {
       toast.showWarning('Vui lòng nhập tên thuốc và liều lượng.');
       return;
     }
+
+    if (medCreateReminder && (!medReminderTimes || medReminderTimes.length === 0)) {
+      toast.showWarning('Vui lòng thêm ít nhất một khung giờ nhắc uống thuốc.');
+      return;
+    }
+
+    const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
+
     const newMed: MedicationItem = {
       name: medName.trim(),
       dosage: medDosage.trim(),
-      frequency: medFrequency,
-      timing: { morning: true, noon: false, evening: true },
+      frequency: freqLabel,
+      timing: {
+        morning: medReminderTimes.some((t) => t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
+        noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
+        evening: medReminderTimes.some((t) => t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
+      },
       instructions: medInstructions,
       startDate: formatDateISO(examDateObj),
+      createReminder: medCreateReminder,
+      reminderTimes: medCreateReminder ? medReminderTimes : [],
+      reminderFrequency: medFrequencyType,
+      customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
+      hasEndDate: medHasEndDate,
+      endDateDays: medHasEndDate ? medEndDateDays : undefined,
+      enableNotification: medEnableNotification,
     };
+
     setMedications([...medications, newMed]);
     setMedName('');
     setMedDosage('');
+    setMedCreateReminder(true);
+    setMedReminderTimes(['08:00', '20:00']);
+    setMedFrequencyType('daily');
+    setMedHasEndDate(false);
+    toast.showSuccess(`Đã thêm: ${newMed.name}${medCreateReminder ? ' (Có lịch nhắc)' : ''}`);
   };
 
   const handleRemoveMedication = (index: number) => {
     const next = [...medications];
     next.splice(index, 1);
     setMedications(next);
+  };
+
+  const ITEM_HEIGHT = 44;
+  const hoursArray = Array.from({ length: 24 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+  const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+
+  const renderMedAlarmWheel = () => {
+    const handleHourScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempMedHour(hoursArray[idx]);
+    };
+
+    const handleMinuteScroll = (e: any) => {
+      const y = e.nativeEvent.contentOffset.y;
+      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+      setTempMedMinute(minutesArray[idx]);
+    };
+
+    const handleConfirm = () => {
+      if (editingMedTimeIndex !== null) {
+        const updated = [...medReminderTimes];
+        updated[editingMedTimeIndex] = `${tempMedHour}:${tempMedMinute}`;
+        setMedReminderTimes(updated);
+      }
+      setPickerModal(null);
+    };
+
+    return (
+      <View style={styles.alarmWheelContainer}>
+        <Text style={styles.alarmWheelTitle}>Đặt giờ nhắc uống thuốc</Text>
+
+        <View style={styles.alarmWheelBox}>
+          <View style={styles.alarmWheelHighlight} pointerEvents="none" />
+
+          {/* Hours Column */}
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              contentOffset={{ y: (parseInt(tempMedHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
+              onMomentumScrollEnd={handleHourScroll}
+              onScrollEndDrag={handleHourScroll}
+              contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
+            >
+              {hoursArray.map((h) => (
+                <TouchableOpacity key={h} style={styles.alarmWheelItem} onPress={() => setTempMedHour(h)}>
+                  <Text style={[styles.alarmWheelItemText, tempMedHour === h && styles.alarmWheelItemTextSelected]}>
+                    {h}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          <Text style={styles.alarmWheelSeparator}>:</Text>
+
+          {/* Minutes Column */}
+          <View style={styles.alarmWheelColumn}>
+            <ScrollView
+              snapToInterval={ITEM_HEIGHT}
+              decelerationRate="fast"
+              showsVerticalScrollIndicator={false}
+              contentOffset={{ y: (parseInt(tempMedMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
+              onMomentumScrollEnd={handleMinuteScroll}
+              onScrollEndDrag={handleMinuteScroll}
+              contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
+            >
+              {minutesArray.map((m) => (
+                <TouchableOpacity key={m} style={styles.alarmWheelItem} onPress={() => setTempMedMinute(m)}>
+                  <Text style={[styles.alarmWheelItemText, tempMedMinute === m && styles.alarmWheelItemTextSelected]}>
+                    {m}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+        </View>
+
+        <TouchableOpacity style={styles.confirmAlarmBtn} onPress={handleConfirm}>
+          <Text style={styles.confirmAlarmBtnText}>Xác nhận ({tempMedHour}:{tempMedMinute})</Text>
+        </TouchableOpacity>
+      </View>
+    );
   };
 
   const handleSelectMember = (item: MyFamilyItem) => {
@@ -262,6 +465,64 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setPickerModal(null);
   };
 
+  // Quản lý các khoản chi phí y tế nhập kèm (Danh sách lấy đầy đủ từ màn hình Chi phí y tế)
+  const EXPENSE_CATEGORIES = [
+    { key: 'Khám bệnh', label: '🩺 Khám bệnh' },
+    { key: 'Mua thuốc', label: '💊 Mua thuốc' },
+    { key: 'Xét nghiệm', label: '🧪 Xét nghiệm' },
+    { key: 'Tiền viện phí', label: '🏥 Tiền viện phí' },
+    { key: 'Tiêm phòng', label: '💉 Tiêm phòng' },
+    { key: 'Thiết bị y tế', label: '🩻 Thiết bị y tế' },
+    { key: 'Bảo hiểm', label: '🛡️ Bảo hiểm' },
+    { key: 'Khác', label: '📋 Khác' },
+  ];
+
+  const handlePickExpenseReceipt = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permissionResult.granted) {
+        toast.showWarning('Vui lòng cấp quyền thư viện ảnh để đính kèm hóa đơn.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setExpReceiptUrl(result.assets[0].uri);
+      }
+    } catch (e) {
+      console.warn('Lỗi chọn ảnh hóa đơn chi phí:', e);
+    }
+  };
+
+  const handleAddExpenseItem = () => {
+    const rawVal = expAmount.replace(/[^\d]/g, '');
+    const parsedAmount = Number(rawVal);
+    if (!rawVal || isNaN(parsedAmount) || parsedAmount <= 0) {
+      toast.showWarning('Vui lòng nhập số tiền hợp lệ lớn hơn 0 (VNĐ).');
+      return;
+    }
+
+    const newItem: MedicalExpenseInputItem = {
+      id: String(Date.now() + Math.random()),
+      category: expCategory,
+      amount: parsedAmount,
+      notes: expNotes.trim() || undefined,
+      receiptUrl: expReceiptUrl || undefined,
+    };
+
+    setExpensesList((prev) => [...prev, newItem]);
+    setExpAmount('');
+    setExpNotes('');
+    setExpReceiptUrl('');
+    toast.showSuccess(`Đã thêm: ${expCategory} (${parsedAmount.toLocaleString('vi-VN')} VNĐ)`);
+  };
+
+  const handleRemoveExpenseItem = (id: string) => {
+    setExpensesList((prev) => prev.filter((item) => item.id !== id));
+  };
+
   // Lưu hồ sơ
   const handleSubmit = async () => {
     if (!selectedMember?.memberId) {
@@ -273,7 +534,17 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       return;
     }
     if (!reasonForVisit.trim()) {
-      toast.showWarning('Vui lòng nhập Lý do khám / Triệu chứng *');
+      const fieldName =
+        recordType === 're_exam'
+          ? 'Tiến triển bệnh / Lý do tái khám'
+          : recordType === 'periodic_exam'
+            ? 'Nội dung khám định kỳ'
+            : recordType === 'vaccination'
+              ? 'Tên vắc-xin / Mũi tiêm'
+              : recordType === 'lab_test'
+                ? 'Tên xét nghiệm / Loại chỉ định'
+                : 'Lý do khám / Triệu chứng';
+      toast.showWarning(`Vui lòng nhập ${fieldName} *`);
       return;
     }
 
@@ -292,18 +563,69 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         documentImages: attachments.length > 0 ? attachments : undefined,
         prescription: medications.length > 0
           ? {
-              prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
-              medications,
-            }
+            prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
+            medications,
+          }
           : undefined,
       };
 
+      let createdRecordId: string;
+
       if (editingRecord) {
         await recordsService.updateMedicalRecord(editingRecord.id, payload);
+        createdRecordId = editingRecord.id;
         toast.showSuccess('Đã cập nhật hồ sơ khám bệnh thành công!');
       } else {
-        await recordsService.createMedicalRecord(payload);
+        const res = await recordsService.createMedicalRecord(payload);
+        createdRecordId = res.medicalRecord.id;
         toast.showSuccess('Đã lưu hồ sơ khám bệnh thành công!');
+      }
+
+      // Lưu tất cả các khoản chi phí y tế nhập kèm
+      if (expensesList.length > 0) {
+        for (const exp of expensesList) {
+          try {
+            await expensesService.createExpense({
+              familyMemberId: selectedMember.memberId,
+              medicalRecordId: createdRecordId,
+              category: exp.category,
+              amount: exp.amount,
+              expenseDate: examDateStr,
+              notes: exp.notes,
+              receiptUrl: exp.receiptUrl,
+            });
+          } catch (err) {
+            console.warn('Lỗi tự động ghi nhận chi phí y tế:', err);
+          }
+        }
+      }
+
+      // Tự động đặt Lịch nhắc uống thuốc nếu người dùng chọn
+      if (medications.length > 0) {
+        for (const med of medications) {
+          if (med.createReminder && med.reminderTimes && med.reminderTimes.length > 0) {
+            try {
+              const instrText =
+                med.instructions === 'before_meal'
+                  ? 'Trước ăn'
+                  : med.instructions === 'with_meal'
+                    ? 'Cùng bữa ăn'
+                    : 'Sau ăn';
+              await remindersService.createReminder({
+                familyMemberId: selectedMember.memberId,
+                reminderType: 'medication',
+                title: `Nhắc uống thuốc: ${med.name}`,
+                notes: `Liều dùng: ${med.dosage} (${instrText}) • Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
+                frequencyType: med.reminderFrequency || 'daily',
+                reminderTimes: med.reminderTimes,
+                startDate: examDateStr,
+                enableNotification: true,
+              });
+            } catch (err) {
+              console.warn(`Lỗi tự động tạo lịch nhắc cho thuốc ${med.name}:`, err);
+            }
+          }
+        }
       }
 
       // Reset form
@@ -313,6 +635,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       setDoctorConclusion('');
       setMedications([]);
       setAttachments([]);
+      setExpensesList([]);
+      setExpAmount('');
+      setExpNotes('');
+      setExpReceiptUrl('');
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -426,7 +752,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             <TouchableOpacity onPress={onClose} style={styles.navBarBtn}>
               <Text style={styles.cancelText}>Hủy</Text>
             </TouchableOpacity>
-            <Text style={styles.navBarTitle}>Tạo Hồ sơ Bệnh án</Text>
+            <Text style={styles.navBarTitle}>
+              {editingRecord ? 'Chỉnh sửa Hồ sơ Bệnh án' : 'Tạo Hồ sơ Bệnh án'}
+            </Text>
             <TouchableOpacity
               onPress={handleSubmit}
               disabled={loading}
@@ -528,19 +856,48 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               </TouchableOpacity>
             </View>
 
-            {/* GROUP 2: CHI TIẾT KHÁM BỆNH */}
+            {/* GROUP 2: CHI TIẾT KHÁM BỆNH (TỰ ĐỘNG THÍCH ỨNG THEO LOẠI KHÁM) */}
             <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>CHI TIẾT KHÁM BỆNH</Text>
+              <Text style={styles.groupHeaderText}>
+                {recordType === 're_exam'
+                  ? 'CHI TIẾT TÁI KHÁM'
+                  : recordType === 'periodic_exam'
+                    ? 'CHI TIẾT KHÁM ĐỊNH KỲ'
+                    : recordType === 'vaccination'
+                      ? 'CHI TIẾT TIÊM CHỦNG'
+                      : recordType === 'lab_test'
+                        ? 'CHI TIẾT XÉT NGHIỆM'
+                        : 'CHI TIẾT KHÁM MỚI'}
+              </Text>
             </View>
             <View style={styles.cardGroup}>
-              {/* Lý do khám */}
+              {/* Hàng 1: Lý do / Nội dung chính / Tên Vắc-xin / Tên Xét nghiệm */}
               <View style={styles.inputGroupRow}>
                 <Text style={styles.rowLabel}>
-                  Lý do khám / Triệu chứng <Text style={styles.asterisk}>*</Text>
+                  {recordType === 're_exam'
+                    ? 'Tiến triển bệnh / Lý do tái khám'
+                    : recordType === 'periodic_exam'
+                      ? 'Nội dung khám định kỳ'
+                      : recordType === 'vaccination'
+                        ? 'Tên vắc-xin / Mũi tiêm'
+                        : recordType === 'lab_test'
+                          ? 'Tên xét nghiệm / Loại chỉ định'
+                          : 'Lý do khám / Triệu chứng'}{' '}
+                  <Text style={styles.asterisk}>*</Text>
                 </Text>
                 <TextInput
                   style={styles.textInputFull}
-                  placeholder="VD: Đau đầu, sốt nhẹ kéo dài 2 ngày..."
+                  placeholder={
+                    recordType === 're_exam'
+                      ? 'VD: Tái khám sau 7 ngày dùng thuốc, bớt ho...'
+                      : recordType === 'periodic_exam'
+                        ? 'VD: Khám sức khỏe tổng quát 6 tháng, theo dõi huyết áp...'
+                        : recordType === 'vaccination'
+                          ? 'VD: Vắc-xin Cúm mùa, Mũi 2 Phế cầu...'
+                          : recordType === 'lab_test'
+                            ? 'VD: Xét nghiệm công thức máu toàn phần, Đường huyết HBA1c...'
+                            : 'VD: Đau đầu, sốt nhẹ kéo dài 2 ngày...'
+                  }
                   placeholderTextColor="#A0AEC0"
                   value={reasonForVisit}
                   onChangeText={setReasonForVisit}
@@ -549,12 +906,32 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
               <View style={styles.divider} />
 
-              {/* Chẩn đoán sơ bộ */}
+              {/* Hàng 2: Chẩn đoán / Đáp ứng / Phản ứng / Kết quả xét nghiệm */}
               <View style={styles.inputGroupRow}>
-                <Text style={styles.rowLabel}>Chẩn đoán sơ bộ</Text>
+                <Text style={styles.rowLabel}>
+                  {recordType === 're_exam'
+                    ? 'Đánh giá đáp ứng điều trị'
+                    : recordType === 'periodic_exam'
+                      ? 'Kết quả xét nghiệm / Chẩn đoán'
+                      : recordType === 'vaccination'
+                        ? 'Phản ứng sau tiêm'
+                        : recordType === 'lab_test'
+                          ? 'Kết quả chỉ số xét nghiệm'
+                          : 'Chẩn đoán sơ bộ'}
+                </Text>
                 <TextInput
                   style={styles.textInputFull}
-                  placeholder="VD: Viêm họng cấp, cảm cúm..."
+                  placeholder={
+                    recordType === 're_exam'
+                      ? 'VD: Thuốc cũ đáp ứng tốt, triệu chứng giảm 80%...'
+                      : recordType === 'periodic_exam'
+                        ? 'VD: Chỉ số xét nghiệm máu bình thường, mỡ máu nhẹ...'
+                        : recordType === 'vaccination'
+                          ? 'VD: Sốt nhẹ 37.8°C, hơi đau vị trí tiêm...'
+                          : recordType === 'lab_test'
+                            ? 'VD: Bạch cầu 6.5 G/L, Glucose 98 mg/dL (Bình thường)...'
+                            : 'VD: Viêm họng cấp, Cảm cúm...'
+                  }
                   placeholderTextColor="#A0AEC0"
                   value={preliminaryDiagnosis}
                   onChangeText={setPreliminaryDiagnosis}
@@ -563,12 +940,32 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
               <View style={styles.divider} />
 
-              {/* Kết luận bác sĩ */}
+              {/* Hàng 3: Kết luận / Dặn dò bác sĩ / Hướng điều trị */}
               <View style={styles.inputGroupRow}>
-                <Text style={styles.rowLabel}>Kết luận của bác sĩ</Text>
+                <Text style={styles.rowLabel}>
+                  {recordType === 're_exam'
+                    ? 'Kết luận & Hướng điều trị tiếp theo'
+                    : recordType === 'periodic_exam'
+                      ? 'Lời khuyên bác sĩ & Chế độ ăn uống'
+                      : recordType === 'vaccination'
+                        ? 'Dặn dò theo dõi & Lịch mũi kế tiếp'
+                        : recordType === 'lab_test'
+                          ? 'Kết luận & Lời khuyên của bác sĩ'
+                          : 'Kết luận & Chỉ định của bác sĩ'}
+                </Text>
                 <TextInput
                   style={[styles.textInputFull, styles.multilineInput]}
-                  placeholder="VD: Nghỉ ngơi 3 ngày, tái khám nếu còn sốt..."
+                  placeholder={
+                    recordType === 're_exam'
+                      ? 'VD: Duy trì đơn thuốc 5 ngày, kết thúc đợt điều trị...'
+                      : recordType === 'periodic_exam'
+                        ? 'VD: Giảm tinh bột, tập thể dục 30p/ngày, hẹn khám lại sau 6 tháng...'
+                        : recordType === 'vaccination'
+                          ? 'VD: Theo dõi nhiệt độ trong 48h, hẹn tiêm mũi 3 sau 1 tháng...'
+                          : recordType === 'lab_test'
+                            ? 'VD: Các chỉ số sinh hóa máu bình thường, chú ý ăn uống dịu nhẹ...'
+                            : 'VD: Nghỉ ngơi 3 ngày, tái khám nếu còn sốt...'
+                  }
                   placeholderTextColor="#A0AEC0"
                   multiline
                   numberOfLines={2}
@@ -615,7 +1012,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   </ScrollView>
                 ) : (
                   <Text style={styles.attachmentHintText}>
-                    Đính kèm 1 hoặc nhiều ảnh chụp đơn thuốc, sổ khám bệnh, xét nghiệm...
+                    Đính kèm 1 hoặc nhiều ảnh chụp phiếu kết quả xét nghiệm, đơn thuốc, sổ khám bệnh...
                   </Text>
                 )}
               </View>
@@ -623,7 +1020,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
             {/* GROUP 4: ĐƠN THUỐC KÈM THEO */}
             <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>ĐƠN THUỐC ĐÍNH KÈM</Text>
+              <Text style={styles.groupHeaderText}>
+                {recordType === 'vaccination'
+                  ? 'THUỐC HẠ SỐT / THUỐC KÈM THEO'
+                  : recordType === 'lab_test'
+                    ? 'THUỐC CHỈ ĐỊNH / KÈM THEO'
+                    : 'ĐƠN THUỐC ĐÍNH KÈM'}
+              </Text>
             </View>
             <View style={styles.cardGroup}>
               <View style={styles.prescriptionSectionCard}>
@@ -632,8 +1035,15 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     <View style={styles.medMeta}>
                       <Text style={styles.medTitle}>{med.name}</Text>
                       <Text style={styles.medSub}>
-                        {med.dosage} • {med.frequency} ({med.instructions === 'after_meal' ? 'Sau ăn' : 'Trước ăn'})
+                        {med.dosage} • {med.instructions === 'before_meal' ? 'Trước ăn' : med.instructions === 'with_meal' ? 'Cùng bữa ăn' : 'Sau ăn'}
                       </Text>
+                      {med.createReminder && med.reminderTimes && med.reminderTimes.length > 0 ? (
+                        <View style={styles.medReminderBadge}>
+                          <Text style={styles.medReminderBadgeText}>
+                            🔔 Lịch nhắc: {med.reminderTimes.join(', ')} (Hàng ngày)
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
                     <TouchableOpacity onPress={() => handleRemoveMedication(index)}>
                       <Text style={styles.removeText}>Xóa</Text>
@@ -661,8 +1071,332 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     onChangeText={setMedDosage}
                   />
 
+                  {/* Hướng dẫn dùng thuốc */}
+                  <View style={{ marginTop: 8 }}>
+                    <Text style={styles.subLabelCompact}>Thời điểm uống thuốc</Text>
+                    <View style={styles.instructionBtnGroupRow}>
+                      <TouchableOpacity
+                        style={[
+                          styles.instructionBtnChip,
+                          medInstructions === 'after_meal' && styles.instructionBtnChipActive,
+                        ]}
+                        onPress={() => setMedInstructions('after_meal')}
+                      >
+                        <Text
+                          style={[
+                            styles.instructionBtnChipText,
+                            medInstructions === 'after_meal' && styles.instructionBtnChipTextActive,
+                          ]}
+                        >
+                          Sau ăn
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.instructionBtnChip,
+                          medInstructions === 'before_meal' && styles.instructionBtnChipActive,
+                        ]}
+                        onPress={() => setMedInstructions('before_meal')}
+                      >
+                        <Text
+                          style={[
+                            styles.instructionBtnChipText,
+                            medInstructions === 'before_meal' && styles.instructionBtnChipTextActive,
+                          ]}
+                        >
+                          Trước ăn
+                        </Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={[
+                          styles.instructionBtnChip,
+                          medInstructions === 'with_meal' && styles.instructionBtnChipActive,
+                        ]}
+                        onPress={() => setMedInstructions('with_meal')}
+                      >
+                        <Text
+                          style={[
+                            styles.instructionBtnChipText,
+                            medInstructions === 'with_meal' && styles.instructionBtnChipTextActive,
+                          ]}
+                        >
+                          Cùng bữa ăn
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  {/* Công tắc Đặt lịch nhắc uống thuốc kiểu Switch */}
+                  <View style={styles.medSwitchRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.medSwitchTitle}>Tự động đặt lịch nhắc uống thuốc</Text>
+                      <Text style={styles.medSwitchSub}>Nhắc nhở thông báo uống thuốc định kỳ</Text>
+                    </View>
+                    <Switch
+                      value={medCreateReminder}
+                      onValueChange={setMedCreateReminder}
+                      trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                      thumbColor="#FFFFFF"
+                    />
+                  </View>
+
+                  {/* Cấu hình Lịch nhắc (Giờ nhắc, Tần suất, Ngày kết thúc, Thông báo) tương tự AddReminderModal */}
+                  {medCreateReminder && (
+                    <View style={styles.medReminderConfigBox}>
+                      {/* 1. GIỜ NHẮC (Có nút + Thêm giờ nhắc & ⏰ Time buttons) */}
+                      <View style={styles.timeSectionHeader}>
+                        <Text style={styles.rowLabelCompact}>Giờ nhắc uống thuốc</Text>
+                        <TouchableOpacity onPress={handleAddMedTime} style={styles.addTimeChip}>
+                          <Text style={styles.addTimeChipText}>+ Thêm giờ nhắc</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      <View style={styles.timeListContainer}>
+                        {medReminderTimes.map((timeStr, idx) => (
+                          <View key={idx} style={styles.timeItemRow}>
+                            <TouchableOpacity
+                              style={styles.timePickerButton}
+                              onPress={() => openMedTimePicker(idx)}
+                            >
+                              <Text style={styles.clockIcon}>⏰</Text>
+                              <Text style={styles.timeItemText}>{timeStr}</Text>
+                            </TouchableOpacity>
+
+                            {medReminderTimes.length > 1 && (
+                              <TouchableOpacity
+                                onPress={() => handleRemoveMedTime(idx)}
+                                style={styles.deleteTimeBtn}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                              >
+                                <Text style={styles.deleteTimeText}>✕</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+
+                      {/* 2. TẦN SUẤT & LẶP LẠI */}
+                      <TouchableOpacity
+                        style={styles.cardRowCompact}
+                        activeOpacity={0.7}
+                        onPress={() => setPickerModal('medRepeat')}
+                      >
+                        <Text style={styles.rowLabelCompact}>Lặp lại</Text>
+                        <View style={styles.rowRight}>
+                          <Text style={styles.rowValueCompact}>
+                            {MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày'}
+                          </Text>
+                          <Text style={styles.chevronCompact}>›</Text>
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* Custom Repeat Days nếu chọn "Tùy chỉnh" */}
+                      {medFrequencyType === 'custom' && (
+                        <View style={styles.customDaysContainer}>
+                          <Text style={styles.subLabelCompact}>Chọn các ngày trong tuần:</Text>
+                          <View style={styles.daysRow}>
+                            {MED_DAYS_OF_WEEK.map((item) => {
+                              const isSelected = medCustomDays.includes(item.day);
+                              return (
+                                <TouchableOpacity
+                                  key={item.day}
+                                  style={[styles.dayPill, isSelected && styles.dayPillActive]}
+                                  onPress={() => toggleMedCustomDay(item.day)}
+                                >
+                                  <Text style={[styles.dayPillText, isSelected && styles.dayPillTextActive]}>
+                                    {item.label}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        </View>
+                      )}
+
+                      {/* 3. CÓ NGÀY KẾT THÚC (Switch) */}
+                      <View style={styles.switchRowCompact}>
+                        <Text style={styles.rowLabelCompact}>Có ngày kết thúc</Text>
+                        <Switch
+                          value={medHasEndDate}
+                          onValueChange={setMedHasEndDate}
+                          trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                          thumbColor="#FFFFFF"
+                        />
+                      </View>
+
+                      {medHasEndDate && (
+                        <View style={styles.endDateDaysRow}>
+                          <Text style={styles.subLabelCompact}>Thời gian uống (số ngày):</Text>
+                          <View style={styles.daysPresetRow}>
+                            {[5, 7, 10, 14, 30].map((days) => (
+                              <TouchableOpacity
+                                key={days}
+                                style={[styles.dayPresetPill, medEndDateDays === days && styles.dayPresetPillActive]}
+                                onPress={() => setMedEndDateDays(days)}
+                              >
+                                <Text style={[styles.dayPresetText, medEndDateDays === days && styles.dayPresetTextActive]}>
+                                  {days} ngày
+                                </Text>
+                              </TouchableOpacity>
+                            ))}
+                          </View>
+                        </View>
+                      )}
+
+                      {/* 4. BẬT THÔNG BÁO (Switch) */}
+                      <View style={styles.switchRowCompact}>
+                        <View>
+                          <Text style={styles.rowLabelCompact}>Bật thông báo nhắc nhở</Text>
+                        </View>
+                        <Switch
+                          value={medEnableNotification}
+                          onValueChange={setMedEnableNotification}
+                          trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                          thumbColor="#FFFFFF"
+                        />
+                      </View>
+                    </View>
+                  )}
+
                   <TouchableOpacity style={styles.addMedBtn} onPress={handleAddMedication}>
                     <Text style={styles.addMedBtnText}>+ Thêm vào đơn thuốc</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* GROUP 5: CHI PHÍ Y TẾ & KHÁM BỆNH (CHO PHÉP NHẬP NHIỀU KHOẢN) */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>
+                CHI PHÍ Y TẾ {expensesList.length > 0 ? `(${expensesList.length} KHOẢN)` : ''}
+              </Text>
+            </View>
+            <View style={styles.cardGroup}>
+              <View style={styles.expenseSectionCard}>
+                {/* Danh sách các khoản chi phí đã nhập (Hiển thị dạng dòng nhỏ gọn) */}
+                {expensesList.length > 0 ? (
+                  <View style={styles.expenseListCompactContainer}>
+                    {expensesList.map((exp) => (
+                      <View key={exp.id} style={styles.expenseItemRowCompact}>
+                        <View style={styles.expenseItemInfoCol}>
+                          <View style={styles.expenseCategoryBadgeRow}>
+                            <Text style={styles.expenseCategoryBadgeText}>
+                              {EXPENSE_CATEGORIES.find((cat) => cat.key === exp.category)?.label || `📋 ${exp.category}`}
+                            </Text>
+                            <Text style={styles.expenseAmountText}>
+                              {exp.amount.toLocaleString('vi-VN')} VNĐ
+                            </Text>
+                          </View>
+                          {exp.notes ? (
+                            <Text style={styles.expenseNotesSubText} numberOfLines={1}>
+                              📝 {exp.notes}
+                            </Text>
+                          ) : null}
+                        </View>
+
+                        {exp.receiptUrl ? (
+                          <Image source={{ uri: exp.receiptUrl }} style={styles.expenseReceiptThumbSmall} />
+                        ) : null}
+
+                        <TouchableOpacity
+                          onPress={() => handleRemoveExpenseItem(exp.id)}
+                          style={styles.removeExpenseChipBtn}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <Text style={styles.removeExpenseChipText}>✕</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+
+                    <View style={styles.expenseTotalSummaryBar}>
+                      <Text style={styles.expenseTotalSummaryLabel}>Tổng chi phí đính kèm:</Text>
+                      <Text style={styles.expenseTotalSummaryValue}>
+                        {expensesList
+                          .reduce((sum, item) => sum + item.amount, 0)
+                          .toLocaleString('vi-VN')}{' '}
+                        VNĐ
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* Form nhập chi phí */}
+                <View style={styles.inlineExpenseFormBox}>
+                  {/* Combobox Loại chi phí & Ô nhập Số tiền (VNĐ) */}
+                  <View style={styles.expenseInputDualRow}>
+                    <View style={{ flex: 1, marginRight: 6 }}>
+
+                      <TouchableOpacity
+                        style={styles.compactDropdownSelect}
+                        activeOpacity={0.7}
+                        onPress={() => setPickerModal('expenseCategory')}
+                      >
+                        <Text style={styles.compactDropdownSelectText} numberOfLines={1}>
+                          {EXPENSE_CATEGORIES.find((cat) => cat.key === expCategory)?.label || 'Chọn loại chi phí'}
+                        </Text>
+                        <Text style={styles.compactDropdownChevron}>▼</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    <View style={{ flex: 1, marginLeft: 6 }}>
+                      <TextInput
+                        style={styles.compactNumInput}
+                        placeholder="Số tiền (VNĐ) *"
+                        placeholderTextColor="#A0AEC0"
+                        keyboardType="numeric"
+                        value={expAmount}
+                        onChangeText={setExpAmount}
+                      />
+                    </View>
+                  </View>
+
+                  {/* Ghi chú thêm */}
+                  <View style={{ marginBottom: 10 }}>
+                    <TextInput
+                      style={styles.compactNumInput}
+                      placeholder="Ghi chú"
+                      placeholderTextColor="#A0AEC0"
+                      value={expNotes}
+                      onChangeText={setExpNotes}
+                    />
+                  </View>
+
+                  {/* Nút đính kèm ảnh ở dạng mặc định */}
+                  <View style={{ marginBottom: 10 }}>
+
+                    <TouchableOpacity
+                      style={[
+                        styles.defaultAttachBtn,
+                        expReceiptUrl ? styles.defaultAttachBtnActive : null,
+                      ]}
+                      activeOpacity={0.7}
+                      onPress={handlePickExpenseReceipt}
+                    >
+                      {expReceiptUrl ? (
+                        <Image source={{ uri: expReceiptUrl }} style={styles.defaultAttachThumbImage} />
+                      ) : (
+                        <Text style={styles.defaultAttachBtnIcon}>📷</Text>
+                      )}
+                      <Text
+                        style={[
+                          styles.defaultAttachBtnText,
+                          expReceiptUrl ? styles.defaultAttachBtnTextActive : null,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {expReceiptUrl ? '✓ Đã kèm ảnh hóa đơn (Bấm để đổi)' : 'Chọn hoặc chụp ảnh hóa đơn'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Nút Thêm khoản chi phí */}
+                  <TouchableOpacity
+                    style={styles.addExpenseItemBtnFull}
+                    onPress={handleAddExpenseItem}
+                  >
+                    <Text style={styles.addExpenseItemBtnTextFull}>+ Thêm khoản chi phí này</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -700,13 +1434,69 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     {pickerModal === 'member' && 'Chọn thành viên nhận hồ sơ'}
                     {pickerModal === 'type' && 'Chọn loại khám bệnh'}
                     {pickerModal === 'examDate' && 'Chọn ngày khám bệnh'}
+                    {pickerModal === 'expenseCategory' && 'Chọn loại chi phí'}
+                    {pickerModal === 'medRepeat' && 'Chọn tần suất lặp lại'}
+                    {pickerModal === 'medTimePicker' && 'Đặt giờ nhắc uống thuốc'}
                   </Text>
                   <TouchableOpacity onPress={() => setPickerModal(null)}>
                     <Text style={styles.pickerDoneText}>Xong</Text>
                   </TouchableOpacity>
                 </View>
 
-                <ScrollView style={{ maxHeight: 340 }}>
+                {pickerModal === 'medTimePicker' ? (
+                  renderMedAlarmWheel()
+                ) : (
+                  <ScrollView style={{ maxHeight: 340 }}>
+                    {/* Medication Repeat Picker */}
+                    {pickerModal === 'medRepeat' &&
+                      MED_REPEAT_OPTIONS.map((item) => (
+                        <TouchableOpacity
+                          key={item.key}
+                          style={[
+                            styles.pickerOption,
+                            medFrequencyType === item.key && styles.pickerOptionActive,
+                          ]}
+                          onPress={() => {
+                            setMedFrequencyType(item.key);
+                            setPickerModal(null);
+                          }}
+                        >
+                          <Text
+                            style={[
+                              styles.pickerOptionText,
+                              medFrequencyType === item.key && styles.pickerOptionTextActive,
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                          {medFrequencyType === item.key && <Text style={styles.checkmark}>✓</Text>}
+                        </TouchableOpacity>
+                      ))}
+                  {/* Expense Category Picker */}
+                  {pickerModal === 'expenseCategory' &&
+                    EXPENSE_CATEGORIES.map((item) => (
+                      <TouchableOpacity
+                        key={item.key}
+                        style={[
+                          styles.pickerOption,
+                          expCategory === item.key && styles.pickerOptionActive,
+                        ]}
+                        onPress={() => {
+                          setExpCategory(item.key);
+                          setPickerModal(null);
+                        }}
+                      >
+                        <Text
+                          style={[
+                            styles.pickerOptionText,
+                            expCategory === item.key && styles.pickerOptionTextActive,
+                          ]}
+                        >
+                          {item.label}
+                        </Text>
+                        {expCategory === item.key && <Text style={styles.checkmark}>✓</Text>}
+                      </TouchableOpacity>
+                    ))}
                   {/* Member Picker */}
                   {pickerModal === 'member' &&
                     families.map((item) => (
@@ -770,6 +1560,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     />
                   )}
                 </ScrollView>
+              )}
               </View>
             </TouchableWithoutFeedback>
           </TouchableOpacity>
@@ -1029,6 +1820,116 @@ const styles = StyleSheet.create({
     color: '#8E8E93',
     marginTop: 2,
   },
+  medReminderBadge: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+  },
+  medReminderBadgeText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  instructionBtnGroupRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  instructionBtnChip: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: 'center',
+  },
+  instructionBtnChipActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3B82F6',
+  },
+  instructionBtnChipText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '500',
+  },
+  instructionBtnChipTextActive: {
+    color: '#2563EB',
+    fontWeight: '700',
+  },
+  reminderToggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    marginBottom: 6,
+  },
+  reminderCheckboxBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: '#94A3B8',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  reminderCheckboxBoxActive: {
+    backgroundColor: '#2563EB',
+    borderColor: '#2563EB',
+  },
+  reminderCheckboxIcon: {
+    fontSize: 12,
+    color: 'transparent',
+    fontWeight: '800',
+  },
+  reminderCheckboxIconActive: {
+    color: '#FFFFFF',
+  },
+  reminderToggleLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#1E293B',
+  },
+  sessionChipsContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 6,
+  },
+  sessionChipsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  sessionChip: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 6,
+    paddingVertical: 6,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  sessionChipActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  sessionChipText: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  sessionChipTextActive: {
+    color: '#D97706',
+    fontWeight: '700',
+  },
   removeText: {
     fontSize: 13,
     color: '#FF3B30',
@@ -1203,5 +2104,424 @@ const styles = StyleSheet.create({
   calCellTextSelected: {
     color: '#FFFFFF',
     fontWeight: '600',
+  },
+  expenseSectionCard: {
+    padding: 12,
+  },
+  expenseListCompactContainer: {
+    marginBottom: 10,
+    gap: 6,
+  },
+  expenseItemRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  expenseItemInfoCol: {
+    flex: 1,
+  },
+  expenseCategoryBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  expenseCategoryBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  expenseAmountText: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#047857',
+  },
+  expenseNotesSubText: {
+    fontSize: 11,
+    color: '#475569',
+    marginTop: 2,
+  },
+  expenseReceiptThumbSmall: {
+    width: 28,
+    height: 28,
+    borderRadius: 4,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  removeExpenseChipBtn: {
+    padding: 4,
+  },
+  removeExpenseChipText: {
+    fontSize: 14,
+    color: '#EF4444',
+    fontWeight: 'bold',
+  },
+  expenseTotalSummaryBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  expenseTotalSummaryLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#166534',
+  },
+  expenseTotalSummaryValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  inlineExpenseFormBox: {
+    backgroundColor: '#FAFAFA',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  compactDropdownSelect: {
+    height: 36,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  compactDropdownSelectText: {
+    fontSize: 13,
+    color: '#0F172A',
+    fontWeight: '500',
+    flex: 1,
+  },
+  compactDropdownChevron: {
+    fontSize: 10,
+    color: '#64748B',
+    marginLeft: 4,
+  },
+  expenseInputDualRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  subLabelCompact: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 2,
+  },
+  compactNumInput: {
+    height: 36,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    paddingHorizontal: 8,
+    fontSize: 13,
+    color: '#0F172A',
+  },
+  defaultAttachBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderStyle: 'dashed',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+  },
+  defaultAttachBtnActive: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#3B82F6',
+    borderStyle: 'solid',
+  },
+  defaultAttachBtnIcon: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  defaultAttachThumbImage: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  defaultAttachBtnText: {
+    fontSize: 12,
+    color: '#475569',
+    fontWeight: '500',
+  },
+  defaultAttachBtnTextActive: {
+    color: '#2563EB',
+    fontWeight: '600',
+  },
+  addExpenseItemBtnFull: {
+    backgroundColor: '#16A34A',
+    borderRadius: 8,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addExpenseItemBtnTextFull: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  medSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginVertical: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  medSwitchTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  medSwitchSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
+  },
+  medReminderConfigBox: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    marginBottom: 8,
+  },
+  timeSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  rowLabelCompact: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  addTimeChip: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  addTimeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  timeListContainer: {
+    gap: 6,
+    marginBottom: 8,
+  },
+  timeItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  timePickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  clockIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  timeItemText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  deleteTimeBtn: {
+    padding: 4,
+  },
+  deleteTimeText: {
+    fontSize: 13,
+    color: '#EF4444',
+    fontWeight: '700',
+  },
+  cardRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  rowValueCompact: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2563EB',
+  },
+  chevronCompact: {
+    fontSize: 14,
+    color: '#94A3B8',
+    marginLeft: 4,
+  },
+  customDaysContainer: {
+    marginBottom: 8,
+  },
+  daysRow: {
+    flexDirection: 'row',
+    gap: 4,
+    marginTop: 4,
+  },
+  dayPill: {
+    flex: 1,
+    height: 32,
+    borderRadius: 6,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  dayPillActive: {
+    backgroundColor: '#3B82F6',
+    borderColor: '#2563EB',
+  },
+  dayPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  dayPillTextActive: {
+    color: '#FFFFFF',
+  },
+  switchRowCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 6,
+  },
+  endDateDaysRow: {
+    marginBottom: 8,
+  },
+  daysPresetRow: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 4,
+  },
+  dayPresetPill: {
+    flex: 1,
+    backgroundColor: '#F1F5F9',
+    paddingVertical: 5,
+    borderRadius: 6,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  dayPresetPillActive: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#F59E0B',
+  },
+  dayPresetText: {
+    fontSize: 11,
+    color: '#475569',
+    fontWeight: '600',
+  },
+  dayPresetTextActive: {
+    color: '#D97706',
+    fontWeight: '700',
+  },
+  alarmWheelContainer: {
+    backgroundColor: '#FFFFFF',
+    padding: 16,
+    alignItems: 'center',
+  },
+  alarmWheelTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 12,
+  },
+  alarmWheelBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    height: 180,
+    width: '100%',
+    position: 'relative',
+  },
+  alarmWheelHighlight: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    top: 68,
+    height: 44,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  alarmWheelColumn: {
+    height: 180,
+    width: 70,
+    alignItems: 'center',
+  },
+  alarmWheelItem: {
+    height: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  alarmWheelItemText: {
+    fontSize: 18,
+    color: '#94A3B8',
+  },
+  alarmWheelItemTextSelected: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  alarmWheelSeparator: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginHorizontal: 12,
+  },
+  confirmAlarmBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 16,
+    width: '100%',
+    alignItems: 'center',
+  },
+  confirmAlarmBtnText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

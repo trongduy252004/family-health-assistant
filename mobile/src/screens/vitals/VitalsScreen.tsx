@@ -351,7 +351,14 @@ export const VitalsScreen: React.FC = () => {
   };
 
   const renderVitalItem = ({ item }: { item: VitalSign }) => (
-    <VitalHistoryCard item={item} onOpenMenu={handleOpenVitalMenu} />
+    <VitalHistoryCard
+      item={item}
+      onOpenMenu={handleOpenVitalMenu}
+      onPressCard={(vital) => {
+        setEditingVital(vital);
+        setShowAddModal(true);
+      }}
+    />
   );
 
   const chartData = getChartPoints();

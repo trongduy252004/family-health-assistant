@@ -373,10 +373,41 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [newVital], rowCount: 1 };
   }
 
-  if (sql.includes('FROM vital_signs vs')) {
+  if (sql.includes('UPDATE vital_signs')) {
+    const id = params[13] || params[params.length - 1];
+    const item = inMemoryStore.vitalSigns.find((v) => v.id === id);
+    if (item) {
+      if (params[0] !== null && params[0] !== undefined) item.systolic_bp = params[0];
+      if (params[1] !== null && params[1] !== undefined) item.diastolic_bp = params[1];
+      if (params[2] !== null && params[2] !== undefined) item.blood_glucose = params[2];
+      if (params[3] !== null && params[3] !== undefined) item.glucose_state = params[3];
+      if (params[4] !== null && params[4] !== undefined) item.heart_rate = params[4];
+      if (params[5] !== null && params[5] !== undefined) item.temperature = params[5];
+      if (params[6] !== null && params[6] !== undefined) item.temp_location = params[6];
+      if (params[7] !== null && params[7] !== undefined) item.height = params[7];
+      if (params[8] !== null && params[8] !== undefined) item.weight = params[8];
+      if (params[9] !== null && params[9] !== undefined) item.bmi = params[9];
+      if (params[10] !== null && params[10] !== undefined) item.warning_level = params[10];
+      if (params[11] !== null && params[11] !== undefined) item.notes = params[11];
+      if (params[12] !== null && params[12] !== undefined) item.measured_at = params[12];
+      return { rows: [item], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (sql.includes('DELETE FROM vital_signs')) {
+    const id = params[0];
+    const prevLen = inMemoryStore.vitalSigns.length;
+    const item = inMemoryStore.vitalSigns.find((v) => v.id === id);
+    inMemoryStore.vitalSigns = inMemoryStore.vitalSigns.filter((v) => v.id !== id);
+    const count = prevLen - inMemoryStore.vitalSigns.length;
+    return { rows: item ? [item] : [], rowCount: count };
+  }
+
+  if (sql.includes('FROM vital_signs')) {
     const memberId = params[0];
     const list = inMemoryStore.vitalSigns
-      .filter((v) => v.family_member_id === memberId)
+      .filter((v) => v.family_member_id === memberId || v.id === memberId)
       .sort((a, b) => new Date(b.measured_at).getTime() - new Date(a.measured_at).getTime());
     return { rows: list, rowCount: list.length };
   }
@@ -397,6 +428,66 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     };
     inMemoryStore.medicalRecords.push(newRecord);
     return { rows: [newRecord], rowCount: 1 };
+  }
+
+  if (sql.includes('UPDATE medical_records')) {
+    const id = params[7] || params[params.length - 1];
+    const record = inMemoryStore.medicalRecords.find((r) => r.id === id);
+    if (record) {
+      if (params[0] !== null && params[0] !== undefined) record.medical_facility = params[0];
+      if (params[1] !== null && params[1] !== undefined) record.record_type = params[1];
+      if (params[2] !== null && params[2] !== undefined) record.reason_for_visit = params[2];
+      if (params[3] !== undefined) record.preliminary_diagnosis = params[3];
+      if (params[4] !== undefined) record.doctor_conclusion = params[4];
+      if (params[5] !== undefined) record.document_image_url = params[5];
+      if (params[6] !== null && params[6] !== undefined) record.examination_date = params[6];
+      return { rows: [record], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (sql.includes('DELETE FROM medications')) {
+    const recordId = params[0];
+    const presIds = inMemoryStore.prescriptions.filter((p) => p.medical_record_id === recordId).map((p) => p.id);
+    const prevLen = inMemoryStore.medications.length;
+    inMemoryStore.medications = inMemoryStore.medications.filter((m) => !presIds.includes(m.prescription_id));
+    return { rows: [], rowCount: prevLen - inMemoryStore.medications.length };
+  }
+
+  if (sql.includes('DELETE FROM prescriptions')) {
+    const recordId = params[0];
+    const prevLen = inMemoryStore.prescriptions.length;
+    inMemoryStore.prescriptions = inMemoryStore.prescriptions.filter((p) => p.medical_record_id !== recordId);
+    return { rows: [], rowCount: prevLen - inMemoryStore.prescriptions.length };
+  }
+
+  if (sql.includes('INSERT INTO medical_expenses')) {
+    const newExp = {
+      id: crypto.randomUUID(),
+      family_member_id: params[0],
+      medical_record_id: params[1],
+      category: params[2],
+      consultation_fee: params[3],
+      lab_test_fee: params[4],
+      medicine_fee: params[5],
+      insurance_covered: params[6],
+      total_amount: params[7],
+      expense_date: params[8],
+      notes: params[9],
+      receipt_url: params[10],
+      created_at: new Date().toISOString(),
+    };
+    inMemoryStore.medicalExpenses.push(newExp);
+    return { rows: [newExp], rowCount: 1 };
+  }
+
+  if (sql.includes('DELETE FROM medical_records')) {
+    const id = params[0];
+    const prevLen = inMemoryStore.medicalRecords.length;
+    const item = inMemoryStore.medicalRecords.find((r) => r.id === id);
+    inMemoryStore.medicalRecords = inMemoryStore.medicalRecords.filter((r) => r.id !== id);
+    const count = prevLen - inMemoryStore.medicalRecords.length;
+    return { rows: item ? [item] : [], rowCount: count };
   }
 
   if (sql.includes('INSERT INTO prescriptions')) {

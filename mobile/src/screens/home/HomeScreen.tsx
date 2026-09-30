@@ -217,12 +217,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
           </TouchableOpacity>
 
-          {/* Xuất hồ sơ lâm sàng Bác sĩ */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowDoctorReportModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#DBEAFE' }]}>
-              <Text style={styles.actionSymbol}>📄</Text>
+          {/* Ghi nhận chi phí y tế */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowAddExpenseModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7' }]}>
+              <Text style={styles.actionSymbol}>💳</Text>
             </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Hồ sơ Bác sĩ</Text>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Chi phí</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -288,6 +288,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 key={item.id}
                 item={item}
                 onOpenMenu={handleOpenVitalMenu}
+                onPressCard={(vital) => {
+                  setEditingVital(vital);
+                  setShowAddVitalModal(true);
+                }}
               />
             ))}
           </View>

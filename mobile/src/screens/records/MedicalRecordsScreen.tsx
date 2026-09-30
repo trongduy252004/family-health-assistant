@@ -168,7 +168,9 @@ export const MedicalRecordsScreen: React.FC = () => {
           ? '📅 Khám định kỳ'
           : recordType === 'vaccination'
             ? '💉 Tiêm chủng'
-            : '🩺 Khám mới';
+            : recordType === 'lab_test'
+              ? '🧪 Xét nghiệm'
+              : '🩺 Khám mới';
 
     const rawDocs = item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl;
     const documentImgs: string[] = Array.isArray(rawDocs)
@@ -184,7 +186,14 @@ export const MedicalRecordsScreen: React.FC = () => {
           {index < filteredRecords.length - 1 ? <View style={styles.timelineLine} /> : null}
         </View>
 
-        <View style={styles.timelineCard}>
+        <TouchableOpacity
+          style={styles.timelineCard}
+          activeOpacity={0.8}
+          onPress={() => {
+            setEditingRecord(item);
+            setShowAddModal(true);
+          }}
+        >
           <View style={styles.cardHeader}>
             <View style={styles.facilityRow}>
               <Text style={styles.facilityIcon}>🏥</Text>
@@ -194,7 +203,8 @@ export const MedicalRecordsScreen: React.FC = () => {
               <Text style={styles.typeBadge}>{typeLabel}</Text>
               <TouchableOpacity
                 style={styles.moreOptionsBtn}
-                onPress={() => {
+                onPress={(e) => {
+                  e?.stopPropagation?.();
                   setSelectedRecordForAction(item);
                   setShowActionModal(true);
                 }}
@@ -211,17 +221,48 @@ export const MedicalRecordsScreen: React.FC = () => {
             </View>
           ) : null}
 
-          <Text style={styles.reasonText}>Lý do khám: <Text style={styles.textBold}>{reason}</Text></Text>
+          <Text style={styles.reasonText}>
+            {recordType === 're_exam'
+              ? 'Lý do tái khám: '
+              : recordType === 'periodic_exam'
+                ? 'Nội dung khám: '
+                : recordType === 'vaccination'
+                  ? 'Vắc-xin / Mũi tiêm: '
+                  : recordType === 'lab_test'
+                    ? 'Tên xét nghiệm: '
+                    : 'Lý do khám: '}
+            <Text style={styles.textBold}>{reason}</Text>
+          </Text>
 
           {diagnosis ? (
             <View style={styles.diagnosisBox}>
-              <Text style={styles.diagnosisTitle}>Chẩn đoán:</Text>
+              <Text style={styles.diagnosisTitle}>
+                {recordType === 're_exam'
+                  ? 'Đáp ứng điều trị:'
+                  : recordType === 'periodic_exam'
+                    ? 'Kết quả xét nghiệm / Chẩn đoán:'
+                    : recordType === 'vaccination'
+                      ? 'Phản ứng sau tiêm:'
+                      : recordType === 'lab_test'
+                        ? 'Kết quả chỉ số:'
+                        : 'Chẩn đoán:'}
+              </Text>
               <Text style={styles.diagnosisContent}>{diagnosis}</Text>
             </View>
           ) : null}
 
           {conclusion ? (
-            <Text style={styles.conclusionText}>👨‍⚕️ Kết luận bác sĩ: {conclusion}</Text>
+            <Text style={styles.conclusionText}>
+              👨‍⚕️{' '}
+              {recordType === 're_exam'
+                ? 'Kết luận & Hướng điều trị: '
+                : recordType === 'periodic_exam'
+                  ? 'Lời khuyên bác sĩ: '
+                  : recordType === 'vaccination'
+                    ? 'Dặn dò theo dõi: '
+                    : 'Kết luận bác sĩ: '}
+              {conclusion}
+            </Text>
           ) : null}
 
           {documentImgs.length > 0 ? (
@@ -246,7 +287,7 @@ export const MedicalRecordsScreen: React.FC = () => {
               ))}
             </View>
           ) : null}
-        </View>
+        </TouchableOpacity>
       </View>
     );
   };
@@ -317,7 +358,9 @@ export const MedicalRecordsScreen: React.FC = () => {
                     ? 'Tái khám'
                     : selectedRecordType === 'periodic_exam'
                       ? 'Khám định kỳ'
-                      : 'Tiêm chủng'}
+                      : selectedRecordType === 'vaccination'
+                        ? 'Tiêm chủng'
+                        : 'Xét nghiệm'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -512,6 +555,20 @@ export const MedicalRecordsScreen: React.FC = () => {
                 Tiêm chủng
               </Text>
               {selectedRecordType === 'vaccination' && <Text style={styles.checkmarkIcon}>✓</Text>}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.filterOptionRow, selectedRecordType === 'lab_test' && styles.filterOptionRowActive]}
+              onPress={() => {
+                setSelectedRecordType('lab_test');
+                setShowFilterModal(false);
+              }}
+            >
+              <Text style={styles.filterOptionIcon}>🧪</Text>
+              <Text style={[styles.filterOptionText, selectedRecordType === 'lab_test' && styles.filterOptionTextActive]}>
+                Xét nghiệm
+              </Text>
+              {selectedRecordType === 'lab_test' && <Text style={styles.checkmarkIcon}>✓</Text>}
             </TouchableOpacity>
 
             <TouchableOpacity

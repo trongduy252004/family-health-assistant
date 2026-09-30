@@ -10,6 +10,7 @@ export interface VitalHistoryCardProps {
   item: VitalSign;
   memberName?: string;
   onOpenMenu: (vital: VitalSign) => void;
+  onPressCard?: (vital: VitalSign) => void;
 }
 
 const formatMeasuredTimeAndDate = (dateStr?: string): string => {
@@ -30,6 +31,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   item,
   memberName,
   onOpenMenu,
+  onPressCard,
 }) => {
   const { scaleFont } = useSeniorMode();
   const { activeMember } = useFamily();
@@ -114,7 +116,15 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     metricParts.length > 0 ? metricParts.join(' · ') : 'Chưa có chỉ số';
 
   return (
-    <View style={styles.historyCard}>
+    <TouchableOpacity
+      style={styles.historyCard}
+      activeOpacity={onPressCard ? 0.8 : 1}
+      onPress={() => {
+        if (onPressCard) {
+          onPressCard(item);
+        }
+      }}
+    >
       <View style={styles.cardHeader}>
         <View style={styles.headerLeftCol}>
           <Text style={[styles.mainInfoText, { fontSize: scaleFont(13) }]}>
@@ -131,7 +141,10 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
           <WarningBadge level={warningLevel} size="sm" />
           <TouchableOpacity
             style={styles.threeDotsBtn}
-            onPress={() => onOpenMenu(item)}
+            onPress={(e) => {
+              e?.stopPropagation?.();
+              onOpenMenu(item);
+            }}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <Text style={styles.threeDotsIcon}>⋮</Text>
@@ -144,7 +157,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
           📝 Ghi chú: {cleanNotes}
         </Text>
       ) : null}
-    </View>
+    </TouchableOpacity>
   );
 };
 
