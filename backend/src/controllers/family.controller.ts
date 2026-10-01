@@ -28,8 +28,8 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
     const newFamily = familyRes.rows[0];
 
     const memberRes = await client.query(
-      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
-       VALUES ($1, $2, $3, 'owner', FALSE, $4)
+      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
+       VALUES ($1, $2, $3, 'owner', FALSE, NULL, $4)
        RETURNING id, display_name, role, is_dependent, relationship`,
       [newFamily.id, userId, memberDisplayName, relationship || 'Chủ hộ']
     );
@@ -82,8 +82,8 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
     }
 
     const memberRes = await pool.query(
-      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
-       VALUES ($1, $2, $3, 'member', FALSE, $4)
+      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
+       VALUES ($1, $2, $3, 'member', FALSE, NULL, $4)
        RETURNING id, display_name, role, is_dependent, relationship, joined_at`,
       [family.id, userId, displayName, relationship || 'Thành viên']
     );
@@ -111,9 +111,13 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.id AS member_id,
         fm.role,
         fm.display_name,
-        fm.relationship
+        fm.relationship,
+        fm.is_dependent,
+        fm.managed_by,
+        u.full_name AS manager_name
       FROM family_members fm
       JOIN families f ON fm.family_id = f.id
+      LEFT JOIN users u ON fm.managed_by = u.id
       WHERE fm.user_id = $1 OR fm.managed_by = $1
     `;
     let result = await pool.query(query, [userId]);
@@ -129,8 +133,8 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         [`Gia đình ${fullName}`, inviteCode, userId]
       );
       await pool.query(
-        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
-         VALUES ($1, $2, $3, 'owner', FALSE, 'Chủ hộ')`,
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
+         VALUES ($1, $2, $3, 'owner', FALSE, NULL, 'Chủ hộ')`,
         [newFam.rows[0].id, userId, fullName]
       );
       result = await pool.query(query, [userId]);
@@ -142,7 +146,57 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
   }
 };
 
-// 4. Tạo hồ sơ người phụ thuộc (Trẻ nhỏ, người lớn tuổi - Không cần tài khoản riêng)
+// 3b. Lấy danh sách toàn bộ thành viên trong nhóm gia đình (Cho Chủ hộ & Thành viên)
+export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId } = req.params;
+
+  if (!familyId) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã nhóm gia đình.' });
+    return;
+  }
+
+  try {
+    // Kiểm tra người yêu cầu có thuộc gia đình không
+    const checkMembership = await pool.query(
+      'SELECT role FROM family_members WHERE family_id = $1 AND (user_id = $2 OR managed_by = $2)',
+      [familyId, userId]
+    );
+
+    if (checkMembership.rows.length === 0) {
+      res.status(403).json({ message: 'Bạn không có quyền xem thông tin gia đình này.' });
+      return;
+    }
+
+    const membersRes = await pool.query(
+      `SELECT 
+        fm.id AS member_id,
+        fm.family_id,
+        fm.user_id,
+        fm.display_name,
+        fm.role,
+        fm.is_dependent,
+        fm.managed_by,
+        fm.relationship,
+        fm.joined_at,
+        u.full_name AS manager_name
+       FROM family_members fm
+       LEFT JOIN users u ON fm.managed_by = u.id
+       WHERE fm.family_id = $1
+       ORDER BY 
+         CASE WHEN fm.role = 'owner' THEN 1 WHEN fm.role = 'deputy' THEN 2 ELSE 3 END,
+         fm.is_dependent ASC,
+         fm.joined_at ASC`,
+      [familyId]
+    );
+
+    res.status(200).json({ members: membersRes.rows });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi lấy danh sách thành viên gia đình.', error: (error as Error).message });
+  }
+};
+
+// 4. Tạo hồ sơ người phụ thuộc (Trẻ nhỏ, người lớn tuổi - Không có ứng dụng độc lập)
 export const createDependentProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const { familyId, displayName, relationship } = req.body;
@@ -153,13 +207,14 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
   }
 
   try {
+    // Bất kỳ thành viên nào (Chủ hộ, Phó chủ hộ, hoặc Thành viên độc lập) thuộc gia đình đều có thể tạo hồ sơ phụ thuộc do mình chịu trách nhiệm quản lý
     const checkRole = await pool.query(
       `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
       [familyId, userId]
     );
 
-    if (checkRole.rows.length === 0 || checkRole.rows[0].role === 'member') {
-      res.status(403).json({ message: 'Chỉ Chủ hộ hoặc Phó chủ hộ mới có quyền thêm hồ sơ phụ thuộc.' });
+    if (checkRole.rows.length === 0) {
+      res.status(403).json({ message: 'Bạn phải là thành viên gia đình để thêm hồ sơ phụ thuộc.' });
       return;
     }
 
@@ -167,7 +222,7 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
       `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
        VALUES ($1, NULL, $2, 'member', TRUE, $3, $4)
        RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
-      [familyId, displayName, userId, relationship || 'Người phụ thuộc']
+      [familyId, displayName.trim(), userId, relationship?.trim() || 'Thành viên phụ thuộc']
     );
 
     res.status(201).json({
@@ -212,7 +267,7 @@ export const assignRole = async (req: AuthRequest, res: Response): Promise<void>
   }
 };
 
-// 6. Xóa thành viên khỏi nhóm gia đình (Owner/Deputy)
+// 6. Xóa thành viên khỏi nhóm gia đình (Owner có toàn quyền, Manager xóa phụ thuộc của mình)
 export const removeMember = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const { familyId, targetMemberId } = req.body;
@@ -223,14 +278,9 @@ export const removeMember = async (req: AuthRequest, res: Response): Promise<voi
       [familyId, userId]
     );
 
-    if (requesterRes.rows.length === 0 || requesterRes.rows[0].role === 'member') {
-      res.status(403).json({ message: 'Bạn không có quyền xóa thành viên khỏi nhóm.' });
-      return;
-    }
+    const requesterRole = requesterRes.rows[0]?.role;
 
-    const requesterRole = requesterRes.rows[0].role;
-
-    const targetRes = await pool.query('SELECT role, user_id FROM family_members WHERE id = $1 AND family_id = $2', [
+    const targetRes = await pool.query('SELECT role, user_id, managed_by, is_dependent FROM family_members WHERE id = $1 AND family_id = $2', [
       targetMemberId,
       familyId,
     ]);
@@ -247,7 +297,16 @@ export const removeMember = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    if (requesterRole === 'deputy' && target.role === 'deputy') {
+    const isOwner = requesterRole === 'owner';
+    const isManager = target.managed_by === userId;
+    const isDeputy = requesterRole === 'deputy';
+
+    if (!isOwner && !isManager && !isDeputy) {
+      res.status(403).json({ message: 'Bạn không có quyền xóa thành viên này khỏi gia đình.' });
+      return;
+    }
+
+    if (isDeputy && !isManager && target.role === 'deputy') {
       res.status(403).json({ message: 'Phó chủ hộ không có quyền xóa Phó chủ hộ khác.' });
       return;
     }

@@ -36,17 +36,19 @@ export interface Family {
 
 export interface FamilyMember {
   id: string;
+  member_id?: string;
   familyId?: string;
   family_id?: string;
   userId?: string;
   user_id?: string;
-  displayName: string;
-  display_name?: string;
+  displayName?: string;
+  display_name: string;
   role: UserRole;
-  isDependent: boolean;
+  isDependent?: boolean;
   is_dependent?: boolean;
   managedBy?: string;
   managed_by?: string;
+  manager_name?: string;
   relationship?: string;
   joined_at?: string;
 }
@@ -59,6 +61,9 @@ export interface MyFamilyItem {
   role: UserRole;
   display_name: string;
   relationship: string;
+  is_dependent?: boolean;
+  managed_by?: string;
+  manager_name?: string;
 }
 
 export interface VitalSign {

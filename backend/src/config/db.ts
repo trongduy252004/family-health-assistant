@@ -304,11 +304,47 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [], rowCount: 0 };
   }
 
+  if (sql.includes('SELECT id, name FROM families WHERE invite_code = $1')) {
+    const code = (params[0] || '').toString().trim().toUpperCase();
+    const found = inMemoryStore.families.find((f) => (f.invite_code || '').toUpperCase() === code);
+    return { rows: found ? [{ id: found.id, name: found.name }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2')) {
+    const famId = params[0];
+    const uId = params[1];
+    const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    return { rows: found ? [{ id: found.id }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM families WHERE id = $1')) {
+    const famId = params[0];
+    const found = inMemoryStore.families.find((f) => f.id === famId);
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM family_members WHERE family_id = $1 AND user_id = $2')) {
+    const famId = params[0];
+    const uId = params[1];
+    const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    return { rows: found ? [{ id: found.id, role: found.role }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM family_members') && sql.includes('managed_by = $2')) {
+    const famId = params[0];
+    const uId = params[1];
+    const found = inMemoryStore.familyMembers.find(
+      (m) => m.family_id === famId && (m.user_id === uId || m.managed_by === uId)
+    );
+    return { rows: found ? [{ role: found.role }] : [], rowCount: found ? 1 : 0 };
+  }
+
   if (sql.includes('FROM family_members fm') && sql.includes('JOIN families f')) {
     const userId = params[0];
     const members = inMemoryStore.familyMembers.filter((fm) => fm.user_id === userId || fm.managed_by === userId);
     const result = members.map((fm) => {
       const fam = inMemoryStore.families.find((f) => f.id === fm.family_id) || { name: 'Gia đình mặc định', invite_code: 'FH89AB' };
+      const managerUser = fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null;
       return {
         family_id: fm.family_id,
         family_name: fam.name,
@@ -317,6 +353,30 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         role: fm.role,
         display_name: fm.display_name,
         relationship: fm.relationship,
+        is_dependent: fm.is_dependent || false,
+        managed_by: fm.managed_by || null,
+        manager_name: managerUser ? managerUser.full_name : null,
+      };
+    });
+    return { rows: result, rowCount: result.length };
+  }
+
+  if (sql.includes('FROM family_members fm') && sql.includes('WHERE fm.family_id = $1')) {
+    const famId = params[0];
+    const members = inMemoryStore.familyMembers.filter((fm) => fm.family_id === famId);
+    const result = members.map((fm) => {
+      const managerUser = fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null;
+      return {
+        member_id: fm.id,
+        family_id: fm.family_id,
+        user_id: fm.user_id,
+        display_name: fm.display_name,
+        role: fm.role,
+        is_dependent: fm.is_dependent || false,
+        managed_by: fm.managed_by || null,
+        relationship: fm.relationship,
+        joined_at: fm.joined_at,
+        manager_name: managerUser ? managerUser.full_name : null,
       };
     });
     return { rows: result, rowCount: result.length };
@@ -335,15 +395,17 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('INSERT INTO family_members')) {
+    const isDependent = sql.includes('TRUE') || sql.includes('true') || params[4] === true;
+    const isOwner = sql.includes("'owner'") || params[3] === 'owner';
     const newMem = {
       id: crypto.randomUUID(),
       family_id: params[0],
-      user_id: params[1],
-      display_name: params[2],
-      role: params[3] || 'member',
-      is_dependent: params[4] || false,
-      managed_by: params[5] || null,
-      relationship: params[6] || 'Thành viên',
+      user_id: isDependent ? null : params[1],
+      display_name: isDependent ? params[1] : params[2],
+      role: isOwner ? 'owner' : 'member',
+      is_dependent: isDependent,
+      managed_by: isDependent ? params[2] : null,
+      relationship: params[params.length - 1] || 'Thành viên',
       joined_at: new Date().toISOString(),
     };
     inMemoryStore.familyMembers.push(newMem);

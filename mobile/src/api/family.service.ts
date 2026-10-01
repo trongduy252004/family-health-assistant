@@ -46,6 +46,11 @@ export const familyService = {
     return response.data.families;
   },
 
+  async getFamilyMembers(familyId: string): Promise<FamilyMember[]> {
+    const response = await apiClient.get<{ members: FamilyMember[] }>(`/family/${familyId}/members`);
+    return response.data.members;
+  },
+
   async createDependent(payload: CreateDependentPayload): Promise<{ message: string; member: FamilyMember }> {
     const response = await apiClient.post('/family/dependent', payload);
     return response.data;

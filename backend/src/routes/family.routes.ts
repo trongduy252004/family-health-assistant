@@ -3,6 +3,7 @@ import {
   createFamily,
   joinFamilyByCode,
   getMyFamilies,
+  getFamilyMembers,
   createDependentProfile,
   assignRole,
   removeMember,
@@ -21,6 +22,7 @@ router.use(authenticateToken);
 router.post('/create', createFamily);
 router.post('/join', joinFamilyByCode);
 router.get('/my-families', getMyFamilies);
+router.get('/:familyId/members', getFamilyMembers);
 router.post('/dependent', createDependentProfile);
 router.post('/assign-role', assignRole);
 router.post('/remove-member', removeMember);
