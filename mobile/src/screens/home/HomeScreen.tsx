@@ -20,6 +20,7 @@ import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { FamilyModal } from '../family/FamilyModal';
 import { AddVitalModal } from '../vitals/AddVitalModal';
 import { AddExpenseModal } from '../expenses/AddExpenseModal';
+import { ExpensesScreen } from '../expenses/ExpensesScreen';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
@@ -45,6 +46,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showAddVitalModal, setShowAddVitalModal] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
+  const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
   const [showActionsModal, setShowActionsModal] = useState(false);
   const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
@@ -217,8 +219,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
           </TouchableOpacity>
 
-          {/* Ghi nhận chi phí y tế */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowAddExpenseModal(true)}>
+          {/* Ghi nhận & Thống kê chi phí y tế */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowExpensesModal(true)}>
             <View style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7' }]}>
               <Text style={styles.actionSymbol}>💳</Text>
             </View>
@@ -319,6 +321,15 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         onClose={() => setShowAddExpenseModal(false)}
         onSuccess={() => fetchLatestVitals()}
       />
+
+      <Modal
+        visible={showExpensesModal}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowExpensesModal(false)}
+      >
+        <ExpensesScreen onClose={() => setShowExpensesModal(false)} />
+      </Modal>
 
       <ActionMenuModal
         visible={showActionsModal}

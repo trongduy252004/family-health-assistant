@@ -34,7 +34,11 @@ const EXPENSE_CATEGORY_FILTER_OPTIONS: { id: string; label: string; icon: string
   { id: 'Khác', label: 'Khác', icon: '📋', color: '#6B7280' },
 ];
 
-export const ExpensesScreen: React.FC = () => {
+interface ExpensesScreenProps {
+  onClose?: () => void;
+}
+
+export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const [stats, setStats] = useState<FamilyExpenseStats | null>(null);
@@ -173,11 +177,22 @@ export const ExpensesScreen: React.FC = () => {
     <View style={styles.container}>
       {/* Top Bar Header */}
       <View style={styles.topHeader}>
-        <View style={styles.headerLeftGroup}>
-          <Text style={[styles.pageTitle, { fontSize: scaleFont(22) }]}>Chi phí & bảo hiểm</Text>
-          <Text style={[styles.pageSubtitle, { fontSize: scaleFont(13) }]}>
-            {activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
-          </Text>
+        <View style={[styles.headerLeftGroup, onClose ? { flexDirection: 'row', alignItems: 'center' } : null]}>
+          {onClose && (
+            <TouchableOpacity
+              style={{ marginRight: 12, paddingVertical: 4, paddingRight: 4 }}
+              onPress={onClose}
+              activeOpacity={0.7}
+            >
+              <Text style={{ fontSize: 22, color: '#111827', fontWeight: '600' }}>←</Text>
+            </TouchableOpacity>
+          )}
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.pageTitle, { fontSize: scaleFont(22) }]}>Chi phí & bảo hiểm</Text>
+            <Text style={[styles.pageSubtitle, { fontSize: scaleFont(13) }]}>
+              {activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
+            </Text>
+          </View>
         </View>
 
         <TouchableOpacity

@@ -3,7 +3,11 @@ import { useFamily } from './FamilyContext';
 import { remindersService } from '../api/reminders.service';
 import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
+import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign } from '../types';
+
+const READ_IDS_KEY = 'notification_read_ids';
+const COMPLETED_IDS_KEY = 'notification_completed_ids';
 
 export type NotificationCategory = 'all' | 'reminders' | 'medical' | 'group';
 
@@ -15,6 +19,7 @@ export interface AppNotification {
   description: string;
   timeLabel: string;
   icon: string;
+  memberName?: string;
   isRead: boolean;
   rawDate?: Date;
   data?: any;
@@ -46,6 +51,26 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
+
+  useEffect(() => {
+    const loadStoredNotificationState = async () => {
+      try {
+        const storedRead = await storage.getItem(READ_IDS_KEY);
+        if (storedRead) {
+          const parsed = JSON.parse(storedRead);
+          if (Array.isArray(parsed)) setReadIds(parsed);
+        }
+        const storedCompleted = await storage.getItem(COMPLETED_IDS_KEY);
+        if (storedCompleted) {
+          const parsed = JSON.parse(storedCompleted);
+          if (Array.isArray(parsed)) setCompletedNotifIds(parsed);
+        }
+      } catch (e) {
+        console.warn('Lỗi đọc trạng thái thông báo từ bộ nhớ:', e);
+      }
+    };
+    loadStoredNotificationState();
+  }, []);
 
   const refreshNotifications = useCallback(async () => {
     if (!activeMember?.memberId) {
@@ -123,10 +148,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 id: notifId,
                 type: 'reminder_due',
                 category: 'reminders',
-                title: `${isMed ? '💊 Lịch uống thuốc' : '📊 Lịch đo sinh hiệu'}: ${rem.title}`,
+                title: `${isMed ? 'Lịch uống thuốc' : 'Lịch đo sinh hiệu'}: ${rem.title}`,
                 description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
                 timeLabel: `Hôm nay ${shortTime}`,
                 icon: isMed ? '💊' : '📊',
+                memberName: activeMember.displayName || 'Thành viên',
                 isRead: readIds.includes(notifId),
                 data: { reminderId: rem.id, scheduledTime: shortTime },
               });
@@ -145,10 +171,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 id: notifId,
                 type: 'reminder_due',
                 category: 'reminders',
-                title: `📅 [Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
+                title: `[Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
                 description: `Sự kiện diễn ra vào NGÀY MAI (${tomorrowDisplay}) lúc ${shortTime}. ${rem.notes ? 'Ghi chú: ' + rem.notes : 'Vui lòng chuẩn bị trước.'}`,
                 timeLabel: `Ngày mai ${shortTime}`,
                 icon: iconStr,
+                memberName: activeMember.displayName || 'Thành viên',
                 isRead: readIds.includes(notifId),
                 data: { reminderId: rem.id, scheduledTime: shortTime },
               });
@@ -159,10 +186,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   id: notifId,
                   type: 'reminder_due',
                   category: 'reminders',
-                  title: `${iconStr} ${typeLabel} hôm nay: ${rem.title}`,
+                  title: `${typeLabel} hôm nay: ${rem.title}`,
                   description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
                   timeLabel: `Hôm nay ${shortTime}`,
                   icon: iconStr,
+                  memberName: activeMember.displayName || 'Thành viên',
                   isRead: readIds.includes(notifId),
                   data: { reminderId: rem.id, scheduledTime: shortTime },
                 });
@@ -188,10 +216,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             id: notifId,
             type: 'medical_exam',
             category: 'medical',
-            title: `🏥 Lịch khám y tế hôm nay`,
+            title: `Lịch khám y tế hôm nay`,
             description: `${rec.medical_facility || rec.medicalFacility} - Lý do: ${rec.reason_for_visit || rec.reasonForVisit}`,
             timeLabel: `Hôm nay`,
             icon: '🩺',
+            memberName: activeMember.displayName || 'Thành viên',
             isRead: readIds.includes(notifId),
             data: { recordId: rec.id },
           });
@@ -212,10 +241,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             id: notifId,
             type: 'new_member',
             category: 'group',
-            title: `👤 Thành viên nhóm: ${mem.display_name}`,
+            title: `Thành viên nhóm: ${mem.display_name}`,
             description: `Vai trò: ${mem.relationship || mem.role} thuộc nhóm ${mem.family_name}`,
             timeLabel: `Gia đình`,
             icon: '👥',
+            memberName: mem.display_name || 'Gia đình',
             isRead: readIds.includes(notifId),
             data: { memberId: mem.member_id },
           });
@@ -241,10 +271,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           id: notifId,
           type: 'vitals_warning',
           category: 'group',
-          title: `${isDanger ? '🚨 Cảnh báo sinh hiệu nguy hiểm' : '⚠️ Cảnh báo sinh hiệu bất thường'}`,
+          title: isDanger ? 'Cảnh báo sinh hiệu nguy hiểm' : 'Cảnh báo sinh hiệu bất thường',
           description: `Chỉ số đo lúc ${v.measured_at || v.measuredAt} cần được theo dõi sát sao.`,
           timeLabel: `Sinh hiệu`,
           icon: isDanger ? '🚨' : '⚠️',
+          memberName: activeMember.displayName || 'Thành viên',
           isRead: readIds.includes(notifId),
           data: { vitalId: v.id },
         });
@@ -262,7 +293,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [refreshNotifications]);
 
   const markAsRead = (id: string) => {
-    setReadIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setReadIds((prev) => {
+      const updated = prev.includes(id) ? prev : [...prev, id];
+      storage.setItem(READ_IDS_KEY, JSON.stringify(updated));
+      return updated;
+    });
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
     );
@@ -270,12 +305,20 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const markAllAsRead = () => {
     const allIds = notifications.map((n) => n.id);
-    setReadIds(allIds);
+    setReadIds((prev) => {
+      const merged = Array.from(new Set([...prev, ...allIds]));
+      storage.setItem(READ_IDS_KEY, JSON.stringify(merged));
+      return merged;
+    });
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
   const completeReminderNotif = async (notifId: string, reminderId: string, scheduledTimeStr: string) => {
-    setCompletedNotifIds((prev) => (prev.includes(notifId) ? prev : [...prev, notifId]));
+    setCompletedNotifIds((prev) => {
+      const updated = prev.includes(notifId) ? prev : [...prev, notifId];
+      storage.setItem(COMPLETED_IDS_KEY, JSON.stringify(updated));
+      return updated;
+    });
     setNotifications((prev) => prev.filter((n) => n.id !== notifId));
 
     try {
@@ -290,7 +333,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const dismissNotification = (id: string) => {
-    setCompletedNotifIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setCompletedNotifIds((prev) => {
+      const updated = prev.includes(id) ? prev : [...prev, id];
+      storage.setItem(COMPLETED_IDS_KEY, JSON.stringify(updated));
+      return updated;
+    });
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
