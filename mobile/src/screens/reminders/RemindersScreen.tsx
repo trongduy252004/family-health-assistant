@@ -97,6 +97,7 @@ export const RemindersScreen: React.FC = () => {
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [dateInputString, setDateInputString] = useState('');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
+  const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
 
   const fetchReminders = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -126,6 +127,11 @@ export const RemindersScreen: React.FC = () => {
     await fetchReminders();
     await refreshNotifications();
     setRefreshing(false);
+  };
+
+  const handleEditReminder = (reminder: Reminder) => {
+    setEditingReminder(reminder);
+    setShowAddModal(true);
   };
 
   const handleCheckIn = async (
@@ -167,20 +173,26 @@ export const RemindersScreen: React.FC = () => {
 
   const handleCardMenu = (reminder: Reminder) => {
     Alert.alert(
-      'Xóa lịch nhắc',
-      `Bạn có chắc chắn muốn xóa lịch nhắc "${reminder.title}" không?`,
+      'Tùy chọn lịch nhắc',
+      `Lịch nhắc: "${reminder.title}"`,
       [
         { text: 'Hủy', style: 'cancel' },
         {
-          text: '🗑 Xóa lịch nhắc',
+          text: '✏️ Chỉnh sửa lịch nhắc',
+          onPress: () => handleEditReminder(reminder),
+        },
+        {
+          text: '🛑 Kết thúc lịch nhắc',
           style: 'destructive',
           onPress: async () => {
             setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
             try {
               await remindersService.deleteReminder(reminder.id);
+              fetchReminders();
+              refreshNotifications();
             } catch (e: any) {
-              console.error('Lỗi khi xóa lịch nhắc:', e);
-              Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
+              console.error('Lỗi khi kết thúc lịch nhắc:', e);
+              Alert.alert('Lỗi', 'Không thể kết thúc lịch nhắc.');
               fetchReminders();
             }
           },
@@ -288,6 +300,7 @@ export const RemindersScreen: React.FC = () => {
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
         onOpenMenu={handleCardMenu}
+        onEdit={(r) => handleEditReminder(r)}
       />
     );
   };
@@ -307,6 +320,7 @@ export const RemindersScreen: React.FC = () => {
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
         onOpenMenu={handleCardMenu}
+        onEdit={(r) => handleEditReminder(r)}
       />
     );
   };
@@ -327,7 +341,10 @@ export const RemindersScreen: React.FC = () => {
 
         <TouchableOpacity
           style={styles.addScheduleBtn}
-          onPress={() => setShowAddModal(true)}
+          onPress={() => {
+            setEditingReminder(null);
+            setShowAddModal(true);
+          }}
           activeOpacity={0.8}
         >
           <Text style={styles.addScheduleBtnText}>+ Thêm lịch</Text>
@@ -476,8 +493,15 @@ export const RemindersScreen: React.FC = () => {
 
       <AddReminderModal
         visible={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSuccess={() => fetchReminders()}
+        initialData={editingReminder}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingReminder(null);
+        }}
+        onSuccess={() => {
+          fetchReminders();
+          refreshNotifications();
+        }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
     </View>

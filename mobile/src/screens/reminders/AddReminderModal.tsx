@@ -16,13 +16,14 @@ import {
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { remindersService } from '../../api/reminders.service';
-import { ReminderType, FrequencyType, MyFamilyItem } from '../../types';
+import { Reminder, ReminderType, FrequencyType, MyFamilyItem } from '../../types';
 import { colors, borderRadius, spacing } from '../../theme';
 
 interface AddReminderModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  initialData?: Reminder | null;
 }
 
 export interface ReminderTypeOption {
@@ -62,8 +63,10 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  initialData,
 }) => {
   const { families, activeMember, setActiveMember } = useFamily();
+  const { showSuccess, showError, showWarning } = useToast();
 
   // 1. Member selection
   const [selectedMember, setSelectedMember] = useState<{
@@ -139,15 +142,35 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     }
   }, [activeMember, visible]);
 
-  // Reset form when modal opens
+  // Populate or reset form when modal opens or initialData changes
   useEffect(() => {
     if (visible) {
-      setStartDate(new Date());
-      const defaultEnd = new Date();
-      defaultEnd.setDate(defaultEnd.getDate() + 30);
-      setEndDate(defaultEnd);
+      if (initialData) {
+        setTitle(initialData.title || '');
+        let cleanNotes = initialData.notes || '';
+        cleanNotes = cleanNotes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim();
+        setNotes(cleanNotes);
+        setReminderType(initialData.reminder_type || 'medication');
+        setFrequencyType(initialData.frequency_type || 'daily');
+        setReminderTimes(
+          initialData.reminder_times && initialData.reminder_times.length > 0
+            ? initialData.reminder_times.map((t) => (t.length >= 5 ? t.substring(0, 5) : t))
+            : ['08:00']
+        );
+      } else {
+        setTitle('');
+        setNotes('');
+        setCustomTypeLabel('');
+        setReminderType('medication');
+        setFrequencyType('daily');
+        setReminderTimes(['08:00']);
+        setStartDate(new Date());
+        const defaultEnd = new Date();
+        defaultEnd.setDate(defaultEnd.getDate() + 30);
+        setEndDate(defaultEnd);
+      }
     }
-  }, [visible]);
+  }, [visible, initialData]);
 
   const formatDate = (d: Date) => {
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -219,7 +242,33 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     setPickerModal(null);
   };
 
-  const { showSuccess, showError, showWarning } = useToast();
+  const handleEndReminder = () => {
+    if (!initialData?.id) return;
+    Alert.alert(
+      'Xác nhận kết thúc lịch nhắc',
+      'Bạn có chắc chắn muốn kết thúc lịch nhắc nhở này? Hệ thống sẽ hủy lịch và dừng phát thông báo nhắc nhở.',
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: '🛑 Kết thúc lịch nhắc',
+          style: 'destructive',
+          onPress: async () => {
+            setLoading(true);
+            try {
+              await remindersService.deleteReminder(initialData.id);
+              showSuccess('Đã kết thúc lịch nhắc nhở thành công!');
+              onSuccess();
+              onClose();
+            } catch (e: any) {
+              showError(e?.response?.data?.message || 'Không thể kết thúc lịch nhắc.');
+            } finally {
+              setLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleSubmit = async () => {
     // 1. Check member
@@ -251,7 +300,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
     setLoading(true);
     try {
-      await remindersService.createReminder({
+      const payload = {
         familyMemberId: selectedMember.memberId,
         reminderType,
         title: title.trim(),
@@ -263,9 +312,16 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         customDays: frequencyType === 'custom' ? customDays : undefined,
         enableNotification,
         customTypeLabel: reminderType === 'other' ? customTypeLabel.trim() : undefined,
-      });
+      };
 
-      showSuccess('Đã tạo lịch nhắc thành công');
+      if (initialData?.id) {
+        await remindersService.updateReminder(initialData.id, payload);
+        showSuccess('Đã cập nhật lịch nhắc thành công!');
+      } else {
+        await remindersService.createReminder(payload);
+        showSuccess('Đã tạo lịch nhắc thành công');
+      }
+
       // Reset form
       setTitle('');
       setNotes('');
@@ -495,14 +551,14 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
             <TouchableOpacity onPress={onClose} style={styles.navBarBtn}>
               <Text style={styles.cancelText}>Hủy</Text>
             </TouchableOpacity>
-            <Text style={styles.navBarTitle}>Thêm lịch nhắc</Text>
+            <Text style={styles.navBarTitle}>{initialData ? 'Chỉnh sửa lịch nhắc' : 'Thêm lịch nhắc'}</Text>
             <TouchableOpacity
               onPress={handleSubmit}
               disabled={loading}
               style={styles.navBarBtn}
             >
               <Text style={[styles.saveText, loading && styles.disabledText]}>
-                {loading ? 'Lưu...' : 'Lưu'}
+                {loading ? 'Lưu...' : initialData ? 'Cập nhật' : 'Lưu'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -745,9 +801,20 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 disabled={loading}
               >
                 <Text style={styles.primarySaveBtnText}>
-                  {loading ? 'Đang lưu...' : 'Lưu lịch nhắc'}
+                  {loading ? 'Đang lưu...' : initialData ? 'Cập nhật lịch nhắc' : 'Lưu lịch nhắc'}
                 </Text>
               </TouchableOpacity>
+
+              {initialData ? (
+                <TouchableOpacity
+                  style={styles.endReminderBtn}
+                  onPress={handleEndReminder}
+                  activeOpacity={0.8}
+                  disabled={loading}
+                >
+                  <Text style={styles.endReminderBtnText}>🛑 Kết thúc lịch nhắc nhở này</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           </ScrollView>
         </View>
@@ -1431,5 +1498,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '600',
+  },
+  endReminderBtn: {
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  },
+  endReminderBtnText: {
+    color: '#DC2626',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

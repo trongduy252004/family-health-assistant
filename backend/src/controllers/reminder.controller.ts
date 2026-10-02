@@ -141,3 +141,47 @@ export const deleteReminder = async (req: AuthRequest, res: Response): Promise<v
     }
   }
 };
+
+// 5. Cập nhật lịch nhắc nhở
+export const updateReminder = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { reminderId } = req.params;
+  const {
+    reminderType,
+    title,
+    notes,
+    frequencyType,
+    reminderTimes,
+    startDate,
+    endDate,
+    customTypeLabel,
+    isActive,
+  } = req.body;
+
+  try {
+    let formattedNotes = notes || '';
+    if (customTypeLabel) {
+      formattedNotes = `[Loại: ${customTypeLabel}] ${formattedNotes}`.trim();
+    }
+    if (startDate || endDate) {
+      const datesText = `[Hạn: ${startDate || 'Hôm nay'}${endDate ? ` ~ ${endDate}` : ''}]`;
+      formattedNotes = formattedNotes ? `${formattedNotes} ${datesText}` : datesText;
+    }
+
+    const result = await pool.query(
+      `UPDATE reminders 
+       SET reminder_type = COALESCE($1, reminder_type),
+           title = COALESCE($2, title),
+           notes = COALESCE($3, notes),
+           frequency_type = COALESCE($4, frequency_type),
+           reminder_times = COALESCE($5, reminder_times),
+           is_active = COALESCE($6, is_active)
+       WHERE id = $7
+       RETURNING *`,
+      [reminderType, title, formattedNotes || null, frequencyType, reminderTimes, isActive, reminderId]
+    );
+
+    res.status(200).json({ message: 'Cập nhật lịch nhắc thành công.', reminder: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi cập nhật lịch nhắc.', error: (error as Error).message });
+  }
+};

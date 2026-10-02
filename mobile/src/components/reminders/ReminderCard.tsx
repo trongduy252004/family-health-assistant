@@ -14,6 +14,7 @@ interface ReminderCardProps {
   selectedDate?: Date;
   onCheckIn: (status: 'completed' | 'skipped', date?: Date) => void;
   onOpenMenu: (reminder: Reminder) => void;
+  onEdit?: (reminder: Reminder) => void;
 }
 
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -42,6 +43,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   selectedDate = new Date(),
   onCheckIn,
   onOpenMenu,
+  onEdit,
 }) => {
   const { scaleFont } = useSeniorMode();
   const times = item.reminder_times || [];
@@ -50,6 +52,14 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   const cardTargetDate = targetDate || selectedDate;
   const isFuture = isFutureDate(cardTargetDate);
   const formattedTargetDate = formatDateDDMMYYYY(cardTargetDate);
+
+  const handlePressCardBody = () => {
+    if (onEdit) {
+      onEdit(item);
+    } else {
+      onOpenMenu(item);
+    }
+  };
 
   const renderStatusBadge = () => {
     if (status === 'completed') {
@@ -91,38 +101,40 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
           (status === 'completed' || status === 'cancelled') && styles.vaccinationCardCompleted,
         ]}
       >
-        <View style={styles.vaccinationHeaderRow}>
-          <View style={styles.vaccinationTitleGroup}>
-            <Text style={[styles.vaccinationBadgeType, { fontSize: scaleFont(12) }]}>
-              {item.reminder_type === 'vaccination' ? '💉 Tiêm chủng' : '🏥 Tái khám'}
-            </Text>
-            <Text style={[styles.vaccinationDateBadge, { fontSize: scaleFont(12) }]}>
-              {formattedTargetDate} · {timeDisplay}
-            </Text>
+        <TouchableOpacity activeOpacity={0.85} onPress={handlePressCardBody}>
+          <View style={styles.vaccinationHeaderRow}>
+            <View style={styles.vaccinationTitleGroup}>
+              <Text style={[styles.vaccinationBadgeType, { fontSize: scaleFont(12) }]}>
+                {item.reminder_type === 'vaccination' ? '💉 Tiêm chủng' : '🏥 Tái khám'}
+              </Text>
+              <Text style={[styles.vaccinationDateBadge, { fontSize: scaleFont(12) }]}>
+                {formattedTargetDate} · {timeDisplay}
+              </Text>
+            </View>
+
+            <View style={styles.statusRightGroup}>
+              {renderStatusBadge()}
+              <TouchableOpacity
+                style={styles.threeDotsBtn}
+                onPress={() => onOpenMenu(item)}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.threeDotsIcon}>⋮</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
-          <View style={styles.statusRightGroup}>
-            {renderStatusBadge()}
-            <TouchableOpacity
-              style={styles.threeDotsBtn}
-              onPress={() => onOpenMenu(item)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={styles.threeDotsIcon}>⋮</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+          <Text style={[styles.vaccinationGreenText, { fontSize: scaleFont(16) }]} numberOfLines={1}>
+            {item.title}
+            {item.notes ? (
+              <Text style={[styles.vaccinationNotesInline, { fontSize: scaleFont(14) }]}>{` · ${item.notes}`}</Text>
+            ) : null}
+          </Text>
 
-        <Text style={[styles.vaccinationGreenText, { fontSize: scaleFont(16) }]} numberOfLines={1}>
-          {item.title}
-          {item.notes ? (
-            <Text style={[styles.vaccinationNotesInline, { fontSize: scaleFont(14) }]}>{` · ${item.notes}`}</Text>
-          ) : null}
-        </Text>
-
-        <Text style={[styles.vaccinationDetailDateText, { fontSize: scaleFont(13) }]}>
-          📅 Ngày khám/tiêm: <Text style={styles.boldText}>{formattedTargetDate}</Text> · Giờ: <Text style={styles.boldText}>{timeDisplay}</Text>
-        </Text>
+          <Text style={[styles.vaccinationDetailDateText, { fontSize: scaleFont(13) }]}>
+            📅 Ngày khám/tiêm: <Text style={styles.boldText}>{formattedTargetDate}</Text> · Giờ: <Text style={styles.boldText}>{timeDisplay}</Text>
+          </Text>
+        </TouchableOpacity>
 
         {!isFuture && (status === 'upcoming' || status === 'late') ? (
           <View style={styles.actionRowVaccination}>
@@ -153,7 +165,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
         status === 'late' && styles.timelineCardLate,
       ]}
     >
-      <View style={styles.timelineRow}>
+      <TouchableOpacity activeOpacity={0.85} onPress={handlePressCardBody} style={styles.timelineRow}>
         <View style={styles.timeColumn}>
           <Text style={[styles.timeText, { fontSize: scaleFont(16) }]}>{timeDisplay}</Text>
           <Text style={[styles.timeSubtext, { fontSize: scaleFont(11) }]}>
@@ -193,7 +205,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
             <Text style={styles.threeDotsIcon}>⋮</Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {!isFuture && (status === 'upcoming' || status === 'late') ? (
         <View style={styles.actionRow}>

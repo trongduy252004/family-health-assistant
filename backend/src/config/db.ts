@@ -51,6 +51,7 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_code VARCHAR(10);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -102,7 +103,8 @@ const initDbSchema = async () => {
         doctor_conclusion TEXT,
         document_image_url TEXT,
         examination_date DATE NOT NULL,
-        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
 
       CREATE TABLE IF NOT EXISTS prescriptions (
@@ -615,13 +617,40 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
 
   if (sql.includes('FROM reminders r')) {
     const memberId = params[0];
-    const list = inMemoryStore.reminders.filter((r) => r.family_member_id === memberId);
+    const list = inMemoryStore.reminders.filter((r) => r.family_member_id === memberId && r.is_active !== false);
     const result = list.map((r) => ({
       ...r,
       creator_name: 'Chủ hộ',
       recent_logs: inMemoryStore.reminderLogs.filter((l) => l.reminder_id === r.id),
     }));
     return { rows: result, rowCount: result.length };
+  }
+
+  if (sql.includes('UPDATE reminders')) {
+    const reminderId = params[params.length - 1];
+    const remIndex = inMemoryStore.reminders.findIndex((r) => r.id === reminderId);
+    if (remIndex !== -1) {
+      const rem = inMemoryStore.reminders[remIndex];
+      if (params[0] !== undefined && params[0] !== null) rem.reminder_type = params[0];
+      if (params[1] !== undefined && params[1] !== null) rem.title = params[1];
+      if (params[2] !== undefined && params[2] !== null) rem.notes = params[2];
+      if (params[3] !== undefined && params[3] !== null) rem.frequency_type = params[3];
+      if (params[4] !== undefined && params[4] !== null) rem.reminder_times = params[4];
+      if (params[5] !== undefined && params[5] !== null) rem.is_active = params[5];
+      return { rows: [rem], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (sql.includes('DELETE FROM reminders')) {
+    const reminderId = params[0];
+    const remIndex = inMemoryStore.reminders.findIndex((r) => r.id === reminderId);
+    if (remIndex !== -1) {
+      inMemoryStore.reminders[remIndex].is_active = false;
+      const deleted = inMemoryStore.reminders.splice(remIndex, 1)[0];
+      return { rows: [deleted], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
   }
 
   if (sql.includes('INSERT INTO reminder_logs')) {

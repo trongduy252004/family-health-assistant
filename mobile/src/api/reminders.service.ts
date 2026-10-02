@@ -34,6 +34,11 @@ export const remindersService = {
     return response.data;
   },
 
+  async updateReminder(reminderId: string, payload: Partial<CreateReminderPayload> & { isActive?: boolean }): Promise<{ message: string; reminder: Reminder }> {
+    const response = await apiClient.put(`/reminders/${reminderId}`, payload);
+    return response.data;
+  },
+
   async deleteReminder(reminderId: string): Promise<{ message: string }> {
     const response = await apiClient.delete(`/reminders/${reminderId}`);
     return response.data;

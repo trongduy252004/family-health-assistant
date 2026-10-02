@@ -208,9 +208,14 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
     preliminaryDiagnosis,
     doctorConclusion,
     documentImageUrl,
+    documentImages,
     examinationDate,
     prescription,
   } = req.body;
+
+  const docImg = documentImages && Array.isArray(documentImages)
+    ? JSON.stringify(documentImages)
+    : documentImageUrl || null;
 
   const client = await pool.connect();
 
@@ -224,7 +229,7 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
            reason_for_visit = COALESCE($3, reason_for_visit),
            preliminary_diagnosis = $4,
            doctor_conclusion = $5,
-           document_image_url = $6,
+           document_image_url = COALESCE($6, document_image_url),
            examination_date = COALESCE($7, examination_date),
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $8
@@ -235,7 +240,7 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
         reasonForVisit || null,
         preliminaryDiagnosis || null,
         doctorConclusion || null,
-        documentImageUrl || null,
+        docImg,
         examinationDate || null,
         id,
       ]
@@ -275,7 +280,7 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
               med.name,
               med.dosage,
               med.frequency,
-              JSON.stringify(med.timing),
+              typeof med.timing === 'string' ? med.timing : JSON.stringify(med.timing || []),
               med.instructions,
               med.startDate,
               med.endDate || null,
