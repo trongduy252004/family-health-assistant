@@ -5,6 +5,7 @@ import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign } from '../types';
+import { formatDateTimeVN } from '../utils/datetime';
 
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
@@ -272,7 +273,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           type: 'vitals_warning',
           category: 'group',
           title: isDanger ? 'Cảnh báo sinh hiệu nguy hiểm' : 'Cảnh báo sinh hiệu bất thường',
-          description: `Chỉ số đo lúc ${v.measured_at || v.measuredAt} cần được theo dõi sát sao.`,
+          description: `Chỉ số đo lúc ${formatDateTimeVN(v.measured_at || v.measuredAt)} cần được theo dõi sát sao.`,
           timeLabel: `Sinh hiệu`,
           icon: isDanger ? '🚨' : '⚠️',
           memberName: activeMember.displayName || 'Thành viên',

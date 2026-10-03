@@ -18,6 +18,7 @@ import { QRCodeModal } from '../../components/common/QRCodeModal';
 import { CameraScannerModal } from '../../components/common/CameraScannerModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { UserRole, FamilyMember } from '../../types';
+import { formatDateTimeVN } from '../../utils/datetime';
 
 interface FamilyModalProps {
   visible: boolean;
@@ -589,7 +590,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                               )}
                             </View>
                             <Text style={styles.memberSub}>
-                              {mem.relationship || 'Thành viên'} • Tham gia: {mem.joined_at ? new Date(mem.joined_at).toLocaleDateString('vi-VN') : 'Mới'}
+                              {mem.relationship || 'Thành viên'} • Tham gia: {mem.joined_at ? formatDateTimeVN(mem.joined_at) : 'Mới'}
                             </Text>
                           </View>
                         </View>

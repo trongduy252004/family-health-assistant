@@ -52,6 +52,8 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
       ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE medical_records ALTER COLUMN record_type TYPE VARCHAR(100);
+      ALTER TABLE reminders ALTER COLUMN reminder_type TYPE VARCHAR(100);
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

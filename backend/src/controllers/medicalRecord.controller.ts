@@ -77,9 +77,9 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
             med.name,
             med.dosage,
             med.frequency,
-            JSON.stringify(med.timing),
-            med.instructions,
-            med.startDate,
+            JSON.stringify(med.timing || ['08:00']),
+            med.instructions || 'Uống theo chỉ định',
+            med.startDate || new Date().toISOString().split('T')[0],
             med.endDate || null,
           ]
         );
@@ -102,6 +102,7 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
       },
     });
   } catch (error) {
+    console.error('❌ Error in createMedicalRecord:', error);
     await client.query('ROLLBACK');
     res.status(500).json({
       message: 'Lỗi hệ thống khi lưu hồ sơ khám bệnh.',

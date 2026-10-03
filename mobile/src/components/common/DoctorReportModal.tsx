@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { reportService } from '../../api/report.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { formatDateVN } from '../../utils/datetime';
 
 interface DoctorReportModalProps {
   visible: boolean;
@@ -232,7 +233,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
                     <View key={i} style={styles.examCard}>
                       <View style={styles.examHeader}>
                         <Text style={styles.examFacility}>{e.medical_facility}</Text>
-                        <Text style={styles.examDate}>{e.examination_date?.split('T')[0]}</Text>
+                        <Text style={styles.examDate}>{formatDateVN(e.examination_date)}</Text>
                       </View>
                       <Text style={[styles.examDiag, { fontSize: scaleFont(12) }]}>
                         Chẩn đoán: {e.preliminary_diagnosis}

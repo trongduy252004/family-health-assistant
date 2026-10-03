@@ -5,6 +5,7 @@ import { WarningBadge } from '../common/WarningBadge';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useFamily } from '../../context/FamilyContext';
 import { colors, spacing, borderRadius } from '../../theme';
+import { formatDateTimeVN } from '../../utils/datetime';
 
 export interface VitalHistoryCardProps {
   item: VitalSign;
@@ -14,17 +15,8 @@ export interface VitalHistoryCardProps {
 }
 
 const formatMeasuredTimeAndDate = (dateStr?: string): string => {
-  if (!dateStr) return '14:32 30/09/2026';
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return dateStr;
-
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  const DD = String(d.getDate()).padStart(2, '0');
-  const MM = String(d.getMonth() + 1).padStart(2, '0');
-  const YYYY = d.getFullYear();
-
-  return `${hh}:${mm} ${DD}/${MM}/${YYYY}`;
+  if (!dateStr) return '14:32:00 30/09/2026';
+  return formatDateTimeVN(dateStr);
 };
 
 export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({

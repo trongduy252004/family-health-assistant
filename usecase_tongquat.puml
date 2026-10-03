@@ -32,8 +32,8 @@ Deputy -up-|> Member
 ' ==============================================================================
 rectangle "Family Health Assistant" {
 
-    ' --- USE CASE TRUNG TÂM ---
-    usecase "Đăng nhập" as UC_Login #FFF2CC
+    ' --- USE CASE TRUNG TÂM (UC2) ---
+    usecase "Đăng nhập\n(UC2)" as UC2 #FFF2CC
 
     ' --- PHÂN HỆ 1: XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN ---
     usecase "Quản lý tài khoản" as UC_Account #D5E8D4
@@ -100,13 +100,13 @@ rectangle "Family Health Assistant" {
 ' QUAN HỆ <<INCLUDE>> (Mũi tên nét đứt từ Use Case chính trỏ VỀ "Đăng nhập")
 ' Phải đăng nhập trước khi sử dụng các phân hệ
 ' ==============================================================================
-UC_Account ..> UC_Login : <<include>>
-UC_Family ..> UC_Login : <<include>>
-UC_MedicalRecord ..> UC_Login : <<include>>
-UC_Vitals ..> UC_Login : <<include>>
-UC_Schedule ..> UC_Login : <<include>>
-UC_Finance ..> UC_Login : <<include>>
-UC_AI ..> UC_Login : <<include>>
+UC_Account ..> UC2 : <<include>>
+UC_Family ..> UC2 : <<include>>
+UC_MedicalRecord ..> UC2 : <<include>>
+UC_Vitals ..> UC2 : <<include>>
+UC_Schedule ..> UC2 : <<include>>
+UC_Finance ..> UC2 : <<include>>
+UC_AI ..> UC2 : <<include>>
 
 ' ==============================================================================
 ' QUAN HỆ <<EXTEND>> (Mũi tên nét đứt từ Use Case con trỏ VỀ Use Case chính)

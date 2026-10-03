@@ -94,10 +94,33 @@ export const MedicalRecordsScreen: React.FC = () => {
     setShowAddModal(true);
   };
 
+  // Helper function to normalize record_type from various stored values (code, Vietnamese string, reason, etc.)
+  const normalizeRecordType = (typeStr?: string, reason?: string, diagnosis?: string): RecordType => {
+    if (!typeStr) return 'new_exam';
+    const s = `${typeStr} ${reason || ''} ${diagnosis || ''}`.toLowerCase().trim();
+    if (s.includes('vaccin') || s.includes('tiêm') || s.includes('tiem')) {
+      return 'vaccination';
+    }
+    if (s.includes('xét nghiệm') || s.includes('xet_nghiem') || s.includes('lab_test') || s.includes('cận lâm sàng')) {
+      return 'lab_test';
+    }
+    if (s.includes('định kỳ') || s.includes('dinh_ky') || s.includes('periodic') || s.includes('tổng quát') || s.includes('tong_quat')) {
+      return 'periodic_exam';
+    }
+    if (s.includes('tái khám') || s.includes('tai_kham') || s.includes('re_exam') || s.includes('tai-kham')) {
+      return 're_exam';
+    }
+    return 'new_exam';
+  };
+
   // Filter records by keyword search & record type
   const filteredRecords = records.filter((r) => {
-    // 1. Record type filter
-    const rType = r.record_type || r.recordType || 'new_exam';
+    // 1. Record type filter with normalization
+    const rType = normalizeRecordType(
+      r.record_type || r.recordType,
+      r.reason_for_visit || r.reasonForVisit,
+      r.preliminary_diagnosis || r.preliminaryDiagnosis
+    );
     if (selectedRecordType !== 'all' && rType !== selectedRecordType) {
       return false;
     }
@@ -122,10 +145,11 @@ export const MedicalRecordsScreen: React.FC = () => {
         if (!isNaN(createdDate.getTime())) {
           const hh = String(createdDate.getHours()).padStart(2, '0');
           const mm = String(createdDate.getMinutes()).padStart(2, '0');
-          return `${d}/${m}/${y} ${hh}:${mm}`;
+          const ss = String(createdDate.getSeconds()).padStart(2, '0');
+          return `${hh}:${mm}:${ss} ${d}/${m}/${y}`;
         }
       }
-      return `${d}/${m}/${y}`;
+      return `08:00:00 ${d}/${m}/${y}`;
     }
 
     const parsed = new Date(str);
@@ -138,17 +162,19 @@ export const MedicalRecordsScreen: React.FC = () => {
     const y = parsed.getFullYear();
     const hh = String(parsed.getHours()).padStart(2, '0');
     const mm = String(parsed.getMinutes()).padStart(2, '0');
+    const ss = String(parsed.getSeconds()).padStart(2, '0');
 
     if (hh === '00' && mm === '00' && createdAtStr) {
       const createdDate = new Date(createdAtStr);
       if (!isNaN(createdDate.getTime())) {
         const cHH = String(createdDate.getHours()).padStart(2, '0');
         const cMM = String(createdDate.getMinutes()).padStart(2, '0');
-        return `${d}/${m}/${y} ${cHH}:${cMM}`;
+        const cSS = String(createdDate.getSeconds()).padStart(2, '0');
+        return `${cHH}:${cMM}:${cSS} ${d}/${m}/${y}`;
       }
     }
 
-    return `${d}/${m}/${y} ${hh}:${mm}`;
+    return `${hh}:${mm}:${ss} ${d}/${m}/${y}`;
   };
 
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
@@ -160,7 +186,11 @@ export const MedicalRecordsScreen: React.FC = () => {
     const diagnosis = item.preliminary_diagnosis || item.preliminaryDiagnosis || '';
     const conclusion = item.doctor_conclusion || item.doctorConclusion || '';
     const prescriptions = item.prescriptions || [];
-    const recordType = item.record_type || item.recordType || 'new_exam';
+    const recordType = normalizeRecordType(
+      item.record_type || item.recordType,
+      item.reason_for_visit || item.reasonForVisit,
+      item.preliminary_diagnosis || item.preliminaryDiagnosis
+    );
     const typeLabel =
       recordType === 're_exam'
         ? '🔄 Tái khám'
@@ -365,6 +395,19 @@ export const MedicalRecordsScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+        {selectedRecordType !== 'all' && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, paddingHorizontal: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#E0F2FE', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: '#BAE6FD' }}>
+              <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '600' }}>
+                Đang lọc: {selectedRecordType === 'new_exam' ? 'Khám mới' : selectedRecordType === 're_exam' ? 'Tái khám' : selectedRecordType === 'periodic_exam' ? 'Khám định kỳ' : selectedRecordType === 'vaccination' ? 'Tiêm chủng' : 'Xét nghiệm'} ({filteredRecords.length})
+              </Text>
+              <TouchableOpacity onPress={() => setSelectedRecordType('all')} style={{ marginLeft: 6 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={{ fontSize: 13, color: '#0369A1', fontWeight: 'bold' }}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        )}
+
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />
         ) : filteredRecords.length === 0 ? (
@@ -372,11 +415,18 @@ export const MedicalRecordsScreen: React.FC = () => {
             title={searchQuery || selectedRecordType !== 'all' ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
             description={
               searchQuery || selectedRecordType !== 'all'
-                ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại.`
+                ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại. Nhấn nút bên dưới để quay lại xem tất cả.`
                 : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."
             }
-            actionTitle="📸 Chụp ảnh bệnh án"
-            onAction={() => setShowCameraModal(true)}
+            actionTitle={searchQuery || selectedRecordType !== 'all' ? "✕ Bỏ bộ lọc (Xem tất cả)" : "📸 Chụp ảnh bệnh án"}
+            onAction={() => {
+              if (searchQuery || selectedRecordType !== 'all') {
+                setSelectedRecordType('all');
+                setSearchQuery('');
+              } else {
+                setShowCameraModal(true);
+              }
+            }}
           />
         ) : (
           <FlatList

@@ -18,9 +18,11 @@ interface ReminderCardProps {
 }
 
 const formatTimeHHMM = (timeStr?: string): string => {
-  if (!timeStr) return '08:00';
+  if (!timeStr) return '08:00:00';
+  const matchSec = timeStr.match(/\d{2}:\d{2}:\d{2}/);
+  if (matchSec) return matchSec[0];
   const match = timeStr.match(/\d{2}:\d{2}/);
-  return match ? match[0] : timeStr.substring(0, 5);
+  return match ? `${match[0]}:00` : timeStr;
 };
 
 const formatDateDDMMYYYY = (date: Date): string => {
