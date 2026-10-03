@@ -29,13 +29,11 @@ export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late'
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
 
-// Helper format time to HH:mm:ss
+// Helper format time to HH:mm
 const formatTimeHHMM = (timeStr?: string): string => {
-  if (!timeStr) return '08:00:00';
-  const matchSec = timeStr.match(/\d{2}:\d{2}:\d{2}/);
-  if (matchSec) return matchSec[0];
+  if (!timeStr) return '08:00';
   const match = timeStr.match(/\d{2}:\d{2}/);
-  return match ? `${match[0]}:00` : timeStr;
+  return match ? match[0] : timeStr.substring(0, 5);
 };
 
 // Helper format date to DD/MM/YYYY

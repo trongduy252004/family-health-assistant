@@ -145,11 +145,10 @@ export const MedicalRecordsScreen: React.FC = () => {
         if (!isNaN(createdDate.getTime())) {
           const hh = String(createdDate.getHours()).padStart(2, '0');
           const mm = String(createdDate.getMinutes()).padStart(2, '0');
-          const ss = String(createdDate.getSeconds()).padStart(2, '0');
-          return `${hh}:${mm}:${ss} ${d}/${m}/${y}`;
+          return `${hh}:${mm} ${d}/${m}/${y}`;
         }
       }
-      return `08:00:00 ${d}/${m}/${y}`;
+      return `08:00 ${d}/${m}/${y}`;
     }
 
     const parsed = new Date(str);
@@ -162,19 +161,17 @@ export const MedicalRecordsScreen: React.FC = () => {
     const y = parsed.getFullYear();
     const hh = String(parsed.getHours()).padStart(2, '0');
     const mm = String(parsed.getMinutes()).padStart(2, '0');
-    const ss = String(parsed.getSeconds()).padStart(2, '0');
 
     if (hh === '00' && mm === '00' && createdAtStr) {
       const createdDate = new Date(createdAtStr);
       if (!isNaN(createdDate.getTime())) {
         const cHH = String(createdDate.getHours()).padStart(2, '0');
         const cMM = String(createdDate.getMinutes()).padStart(2, '0');
-        const cSS = String(createdDate.getSeconds()).padStart(2, '0');
-        return `${cHH}:${cMM}:${cSS} ${d}/${m}/${y}`;
+        return `${cHH}:${cMM} ${d}/${m}/${y}`;
       }
     }
 
-    return `${hh}:${mm}:${ss} ${d}/${m}/${y}`;
+    return `${hh}:${mm} ${d}/${m}/${y}`;
   };
 
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
@@ -317,6 +314,49 @@ export const MedicalRecordsScreen: React.FC = () => {
               ))}
             </View>
           ) : null}
+
+          {/* Phần Chi phí khám & dịch vụ */}
+          {(() => {
+            const exp = item.expense || (item as any).medical_expense;
+            const consultationFee = Number(exp?.consultation_fee || exp?.consultationFee || 0);
+            const labFee = Number(exp?.lab_test_fee || exp?.labTestFee || 0);
+            const medFee = Number(exp?.medicine_fee || exp?.medicineFee || 0);
+            const insuranceCovered = Number(exp?.insurance_covered || exp?.insuranceCovered || 0);
+            const totalFee = Number(exp?.total_amount || exp?.totalAmount || (consultationFee + labFee + medFee - insuranceCovered));
+
+            const hasExpense = exp && (totalFee > 0 || consultationFee > 0 || labFee > 0 || medFee > 0);
+
+            if (!hasExpense) return null;
+
+            return (
+              <View style={styles.expenseCardSection}>
+                <View style={styles.expenseHeaderRow}>
+                  <Text style={styles.expenseTitleText}>💵 Chi phí khám & dịch vụ:</Text>
+                  <Text style={styles.expenseTotalText}>
+                    {totalFee > 0 ? `${totalFee.toLocaleString('vi-VN')} VNĐ` : 'Miễn phí'}
+                  </Text>
+                </View>
+                
+                <View style={styles.expenseBreakdownList}>
+                  {consultationFee > 0 ? (
+                    <Text style={styles.expenseItemText}>• Tiền khám: {consultationFee.toLocaleString('vi-VN')} VNĐ</Text>
+                  ) : null}
+                  {labFee > 0 ? (
+                    <Text style={styles.expenseItemText}>• Xét nghiệm: {labFee.toLocaleString('vi-VN')} VNĐ</Text>
+                  ) : null}
+                  {medFee > 0 ? (
+                    <Text style={styles.expenseItemText}>• Tiền thuốc: {medFee.toLocaleString('vi-VN')} VNĐ</Text>
+                  ) : null}
+                  {insuranceCovered > 0 ? (
+                    <Text style={styles.expenseInsuranceText}>🛡️ BHYT chi trả: -{insuranceCovered.toLocaleString('vi-VN')} VNĐ</Text>
+                  ) : null}
+                  {exp?.notes ? (
+                    <Text style={styles.expenseNotesText}>📌 Ghi chú: {exp.notes}</Text>
+                  ) : null}
+                </View>
+              </View>
+            );
+          })()}
         </TouchableOpacity>
       </View>
     );
@@ -1055,5 +1095,49 @@ const styles = StyleSheet.create({
   deleteActions: {
     flexDirection: 'row',
     width: '100%',
+  },
+  // Expense section styles
+  expenseCardSection: {
+    marginTop: spacing.xs + 4,
+    backgroundColor: '#F8FAFC',
+    borderRadius: borderRadius.md,
+    padding: spacing.xs + 4,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  expenseHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  expenseTitleText: {
+    fontWeight: '700',
+    color: colors.primary,
+    fontSize: 13,
+  },
+  expenseTotalText: {
+    fontWeight: '800',
+    color: '#059669',
+    fontSize: 14,
+  },
+  expenseBreakdownList: {
+    marginTop: 4,
+  },
+  expenseItemText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  expenseInsuranceText: {
+    fontSize: 12,
+    color: '#2563EB',
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  expenseNotesText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    fontStyle: 'italic',
+    marginTop: 2,
   },
 });

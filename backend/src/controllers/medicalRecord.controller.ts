@@ -113,7 +113,7 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
   }
 };
 
-// 2. Lấy danh sách hồ sơ khám của thành viên (kèm đơn thuốc và thuốc chi tiết)
+// 2. Lấy danh sách hồ sơ khám của thành viên (kèm đơn thuốc và chi phí)
 export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): Promise<void> => {
   const { familyMemberId } = req.params;
 
@@ -134,7 +134,22 @@ export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): 
               )
             )
           ) FILTER (WHERE p.id IS NOT NULL), '[]'::json
-        ) AS prescriptions
+        ) AS prescriptions,
+        (
+          SELECT json_build_object(
+            'id', me.id,
+            'consultation_fee', me.consultation_fee,
+            'lab_test_fee', me.lab_test_fee,
+            'medicine_fee', me.medicine_fee,
+            'insurance_covered', me.insurance_covered,
+            'total_amount', me.total_amount,
+            'notes', me.notes,
+            'receipt_url', me.receipt_url
+          )
+          FROM medical_expenses me
+          WHERE me.medical_record_id = mr.id
+          LIMIT 1
+        ) AS expense
       FROM medical_records mr
       JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
@@ -175,7 +190,22 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
               )
             )
           ) FILTER (WHERE p.id IS NOT NULL), '[]'::json
-        ) AS prescriptions
+        ) AS prescriptions,
+        (
+          SELECT json_build_object(
+            'id', me.id,
+            'consultation_fee', me.consultation_fee,
+            'lab_test_fee', me.lab_test_fee,
+            'medicine_fee', me.medicine_fee,
+            'insurance_covered', me.insurance_covered,
+            'total_amount', me.total_amount,
+            'notes', me.notes,
+            'receipt_url', me.receipt_url
+          )
+          FROM medical_expenses me
+          WHERE me.medical_record_id = mr.id
+          LIMIT 1
+        ) AS expense
       FROM medical_records mr
       JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id

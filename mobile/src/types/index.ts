@@ -132,6 +132,22 @@ export interface Prescription {
   medications: MedicationItem[];
 }
 
+export interface MedicalRecordExpense {
+  id?: string;
+  consultation_fee?: number;
+  consultationFee?: number;
+  lab_test_fee?: number;
+  labTestFee?: number;
+  medicine_fee?: number;
+  medicineFee?: number;
+  insurance_covered?: number;
+  insuranceCovered?: number;
+  total_amount?: number;
+  totalAmount?: number;
+  notes?: string;
+  receipt_url?: string;
+}
+
 export interface MedicalRecord {
   id: string;
   familyMemberId?: string;
@@ -156,6 +172,7 @@ export interface MedicalRecord {
   examinationDate?: string;
   examination_date?: string;
   prescriptions?: Prescription[];
+  expense?: MedicalRecordExpense;
   created_at?: string;
 }
 

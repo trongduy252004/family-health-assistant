@@ -51,9 +51,6 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_code VARCHAR(10);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
-      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
-      ALTER TABLE medical_records ALTER COLUMN record_type TYPE VARCHAR(100);
-      ALTER TABLE reminders ALTER COLUMN reminder_type TYPE VARCHAR(100);
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -182,6 +179,12 @@ const initDbSchema = async () => {
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS category VARCHAR(100) DEFAULT 'Khám bệnh';
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS notes TEXT;
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS receipt_url TEXT;
+
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE medical_records ALTER COLUMN record_type TYPE VARCHAR(100);
+      ALTER TABLE reminders ALTER COLUMN reminder_type TYPE VARCHAR(100);
+      ALTER TABLE reminders ADD COLUMN IF NOT EXISTS start_date DATE;
+      ALTER TABLE reminders ADD COLUMN IF NOT EXISTS end_date DATE;
     `);
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {
@@ -1097,10 +1100,12 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         ...p,
         medications: inMemoryStore.medications.filter((m) => m.prescription_id === p.id),
       }));
+      const exp = inMemoryStore.medicalExpenses.find((e) => e.medical_record_id === r.id);
       return {
         ...r,
         recorder_name: 'Bác sĩ / Người giám hộ',
         prescriptions: pres,
+        expense: exp || null,
       };
     });
     return { rows: result, rowCount: result.length };
