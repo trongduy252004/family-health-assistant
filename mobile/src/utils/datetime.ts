@@ -3,11 +3,30 @@
  * Chuẩn định dạng: giờ:phút:giây ngày tháng năm
  */
 
+export const parseVietnamDate = (dateInput?: string | Date | number | null): Date | null => {
+  if (!dateInput) return null;
+  if (dateInput instanceof Date) {
+    return isNaN(dateInput.getTime()) ? null : dateInput;
+  }
+  const str = String(dateInput).trim();
+  if (!str) return null;
+  // Match YYYY-MM-DD
+  const ymdMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (ymdMatch) {
+    return new Date(Number(ymdMatch[1]), Number(ymdMatch[2]) - 1, Number(ymdMatch[3]), 12, 0, 0);
+  }
+  // Match DD/MM/YYYY
+  const dmyMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmyMatch) {
+    return new Date(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]), 12, 0, 0);
+  }
+  const d = new Date(str);
+  return isNaN(d.getTime()) ? null : d;
+};
+
 export const getVietnamDate = (dateInput?: string | Date | number | null): Date => {
-  if (!dateInput) return new Date();
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return new Date();
-  return d;
+  const parsed = parseVietnamDate(dateInput);
+  return parsed || new Date();
 };
 
 /**
@@ -15,8 +34,8 @@ export const getVietnamDate = (dateInput?: string | Date | number | null): Date 
  */
 export const formatDateTimeVN = (dateInput?: string | Date | number | null): string => {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return String(dateInput);
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
 
   try {
     const formatter = new Intl.DateTimeFormat('vi-VN', {
@@ -46,8 +65,8 @@ export const formatDateTimeVN = (dateInput?: string | Date | number | null): str
  */
 export const formatDateTimeVNWithText = (dateInput?: string | Date | number | null): string => {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return String(dateInput);
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
 
   try {
     const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
@@ -80,8 +99,8 @@ export const formatDateTimeVNWithText = (dateInput?: string | Date | number | nu
  */
 export const formatDateVN = (dateInput?: string | Date | number | null): string => {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return String(dateInput);
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
 
   try {
     const formatter = new Intl.DateTimeFormat('vi-VN', {
@@ -102,12 +121,24 @@ export const formatDateVN = (dateInput?: string | Date | number | null): string 
 };
 
 /**
+ * Định dạng ngày chi tiết: ngày DD tháng MM, YYYY (Ví dụ: ngày 15 tháng 05, 1982)
+ */
+export const formatDateVNDetailed = (dateInput?: string | Date | number | null): string => {
+  if (!dateInput) return '';
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
+
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `ngày ${pad(d.getDate())} tháng ${pad(d.getMonth() + 1)}, ${d.getFullYear()}`;
+};
+
+/**
  * Định dạng chỉ giờ: HH:mm (Ví dụ: 11:16)
  */
 export const formatTimeVN = (dateInput?: string | Date | number | null): string => {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return String(dateInput);
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
 
   try {
     const formatter = new Intl.DateTimeFormat('vi-VN', {
@@ -131,8 +162,8 @@ export const formatTimeVN = (dateInput?: string | Date | number | null): string 
  */
 export const formatTimeShortVN = (dateInput?: string | Date | number | null): string => {
   if (!dateInput) return '';
-  const d = new Date(dateInput);
-  if (isNaN(d.getTime())) return String(dateInput);
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
 
   try {
     const formatter = new Intl.DateTimeFormat('vi-VN', {

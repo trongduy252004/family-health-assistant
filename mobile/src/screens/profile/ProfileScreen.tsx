@@ -25,6 +25,7 @@ import { ChangePasswordModal } from './ChangePasswordModal';
 import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
 
 export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
@@ -42,11 +43,15 @@ export const ProfileScreen: React.FC = () => {
 
   // Form fields
   const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
-  const [dateOfBirth, setDateOfBirth] = useState(
-    user?.dateOfBirth || user?.date_of_birth
-      ? String(user.dateOfBirth || user.date_of_birth).split('T')[0]
-      : ''
-  );
+  const [dateOfBirth, setDateOfBirth] = useState(() => {
+    const raw = user?.dateOfBirth || user?.date_of_birth;
+    const parsed = parseVietnamDate(raw);
+    if (parsed) {
+      const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+      return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+    }
+    return '';
+  });
   // Restrict gender to 2 options: 'male' | 'female'
   const [gender, setGender] = useState<'male' | 'female'>(
     user?.gender === 'female' ? 'female' : 'male'
@@ -65,11 +70,8 @@ export const ProfileScreen: React.FC = () => {
 
   const [dobDateObj, setDobDateObj] = useState<Date>(() => {
     const rawDob = user?.dateOfBirth || user?.date_of_birth;
-    if (rawDob) {
-      const parsed = new Date(rawDob);
-      if (!isNaN(parsed.getTime())) return parsed;
-    }
-    return new Date(1995, 0, 1);
+    const parsed = parseVietnamDate(rawDob);
+    return parsed || new Date(1995, 0, 1);
   });
   const [calMonth, setCalMonth] = useState(dobDateObj.getMonth() + 1);
   const [calYear, setCalYear] = useState(dobDateObj.getFullYear());
@@ -79,10 +81,11 @@ export const ProfileScreen: React.FC = () => {
       setFullName(user.fullName || user.full_name || '');
       const rawDob = user.dateOfBirth || user.date_of_birth;
       if (rawDob) {
-        const dobStr = String(rawDob).split('T')[0];
-        setDateOfBirth(dobStr);
-        const parsed = new Date(dobStr);
-        if (!isNaN(parsed.getTime())) {
+        const parsed = parseVietnamDate(rawDob);
+        if (parsed) {
+          const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+          const iso = `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
+          setDateOfBirth(iso);
           setDobDateObj(parsed);
           setCalYear(parsed.getFullYear());
           setCalMonth(parsed.getMonth() + 1);
@@ -115,10 +118,7 @@ export const ProfileScreen: React.FC = () => {
   // Format date display (DD/MM/YYYY)
   const formatDateDisplay = (dateStrOrObj: Date | string) => {
     if (!dateStrOrObj) return '';
-    const d = typeof dateStrOrObj === 'string' ? new Date(dateStrOrObj) : dateStrOrObj;
-    if (isNaN(d.getTime())) return dateStrOrObj.toString();
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+    return formatDateVN(dateStrOrObj);
   };
 
   // Format date for API (YYYY-MM-DD)
