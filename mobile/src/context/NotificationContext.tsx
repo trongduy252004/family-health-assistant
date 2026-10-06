@@ -5,7 +5,7 @@ import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign } from '../types';
-import { formatDateTimeVN } from '../utils/datetime';
+import { formatDateTimeVN, formatSmartRelativeTimeVN } from '../utils/datetime';
 
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
@@ -184,21 +184,27 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 icon: iconStr,
                 memberName: activeMember.displayName || 'Thành viên',
                 isRead: readIds.includes(notifId),
+                rawDate: tomorrow,
                 data: { reminderId: rem.id, scheduledTime: shortTime },
               });
             } else if (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none') {
               // Thông báo trong ngày diễn ra sự kiện
               if (shortTime <= nowHHmm) {
+                const dueDateTime = new Date();
+                const [hh, mm] = shortTime.split(':').map(Number);
+                dueDateTime.setHours(hh || 8, mm || 0, 0, 0);
+
                 aggregated.push({
                   id: notifId,
                   type: 'reminder_due',
                   category: 'reminders',
                   title: `${typeLabel} hôm nay: ${rem.title}`,
                   description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
-                  timeLabel: `Hôm nay ${shortTime}`,
+                  timeLabel: formatSmartRelativeTimeVN(dueDateTime),
                   icon: iconStr,
                   memberName: activeMember.displayName || 'Thành viên',
                   isRead: readIds.includes(notifId),
+                  rawDate: dueDateTime,
                   data: { reminderId: rem.id, scheduledTime: shortTime },
                 });
               }
@@ -211,7 +217,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     try {
-      // 2. Lịch khám y tế của ngày hôm nay
+      // 2. Lịch khám y tế
       const recordList = await recordsService.getMemberRecords(activeMember.memberId);
       recordList.forEach((rec: MedicalRecord) => {
         const examDate = rec.examination_date || rec.examinationDate || '';
@@ -219,16 +225,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const notifId = `rec_${rec.id}`;
           if (completedNotifIds.includes(notifId)) return;
 
+          const recDate = new Date(examDate || new Date());
           aggregated.push({
             id: notifId,
             type: 'medical_exam',
             category: 'medical',
             title: `Lịch khám y tế hôm nay`,
             description: `${rec.medical_facility || rec.medicalFacility} - Lý do: ${rec.reason_for_visit || rec.reasonForVisit}`,
-            timeLabel: `Hôm nay`,
+            timeLabel: formatSmartRelativeTimeVN(recDate),
             icon: '🩺',
             memberName: activeMember.displayName || 'Thành viên',
             isRead: readIds.includes(notifId),
+            rawDate: recDate,
             data: { recordId: rec.id },
           });
         }
@@ -244,16 +252,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const notifId = `mem_${mem.member_id}`;
           if (completedNotifIds.includes(notifId)) return;
 
+          const memDate = (mem as any).joined_at ? new Date((mem as any).joined_at) : new Date();
           aggregated.push({
             id: notifId,
             type: 'new_member',
             category: 'group',
             title: `Thành viên nhóm: ${mem.display_name}`,
             description: `Vai trò: ${mem.relationship || mem.role} thuộc nhóm ${mem.family_name}`,
-            timeLabel: `Gia đình`,
+            timeLabel: formatSmartRelativeTimeVN(memDate),
             icon: '👥',
             memberName: mem.display_name || 'Gia đình',
             isRead: readIds.includes(notifId),
+            rawDate: memDate,
             data: { memberId: mem.member_id },
           });
         });
@@ -274,16 +284,18 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         if (completedNotifIds.includes(notifId)) return;
 
         const isDanger = (v.warning_level || v.warningLevel) === 'danger';
+        const vitDate = new Date(v.measured_at || v.measuredAt || new Date());
         aggregated.push({
           id: notifId,
           type: 'vitals_warning',
           category: 'group',
           title: isDanger ? 'Cảnh báo sinh hiệu nguy hiểm' : 'Cảnh báo sinh hiệu bất thường',
-          description: `Chỉ số đo lúc ${formatDateTimeVN(v.measured_at || v.measuredAt)} cần được theo dõi sát sao.`,
-          timeLabel: `Sinh hiệu`,
+          description: `Chỉ số đo lúc ${formatDateTimeVN(vitDate)} cần được theo dõi sát sao.`,
+          timeLabel: formatSmartRelativeTimeVN(vitDate),
           icon: isDanger ? '🚨' : '⚠️',
           memberName: activeMember.displayName || 'Thành viên',
           isRead: readIds.includes(notifId),
+          rawDate: vitDate,
           data: { vitalId: v.id },
         });
       });

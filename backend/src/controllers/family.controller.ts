@@ -114,11 +114,18 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.relationship,
         fm.is_dependent,
         fm.managed_by,
-        u.full_name AS manager_name
+        COALESCE(fm_mgr.display_name, u.full_name, 'Chủ hộ') AS manager_name
       FROM family_members fm
       JOIN families f ON fm.family_id = f.id
       LEFT JOIN users u ON fm.managed_by = u.id
-      WHERE fm.user_id = $1 OR fm.managed_by = $1
+      LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
+      WHERE fm.family_id IN (
+        SELECT family_id FROM family_members WHERE user_id = $1 OR managed_by = $1
+      )
+      ORDER BY 
+        CASE WHEN fm.role = 'owner' THEN 1 WHEN fm.role = 'deputy' THEN 2 ELSE 3 END,
+        fm.is_dependent ASC,
+        fm.joined_at ASC
     `;
     let result = await pool.query(query, [userId]);
 
@@ -179,9 +186,10 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
         fm.managed_by,
         fm.relationship,
         fm.joined_at,
-        u.full_name AS manager_name
+        COALESCE(fm_mgr.display_name, u.full_name, 'Chủ hộ') AS manager_name
        FROM family_members fm
        LEFT JOIN users u ON fm.managed_by = u.id
+       LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
        WHERE fm.family_id = $1
        ORDER BY 
          CASE WHEN fm.role = 'owner' THEN 1 WHEN fm.role = 'deputy' THEN 2 ELSE 3 END,

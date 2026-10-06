@@ -25,6 +25,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
       const bIsOwner = b.role === 'owner';
       if (aIsOwner && !bIsOwner) return -1;
       if (!aIsOwner && bIsOwner) return 1;
+      // Thành viên phụ thuộc ưu tiên hiển thị cạnh người quản lý
       return 0;
     });
   }, [families]);
@@ -33,7 +34,8 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
     return null;
   }
 
-  const getRoleIcon = (role?: string, relationship?: string) => {
+  const getRoleIcon = (role?: string, relationship?: string, isDependent?: boolean) => {
+    if (isDependent) return '🛡️';
     const rel = (relationship || '').toLowerCase();
     if (rel.includes('bố') || rel.includes('cha') || rel.includes('ba')) return '👴';
     if (rel.includes('mẹ') || rel.includes('má')) return '👵';
@@ -53,7 +55,13 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
       >
         {sortedFamilies.map((m) => {
           const isSelected = activeMember?.memberId === m.member_id;
-          const initial = m.display_name ? m.display_name.charAt(0).toUpperCase() : 'U';
+          const isDependent = m.is_dependent;
+          const managerName = m.manager_name || 'Chủ hộ';
+
+          // Định dạng theo yêu cầu: [Tên Thành Viên] (Chăm sóc chính: [Tên Người Chăm Sóc])
+          const displayNameText = isDependent
+            ? `${m.display_name} (Chăm sóc chính: ${managerName})`
+            : m.display_name;
 
           return (
             <TouchableOpacity
@@ -61,7 +69,13 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
               activeOpacity={0.8}
               style={[
                 styles.memberChip,
-                isSelected ? styles.memberChipSelected : styles.memberChipDefault,
+                isDependent
+                  ? isSelected
+                    ? styles.memberChipDependentSelected
+                    : styles.memberChipDependent
+                  : isSelected
+                    ? styles.memberChipSelected
+                    : styles.memberChipDefault,
                 shadows.soft,
               ]}
               onPress={() => {
@@ -78,36 +92,58 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
               <View
                 style={[
                   styles.avatarWrapper,
-                  isSelected ? styles.avatarWrapperSelected : styles.avatarWrapperDefault,
+                  isDependent
+                    ? styles.avatarWrapperDependent
+                    : isSelected
+                      ? styles.avatarWrapperSelected
+                      : styles.avatarWrapperDefault,
                 ]}
               >
-                <Text style={styles.avatarIcon}>{getRoleIcon(m.role, m.relationship)}</Text>
+                <Text style={styles.avatarIcon}>
+                  {getRoleIcon(m.role, m.relationship, isDependent)}
+                </Text>
                 {isSelected ? (
-                  <View style={styles.checkBadge}>
+                  <View style={[styles.checkBadge, isDependent && styles.checkBadgeDependent]}>
                     <Text style={styles.checkText}>✓</Text>
                   </View>
                 ) : null}
               </View>
 
               <View style={styles.nameCol}>
-                <Text
-                  style={[
-                    styles.displayName,
-                    isSelected ? styles.displayNameSelected : styles.displayNameDefault,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {m.display_name}
-                </Text>
-                <Text
-                  style={[
-                    styles.relationshipText,
-                    isSelected ? styles.relationshipTextSelected : styles.relationshipTextDefault,
-                  ]}
-                  numberOfLines={1}
-                >
-                  {m.relationship || (m.role === 'owner' ? 'Chủ hộ' : 'Thành viên')}
-                </Text>
+                <View style={styles.nameRow}>
+                  <Text
+                    style={[
+                      styles.displayName,
+                      isDependent
+                        ? isSelected
+                          ? styles.displayNameDependentSelected
+                          : styles.displayNameDependent
+                        : isSelected
+                          ? styles.displayNameSelected
+                          : styles.displayNameDefault,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {displayNameText}
+                  </Text>
+                </View>
+
+                <View style={styles.subRow}>
+                  {isDependent ? (
+                    <View style={styles.dependentTag}>
+                      <Text style={styles.dependentTagText}>Phụ thuộc</Text>
+                    </View>
+                  ) : null}
+                  <Text
+                    style={[
+                      styles.relationshipText,
+                      isSelected ? styles.relationshipTextSelected : styles.relationshipTextDefault,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {m.relationship || (m.role === 'owner' ? 'Chủ hộ' : 'Thành viên')}
+                  </Text>
+                </View>
               </View>
             </TouchableOpacity>
           );
@@ -158,6 +194,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
+  // Visual nổi bật đặc biệt cho Thành viên phụ thuộc
+  memberChipDependent: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#F59E0B',
+    borderWidth: 1.8,
+  },
+  memberChipDependentSelected: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#D97706',
+    borderWidth: 2,
+  },
   avatarWrapper: {
     width: 32,
     height: 32,
@@ -171,6 +218,11 @@ const styles = StyleSheet.create({
   },
   avatarWrapperSelected: {
     backgroundColor: colors.surface,
+  },
+  avatarWrapperDependent: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
   },
   avatarIcon: {
     fontSize: 16,
@@ -186,6 +238,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  checkBadgeDependent: {
+    backgroundColor: '#D97706',
+  },
   checkText: {
     color: '#FFF',
     fontSize: 9,
@@ -194,11 +249,16 @@ const styles = StyleSheet.create({
   },
   nameCol: {
     marginLeft: 8,
-    maxWidth: 95,
+    maxWidth: 220,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   displayName: {
     ...typography.caption,
     fontWeight: '600',
+    fontSize: 12,
   },
   displayNameDefault: {
     color: colors.textPrimary,
@@ -207,9 +267,33 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontWeight: '700',
   },
+  displayNameDependent: {
+    color: '#92400E',
+    fontWeight: '700',
+  },
+  displayNameDependentSelected: {
+    color: '#78350F',
+    fontWeight: '800',
+  },
+  subRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 1,
+  },
+  dependentTag: {
+    backgroundColor: '#FDE68A',
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  dependentTagText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#92400E',
+  },
   relationshipText: {
     fontSize: 10,
-    marginTop: -1,
   },
   relationshipTextDefault: {
     color: colors.textSecondary,

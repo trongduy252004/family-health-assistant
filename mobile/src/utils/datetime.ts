@@ -181,3 +181,60 @@ export const formatTimeShortVN = (dateInput?: string | Date | number | null): st
     return `${hh}:${mm}`;
   }
 };
+
+/**
+ * Định dạng thời gian linh hoạt cho thông báo & nội dung:
+ * - Thời gian < 24 giờ: Hiển thị dạng thời gian tương đối (ví dụ: "Vừa xong", "15 phút trước", "2 giờ trước", "5 giờ trước")
+ * - Thời gian ≥ 24 giờ (Hơn 1 ngày): Chuyển sang định dạng ngày tháng năm cụ thể (ví dụ: "DD/MM/YYYY" hoặc "DD/MM/YYYY HH:mm")
+ */
+export const formatSmartRelativeTimeVN = (
+  dateInput?: string | Date | number | null,
+  includeTimeIfAbsolute: boolean = false
+): string => {
+  if (!dateInput) return '';
+  const d = parseVietnamDate(dateInput);
+  if (!d) return '';
+
+  const now = new Date();
+  const diffMs = now.getTime() - d.getTime();
+
+  // Nếu thời điểm là trong tương lai
+  if (diffMs < 0) {
+    const diffFutureMs = Math.abs(diffMs);
+    if (diffFutureMs < 60 * 1000) return 'Vừa xong';
+    if (diffFutureMs < 60 * 60 * 1000) {
+      const minutes = Math.floor(diffFutureMs / (60 * 1000));
+      return `sau ${minutes} phút`;
+    }
+    if (diffFutureMs < 24 * 60 * 60 * 1000) {
+      const hours = Math.floor(diffFutureMs / (60 * 60 * 1000));
+      return `sau ${hours} giờ`;
+    }
+    return formatDateVN(d);
+  }
+
+  // < 24 giờ: Thời gian tương đối
+  const ONE_MINUTE = 60 * 1000;
+  const ONE_HOUR = 60 * ONE_MINUTE;
+  const ONE_DAY = 24 * ONE_HOUR;
+
+  if (diffMs < ONE_MINUTE) {
+    return 'Vừa xong';
+  }
+
+  if (diffMs < ONE_HOUR) {
+    const minutes = Math.floor(diffMs / ONE_MINUTE);
+    return `${minutes} phút trước`;
+  }
+
+  if (diffMs < ONE_DAY) {
+    const hours = Math.floor(diffMs / ONE_HOUR);
+    return `${hours} giờ trước`;
+  }
+
+  // ≥ 24 giờ (Hơn 1 ngày): Định dạng ngày tháng năm cụ thể DD/MM/YYYY hoặc DD/MM/YYYY HH:mm
+  if (includeTimeIfAbsolute) {
+    return formatDateTimeVN(d);
+  }
+  return formatDateVN(d);
+};

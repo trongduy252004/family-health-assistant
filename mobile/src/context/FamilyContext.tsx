@@ -48,16 +48,31 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
       setFamilies(sortedList);
 
       // Nếu chưa chọn active member, tự động chọn chủ tài khoản (thành viên đầu tiên)
-      if (sortedList.length > 0 && !activeMember) {
-        const first = sortedList[0];
-        setActiveMember({
-          memberId: first.member_id,
-          displayName: first.display_name,
-          familyId: first.family_id,
-          familyName: first.family_name,
-          role: first.role,
-          relationship: first.relationship,
-        });
+      if (sortedList.length > 0) {
+        if (!activeMember) {
+          const first = sortedList[0];
+          setActiveMember({
+            memberId: first.member_id,
+            displayName: first.display_name,
+            familyId: first.family_id,
+            familyName: first.family_name,
+            role: first.role,
+            relationship: first.relationship,
+          });
+        } else {
+          // Cập nhật lại thông tin mới nhất nếu thành viên hiện tại vẫn còn trong danh sách
+          const matched = sortedList.find((f) => f.member_id === activeMember.memberId);
+          if (matched) {
+            setActiveMember({
+              memberId: matched.member_id,
+              displayName: matched.display_name,
+              familyId: matched.family_id,
+              familyName: matched.family_name,
+              role: matched.role,
+              relationship: matched.relationship,
+            });
+          }
+        }
       }
     } catch (error) {
       console.warn('Lỗi lấy danh sách gia đình:', error);

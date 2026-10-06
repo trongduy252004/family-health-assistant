@@ -762,7 +762,10 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       return { rows: [], rowCount: 0 };
     }
     const userId = params[0];
-    const members = inMemoryStore.familyMembers.filter((fm) => fm.user_id === userId || fm.managed_by === userId);
+    const userFamIds = inMemoryStore.familyMembers
+      .filter((fm) => fm.user_id === userId || fm.managed_by === userId)
+      .map((fm) => fm.family_id);
+    const members = inMemoryStore.familyMembers.filter((fm) => userFamIds.includes(fm.family_id));
     const result = members.map((fm) => {
       const fam = inMemoryStore.families.find((f) => f.id === fm.family_id) || { name: 'Gia đình mặc định', invite_code: 'FH89AB' };
       const managerUser = fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null;
