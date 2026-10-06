@@ -40,6 +40,11 @@ interface NotificationContextType {
   markAllAsRead: () => void;
   completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string) => Promise<void>;
   dismissNotification: (id: string) => void;
+  activeAlarm: any | null;
+  triggerAlarm: (data: any) => void;
+  closeAlarm: () => void;
+  checkInAlarm: (data: any) => Promise<void>;
+  snoozeAlarm: (data: any) => void;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -52,6 +57,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
+  const [activeAlarm, setActiveAlarm] = useState<any | null>(null);
 
   useEffect(() => {
     const loadStoredNotificationState = async () => {
@@ -342,6 +348,40 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
+  const triggerAlarm = (data: any) => {
+    setActiveAlarm(data);
+  };
+
+  const closeAlarm = () => {
+    setActiveAlarm(null);
+  };
+
+  const checkInAlarm = async (data: any) => {
+    if (data?.reminderId) {
+      const now = new Date();
+      const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const timeClean = (data.time || '08:00').substring(0, 5) + ':00';
+      const fullScheduledTime = `${todayYMD}T${timeClean}`;
+      try {
+        await remindersService.logReminderAction(data.reminderId, fullScheduledTime, 'completed');
+      } catch (e) {
+        console.warn('Lỗi ghi nhận hoàn thành lịch nhắc từ báo thức:', e);
+      }
+      if (data.id) {
+        dismissNotification(data.id);
+      }
+    }
+    setActiveAlarm(null);
+    await refreshNotifications();
+  };
+
+  const snoozeAlarm = (data: any) => {
+    setActiveAlarm(null);
+    setTimeout(() => {
+      setActiveAlarm(data);
+    }, 5 * 60 * 1000);
+  };
+
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
@@ -360,6 +400,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         markAllAsRead,
         completeReminderNotif,
         dismissNotification,
+        activeAlarm,
+        triggerAlarm,
+        closeAlarm,
+        checkInAlarm,
+        snoozeAlarm,
       }}
     >
       {children}

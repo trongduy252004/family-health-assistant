@@ -7,10 +7,24 @@ import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
 import { SeniorModeProvider } from './src/context/SeniorModeContext';
 import { ThemeProvider, useThemeMode } from './src/context/ThemeContext';
-import { NotificationProvider } from './src/context/NotificationContext';
+import { NotificationProvider, useNotifications } from './src/context/NotificationContext';
 import { NotificationModal } from './src/components/common/NotificationModal';
+import { MedicalAlarmModal } from './src/components/common/MedicalAlarmModal';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
+
+function GlobalAlarmOverlay() {
+  const { activeAlarm, closeAlarm, checkInAlarm, snoozeAlarm } = useNotifications();
+  return (
+    <MedicalAlarmModal
+      visible={Boolean(activeAlarm)}
+      data={activeAlarm}
+      onClose={closeAlarm}
+      onComplete={checkInAlarm}
+      onSnooze={snoozeAlarm}
+    />
+  );
+}
 
 function AppFrame() {
   const { isDarkMode } = useThemeMode();
@@ -27,6 +41,7 @@ function AppFrame() {
           <NotificationProvider>
             <RootNavigator />
             <NotificationModal />
+            <GlobalAlarmOverlay />
             <StatusBar style={isDarkMode ? 'light' : 'dark'} />
           </NotificationProvider>
         </FamilyProvider>

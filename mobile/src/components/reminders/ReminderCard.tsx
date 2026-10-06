@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Reminder } from '../../types';
 import { Button } from '../common/Button';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { colors, spacing, borderRadius } from '../../theme';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
@@ -40,6 +41,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   onEdit,
 }) => {
   const { scaleFont } = useSeniorMode();
+  const { triggerAlarm } = useNotifications();
   const times = item.reminder_times || [];
   const timeDisplay = formatTimeHHMM(times[0]);
   const cardTargetDate = targetDate || selectedDate;
@@ -173,24 +175,45 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
         ) : null}
       </TouchableOpacity>
 
-      {/* HÀNG NÚT THAO TÁC (Nếu chưa hoàn thành / trễ) */}
-      {!isFuture && (status === 'upcoming' || status === 'late') ? (
-        <View style={styles.actionRow}>
-          <Button
-            title="✓ Hoàn thành"
-            size="sm"
-            onPress={() => onCheckIn('completed', cardTargetDate)}
-            style={styles.checkInBtn}
-          />
-          <Button
-            title="Bỏ qua"
-            size="sm"
-            variant="outline"
-            onPress={() => onCheckIn('skipped', cardTargetDate)}
-            style={styles.skipBtn}
-          />
-        </View>
-      ) : null}
+      {/* HÀNG NÚT THAO TÁC */}
+      <View style={styles.actionRow}>
+        {!isFuture && (status === 'upcoming' || status === 'late') ? (
+          <>
+            <Button
+              title="✓ Hoàn thành"
+              size="sm"
+              onPress={() => onCheckIn('completed', cardTargetDate)}
+              style={styles.checkInBtn}
+            />
+            <Button
+              title="Bỏ qua"
+              size="sm"
+              variant="outline"
+              onPress={() => onCheckIn('skipped', cardTargetDate)}
+              style={styles.skipBtn}
+            />
+          </>
+        ) : null}
+
+        <TouchableOpacity
+          style={styles.alarmTestBtn}
+          onPress={() => {
+            triggerAlarm({
+              id: `alarm_${item.id}`,
+              reminderId: item.id,
+              title: item.title,
+              time: timeDisplay,
+              type: item.reminder_type as any,
+              dosage: (item as any).dosage,
+              instructions: cleanNotes,
+            });
+          }}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.alarmTestIcon}>🔔</Text>
+          <Text style={styles.alarmTestText}>Chuông báo</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -342,5 +365,24 @@ const styles = StyleSheet.create({
     fontSize: 18,
     color: '#64748B',
     fontWeight: 'bold',
+  },
+  alarmTestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: borderRadius.sm,
+    gap: 4,
+  },
+  alarmTestIcon: {
+    fontSize: 14,
+  },
+  alarmTestText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#B45309',
   },
 });

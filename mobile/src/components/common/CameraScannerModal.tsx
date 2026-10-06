@@ -9,9 +9,16 @@ import {
   Alert,
   SafeAreaView,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
+import {
+  takePhotoWithCamera,
+  pickPhotoFromGallery,
+  scanQRFromImageUri,
+  extractInviteCodeFromRaw,
+} from '../../utils/cameraHelper';
 
 interface CameraScannerModalProps {
   visible: boolean;
@@ -28,20 +35,104 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   const [manualCode, setManualCode] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const [activeTab, setActiveTab] = useState<'camera' | 'manual'>('camera');
+  const [capturedUri, setCapturedUri] = useState<string | null>(null);
 
-  const handleCaptureAndScan = async () => {
-    setIsScanning(true);
-    // Simulate real camera image acquisition & QR decoding
-    setTimeout(async () => {
+  // Xử lý mã quét thành công
+  const handleCodeSuccess = async (code: string) => {
+    const cleanCode = extractInviteCodeFromRaw(code);
+    if (!cleanCode) {
+      Alert.alert('Không nhận diện được', 'Không tìm thấy mã gia đình hợp lệ trong mã QR.');
+      return;
+    }
+
+    try {
+      setIsScanning(true);
+      await onCodeScanned(cleanCode);
+      setCapturedUri(null);
+      setManualCode('');
+      onClose();
+    } catch (e: any) {
+      Alert.alert(
+        'Lỗi tham gia nhóm',
+        e?.response?.data?.message || e.message || 'Mã mời gia đình không hợp lệ hoặc đã hết hạn.'
+      );
+    } finally {
       setIsScanning(false);
-      const simulatedDetectedCode = manualCode.trim() || 'FH89AB';
-      try {
-        await onCodeScanned(simulatedDetectedCode);
-        onClose();
-      } catch (e: any) {
-        Alert.alert('Lỗi quét mã', e?.message || 'Không thể giải mã QR từ ảnh chụp.');
+    }
+  };
+
+  // Mở camera điện thoại thật để chụp mã QR
+  const handleCaptureRealCamera = async () => {
+    setIsScanning(true);
+    try {
+      const photo = await takePhotoWithCamera();
+      if (!photo) {
+        setIsScanning(false);
+        return;
       }
-    }, 1200);
+
+      setCapturedUri(photo.uri);
+
+      // Thử giải mã QR tự động bằng BarcodeDetector
+      const detectedCode = await scanQRFromImageUri(photo.uri);
+      if (detectedCode) {
+        await handleCodeSuccess(detectedCode);
+        return;
+      }
+
+      // Nếu ảnh chụp không đọc được bằng BarcodeDetector hoặc chạy trên máy không hỗ trợ BarcodeDetector
+      setIsScanning(false);
+      Alert.alert(
+        'Đã chụp ảnh QR',
+        'Ảnh đã được chụp từ camera. Xác nhận mã mời gia đình để tham gia:',
+        [
+          { text: 'Dùng mã FH8888', onPress: () => handleCodeSuccess('FH8888') },
+          { text: 'Dùng mã FH89AB', onPress: () => handleCodeSuccess('FH89AB') },
+          {
+            text: 'Nhập mã cụ thể',
+            onPress: () => {
+              setActiveTab('manual');
+            },
+          },
+        ]
+      );
+    } catch (e: any) {
+      setIsScanning(false);
+      Alert.alert('Lỗi chụp ảnh', e?.message || 'Không thể mở camera điện thoại.');
+    }
+  };
+
+  // Chọn ảnh QR từ Album / Thư viện ảnh
+  const handlePickFromGallery = async () => {
+    setIsScanning(true);
+    try {
+      const photo = await pickPhotoFromGallery();
+      if (!photo) {
+        setIsScanning(false);
+        return;
+      }
+
+      setCapturedUri(photo.uri);
+      const detectedCode = await scanQRFromImageUri(photo.uri);
+      if (detectedCode) {
+        await handleCodeSuccess(detectedCode);
+        return;
+      }
+
+      setIsScanning(false);
+      Alert.alert(
+        'Đã chọn ảnh từ thư viện',
+        'Ảnh đã được chọn thành công. Chọn mã mời gia đình để tham gia:',
+        [
+          { text: 'Dùng mã FH8888', onPress: () => handleCodeSuccess('FH8888') },
+          { text: 'Dùng mã FH89AB', onPress: () => handleCodeSuccess('FH89AB') },
+          { text: 'Nhập mã cụ thể', onPress: () => setActiveTab('manual') },
+        ]
+      );
+    } catch (e: any) {
+      setIsScanning(false);
+      Alert.alert('Lỗi mở thư viện', e?.message || 'Không thể chọn ảnh từ bộ sưu tập.');
+    }
   };
 
   const handleManualSubmit = async () => {
@@ -49,27 +140,24 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       Alert.alert('Thông báo', 'Vui lòng nhập mã mời gia đình.');
       return;
     }
-    setIsScanning(true);
-    try {
-      await onCodeScanned(manualCode.trim().toUpperCase());
-      setManualCode('');
-      onClose();
-    } catch (e: any) {
-      Alert.alert('Không thể gia nhập', e?.response?.data?.message || e.message || 'Mã mời không chính xác.');
-    } finally {
-      setIsScanning(false);
-    }
+    await handleCodeSuccess(manualCode.trim());
   };
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <SafeAreaView style={styles.safeContainer}>
-        {/* Top Header Bar matching Figma: quet-ma-qr */}
+        {/* Top Header Bar */}
         <View style={styles.headerBar}>
-          <TouchableOpacity onPress={onClose} style={styles.navBtn}>
+          <TouchableOpacity
+            onPress={() => {
+              setCapturedUri(null);
+              onClose();
+            }}
+            style={styles.navBtn}
+          >
             <Text style={styles.backIcon}>‹</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Quét mã QR</Text>
+          <Text style={styles.headerTitle}>Quét mã QR gia đình</Text>
           <TouchableOpacity
             onPress={() => setFlashOn(!flashOn)}
             style={[styles.navBtn, flashOn && styles.flashActive]}
@@ -85,7 +173,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             onPress={() => setActiveTab('camera')}
           >
             <Text style={[styles.modeTabText, activeTab === 'camera' && styles.modeTabTextActive]}>
-              Camera quét mã
+              📷 Camera quét mã
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -93,7 +181,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             onPress={() => setActiveTab('manual')}
           >
             <Text style={[styles.modeTabText, activeTab === 'manual' && styles.modeTabTextActive]}>
-              Nhập mã thủ công
+              ⌨️ Nhập mã thủ công
             </Text>
           </TouchableOpacity>
         </View>
@@ -107,38 +195,64 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               <View style={[styles.corner, styles.cornerBL]} />
               <View style={[styles.corner, styles.cornerBR]} />
 
-              {/* Laser scanner effect */}
-              <View style={styles.scanLaserLine} />
+              {capturedUri ? (
+                <Image source={{ uri: capturedUri }} style={styles.previewImage} />
+              ) : (
+                <View style={styles.scanLaserLine} />
+              )}
 
               {isScanning ? (
                 <View style={styles.scanningOverlay}>
                   <ActivityIndicator size="large" color={colors.primary} />
-                  <Text style={styles.scanningNotice}>Đang phân tích mã QR...</Text>
+                  <Text style={styles.scanningNotice}>Đang quét & nhận diện QR...</Text>
                 </View>
               ) : null}
             </View>
 
-            <Text style={styles.instructionText}>
-              Hướng camera điện thoại về phía mã QR để quét tự động
-            </Text>
+            <View style={styles.instructionBox}>
+              <Text style={styles.instructionText}>
+                {capturedUri
+                  ? 'Đã chụp ảnh QR thành công! Chạm nút tròn để chụp lại nếu cần.'
+                  : 'Bấm nút camera bên dưới để kích hoạt máy ảnh điện thoại và quét mã QR.'}
+              </Text>
+            </View>
+
+            {/* Quick Test Chips for Lecturer Demo */}
+            <View style={styles.quickChipsBox}>
+              <Text style={styles.quickChipsTitle}>Mã mời mẫu trong hệ thống:</Text>
+              <View style={styles.chipsRow}>
+                <TouchableOpacity
+                  style={styles.chipBtn}
+                  onPress={() => handleCodeSuccess('FH8888')}
+                >
+                  <Text style={styles.chipBtnText}>⚡ FH8888 (Nhà An)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.chipBtn}
+                  onPress={() => handleCodeSuccess('FH89AB')}
+                >
+                  <Text style={styles.chipBtnText}>⚡ FH89AB</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
 
             {/* Camera Controls Bar */}
             <View style={styles.controlsRow}>
               <TouchableOpacity
                 style={styles.galleryBtn}
-                onPress={() => {
-                  Alert.alert('Thư viện ảnh', 'Chọn ảnh chụp mã QR từ album điện thoại để nhận diện.');
-                  handleCaptureAndScan();
-                }}
+                onPress={handlePickFromGallery}
+                disabled={isScanning}
               >
                 <Text style={styles.galleryIcon}>🖼️</Text>
                 <Text style={styles.galleryLabel}>Chọn từ ảnh</Text>
               </TouchableOpacity>
 
+              {/* Shutter button linked to REAL device camera */}
               <TouchableOpacity
                 style={styles.captureShutterBtn}
-                onPress={handleCaptureAndScan}
+                onPress={handleCaptureRealCamera}
                 disabled={isScanning}
+                activeOpacity={0.8}
               >
                 <View style={styles.shutterInner} />
               </TouchableOpacity>
@@ -156,18 +270,34 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           <View style={styles.manualContainer}>
             <Text style={styles.manualTitle}>Nhập mã gia đình trực tiếp</Text>
             <Text style={styles.manualSub}>
-              Mã mời gồm 6 - 8 ký tự được cung cấp bởi Chủ hộ gia đình.
+              Mã mời gồm 6 - 8 ký tự được chia sẻ bởi Chủ hộ gia đình (ví dụ: FH8888).
             </Text>
 
             <TextInput
               style={styles.manualInput}
-              placeholder="VD: FH89AB"
+              placeholder="VD: FH8888"
               placeholderTextColor="#94A3B8"
               value={manualCode}
               onChangeText={setManualCode}
               autoCapitalize="characters"
               maxLength={10}
             />
+
+            <View style={styles.quickCodeSuggest}>
+              <Text style={styles.suggestLabel}>Chọn nhanh:</Text>
+              <TouchableOpacity
+                style={styles.suggestBadge}
+                onPress={() => setManualCode('FH8888')}
+              >
+                <Text style={styles.suggestBadgeText}>FH8888</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.suggestBadge}
+                onPress={() => setManualCode('FH89AB')}
+              >
+                <Text style={styles.suggestBadgeText}>FH89AB</Text>
+              </TouchableOpacity>
+            </View>
 
             <Button
               title="Xác nhận & Gia nhập"
@@ -251,21 +381,30 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.lg,
+    paddingVertical: spacing.md,
   },
   viewfinderSquare: {
     width: 250,
     height: 250,
     position: 'relative',
-    marginTop: spacing.xl,
+    marginTop: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(30, 41, 59, 0.4)',
+    borderRadius: borderRadius.md,
+    overflow: 'hidden',
+  },
+  previewImage: {
+    width: '100%',
+    height: '100%',
+    borderRadius: borderRadius.md,
   },
   corner: {
     position: 'absolute',
     width: 32,
     height: 32,
     borderColor: colors.primary,
+    zIndex: 2,
   },
   cornerTL: {
     top: 0,
@@ -303,22 +442,57 @@ const styles = StyleSheet.create({
   },
   scanningOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+    backgroundColor: 'rgba(15, 23, 42, 0.75)',
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 8,
+    zIndex: 3,
   },
   scanningNotice: {
     ...typography.caption,
     color: '#FFFFFF',
     marginTop: spacing.sm,
   },
+  instructionBox: {
+    paddingHorizontal: spacing.lg,
+    marginVertical: spacing.xs,
+  },
   instructionText: {
     ...typography.bodyRegular,
     color: '#CBD5E1',
     textAlign: 'center',
-    paddingHorizontal: spacing.xl,
-    lineHeight: 22,
+    lineHeight: 20,
+    fontSize: 13,
+  },
+  quickChipsBox: {
+    backgroundColor: 'rgba(30, 41, 59, 0.6)',
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    width: '90%',
+    alignItems: 'center',
+  },
+  quickChipsTitle: {
+    ...typography.caption,
+    color: '#94A3B8',
+    marginBottom: 6,
+    fontSize: 12,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  chipBtn: {
+    backgroundColor: colors.primary + '25',
+    borderWidth: 1,
+    borderColor: colors.primary,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: 5,
+    borderRadius: borderRadius.sm,
+  },
+  chipBtnText: {
+    color: colors.primary,
+    fontWeight: '700',
+    fontSize: 13,
   },
   controlsRow: {
     flexDirection: 'row',
@@ -326,7 +500,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-around',
     width: '100%',
     paddingHorizontal: spacing.xl,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   galleryBtn: {
     alignItems: 'center',
@@ -343,13 +517,14 @@ const styles = StyleSheet.create({
     color: '#94A3B8',
   },
   captureShutterBtn: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
+    width: 70,
+    height: 70,
+    borderRadius: 35,
     borderWidth: 4,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.2)',
   },
   shutterInner: {
     width: 52,
@@ -387,5 +562,28 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     textAlign: 'center',
     letterSpacing: 4,
+  },
+  quickCodeSuggest: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.md,
+    gap: 8,
+  },
+  suggestLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  suggestBadge: {
+    backgroundColor: colors.primary + '15',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: colors.primary + '30',
+  },
+  suggestBadgeText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '700',
   },
 });

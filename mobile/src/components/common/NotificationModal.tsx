@@ -24,6 +24,7 @@ export const NotificationModal: React.FC = () => {
     markAllAsRead,
     completeReminderNotif,
     dismissNotification,
+    triggerAlarm,
   } = useNotifications();
 
   if (!showModal) return null;
@@ -149,14 +150,34 @@ export const NotificationModal: React.FC = () => {
 
                       <View style={styles.notifActionsRow}>
                         {item.type === 'reminder_due' && item.data?.reminderId ? (
-                          <TouchableOpacity
-                            style={styles.completeNotifBtn}
-                            onPress={() => {
-                              completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime);
-                            }}
-                          >
-                            <Text style={styles.completeNotifBtnText}>✓ Hoàn thành</Text>
-                          </TouchableOpacity>
+                          <>
+                            <TouchableOpacity
+                              style={styles.completeNotifBtn}
+                              onPress={() => {
+                                completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime);
+                              }}
+                            >
+                              <Text style={styles.completeNotifBtnText}>✓ Hoàn thành</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                              style={[styles.completeNotifBtn, { backgroundColor: '#F59E0B' }]}
+                              onPress={() => {
+                                closeModal();
+                                triggerAlarm({
+                                  id: item.id,
+                                  reminderId: item.data.reminderId,
+                                  title: item.title,
+                                  time: item.data.scheduledTime || '08:00',
+                                  type: 'medication',
+                                  dosage: item.description,
+                                  memberName: item.memberName,
+                                });
+                              }}
+                            >
+                              <Text style={styles.completeNotifBtnText}>🔔 Chuông báo</Text>
+                            </TouchableOpacity>
+                          </>
                         ) : null}
 
                         <TouchableOpacity

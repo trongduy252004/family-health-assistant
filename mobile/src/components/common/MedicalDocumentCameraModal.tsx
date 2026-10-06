@@ -10,10 +10,10 @@ import {
   SafeAreaView,
   Image,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
+import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
 interface MedicalDocumentCameraModalProps {
   visible: boolean;
@@ -31,30 +31,14 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<'prescription' | 'exam_book' | 'lab_report'>('exam_book');
 
-  // Chụp ảnh trực tiếp từ Camera của điện thoại
+  // Chụp ảnh trực tiếp từ Camera của điện thoại (hỗ trợ cả Native Expo Go và Mobile Web)
   const handleCameraCapture = async () => {
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Quyền truy cập Camera',
-          'Vui lòng cấp quyền Camera trong Cài đặt của điện thoại để chụp ảnh đơn thuốc và bệnh án trực tiếp.'
-        );
-        return;
-      }
+      const photo = await takePhotoWithCamera();
+      if (!photo) return;
 
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.85,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setPreviewImageUri(asset.uri);
-        await executeOcrAnalysis(asset.base64, documentType);
-      }
+      setPreviewImageUri(photo.uri);
+      await executeOcrAnalysis(photo.base64, documentType);
     } catch (e: any) {
       console.warn('Lỗi mở camera:', e);
       Alert.alert(
@@ -64,37 +48,21 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     }
   };
 
-  // Chọn ảnh từ Thư viện ảnh (Gallery / Photos)
+  // Chọn ảnh từ Thư viện ảnh (Gallery / Album)
   const handleGalleryPick = async () => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Quyền truy cập Thư viện ảnh',
-          'Vui lòng cấp quyền truy cập bộ sưu tập ảnh để chọn ảnh bệnh án.'
-        );
-        return;
-      }
+      const photo = await pickPhotoFromGallery();
+      if (!photo) return;
 
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.85,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setPreviewImageUri(asset.uri);
-        await executeOcrAnalysis(asset.base64, documentType);
-      }
+      setPreviewImageUri(photo.uri);
+      await executeOcrAnalysis(photo.base64, documentType);
     } catch (e: any) {
       console.warn('Lỗi mở thư viện:', e);
       Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
     }
   };
 
-  // Chạy thử với dữ liệu mẫu (cho máy ảo / giả lập không có camera)
+  // Chạy thử với dữ liệu mẫu (cho trường hợp không có sẵn hồ sơ giấy gần đó)
   const handleSimulatedDemo = async (sampleType: 'exam_book' | 'prescription' | 'lab_report') => {
     setPreviewImageUri(null);
     await executeOcrAnalysis(null, sampleType);
@@ -106,7 +74,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     try {
       const result = await aiService.ocrScanDocument({
         documentType: docType as any,
-        imageBase64: base64Data ? `data:image/jpeg;base64,${base64Data}` : 'sample_document_mock_data',
+        imageBase64: base64Data ? `data:image/jpeg;base64,${base64Data}` : undefined,
       });
 
       setIsProcessing(false);
@@ -126,7 +94,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <SafeAreaView style={styles.safeContainer}>
-        {/* Top Header matching Figma: 07 - Camera Chup anh benh an */}
+        {/* Top Header */}
         <View style={styles.topHeader}>
           <TouchableOpacity
             onPress={() => {
@@ -177,7 +145,6 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
         {/* Camera Viewport with Rectangular Document Frame */}
         <View style={styles.cameraViewport}>
           {isProcessing ? (
-            /* Loading State matching Figma: 03 - OCR Dang nhan dien benh an */
             <View style={styles.processingCard}>
               {previewImageUri ? (
                 <Image source={{ uri: previewImageUri }} style={styles.previewThumbnail} />
@@ -185,7 +152,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
               <Text style={styles.processingTitle}>Đang nhận diện bệnh án...</Text>
               <Text style={styles.processingSub}>
-                AI Multimodal đang quét ảnh chụp, tự động trích xuất cơ sở khám, chẩn đoán và đơn thuốc.
+                AI Multimodal đang quét ảnh chụp, tự động trích xuất cơ sở y tế, chẩn đoán bệnh và danh mục thuốc.
               </Text>
             </View>
           ) : (
