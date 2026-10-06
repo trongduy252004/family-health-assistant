@@ -280,10 +280,30 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
     }
 
     const u = result.rows[0];
+    const formatDob = (val: any) => {
+      if (!val) return null;
+      if (val instanceof Date) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const s = String(val);
+      if (s.includes('T')) return s.split('T')[0];
+      const parsed = new Date(val);
+      if (!isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return s;
+    };
+
     const formattedUser = {
       ...u,
       fullName: u.full_name,
-      dateOfBirth: u.date_of_birth ? String(u.date_of_birth).split('T')[0] : null,
+      dateOfBirth: formatDob(u.date_of_birth),
       bloodType: u.blood_type,
       underlyingConditions: u.underlying_conditions,
     };
@@ -339,10 +359,30 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
     }
 
     const u = result.rows[0];
+    const formatDob = (val: any) => {
+      if (!val) return null;
+      if (val instanceof Date) {
+        const y = val.getFullYear();
+        const m = String(val.getMonth() + 1).padStart(2, '0');
+        const d = String(val.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const s = String(val);
+      if (s.includes('T')) return s.split('T')[0];
+      const parsed = new Date(val);
+      if (!isNaN(parsed.getTime())) {
+        const y = parsed.getFullYear();
+        const m = String(parsed.getMonth() + 1).padStart(2, '0');
+        const d = String(parsed.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return s;
+    };
+
     const formattedUser = {
       ...u,
       fullName: u.full_name,
-      dateOfBirth: u.date_of_birth ? String(u.date_of_birth).split('T')[0] : null,
+      dateOfBirth: formatDob(u.date_of_birth),
       bloodType: u.blood_type,
       underlyingConditions: u.underlying_conditions,
     };
