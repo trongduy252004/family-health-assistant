@@ -278,6 +278,7 @@ export interface AIChatResponse {
 // Navigation Param Lists
 export type RootStackParamList = {
   Auth: undefined;
+  ProfileSetup: undefined;
   Main: undefined;
 };
 
