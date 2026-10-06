@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useFamily } from './FamilyContext';
 import { remindersService } from '../api/reminders.service';
 import { recordsService } from '../api/records.service';
@@ -58,6 +58,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [showModal, setShowModal] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NotificationCategory>('all');
   const [activeAlarm, setActiveAlarm] = useState<any | null>(null);
+  const [memberReminders, setMemberReminders] = useState<Reminder[]>([]);
+  const alarmedKeysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const loadStoredNotificationState = async () => {
@@ -109,6 +111,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     try {
       // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
       const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
+      setMemberReminders(reminderList);
       reminderList.forEach((rem: Reminder) => {
         if (rem.is_active === false) return;
 
@@ -309,7 +312,80 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   useEffect(() => {
     refreshNotifications();
+    const syncInterval = setInterval(() => {
+      refreshNotifications();
+    }, 30000);
+    return () => clearInterval(syncInterval);
   }, [refreshNotifications]);
+
+  // TỰ ĐỘNG RUNG VÀ ĐỔ CHUÔNG BÁO THỨC Y TẾ KHI TỚI GIỜ (TỰ ĐỘNG RUNG CHUÔNG, KHÔNG CẦN BẤM)
+  useEffect(() => {
+    const checkAndTriggerAutoAlarm = () => {
+      // Nếu đang có chuông báo đang đổ thì không đè chuông mới
+      if (activeAlarm) return;
+
+      const now = new Date();
+      const currentHours = now.getHours();
+      const currentMinutes = now.getMinutes();
+      const nowTotalMin = currentHours * 60 + currentMinutes;
+      const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+      // Duyệt qua tất cả lịch nhắc của thành viên đang chọn
+      for (const rem of memberReminders) {
+        if (rem.is_active === false) continue;
+
+        const times = rem.reminder_times || [];
+        for (const timeStr of times) {
+          const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
+          const [shStr, smStr] = shortTime.split(':');
+          const sh = parseInt(shStr, 10);
+          const sm = parseInt(smStr, 10);
+          if (isNaN(sh) || isNaN(sm)) continue;
+
+          const schedTotalMin = sh * 60 + sm;
+          const diffMin = nowTotalMin - schedTotalMin;
+
+          const notifId = `rem_${rem.id}_${shortTime}`;
+          const alarmKey = `${notifId}_${todayYMD}_${shortTime}`;
+
+          // Nếu đã hoàn thành trong phiên hoặc đã rung chuông cho khung giờ này hôm nay -> Bỏ qua
+          if (completedNotifIds.includes(notifId) || alarmedKeysRef.current.has(alarmKey)) continue;
+
+          // Kiểm tra xem lịch nhắc này hôm nay đã hoàn tất ở backend chưa
+          const isDoneToday = (rem.recent_logs || []).some((log) => {
+            if (log.status !== 'completed' && log.status !== 'skipped') return false;
+            const logTime = log.scheduled_time || log.action_time || '';
+            return logTime.includes(todayYMD) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)));
+          });
+          if (isDoneToday) continue;
+
+          // Tự động kích hoạt nếu đúng phút hiện tại hoặc vừa đến hạn trong vòng 2 phút qua
+          if (diffMin >= 0 && diffMin <= 2) {
+            alarmedKeysRef.current.add(alarmKey);
+
+            const isMed = rem.reminder_type === 'medication';
+            setActiveAlarm({
+              id: notifId,
+              reminderId: rem.id,
+              title: rem.title,
+              time: shortTime,
+              type: rem.reminder_type || 'medication',
+              dosage: rem.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
+              memberName: activeMember?.displayName || 'Thành viên',
+            });
+            break;
+          }
+        }
+      }
+    };
+
+    // Quét kiểm tra liên tục mỗi 5 giây
+    const intervalTimer = setInterval(checkAndTriggerAutoAlarm, 5000);
+    // Chạy kiểm tra ngay khi mở ứng dụng hoặc khi danh sách lịch nhắc cập nhật
+    checkAndTriggerAutoAlarm();
+
+    return () => clearInterval(intervalTimer);
+  }, [memberReminders, activeAlarm, completedNotifIds, activeMember]);
 
   const markAsRead = (id: string) => {
     setReadIds((prev) => {

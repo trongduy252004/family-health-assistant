@@ -17,12 +17,14 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { recordsService } from '../../api/records.service';
 import { expensesService } from '../../api/expenses.service';
 import { remindersService } from '../../api/reminders.service';
 import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType } from '../../types';
 import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { parseDocumentImages, takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
 export interface MedicalExpenseInputItem {
   id: string;
@@ -80,6 +82,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 }) => {
   const { families, activeMember, setActiveMember } = useFamily();
   const toast = useToast();
+  const { refreshNotifications } = useNotifications();
 
   // 1. Thành viên
   const [selectedMember, setSelectedMember] = useState<{
@@ -160,11 +163,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         }
 
         const rawDocs = editingRecord.document_images || editingRecord.documentImages || editingRecord.document_image_url || editingRecord.documentImageUrl;
-        const documentImgs: string[] = Array.isArray(rawDocs)
-          ? rawDocs
-          : typeof rawDocs === 'string' && rawDocs.trim()
-            ? rawDocs.split(',').filter(Boolean)
-            : [];
+        const documentImgs = parseDocumentImages(rawDocs);
         setAttachments(documentImgs);
 
         if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
@@ -222,45 +221,28 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Đính kèm ảnh từ thư viện
   const handlePickImages = async () => {
     try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permissionResult.granted) {
-        toast.showWarning('Vui lòng cấp quyền truy cập thư viện ảnh để đính kèm file.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        allowsMultipleSelection: true,
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets) {
-        const newUris = result.assets.map((a) => a.uri);
-        setAttachments((prev) => [...prev, ...newUris]);
+      const res = await pickPhotoFromGallery();
+      if (res && res.uri) {
+        setAttachments((prev) => [...prev, res.uri]);
+        toast.showSuccess('Đã thêm 1 ảnh tài liệu đính kèm.');
       }
     } catch (e) {
       console.warn('Lỗi chọn ảnh đính kèm:', e);
+      toast.showError('Không thể chọn ảnh từ thư viện.');
     }
   };
 
   // Chụp ảnh đính kèm mới
   const handleTakePhoto = async () => {
     try {
-      const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permissionResult.granted) {
-        toast.showWarning('Vui lòng cấp quyền máy ảnh để chụp hình đính kèm.');
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        quality: 0.8,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        setAttachments((prev) => [...prev, result.assets[0].uri]);
+      const res = await takePhotoWithCamera();
+      if (res && res.uri) {
+        setAttachments((prev) => [...prev, res.uri]);
+        toast.showSuccess('Đã chụp ảnh tài liệu đính kèm.');
       }
     } catch (e) {
       console.warn('Lỗi chụp ảnh đính kèm:', e);
+      toast.showError('Không thể mở máy ảnh chụp tài liệu.');
     }
   };
 
@@ -551,6 +533,32 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setLoading(true);
     try {
       const examDateStr = formatDateISO(examDateObj);
+
+      // Tự động gộp thuốc đang nhập dở vào danh sách nếu có
+      const finalMedications = [...medications];
+      if (medName.trim() && medDosage.trim()) {
+        const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
+        finalMedications.push({
+          name: medName.trim(),
+          dosage: medDosage.trim(),
+          frequency: freqLabel,
+          timing: {
+            morning: medReminderTimes.some((t) => t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
+            noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
+            evening: medReminderTimes.some((t) => t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
+          },
+          instructions: medInstructions,
+          startDate: examDateStr,
+          createReminder: medCreateReminder,
+          reminderTimes: medCreateReminder ? medReminderTimes : ['08:00', '20:00'],
+          reminderFrequency: medFrequencyType,
+          customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
+          hasEndDate: medHasEndDate,
+          endDateDays: medHasEndDate ? medEndDateDays : undefined,
+          enableNotification: medEnableNotification,
+        });
+      }
+
       const payload = {
         familyMemberId: selectedMember.memberId,
         medicalFacility: medicalFacility.trim(),
@@ -559,12 +567,12 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         preliminaryDiagnosis: preliminaryDiagnosis.trim() || undefined,
         doctorConclusion: doctorConclusion.trim() || undefined,
         examinationDate: examDateStr,
-        documentImageUrl: attachments.length > 0 ? attachments.join(',') : undefined,
+        documentImageUrl: attachments.length > 0 ? JSON.stringify(attachments) : undefined,
         documentImages: attachments.length > 0 ? attachments : undefined,
-        prescription: medications.length > 0
+        prescription: finalMedications.length > 0
           ? {
             prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
-            medications,
+            medications: finalMedications,
           }
           : undefined,
       };
@@ -600,10 +608,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         }
       }
 
-      // Tự động đặt Lịch nhắc uống thuốc nếu người dùng chọn
-      if (medications.length > 0) {
-        for (const med of medications) {
-          if (med.createReminder && med.reminderTimes && med.reminderTimes.length > 0) {
+      // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc trong đơn
+      if (finalMedications.length > 0) {
+        for (const med of finalMedications) {
+          if (med.createReminder !== false) {
             try {
               const instrText =
                 med.instructions === 'before_meal'
@@ -611,20 +619,41 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   : med.instructions === 'with_meal'
                     ? 'Cùng bữa ăn'
                     : 'Sau ăn';
+
+              const rawTimes = med.reminderTimes && med.reminderTimes.length > 0
+                ? med.reminderTimes
+                : ['08:00', '20:00'];
+              const formattedTimes = rawTimes.map((t) => (t.length === 5 ? `${t}:00` : t));
+
+              let calculatedEndDate: string | undefined = undefined;
+              if (med.hasEndDate && med.endDateDays) {
+                const endD = new Date(examDateObj.getTime() + med.endDateDays * 24 * 60 * 60 * 1000);
+                calculatedEndDate = formatDateISO(endD);
+              } else if (med.endDate || med.end_date) {
+                calculatedEndDate = med.endDate || med.end_date;
+              }
+
               await remindersService.createReminder({
                 familyMemberId: selectedMember.memberId,
                 reminderType: 'medication',
                 title: `Nhắc uống thuốc: ${med.name}`,
                 notes: `Liều dùng: ${med.dosage} (${instrText}) • Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
                 frequencyType: med.reminderFrequency || 'daily',
-                reminderTimes: med.reminderTimes,
+                reminderTimes: formattedTimes,
                 startDate: examDateStr,
-                enableNotification: true,
+                endDate: calculatedEndDate,
+                enableNotification: med.enableNotification !== false,
               });
             } catch (err) {
               console.warn(`Lỗi tự động tạo lịch nhắc cho thuốc ${med.name}:`, err);
             }
           }
+        }
+        // Làm mới ngay lập tức danh sách lịch nhắc và chuông báo
+        try {
+          await refreshNotifications();
+        } catch (e) {
+          console.warn('Lỗi làm mới thông báo:', e);
         }
       }
 
@@ -1230,7 +1259,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         <View style={styles.endDateDaysRow}>
                           <Text style={styles.subLabelCompact}>Thời gian uống (số ngày):</Text>
                           <View style={styles.daysPresetRow}>
-                            {[5, 7, 10, 14, 30].map((days) => (
+                            {[3, 5, 7, 10, 14, 30].map((days) => (
                               <TouchableOpacity
                                 key={days}
                                 style={[styles.dayPresetPill, medEndDateDays === days && styles.dayPresetPillActive]}

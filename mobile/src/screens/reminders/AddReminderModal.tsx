@@ -371,8 +371,18 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
       const selected = new Date(calYear, calMonth - 1, dayNum);
       if (modalType === 'startDate') {
         setStartDate(selected);
+        if (hasEndDate && endDate.getTime() < selected.getTime()) {
+          const newEnd = new Date(selected);
+          newEnd.setDate(newEnd.getDate() + 7);
+          setEndDate(newEnd);
+        }
       } else {
+        if (selected.getTime() < startDate.getTime()) {
+          showWarning('Ngày kết thúc không được trước ngày bắt đầu.');
+          return;
+        }
         setEndDate(selected);
+        setHasEndDate(true);
       }
       setPickerModal(null);
     };
@@ -648,9 +658,9 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               </View>
             </View>
 
-            {/* GROUP 3: Ngày và giờ nhắc */}
+            {/* GROUP 3: NGÀY BẮT ĐẦU & THỜI HẠN ÁP DỤNG */}
             <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>NGÀY VÀ GIỜ NHẮC</Text>
+              <Text style={styles.groupHeaderText}>NGÀY BẮT ĐẦU & THỜI HẠN ÁP DỤNG</Text>
             </View>
             <View style={styles.cardGroup}>
               {/* Ngày bắt đầu */}
@@ -668,9 +678,71 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
               <View style={styles.divider} />
 
-              {/* Giờ nhắc (Không giới hạn) */}
+              {/* Lựa chọn thời gian liệu trình */}
+              <View style={styles.durationSectionBox}>
+                <Text style={styles.durationSectionTitle}>Thời gian áp dụng / Liệu trình:</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.durationPresetsScroll}>
+                  {[
+                    { label: 'Dùng liên tục', days: 0 },
+                    { label: '3 ngày', days: 3 },
+                    { label: '5 ngày', days: 5 },
+                    { label: '7 ngày', days: 7 },
+                    { label: '10 ngày', days: 10 },
+                    { label: '14 ngày', days: 14 },
+                    { label: '30 ngày', days: 30 },
+                  ].map((preset) => {
+                    const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+                    const isSelected = preset.days === 0 ? !hasEndDate : hasEndDate && diffDays === preset.days;
+                    return (
+                      <TouchableOpacity
+                        key={preset.label}
+                        style={[styles.durationChip, isSelected && styles.durationChipActive]}
+                        onPress={() => {
+                          if (preset.days === 0) {
+                            setHasEndDate(false);
+                          } else {
+                            setHasEndDate(true);
+                            const nextEnd = new Date(startDate);
+                            nextEnd.setDate(nextEnd.getDate() + preset.days);
+                            setEndDate(nextEnd);
+                          }
+                        }}
+                      >
+                        <Text style={[styles.durationChipText, isSelected && styles.durationChipTextActive]}>
+                          {preset.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+
+                {hasEndDate ? (
+                  <TouchableOpacity
+                    style={styles.endDatePickRow}
+                    activeOpacity={0.7}
+                    onPress={() => openDatePicker('endDate')}
+                  >
+                    <Text style={styles.endDatePickLabel}>Ngày kết thúc:</Text>
+                    <View style={styles.rowRight}>
+                      <Text style={styles.rowValueHighlight}>{formatDate(endDate)}</Text>
+                      <Text style={styles.chevron}>›</Text>
+                    </View>
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.continuousNotice}>
+                    ✓ Lịch nhắc sẽ duy trì hàng ngày cho đến khi bạn kết thúc thủ công.
+                  </Text>
+                )}
+              </View>
+            </View>
+
+            {/* GROUP 4: GIỜ NHẮC TRONG NGÀY */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>GIỜ NHẮC TRONG NGÀY</Text>
+            </View>
+            <View style={styles.cardGroup}>
               <View style={styles.timeSectionHeader}>
-                <Text style={styles.rowLabel}>Giờ nhắc</Text>
+                <Text style={styles.rowLabel}>Khung giờ nhắc</Text>
                 <TouchableOpacity onPress={handleAddTime} style={styles.addTimeChip}>
                   <Text style={styles.addTimeChipText}>+ Thêm giờ nhắc</Text>
                 </TouchableOpacity>
@@ -701,7 +773,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               </View>
             </View>
 
-            {/* GROUP 4: Lặp lại */}
+            {/* GROUP 5: TẦN SUẤT & LẶP LẠI */}
             <View style={styles.groupHeaderContainer}>
               <Text style={styles.groupHeaderText}>TẦN SUẤT & LẶP LẠI</Text>
             </View>
@@ -742,46 +814,15 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               )}
             </View>
 
-            {/* GROUP 5: TÙY CHỌN BỔ SUNG (Switches) */}
+            {/* GROUP 6: THÔNG BÁO NHẮC NHỞ */}
             <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>TÙY CHỌN BỔ SUNG</Text>
+              <Text style={styles.groupHeaderText}>THÔNG BÁO NHẮC NHỞ</Text>
             </View>
             <View style={styles.cardGroup}>
-              {/* Có ngày kết thúc Switch */}
-              <View style={styles.switchRow}>
-                <Text style={styles.rowLabel}>Có ngày kết thúc</Text>
-                <Switch
-                  value={hasEndDate}
-                  onValueChange={setHasEndDate}
-                  trackColor={{ false: '#E9E9EA', true: '#34C759' }}
-                  thumbColor="#FFFFFF"
-                />
-              </View>
-
-              {hasEndDate && (
-                <>
-                  <View style={styles.divider} />
-                  <TouchableOpacity
-                    style={styles.cardRow}
-                    activeOpacity={0.7}
-                    onPress={() => openDatePicker('endDate')}
-                  >
-                    <Text style={styles.rowLabel}>Ngày kết thúc</Text>
-                    <View style={styles.rowRight}>
-                      <Text style={styles.rowValueHighlight}>{formatDate(endDate)}</Text>
-                      <Text style={styles.chevron}>›</Text>
-                    </View>
-                  </TouchableOpacity>
-                </>
-              )}
-
-              <View style={styles.divider} />
-
-              {/* Bật thông báo Switch */}
               <View style={styles.switchRow}>
                 <View>
-                  <Text style={styles.rowLabel}>Bật thông báo</Text>
-                  <Text style={styles.switchSubLabel}>Gửi thông báo nhắc nhở đến thiết bị</Text>
+                  <Text style={styles.rowLabel}>Bật thông báo & Chuông báo</Text>
+                  <Text style={styles.switchSubLabel}>Tự động rung chuông và thông báo khi tới giờ</Text>
                 </View>
                 <Switch
                   value={enableNotification}
@@ -1513,5 +1554,64 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     fontSize: 15,
     fontWeight: '700',
+  },
+  durationSectionBox: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  durationSectionTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginBottom: 8,
+  },
+  durationPresetsScroll: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  durationChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    backgroundColor: '#F3F4F6',
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  durationChipActive: {
+    backgroundColor: '#E0F2FE',
+    borderColor: '#0284C7',
+  },
+  durationChipText: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: '#4B5563',
+  },
+  durationChipTextActive: {
+    color: '#0284C7',
+    fontWeight: '700',
+  },
+  endDatePickRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  endDatePickLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  continuousNotice: {
+    fontSize: 12,
+    color: '#059669',
+    fontWeight: '500',
+    marginTop: 4,
   },
 });

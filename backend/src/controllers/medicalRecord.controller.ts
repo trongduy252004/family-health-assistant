@@ -14,9 +14,16 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     preliminaryDiagnosis,
     doctorConclusion,
     documentImageUrl,
+    documentImages,
     examinationDate,
     prescription, // { prescriptionName?: string, medications?: MedicationItem[] }
   } = req.body;
+
+  const docImg = documentImages && Array.isArray(documentImages) && documentImages.length > 0
+    ? JSON.stringify(documentImages)
+    : documentImageUrl
+      ? (typeof documentImageUrl === 'string' && documentImageUrl.startsWith('[') ? documentImageUrl : JSON.stringify([documentImageUrl]))
+      : null;
 
   if (!familyMemberId || !medicalFacility || !recordType || !reasonForVisit || !examinationDate) {
     res.status(400).json({
@@ -46,7 +53,7 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
         reasonForVisit,
         preliminaryDiagnosis || null,
         doctorConclusion || null,
-        documentImageUrl || null,
+        docImg,
         examinationDate,
       ]
     );
@@ -244,9 +251,11 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
     prescription,
   } = req.body;
 
-  const docImg = documentImages && Array.isArray(documentImages)
+  const docImg = documentImages && Array.isArray(documentImages) && documentImages.length > 0
     ? JSON.stringify(documentImages)
-    : documentImageUrl || null;
+    : documentImageUrl
+      ? (typeof documentImageUrl === 'string' && documentImageUrl.startsWith('[') ? documentImageUrl : JSON.stringify([documentImageUrl]))
+      : null;
 
   const client = await pool.connect();
 

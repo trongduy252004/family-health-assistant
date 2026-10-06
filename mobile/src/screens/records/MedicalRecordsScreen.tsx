@@ -20,15 +20,18 @@ import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { Button } from '../../components/common/Button';
 import { recordsService } from '../../api/records.service';
 import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { parseDocumentImages } from '../../utils/cameraHelper';
 
 export const MedicalRecordsScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
+  const { refreshNotifications } = useNotifications();
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -36,6 +39,7 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [ocrExtractedData, setOcrExtractedData] = useState<OCRResultData | null>(null);
+  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
 
   // 3-dots menu & action states
   const [selectedRecordForAction, setSelectedRecordForAction] = useState<MedicalRecord | null>(null);
@@ -200,11 +204,7 @@ export const MedicalRecordsScreen: React.FC = () => {
               : '🩺 Khám mới';
 
     const rawDocs = item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl;
-    const documentImgs: string[] = Array.isArray(rawDocs)
-      ? rawDocs
-      : typeof rawDocs === 'string' && rawDocs.trim()
-        ? rawDocs.split(',').filter(Boolean)
-        : [];
+    const documentImgs = parseDocumentImages(rawDocs);
 
     return (
       <View style={styles.timelineRow}>
@@ -294,10 +294,16 @@ export const MedicalRecordsScreen: React.FC = () => {
 
           {documentImgs.length > 0 ? (
             <View style={styles.attachedImagesContainer}>
-              <Text style={styles.attachedImagesTitle}>📎 Ảnh đính kèm ({documentImgs.length}):</Text>
+              <Text style={styles.attachedImagesTitle}>📎 Ảnh đính kèm ({documentImgs.length}) - Chạm để xem:</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachedImagesScroll}>
                 {documentImgs.map((imgUri, imgIdx) => (
-                  <Image key={imgIdx} source={{ uri: imgUri }} style={styles.attachedImageThumb} />
+                  <TouchableOpacity
+                    key={imgIdx}
+                    onPress={() => setPreviewImageUri(imgUri)}
+                    activeOpacity={0.8}
+                  >
+                    <Image source={{ uri: imgUri }} style={styles.attachedImageThumb} />
+                  </TouchableOpacity>
                 ))}
               </ScrollView>
             </View>
@@ -498,6 +504,7 @@ export const MedicalRecordsScreen: React.FC = () => {
           setOcrExtractedData(null);
           setEditingRecord(null);
           fetchRecords();
+          refreshNotifications();
         }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
@@ -669,6 +676,26 @@ export const MedicalRecordsScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         </TouchableOpacity>
+      </Modal>
+
+      {/* Modal xem ảnh bệnh án đầy đủ */}
+      <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
+        <View style={styles.imageViewerOverlay}>
+          <TouchableOpacity
+            style={styles.imageViewerCloseBtn}
+            onPress={() => setPreviewImageUri(null)}
+            hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+          >
+            <Text style={styles.imageViewerCloseText}>✕ Đóng</Text>
+          </TouchableOpacity>
+          {previewImageUri ? (
+            <Image
+              source={{ uri: previewImageUri }}
+              style={styles.imageViewerFull}
+              resizeMode="contain"
+            />
+          ) : null}
+        </View>
       </Modal>
     </View>
   );
@@ -1139,5 +1166,32 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontStyle: 'italic',
     marginTop: 2,
+  },
+  imageViewerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.92)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  imageViewerCloseBtn: {
+    position: 'absolute',
+    top: 50,
+    right: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    zIndex: 10,
+  },
+  imageViewerCloseText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  imageViewerFull: {
+    width: '100%',
+    height: '80%',
+    borderRadius: borderRadius.md,
   },
 });

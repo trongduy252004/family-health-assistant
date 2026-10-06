@@ -235,3 +235,42 @@ export const scanQRFromImageUri = async (imageUri: string): Promise<string | nul
   }
   return null;
 };
+
+/**
+ * Trích xuất danh sách ảnh bệnh án đính kèm an toàn từ nhiều định dạng:
+ * - JSON string mảng ảnh: '["data:image/...", "https:..."]'
+ * - Mảng string: ['data:image/...']
+ * - Chuỗi Data URI đơn lẻ: 'data:image/jpeg;base64,...'
+ * - Chuỗi URL đơn lẻ hoặc phân tách bởi dấu phẩy (nếu không phải data URI)
+ */
+export const parseDocumentImages = (rawDocs: any): string[] => {
+  if (!rawDocs) return [];
+  if (Array.isArray(rawDocs)) {
+    return rawDocs.filter((x): x is string => typeof x === 'string' && Boolean(x.trim()));
+  }
+  if (typeof rawDocs === 'string') {
+    const trimmed = rawDocs.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string' && Boolean(x.trim()));
+        }
+      } catch {}
+    }
+    // Chuỗi base64 data URL hoàn chỉnh (chứa dấu phẩy của header data:image/...)
+    if (trimmed.startsWith('data:image/')) {
+      return [trimmed];
+    }
+    // Nếu là chuỗi URL http/https hoặc file
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('file:') || trimmed.startsWith('blob:')) {
+      if (trimmed.includes(',')) {
+        return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+      }
+      return [trimmed];
+    }
+    return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+};
