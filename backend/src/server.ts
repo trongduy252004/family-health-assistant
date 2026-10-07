@@ -12,6 +12,8 @@ import insuranceRoutes from './routes/insurance.routes';
 import aiRoutes from './routes/ai.routes';
 import emergencyRoutes from './routes/emergency.routes';
 import reportRoutes from './routes/report.routes';
+import treatmentRoutes from './routes/treatment.routes';
+import vaccineRoutes from './routes/vaccine.routes';
 
 dotenv.config();
 
@@ -28,6 +30,8 @@ app.use('/api/family', familyRoutes);
 app.use('/api/vitals', vitalRoutes);
 app.use('/api/medical-records', medicalRecordRoutes);
 app.use('/api/reminders', reminderRoutes);
+app.use('/api/treatment', treatmentRoutes);
+app.use('/api/vaccine', vaccineRoutes);
 app.use('/api/expenses', expenseRoutes);
 app.use('/api/insurances', insuranceRoutes);
 app.use('/api/ai', aiRoutes);

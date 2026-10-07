@@ -522,18 +522,18 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                             {isOwner && (
                               <View style={styles.badgeOwner}>
-                                <Text style={styles.badgeOwnerText}>👑 Chủ hộ</Text>
+                                <Text style={styles.badgeOwnerText}>👑 Chủ hộ (Admin)</Text>
                               </View>
                             )}
                             {isDeputy && (
                               <View style={styles.badgeDeputy}>
-                                <Text style={styles.badgeDeputyText}>⭐ Phó chủ hộ</Text>
+                                <Text style={styles.badgeDeputyText}>🛡️ Người chăm sóc (Caregiver)</Text>
                               </View>
                             )}
                             {isDependent && (
                               <View style={styles.badgeDependentHighlight}>
                                 <Text style={styles.badgeDependentHighlightText}>
-                                  🛡️ Thành viên phụ thuộc
+                                  👤 Thành viên được theo dõi
                                 </Text>
                               </View>
                             )}
@@ -610,6 +610,31 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={displayName}
                   onChangeText={setDisplayName}
                 />
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
+                    Chọn danh xưng chuẩn (Chuẩn hóa Relationship):
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'].map((rel) => (
+                      <TouchableOpacity
+                        key={rel}
+                        onPress={() => setRelationship(rel)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                          borderWidth: 1,
+                          borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          {rel}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
                 <InputField
                   label="Quan hệ trong gia đình *"
                   placeholder="VD: Chủ hộ / Vợ / Con trai / Ông nội"
@@ -639,9 +664,34 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={displayName}
                   onChangeText={setDisplayName}
                 />
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
+                    Chọn danh xưng chuẩn của bạn:
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'].map((rel) => (
+                      <TouchableOpacity
+                        key={rel}
+                        onPress={() => setRelationship(rel)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                          borderWidth: 1,
+                          borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          {rel}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
                 <InputField
                   label="Quan hệ trong gia đình"
-                  placeholder="VD: Cha / Chủ hộ"
+                  placeholder="VD: Bố / Chủ hộ"
                   value={relationship}
                   onChangeText={setRelationship}
                 />
@@ -666,6 +716,31 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={displayName}
                   onChangeText={setDisplayName}
                 />
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
+                    Chọn quan hệ danh xưng với gia đình:
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'].map((rel) => (
+                      <TouchableOpacity
+                        key={rel}
+                        onPress={() => setRelationship(rel)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                          borderWidth: 1,
+                          borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          {rel}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
                 <InputField
                   label="Quan hệ với gia đình"
                   placeholder="VD: Mẹ / Con gái"
@@ -693,6 +768,31 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={displayName}
                   onChangeText={setDisplayName}
                 />
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
+                    Chọn danh xưng quan hệ chuẩn:
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'].map((rel) => (
+                      <TouchableOpacity
+                        key={rel}
+                        onPress={() => setRelationship(rel)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                          borderWidth: 1,
+                          borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          {rel}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
                 <InputField
                   label="Quan hệ với bạn *"
                   placeholder="VD: Con trai / Mẹ ruột"

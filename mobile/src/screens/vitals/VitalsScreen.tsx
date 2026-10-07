@@ -29,21 +29,23 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 
 export type VitalTypeKey =
   | 'blood_pressure'
+  | 'heart_rate'
   | 'blood_glucose'
-  | 'weight'
-  | 'height'
+  | 'spo2'
   | 'temperature'
-  | 'heart_rate';
+  | 'weight'
+  | 'height';
 
 export type HistoryFilterMode = 'all' | 'today' | 'yesterday' | '7d' | 'custom';
 
 const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon: string }[] = [
   { key: 'blood_pressure', label: 'Huyết áp', unit: 'mmHg', icon: '🩺' },
+  { key: 'heart_rate', label: 'Nhịp tim', unit: 'bpm', icon: '💓' },
   { key: 'blood_glucose', label: 'Đường huyết', unit: 'mg/dL', icon: '🩸' },
+  { key: 'spo2', label: 'Oxy máu (SpO2)', unit: '%', icon: '🫁' },
+  { key: 'temperature', label: 'Nhiệt độ', unit: '°C', icon: '🌡️' },
   { key: 'weight', label: 'Cân nặng', unit: 'kg', icon: '⚖️' },
   { key: 'height', label: 'Chiều cao', unit: 'cm', icon: '📏' },
-  { key: 'temperature', label: 'Nhiệt độ', unit: '°C', icon: '🌡️' },
-  { key: 'heart_rate', label: 'Nhịp tim', unit: 'bpm', icon: '💓' },
 ];
 
 export const VitalsScreen: React.FC = () => {
@@ -146,11 +148,12 @@ export const VitalsScreen: React.FC = () => {
       // 1. Filter by vital type
       let hasValue = false;
       if (selectedVitalType === 'blood_pressure') hasValue = Boolean(v.systolic_bp || v.systolicBp);
+      else if (selectedVitalType === 'heart_rate') hasValue = Boolean(v.heart_rate || v.heartRate);
       else if (selectedVitalType === 'blood_glucose') hasValue = Boolean(v.blood_glucose || v.bloodGlucose);
+      else if (selectedVitalType === 'spo2') hasValue = Boolean(v.spo2 !== undefined || (v as any).spO2 !== undefined);
       else if (selectedVitalType === 'weight') hasValue = Boolean(v.weight);
       else if (selectedVitalType === 'height') hasValue = Boolean(v.height);
       else if (selectedVitalType === 'temperature') hasValue = Boolean(v.temperature);
-      else if (selectedVitalType === 'heart_rate') hasValue = Boolean(v.heart_rate || v.heartRate);
 
       if (!hasValue) return false;
 
@@ -176,10 +179,15 @@ export const VitalsScreen: React.FC = () => {
       return da - db;
     });
 
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
     return sorted.map((v) => {
       const dateStr = v.measured_at || v.measuredAt || '';
       const d = new Date(dateStr);
       const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+      const detailedDateStr = isNaN(d.getTime())
+        ? ''
+        : `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 
       let val = 0;
       let secVal: number | undefined = undefined;
@@ -187,22 +195,26 @@ export const VitalsScreen: React.FC = () => {
       if (selectedVitalType === 'blood_pressure') {
         val = Number(v.systolic_bp || v.systolicBp || 0);
         secVal = Number(v.diastolic_bp || v.diastolicBp || 0);
+      } else if (selectedVitalType === 'heart_rate') {
+        val = Number(v.heart_rate || v.heartRate || 0);
       } else if (selectedVitalType === 'blood_glucose') {
         val = Number(v.blood_glucose || v.bloodGlucose || 0);
+      } else if (selectedVitalType === 'spo2') {
+        val = Number(v.spo2 !== undefined ? v.spo2 : (v as any).spO2 || 0);
       } else if (selectedVitalType === 'weight') {
         val = Number(v.weight || 0);
       } else if (selectedVitalType === 'height') {
         val = Number(v.height || 0);
       } else if (selectedVitalType === 'temperature') {
         val = Number(v.temperature || 0);
-      } else if (selectedVitalType === 'heart_rate') {
-        val = Number(v.heart_rate || v.heartRate || 0);
       }
 
       return {
         label,
         value: val,
         secondaryValue: secVal,
+        dateStr: detailedDateStr,
+        measuredAt: dateStr,
         warningLevel: v.warning_level || v.warningLevel || 'normal',
       };
     });

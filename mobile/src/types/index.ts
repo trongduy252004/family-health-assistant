@@ -1,4 +1,7 @@
-export type UserRole = 'owner' | 'deputy' | 'member';
+export type StandardRelationship = 'Ông' | 'Bà' | 'Bố' | 'Mẹ' | 'Con' | 'Cháu' | 'Chắt' | string;
+export const STANDARD_RELATIONSHIPS: StandardRelationship[] = ['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'];
+
+export type UserRole = 'owner' | 'caregiver' | 'deputy' | 'monitored_member' | 'member';
 export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
 export type TempLocation = 'mouth' | 'axillary' | 'ear' | 'forehead' | 'other';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
@@ -202,6 +205,69 @@ export interface Reminder {
   is_active: boolean;
   created_at: string;
   recent_logs?: ReminderLog[];
+}
+
+export interface TreatmentMedication {
+  id?: string;
+  roadmap_id?: string;
+  name: string;
+  dosage: string;
+  timing: {
+    morning?: string;
+    noon?: string;
+    evening?: string;
+    bedtime?: string;
+  } | string;
+  instructions: 'before_meal' | 'after_meal' | 'with_meal' | 'before_sleep';
+  advance_alert_minutes?: number;
+}
+
+export interface CycleStatus {
+  hasCycle: boolean;
+  isTodayActiveDosing: boolean;
+  currentDayInCycle: number;
+  totalCycleDays: number;
+  phase: 'on' | 'off' | 'regular' | 'completed' | 'not_started';
+  message: string;
+}
+
+export interface TreatmentRoadmap {
+  id: string;
+  family_member_id: string;
+  created_by?: string;
+  creator_name?: string;
+  title: string;
+  diagnosis?: string;
+  start_date: string;
+  end_date: string;
+  cycle_days_on?: number;
+  cycle_days_off?: number;
+  status: 'active' | 'completed' | 'paused';
+  notes?: string;
+  medications?: TreatmentMedication[];
+  cycleStatus?: CycleStatus;
+  progressPercent?: number;
+  created_at?: string;
+}
+
+export interface VaccineScheduleItem {
+  id: string;
+  family_member_id: string;
+  member_name?: string;
+  vaccine_name: string;
+  disease_prevented: string;
+  dose_order: number;
+  dose_name: string;
+  target_age_months?: number;
+  target_age_group?: string;
+  scheduled_date: string;
+  status: 'completed' | 'upcoming' | 'overdue' | 'scheduled' | 'booster';
+  administered_date?: string;
+  administered_location?: string;
+  batch_number?: string;
+  notes?: string;
+  advance_alert_days?: number;
+  created_at?: string;
 }
 
 export interface HealthInsurance {

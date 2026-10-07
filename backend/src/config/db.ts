@@ -188,6 +188,69 @@ const initDbSchema = async () => {
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS custom_days INTEGER[];
       ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_frequency_type_check;
       ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_reminder_type_check;
+
+      -- Bảng Quản lý Lộ trình Đợt điều trị thuốc (Prescription Roadmap)
+      CREATE TABLE IF NOT EXISTS treatment_roadmaps (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        family_member_id UUID NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
+        created_by UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+        title VARCHAR(200) NOT NULL,
+        diagnosis TEXT,
+        start_date DATE NOT NULL,
+        end_date DATE NOT NULL,
+        cycle_days_on INT DEFAULT 0,
+        cycle_days_off INT DEFAULT 0,
+        status VARCHAR(20) DEFAULT 'active',
+        notes TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS treatment_medications (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        roadmap_id UUID NOT NULL REFERENCES treatment_roadmaps(id) ON DELETE CASCADE,
+        name VARCHAR(150) NOT NULL,
+        dosage VARCHAR(50) NOT NULL,
+        timing JSONB NOT NULL,
+        instructions VARCHAR(50) NOT NULL DEFAULT 'after_meal',
+        advance_alert_minutes INT DEFAULT 15,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS treatment_dose_logs (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        roadmap_id UUID NOT NULL REFERENCES treatment_roadmaps(id) ON DELETE CASCADE,
+        medication_id UUID REFERENCES treatment_medications(id) ON DELETE SET NULL,
+        log_date DATE NOT NULL,
+        time_slot VARCHAR(20) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'taken',
+        logged_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      -- Bảng Quản lý Lộ trình Tiêm chủng Chuẩn Y Tế (Vaccine Schedule)
+      CREATE TABLE IF NOT EXISTS vaccine_schedules (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        family_member_id UUID NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
+        vaccine_name VARCHAR(150) NOT NULL,
+        disease_prevented VARCHAR(255) NOT NULL,
+        dose_order INT NOT NULL DEFAULT 1,
+        dose_name VARCHAR(100) NOT NULL,
+        target_age_months INT,
+        target_age_group VARCHAR(50),
+        scheduled_date DATE NOT NULL,
+        status VARCHAR(20) DEFAULT 'upcoming',
+        administered_date DATE,
+        administered_location VARCHAR(200),
+        batch_number VARCHAR(50),
+        notes TEXT,
+        advance_alert_days INT DEFAULT 1,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+
+      ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS spo2 INT;
+      ALTER TABLE family_members ALTER COLUMN role TYPE VARCHAR(50);
+      ALTER TABLE family_members ALTER COLUMN relationship TYPE VARCHAR(50);
     `);
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {
@@ -609,6 +672,10 @@ const inMemoryStore = {
     },
   ] as any[],
   aiConversations: [] as any[],
+  treatmentRoadmaps: [] as any[],
+  treatmentMedications: [] as any[],
+  treatmentDoseLogs: [] as any[],
+  vaccineSchedules: [] as any[],
 };
 
 // SQL Query Parser & In-Memory Executor Fallback

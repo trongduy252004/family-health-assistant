@@ -49,8 +49,26 @@ export const assessVitalWarningLevel = (data: HealthAssessmentInput): WarningLev
     if (data.heartRate > 100 || data.heartRate < 60) {
       if (level === 'normal') level = 'warning';
     }
-    if (data.heartRate > 140 || data.heartRate < 45) {
+    if (data.heartRate > 130 || data.heartRate < 48) {
       return 'danger';
+    }
+  }
+
+  // 4. Đánh giá SpO2 (%)
+  if ((data as any).spO2 !== undefined && (data as any).spO2 !== null) {
+    const spo2 = Number((data as any).spO2);
+    if (spo2 < 90) return 'danger';
+    if (spo2 <= 94) {
+      if (level === 'normal') level = 'warning';
+    }
+  }
+
+  // 5. Đánh giá Thân nhiệt (°C)
+  if ((data as any).temperature !== undefined && (data as any).temperature !== null) {
+    const temp = Number((data as any).temperature);
+    if (temp >= 39.5 || temp < 35.0) return 'danger';
+    if (temp >= 38.0 || temp <= 35.5) {
+      if (level === 'normal') level = 'warning';
     }
   }
 

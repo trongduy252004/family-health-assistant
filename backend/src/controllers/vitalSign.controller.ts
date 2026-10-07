@@ -37,14 +37,15 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
       weight,
     });
 
-    const { temperature, tempLocation } = req.body;
+    const { temperature, tempLocation, spO2, spo2 } = req.body;
+    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
     const cleanNotes = notes || null;
 
     const result = await pool.query(
       `INSERT INTO vital_signs (
         family_member_id, recorded_by, systolic_bp, diastolic_bp, blood_glucose,
-        glucose_state, heart_rate, temperature, temp_location, height, weight, bmi, warning_level, notes, measured_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15, CURRENT_TIMESTAMP))
+        glucose_state, heart_rate, temperature, temp_location, height, weight, bmi, spo2, warning_level, notes, measured_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16, CURRENT_TIMESTAMP))
       RETURNING *`,
       [
         familyMemberId,
@@ -59,6 +60,7 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
         height || null,
         weight || null,
         bmi || null,
+        cleanSpo2,
         warningLevel,
         cleanNotes,
         measuredAt || null,
@@ -124,6 +126,9 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
       weight,
     });
 
+    const { spO2, spo2 } = req.body;
+    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
+
     const result = await pool.query(
       `UPDATE vital_signs SET
         systolic_bp = COALESCE($1, systolic_bp),
@@ -136,10 +141,11 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
         height = COALESCE($8, height),
         weight = COALESCE($9, weight),
         bmi = COALESCE($10, bmi),
-        warning_level = $11,
-        notes = COALESCE($12, notes),
-        measured_at = COALESCE($13, measured_at)
-       WHERE id = $14
+        spo2 = COALESCE($11, spo2),
+        warning_level = $12,
+        notes = COALESCE($13, notes),
+        measured_at = COALESCE($14, measured_at)
+       WHERE id = $15
        RETURNING *`,
       [
         systolicBp || null,
@@ -152,6 +158,7 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
         height || null,
         weight || null,
         bmi || null,
+        cleanSpo2,
         warningLevel,
         notes || null,
         measuredAt || null,

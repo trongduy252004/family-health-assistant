@@ -25,8 +25,11 @@ import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
+import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
+import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
+export type StreamModule = 'daily' | 'treatment' | 'vaccine';
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
 
@@ -80,6 +83,7 @@ const isWithin15Days = (itemDate: Date, baseDate: Date): boolean => {
 export const RemindersScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { refreshNotifications } = useNotifications();
+  const [activeStream, setActiveStream] = useState<StreamModule>('daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -339,18 +343,70 @@ export const RemindersScreen: React.FC = () => {
           </Text>
         </View>
 
+        {activeStream === 'daily' && (
+          <TouchableOpacity
+            style={styles.addScheduleBtn}
+            onPress={() => {
+              setEditingReminder(null);
+              setShowAddModal(true);
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.addScheduleBtnText}>+ Thêm lịch</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+
+      {/* 3 PHÂN HỆ Y TẾ ĐỘC LẬP (SEPARATE STREAMS) */}
+      <View style={styles.streamTabBar}>
         <TouchableOpacity
-          style={styles.addScheduleBtn}
-          onPress={() => {
-            setEditingReminder(null);
-            setShowAddModal(true);
-          }}
+          style={[styles.streamTabBtn, activeStream === 'daily' && styles.streamTabBtnActive]}
+          onPress={() => setActiveStream('daily')}
           activeOpacity={0.8}
         >
-          <Text style={styles.addScheduleBtnText}>+ Thêm lịch</Text>
+          <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
+            ⏰ Lịch Ngày
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.streamTabBtn, activeStream === 'treatment' && styles.streamTabBtnActive]}
+          onPress={() => setActiveStream('treatment')}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
+            💊 Đơn Thuốc Đợt
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.streamTabBtn, activeStream === 'vaccine' && styles.streamTabBtnActive]}
+          onPress={() => setActiveStream('vaccine')}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
+            💉 Sổ Tiêm Chủng
+          </Text>
         </TouchableOpacity>
       </View>
 
+      {/* STREAM 1: LỘ TRÌNH ĐƠN THUỐC THEO ĐỢT (PRESCRIPTION ROADMAP) */}
+      {activeStream === 'treatment' ? (
+        <View style={styles.streamContentWrapper}>
+          <TreatmentRoadmapView
+            memberId={activeMember?.memberId || ''}
+            memberName={activeMember?.displayName || 'Thành viên'}
+          />
+        </View>
+      ) : activeStream === 'vaccine' ? (
+        /* STREAM 2: TIÊM CHỦNG CHUẨN Y TẾ THEO ĐỘ TUỔI (STANDARD VACCINE SCHEDULE) */
+        <View style={styles.streamContentWrapper}>
+          <VaccineScheduleView
+            memberId={activeMember?.memberId || ''}
+            memberName={activeMember?.displayName || 'Thành viên'}
+          />
+        </View>
+      ) : (
       <ScrollView
         style={styles.scrollBody}
         contentContainerStyle={styles.scrollContent}
@@ -422,6 +478,7 @@ export const RemindersScreen: React.FC = () => {
           </>
         )}
       </ScrollView>
+      )}
 
       {/* Modal chỉnh sửa ngày tháng xem lịch */}
       <Modal visible={showDatePickerModal} transparent animationType="fade">
@@ -524,6 +581,45 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
+  },
+  streamTabBar: {
+    flexDirection: 'row',
+    backgroundColor: '#F8FAFC',
+    padding: 6,
+    marginHorizontal: spacing.md,
+    marginTop: 8,
+    marginBottom: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  streamTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  streamTabBtnActive: {
+    backgroundColor: '#0D9488',
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  streamTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  streamTabTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  streamContentWrapper: {
+    flex: 1,
+    paddingHorizontal: spacing.md,
+    paddingTop: 8,
   },
   headerTitleGroup: {
     flex: 1,

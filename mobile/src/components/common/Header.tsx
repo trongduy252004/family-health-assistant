@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { NotificationBellButton } from './NotificationBellButton';
+import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -26,11 +27,23 @@ export const Header: React.FC<HeaderProps> = ({
   rightAction,
   style,
 }) => {
+  const { user } = useAuth();
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
+      {/* Thanh định danh tài khoản đang đăng nhập (Active User Bar) */}
+      <View style={styles.activeUserBar}>
+        <View style={styles.activeUserPill}>
+          <View style={styles.liveDot} />
+          <Text style={[styles.activeUserText, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+            Tài khoản: <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.fullName || user?.full_name || 'Đang đăng nhập'}</Text>
+            {activeMember?.role === 'owner' ? ' • 👑 Chủ hộ' : activeMember?.role === 'deputy' ? ' • 🛡️ Người chăm sóc' : ''}
+          </Text>
+        </View>
+      </View>
+
       <View style={styles.topRow}>
         {showBack ? (
           <TouchableOpacity style={styles.backButton} onPress={onBackPress}>
@@ -80,11 +93,36 @@ export const Header: React.FC<HeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: colors.surface,
-    paddingTop: spacing.md + 8,
+    paddingTop: spacing.md,
     paddingBottom: spacing.sm + 4,
     paddingHorizontal: spacing.md,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+  },
+  activeUserBar: {
+    marginBottom: spacing.xs,
+    flexDirection: 'row',
+  },
+  activeUserPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#16A34A',
+    marginRight: 6,
+  },
+  activeUserText: {
+    fontSize: 11,
+    color: '#15803D',
   },
   topRow: {
     flexDirection: 'row',

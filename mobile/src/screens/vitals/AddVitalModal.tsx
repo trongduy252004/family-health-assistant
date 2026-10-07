@@ -27,12 +27,13 @@ interface AddVitalModalProps {
 }
 
 export type VitalType =
-  | 'weight'
-  | 'height'
   | 'blood_pressure'
+  | 'heart_rate'
   | 'blood_glucose'
+  | 'spo2'
   | 'temperature'
-  | 'heart_rate';
+  | 'weight'
+  | 'height';
 
 interface VitalTypeOption {
   key: VitalType;
@@ -41,12 +42,13 @@ interface VitalTypeOption {
 }
 
 const VITAL_TYPES: VitalTypeOption[] = [
-  { key: 'weight', label: 'Cân nặng', unit: 'kg' },
-  { key: 'height', label: 'Chiều cao', unit: 'cm' },
-  { key: 'blood_pressure', label: 'Huyết áp', unit: 'mmHg' },
-  { key: 'blood_glucose', label: 'Đường huyết', unit: 'mg/dL' },
-  { key: 'temperature', label: 'Nhiệt độ', unit: '°C' },
-  { key: 'heart_rate', label: 'Nhịp tim', unit: 'bpm' },
+  { key: 'blood_pressure', label: '1. Huyết áp (Tâm thu / Tâm trương)', unit: 'mmHg' },
+  { key: 'heart_rate', label: '2. Nhịp tim (BPM)', unit: 'bpm' },
+  { key: 'blood_glucose', label: '3. Đường huyết', unit: 'mg/dL' },
+  { key: 'spo2', label: '4. Nồng độ Oxy trong máu (SpO2)', unit: '%' },
+  { key: 'temperature', label: '5. Nhiệt độ', unit: '°C' },
+  { key: 'weight', label: '6. Cân nặng', unit: 'kg' },
+  { key: 'height', label: '7. Chiều cao', unit: 'cm' },
 ];
 
 const GLUCOSE_OPTIONS: { key: GlucoseState; label: string }[] = [
@@ -79,7 +81,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     displayName: string;
   } | null>(null);
 
-  const [vitalType, setVitalType] = useState<VitalType>('weight');
+  const [vitalType, setVitalType] = useState<VitalType>('blood_pressure');
   const [measuredAt, setMeasuredAt] = useState<Date>(new Date());
 
   // Values
@@ -92,6 +94,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   const [temperature, setTemperature] = useState('');
   const [tempLocation, setTempLocation] = useState<TempLocation>('axillary');
   const [heartRate, setHeartRate] = useState('');
+  const [spo2, setSpo2] = useState('');
   const [notes, setNotes] = useState('');
 
   const [loading, setLoading] = useState(false);
@@ -144,6 +147,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         } else if (hr !== undefined && hr !== null) {
           setVitalType('heart_rate');
           setHeartRate(String(hr));
+        } else if (initialData.spO2 !== undefined || initialData.spo2 !== undefined) {
+          setVitalType('spo2');
+          setSpo2(String(initialData.spO2 || initialData.spo2));
         } else if (w) {
           setVitalType('weight');
           setWeight(String(w));
@@ -226,6 +232,10 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nhịp tim.');
       return;
     }
+    if (vitalType === 'spo2' && !spo2) {
+      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nồng độ Oxy (SpO2).');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -240,6 +250,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         temperature: vitalType === 'temperature' && temperature ? Number(temperature) : undefined,
         tempLocation: vitalType === 'temperature' ? currentTempLocOption.label : undefined,
         heartRate: vitalType === 'heart_rate' && heartRate ? Number(heartRate) : undefined,
+        spO2: vitalType === 'spo2' && spo2 ? Number(spo2) : undefined,
         notes: notes.trim() || undefined,
         measuredAt: measuredAt.toISOString(),
       };
@@ -259,12 +270,12 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       setBloodGlucose('');
       setTemperature('');
       setHeartRate('');
+      setSpo2('');
       setNotes('');
       onSuccess();
       onClose();
     } catch (e: any) {
       Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể lưu chỉ số sinh hiệu.');
-    } finally {
       setLoading(false);
     }
   };
@@ -718,13 +729,30 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={styles.underlineInputContainer}>
                     <TextInput
                       style={styles.underlineInput}
-                      placeholder="Nhập tần số nhịp tim"
+                      placeholder="Nhập tần số nhịp tim (VD: 75)"
                       placeholderTextColor={colors.textMuted}
                       keyboardType="number-pad"
                       value={heartRate}
                       onChangeText={setHeartRate}
                     />
                     <Text style={styles.unitSuffix}>bpm</Text>
+                  </View>
+                </View>
+              )}
+
+              {vitalType === 'spo2' && (
+                <View style={styles.inputRow}>
+                  <Text style={styles.inputSubLabel}>Nồng độ Oxy trong máu (SpO2)</Text>
+                  <View style={styles.underlineInputContainer}>
+                    <TextInput
+                      style={styles.underlineInput}
+                      placeholder="VD: 98 (chuẩn 95 - 100%)"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="number-pad"
+                      value={spo2}
+                      onChangeText={setSpo2}
+                    />
+                    <Text style={styles.unitSuffix}>%</Text>
                   </View>
                 </View>
               )}
@@ -744,6 +772,136 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 </View>
               </View>
             </View>
+
+            {/* LIVE EARLY WARNING VALIDATION BANNER (Cảnh báo sớm chuẩn WHO) */}
+            {(() => {
+              if (vitalType === 'blood_pressure') {
+                const s = parseFloat(systolicBp);
+                const d = parseFloat(diastolicBp);
+                if (!isNaN(s) && !isNaN(d)) {
+                  if (s >= 180 || d >= 120) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 CẢNH BÁO KHẨN CẤP: TĂNG HUYẾT ÁP CẤP CỨU!</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
+                          Chỉ số {s}/{d} mmHg rơi vào ngưỡng nguy kịch. Hãy ngồi nghỉ ngơi ngay tại chỗ và liên hệ cơ sở y tế hoặc cấp cứu 115 ngay!
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (s >= 140 || d >= 90) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FFEDD5', borderColor: '#F97316' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#C2410C' }]}>⚠️ CẢNH BÁO SỚM: Tăng Huyết Áp Độ 2</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#7C2D12' }]}>
+                          Huyết áp {s}/{d} mmHg ở mức cao báo động. Cần uống thuốc hạ áp theo đúng đơn và theo dõi lại sau 30 phút.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (s >= 130 || d >= 80) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚡ Tiền Tăng Huyết Áp (Cảnh báo nhẹ)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
+                          Chỉ số {s}/{d} mmHg chớm vượt ngưỡng tối ưu. Nên hạn chế muối, tránh căng thẳng và vận động vừa sức.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (s >= 90 && d >= 60) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ Huyết Áp Lý Tưởng (Chuẩn WHO)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
+                          Chỉ số {s}/{d} mmHg hoàn toàn nằm trong khoảng an toàn tối ưu cho tim mạch.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (s < 90 || d < 60) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#E0F2FE', borderColor: '#0284C7' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#0369A1' }]}>ℹ️ Huyết Áp Thấp / Tụt Huyết Áp</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#075985' }]}>
+                          Chỉ số {s}/{d} mmHg dưới mức bình thường. Uống một ly nước ấm/trà gừng, nằm nghỉ kê chân cao hơn đầu.
+                        </Text>
+                      </View>
+                    );
+                  }
+                }
+              }
+
+              if (vitalType === 'heart_rate') {
+                const hr = parseFloat(heartRate);
+                if (!isNaN(hr)) {
+                  if (hr > 130 || hr < 48) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 Nhịp Tim Bất Thường Nguy Hiểm ({hr} BPM)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
+                          Tần số nhịp tim lúc nghỉ quá nhanh hoặc quá chậm nguy hiểm. Cần nằm nghỉ và đi khám tim mạch nếu triệu chứng kéo dài.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (hr > 100 || hr < 60) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚠️ Nhịp Tim Ngoài Ngưỡng Chuẩn ({hr} BPM)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
+                          Khoảng nhịp xoang chuẩn lúc nghỉ là 60 - 100 BPM. Tránh chất kích thích và đo lại sau 5 phút.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
+                      <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ Nhịp Tim Bình Thường ({hr} BPM)</Text>
+                      <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
+                        Nhịp đập tim đều đặn và khỏe mạnh (60 - 100 nhịp/phút).
+                      </Text>
+                    </View>
+                  );
+                }
+              }
+
+              if (vitalType === 'spo2') {
+                const o2 = parseFloat(spo2);
+                if (!isNaN(o2)) {
+                  if (o2 < 90) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 NGUY HIỂM: SpO2 Dưới 90% (Suy Hô Hấp)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
+                          Mức oxy máu nghiêm trọng. Cần cho bệnh nhân thở oxy và đưa đến phòng cấp cứu gần nhất!
+                        </Text>
+                      </View>
+                    );
+                  }
+                  if (o2 <= 94) {
+                    return (
+                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
+                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚠️ Cảnh Báo: Thiếu Oxy Nhẹ/Vừa (SpO2 {o2}%)</Text>
+                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
+                          Ngồi thẳng, hít thở sâu, làm ấm bàn tay và kiểm tra lại vị trí kẹp máy đo.
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
+                      <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ SpO2 Tối Ưu ({o2}%)</Text>
+                      <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
+                        Nồng độ oxy hòa tan trong máu rất tốt (chuẩn 95 - 100%).
+                      </Text>
+                    </View>
+                  );
+                }
+              }
+
+              return null;
+            })()}
 
             <View style={styles.actionButtonContainer}>
               <TouchableOpacity
@@ -1268,5 +1426,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 16,
     fontWeight: '700',
+  },
+  earlyWarningCard: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  earlyWarningTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  earlyWarningDesc: {
+    fontSize: 12,
+    lineHeight: 18,
   },
 });

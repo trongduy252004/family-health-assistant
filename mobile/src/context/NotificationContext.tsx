@@ -3,8 +3,10 @@ import { useFamily } from './FamilyContext';
 import { remindersService } from '../api/reminders.service';
 import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
+import { treatmentService } from '../api/treatment.service';
+import { vaccineService } from '../api/vaccine.service';
 import { storage } from '../api/client';
-import { Reminder, MedicalRecord, VitalSign } from '../types';
+import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
 import { formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
 
 const READ_IDS_KEY = 'notification_read_ids';
@@ -14,7 +16,7 @@ export type NotificationCategory = 'all' | 'reminders' | 'medical' | 'group';
 
 export interface AppNotification {
   id: string;
-  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning';
+  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning' | 'treatment_roadmap' | 'vaccine_schedule';
   category: 'reminders' | 'medical' | 'group';
   title: string;
   description: string;
@@ -311,6 +313,155 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       });
     } catch (e) {
       console.warn('Lỗi tải thông báo sinh hiệu:', e);
+    }
+
+    try {
+      // 5. AUTOMATION ENGINE: LỘ TRÌNH ĐIỀU TRỊ THUỐC (TREATMENT ROADMAP MILESTONES & CYCLES)
+      const roadmaps = await treatmentService.getMemberRoadmaps(activeMember.memberId);
+      for (const rm of roadmaps) {
+        // Cột mốc bắt đầu
+        if (rm.start_date === todayStr) {
+          const notifId = `rm_start_${rm.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            aggregated.push({
+              id: notifId,
+              type: 'treatment_roadmap',
+              category: 'reminders',
+              title: `🎉 [Bắt đầu đợt điều trị] ${rm.title}`,
+              description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${rm.start_date} - ${rm.end_date}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
+              timeLabel: 'Hôm nay',
+              icon: '🚀',
+              memberName: activeMember.displayName || 'Thành viên',
+              isRead: readIds.includes(notifId),
+              rawDate: new Date(),
+              data: { roadmapId: rm.id },
+            });
+          }
+        }
+
+        // Cột mốc kết thúc / hoàn thành
+        if (rm.end_date === todayStr) {
+          const notifId = `rm_end_${rm.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            aggregated.push({
+              id: notifId,
+              type: 'treatment_roadmap',
+              category: 'reminders',
+              title: `🏁 [Hoàn thành lộ trình] ${rm.title}`,
+              description: `Đợt điều trị đã hoàn tất theo kế hoạch. Hãy kiểm tra lại sức khỏe và tái khám theo chỉ định bác sĩ.`,
+              timeLabel: 'Hôm nay',
+              icon: '🏆',
+              memberName: activeMember.displayName || 'Thành viên',
+              isRead: readIds.includes(notifId),
+              rawDate: new Date(),
+              data: { roadmapId: rm.id },
+            });
+          }
+        }
+
+        // Chu kỳ uống / nghỉ ngắt quãng
+        if (rm.cycleStatus) {
+          const cs = rm.cycleStatus;
+          if (cs.phase === 'on' && cs.currentDayInCycle === 1) {
+            const notifId = `rm_cycle_on_${rm.id}_${todayStr}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'treatment_roadmap',
+                category: 'reminders',
+                title: `🔄 [Kích hoạt chu kỳ mới] ${rm.title}`,
+                description: `Bắt đầu chu kỳ uống thuốc mới: Uống liên tục ${rm.cycle_days_on || 7} ngày trước đợt nghỉ tiếp theo.`,
+                timeLabel: 'Hôm nay',
+                icon: '💊',
+                memberName: activeMember.displayName || 'Thành viên',
+                isRead: readIds.includes(notifId),
+                rawDate: new Date(),
+                data: { roadmapId: rm.id },
+              });
+            }
+          } else if (cs.phase === 'off') {
+            const notifId = `rm_cycle_off_${rm.id}_${todayStr}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'treatment_roadmap',
+                category: 'reminders',
+                title: `⏸️ [Giai đoạn nghỉ ngắt quãng] ${rm.title}`,
+                description: `Hôm nay đang trong giai đoạn nghỉ ngắt quãng (${cs.currentDayInCycle}/${cs.totalCycleDays} ngày). Không cần uống liều hôm nay.`,
+                timeLabel: 'Hôm nay',
+                icon: '☕',
+                memberName: activeMember.displayName || 'Thành viên',
+                isRead: readIds.includes(notifId),
+                rawDate: new Date(),
+                data: { roadmapId: rm.id },
+              });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Lỗi tải thông báo lộ trình điều trị:', e);
+    }
+
+    try {
+      // 6. AUTOMATION ENGINE: SỔ TIÊM CHỦNG CHUẨN Y TẾ (VACCINE SCHEDULE ALERTS)
+      const vaccines = await vaccineService.getMemberSchedule(activeMember.memberId);
+      for (const v of vaccines) {
+        if (v.status === 'overdue') {
+          const notifId = `vac_overdue_${v.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            aggregated.push({
+              id: notifId,
+              type: 'vaccine_schedule',
+              category: 'medical',
+              title: `🚨 [Cảnh báo quá hạn tiêm] ${v.vaccine_name}`,
+              description: `Mũi tiêm ${v.dose_name} (Hẹn: ${v.scheduled_date}) đã quá hạn! Vui lòng đưa ${activeMember.displayName} đến cơ sở y tế tiêm bổ sung sớm.`,
+              timeLabel: `Quá hạn từ ${v.scheduled_date}`,
+              icon: '💉',
+              memberName: activeMember.displayName || 'Thành viên',
+              isRead: readIds.includes(notifId),
+              rawDate: new Date(),
+              data: { vaccineId: v.id },
+            });
+          }
+        } else if (v.scheduled_date === tomorrowStr && v.status !== 'completed') {
+          const notifId = `vac_tomorrow_${v.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            aggregated.push({
+              id: notifId,
+              type: 'vaccine_schedule',
+              category: 'medical',
+              title: `💉 [Nhắc trước 1 ngày] Lịch tiêm: ${v.vaccine_name}`,
+              description: `Ngày mai (${tomorrowDisplay}) có lịch tiêm mũi ${v.dose_name} phòng ${v.disease_prevented}. Hãy chuẩn bị sổ tiêm chủng.`,
+              timeLabel: 'Ngày mai',
+              icon: '🗓️',
+              memberName: activeMember.displayName || 'Thành viên',
+              isRead: readIds.includes(notifId),
+              rawDate: tomorrow,
+              data: { vaccineId: v.id },
+            });
+          }
+        } else if (v.scheduled_date === todayStr && v.status !== 'completed') {
+          const notifId = `vac_today_${v.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            aggregated.push({
+              id: notifId,
+              type: 'vaccine_schedule',
+              category: 'medical',
+              title: `💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
+              description: `Hôm nay là ngày hẹn tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy ghi nhận chứng nhận trên ứng dụng.`,
+              timeLabel: 'Hôm nay',
+              icon: '🏥',
+              memberName: activeMember.displayName || 'Thành viên',
+              isRead: readIds.includes(notifId),
+              rawDate: new Date(),
+              data: { vaccineId: v.id },
+            });
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Lỗi tải thông báo tiêm chủng:', e);
     }
 
     setNotifications(aggregated);
