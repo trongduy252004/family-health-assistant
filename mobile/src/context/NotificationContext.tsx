@@ -5,7 +5,7 @@ import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign } from '../types';
-import { formatDateTimeVN, formatSmartRelativeTimeVN } from '../utils/datetime';
+import { formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
 
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
@@ -115,8 +115,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       reminderList.forEach((rem: Reminder) => {
         if (rem.is_active === false) return;
 
+        const { startDate } = getReminderDateRange(rem);
+        const isTodayActive = isReminderActiveOnDate(rem, now);
+
         const times = rem.reminder_times || [];
-        const remYMD = normalizeDateStr(rem.start_date || (rem as any).startDate);
+        const remYMD = startDate
+          ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`
+          : normalizeDateStr(rem.start_date || (rem as any).startDate);
         const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
 
         times.forEach((timeStr: string) => {
@@ -151,7 +156,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (isDoneToday) return;
 
           if (isMedOrVital) {
-            // Lịch uống thuốc & đo chỉ số: Gửi thông báo vào ĐÚNG KHUNG GIỜ đã thiết lập trong ngày
+            // Lịch uống thuốc & đo chỉ số: Gửi thông báo vào ĐÚNG KHUNG GIỜ đã thiết lập trong ngày (nếu hoạt động ngày hôm nay theo tần suất)
+            if (!isTodayActive) return;
+
             if (shortTime <= nowHHmm) {
               const isMed = rem.reminder_type === 'medication';
               aggregated.push({
@@ -190,7 +197,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 rawDate: tomorrow,
                 data: { reminderId: rem.id, scheduledTime: shortTime },
               });
-            } else if (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none') {
+            } else if (isTodayActive && (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none')) {
               // Thông báo trong ngày diễn ra sự kiện
               if (shortTime <= nowHHmm) {
                 const dueDateTime = new Date();
@@ -334,7 +341,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       for (const rem of memberReminders) {
         if (rem.is_active === false) continue;
 
+        if (!isReminderActiveOnDate(rem, now)) continue;
+
         const times = rem.reminder_times || [];
+
         for (const timeStr of times) {
           const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
           const [shStr, smStr] = shortTime.split(':');

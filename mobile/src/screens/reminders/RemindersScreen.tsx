@@ -24,6 +24,7 @@ import { remindersService } from '../../api/reminders.service';
 import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
+import { getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../../utils/datetime';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
@@ -46,20 +47,11 @@ const formatDateDDMMYYYY = (date: Date): string => {
 
 // Extract target date from reminder notes or created_at
 const getReminderTargetDate = (item: Reminder): Date => {
-  if (item.notes) {
-    const match = item.notes.match(/(\d{2}\/\d{2}\/\d{4})|(\d{4}-\d{2}-\d{2})/);
-    if (match) {
-      const dateStr = match[0];
-      if (dateStr.includes('/')) {
-        const [d, m, y] = dateStr.split('/');
-        return new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
-      } else {
-        return new Date(dateStr);
-      }
-    }
-  }
+  const { startDate } = getReminderDateRange(item);
+  if (startDate) return startDate;
   return new Date(item.created_at || Date.now());
 };
+
 
 // Helper format date to YYYY-MM-DD
 const getDateKey = (date: Date): string => {
@@ -271,10 +263,11 @@ export const RemindersScreen: React.FC = () => {
     Alert.alert('Ngày không hợp lệ', 'Vui lòng nhập định dạng DD/MM/YYYY (ví dụ 15/09/2026)');
   };
 
-  // Lọc 1: Lịch dùng thuốc & đo sinh hiệu trong ngày hôm đó (ngày đã chọn)
-  const dailyReminders = reminders.filter(
-    (r) => r.reminder_type !== 'vaccination' && r.reminder_type !== 'appointment'
-  );
+  // Lọc 1: Lịch dùng thuốc & đo sinh hiệu trong ngày hôm đó (theo điều kiện lặp lại frequency_type)
+  const dailyReminders = reminders.filter((r) => {
+    if (r.reminder_type === 'vaccination' || r.reminder_type === 'appointment') return false;
+    return isReminderActiveOnDate(r, selectedDate);
+  });
 
   // Lọc 2: Lịch tiêm chủng & khám bệnh trước và sau 15 ngày đã chọn
   const vaccinationReminders = reminders.filter((r) => {

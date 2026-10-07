@@ -46,6 +46,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   // Inline role modal state
   const [selectedMemberForRole, setSelectedMemberForRole] = useState<any | null>(null);
+  const [transferDependentTarget, setTransferDependentTarget] = useState<any | null>(null);
 
   // QR Code & Camera Scanner Modal States
   const [qrModalVisible, setQrModalVisible] = useState(false);
@@ -109,12 +110,22 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
     setLoading(true);
     try {
-      await familyService.createFamily({
+      const res = await familyService.createFamily({
         familyName: familyName.trim(),
         memberDisplayName: displayName.trim(),
         relationship: relationship.trim() || 'Chủ hộ',
       });
       Alert.alert('Thành công', 'Tạo không gian gia đình thành công!');
+      if (res.membership && res.family) {
+        setActiveMember({
+          memberId: res.membership.member_id || res.membership.id,
+          displayName: res.membership.display_name || displayName.trim(),
+          familyId: res.family.id,
+          familyName: res.family.name,
+          role: 'owner',
+          relationship: res.membership.relationship || 'Chủ hộ',
+        });
+      }
       await refreshFamilies();
       setTab('select');
     } catch (e: any) {
@@ -141,12 +152,22 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
     setLoading(true);
     try {
-      await familyService.joinFamily({
+      const res = await familyService.joinFamily({
         inviteCode: code.trim().toUpperCase(),
         displayName: nameToUse,
         relationship: relationship.trim() || 'Thành viên độc lập',
       });
-      Alert.alert('Thành công', 'Gia nhập gia đình thành công!');
+      Alert.alert('Thành công', 'Gia nhập gia đình thành công với tư cách Thành viên!');
+      if (res.membership && res.family) {
+        setActiveMember({
+          memberId: res.membership.member_id || res.membership.id,
+          displayName: res.membership.display_name || nameToUse,
+          familyId: res.family.id,
+          familyName: res.family.name,
+          role: 'member',
+          relationship: res.membership.relationship || 'Thành viên độc lập',
+        });
+      }
       await refreshFamilies();
       if (activeMember?.familyId) fetchRoster();
       setTab('select');
@@ -251,6 +272,30 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     );
   };
 
+  const handleTransferDependentManager = async (newManagerMember: any) => {
+    if (!activeMember?.familyId || !transferDependentTarget) return;
+    const newManagerId = newManagerMember.user_id || newManagerMember.member_id;
+    setLoading(true);
+    try {
+      await familyService.transferDependentManager(
+        activeMember.familyId,
+        transferDependentTarget.member_id,
+        newManagerId
+      );
+      Alert.alert(
+        'Thành công',
+        `Đã chuyển quyền chăm sóc chính của "${transferDependentTarget.display_name}" cho ${newManagerMember.display_name}!`
+      );
+      setTransferDependentTarget(null);
+      await refreshFamilies();
+      fetchRoster();
+    } catch (e: any) {
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể đổi người chăm sóc chính.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleDissolveFamily = async () => {
     if (!activeMember?.familyId) return;
     Alert.alert(
@@ -288,8 +333,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           style: 'destructive',
           onPress: async () => {
             try {
-              await familyService.leaveFamily(activeMember.familyId!);
-              Alert.alert('Thành công', 'Đã rời khỏi nhóm gia đình.');
+              const leavingFamId = activeMember.familyId;
+              await familyService.leaveFamily(leavingFamId!);
+              Alert.alert('Thành công', 'Đã rời khỏi nhóm gia đình. Hệ thống chuyển về không gian cá nhân của bạn.');
+              setActiveMember(null);
               await refreshFamilies();
               onClose();
             } catch (e: any) {
@@ -301,26 +348,39 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     );
   };
 
-  // Tổng hợp đầy đủ thành viên của gia đình (kết hợp cả families và familyMembersRoster)
-  const combinedMembers = React.useMemo(() => {
+  // Tổng hợp đầy đủ thành viên của nhóm gia đình hiện tại (Lọc chính xác theo activeMember.familyId)
+  const currentFamilyMembers = React.useMemo(() => {
+    if (!activeMember?.familyId) return [];
+
     const map = new Map<string, any>();
-    families.forEach((f) => map.set(f.member_id, f));
+
+    // 1. Lấy danh sách thành viên trong nhóm gia đình hiện tại từ roster
     familyMembersRoster.forEach((r) => {
-      const existing = map.get(r.member_id || (r as any).id);
-      map.set(r.member_id || (r as any).id, {
-        member_id: r.member_id || (r as any).id,
-        family_id: r.family_id || activeMember?.familyId,
-        family_name: existing?.family_name || activeMember?.familyName || 'Gia đình',
-        invite_code: existing?.invite_code || families[0]?.invite_code || 'FH8888',
+      const id = r.member_id || (r as any).id;
+      map.set(id, {
+        member_id: id,
+        family_id: r.family_id || activeMember.familyId,
+        family_name: activeMember.familyName || 'Gia đình',
+        invite_code: families.find(f => f.family_id === activeMember.familyId)?.invite_code || 'FH8888',
         display_name: r.display_name,
         role: r.role,
         is_dependent: r.is_dependent,
         managed_by: r.managed_by,
         relationship: r.relationship,
-        manager_name: r.manager_name || existing?.manager_name,
+        manager_name: r.manager_name,
         joined_at: (r as any).joined_at,
       });
     });
+
+    // 2. Chỉ bổ sung thông tin từ `families` nếu thuộc đúng nhóm gia đình hiện tại
+    families
+      .filter((f) => f.family_id === activeMember.familyId)
+      .forEach((f) => {
+        if (!map.has(f.member_id)) {
+          map.set(f.member_id, f);
+        }
+      });
+
     return Array.from(map.values()).sort((a, b) => {
       const aIsOwner = a.role === 'owner';
       const bIsOwner = b.role === 'owner';
@@ -360,13 +420,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             </TouchableOpacity>
           </View>
 
-          {/* Navigation Tabs (Phân quyền được gộp trực tiếp vào tab Danh sách) */}
+          {/* Navigation Tabs */}
           <View style={styles.tabRow}>
             <TouchableOpacity
               style={[styles.tabBtn, tab === 'select' && styles.tabBtnActive]}
               onPress={() => setTab('select')}
             >
-              <Text style={[styles.tabText, tab === 'select' && styles.tabTextActive]}>Danh sách</Text>
+              <Text style={[styles.tabText, tab === 'select' && styles.tabTextActive]}>Thành viên</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.tabBtn, tab === 'create' && styles.tabBtnActive]}
@@ -392,17 +452,17 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             {tab === 'select' && (
               <View style={styles.section}>
                 <View style={styles.listHeaderRow}>
-                  <Text style={styles.sectionTitle}>Tất cả thành viên trong gia đình:</Text>
+                  <Text style={styles.sectionTitle}>Tất cả thành viên trong nhóm gia đình:</Text>
                   {loadingRoster ? <ActivityIndicator size="small" color={colors.primary} /> : null}
                 </View>
 
-                {combinedMembers.length === 0 ? (
+                {currentFamilyMembers.length === 0 ? (
                   <View style={styles.emptyBox}>
                     <Text style={styles.emptyText}>Bạn chưa tham gia không gian gia đình nào.</Text>
                     <Button title="Tạo gia đình mới" onPress={() => setTab('create')} size="sm" style={styles.mtSm} />
                   </View>
                 ) : (
-                  combinedMembers.map((fam) => {
+                  currentFamilyMembers.map((fam) => {
                     const isSelected = activeMember?.memberId === fam.member_id;
                     const isOwner = fam.role === 'owner';
                     const isDeputy = fam.role === 'deputy';
@@ -498,7 +558,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           <Text style={styles.codeText}>Mã mời: {fam.invite_code}</Text>
                         </View>
 
-                        {/* Tích hợp nút phân quyền & chỉnh sửa trực tiếp inline trên mỗi dòng */}
+                        {/* Nút 3 chấm tùy chọn & phân quyền thành viên */}
                         <TouchableOpacity
                           style={styles.settingsRoleBtn}
                           onPress={(e) => {
@@ -507,7 +567,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           }}
                           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         >
-                          <Text style={styles.settingsRoleBtnText}>⚙️ Quyền</Text>
+                          <Text style={styles.settingsRoleBtnText}>⋮</Text>
                         </TouchableOpacity>
 
                         {isSelected ? <Text style={styles.checkIcon}>✓</Text> : null}
@@ -683,12 +743,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   <>
                     <TouchableOpacity
                       style={styles.roleActionBtn}
-                      onPress={() =>
-                        handleAssignRole(
-                          selectedMemberForRole.member_id,
-                          selectedMemberForRole.role === 'deputy' ? 'member' : 'deputy'
-                        )
-                      }
+                      onPress={() => {
+                        const targetId = selectedMemberForRole.member_id;
+                        const newRole = selectedMemberForRole.role === 'deputy' ? 'member' : 'deputy';
+                        setSelectedMemberForRole(null);
+                        handleAssignRole(targetId, newRole);
+                      }}
                     >
                       <Text style={styles.roleActionBtnIcon}>
                         {selectedMemberForRole.role === 'deputy' ? '👤' : '⭐'}
@@ -709,12 +769,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                     <TouchableOpacity
                       style={styles.roleActionBtn}
-                      onPress={() =>
-                        handleTransferOwner(
-                          selectedMemberForRole.member_id,
-                          selectedMemberForRole.display_name
-                        )
-                      }
+                      onPress={() => {
+                        const targetId = selectedMemberForRole.member_id;
+                        const targetName = selectedMemberForRole.display_name;
+                        setSelectedMemberForRole(null);
+                        handleTransferOwner(targetId, targetName);
+                      }}
                     >
                       <Text style={styles.roleActionBtnIcon}>👑</Text>
                       <View style={{ flex: 1 }}>
@@ -727,10 +787,34 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   </>
                 )}
 
+                {/* Đổi người chăm sóc chính cho thành viên phụ thuộc */}
+                {selectedMemberForRole.is_dependent && (
+                  <TouchableOpacity
+                    style={styles.roleActionBtn}
+                    onPress={() => {
+                      const target = selectedMemberForRole;
+                      setSelectedMemberForRole(null);
+                      setTransferDependentTarget(target);
+                    }}
+                  >
+                    <Text style={styles.roleActionBtnIcon}>🤝</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.roleActionBtnTitle}>Đổi người chăm sóc chính</Text>
+                      <Text style={styles.roleActionBtnDesc}>
+                        Chuyển quyền quản lý và chăm sóc cho 1 thành viên độc lập khác
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+
                 {/* Sửa thông tin hiển thị */}
                 <TouchableOpacity
                   style={styles.roleActionBtn}
-                  onPress={() => startEditMember(selectedMemberForRole)}
+                  onPress={() => {
+                    const target = selectedMemberForRole;
+                    setSelectedMemberForRole(null);
+                    startEditMember(target);
+                  }}
                 >
                   <Text style={styles.roleActionBtnIcon}>✏️</Text>
                   <View style={{ flex: 1 }}>
@@ -741,16 +825,16 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   </View>
                 </TouchableOpacity>
 
-                {/* Xóa thành viên (nếu là Chủ hộ hoặc Phó chủ hộ) */}
-                {activeMember?.role === 'owner' && selectedMemberForRole.role !== 'owner' && (
+                {/* Xóa thành viên (Chủ hộ, Phó chủ hộ hoặc người quản lý trực tiếp) */}
+                {(activeMember?.role === 'owner' || activeMember?.role === 'deputy' || selectedMemberForRole.managed_by === activeMember?.memberId) && selectedMemberForRole.role !== 'owner' && (
                   <TouchableOpacity
                     style={[styles.roleActionBtn, styles.roleActionBtnDanger]}
-                    onPress={() =>
-                      handleRemoveMember(
-                        selectedMemberForRole.member_id,
-                        selectedMemberForRole.display_name
-                      )
-                    }
+                    onPress={() => {
+                      const targetId = selectedMemberForRole.member_id;
+                      const targetName = selectedMemberForRole.display_name;
+                      setSelectedMemberForRole(null);
+                      handleRemoveMember(targetId, targetName);
+                    }}
                   >
                     <Text style={styles.roleActionBtnIcon}>🗑️</Text>
                     <View style={{ flex: 1 }}>
@@ -758,7 +842,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         Xóa khỏi không gian gia đình
                       </Text>
                       <Text style={styles.roleActionBtnDesc}>
-                        Rời khỏi nhóm và xóa liên kết thành viên
+                        Loại bỏ hồ sơ thành viên này ra khỏi nhóm gia đình
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -770,6 +854,79 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 variant="outline"
                 onPress={() => setSelectedMemberForRole(null)}
                 style={{ marginTop: spacing.md }}
+              />
+            </View>
+          </View>
+        </Modal>
+      )}
+
+      {/* MODAL CHỌN NGƯỜI CHĂM SÓC CHÍNH MỚI */}
+      {transferDependentTarget && (
+        <Modal
+          visible={Boolean(transferDependentTarget)}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setTransferDependentTarget(null)}
+        >
+          <View style={styles.roleModalOverlay}>
+            <View style={styles.roleModalSheet}>
+              <View style={styles.roleModalHeader}>
+                <Text style={styles.roleModalTitle}>Chọn người chăm sóc chính mới</Text>
+                <TouchableOpacity onPress={() => setTransferDependentTarget(null)}>
+                  <Text style={styles.closeText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <Text style={{ ...typography.caption, color: colors.textSecondary, marginBottom: spacing.sm }}>
+                Đang chuyển quyền chăm sóc cho thành viên: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{transferDependentTarget.display_name}</Text>
+              </Text>
+
+              <ScrollView style={{ maxHeight: 300, marginBottom: spacing.md }}>
+                {currentFamilyMembers
+                  .filter((m) => !m.is_dependent)
+                  .map((m) => {
+                    const isCurrentManager = m.user_id === transferDependentTarget.managed_by || m.member_id === transferDependentTarget.managed_by;
+                    return (
+                      <TouchableOpacity
+                        key={m.member_id}
+                        style={[
+                          styles.roleActionBtn,
+                          { marginBottom: spacing.xs },
+                          isCurrentManager && { borderColor: colors.primary, backgroundColor: colors.primaryLight + '20' }
+                        ]}
+                        disabled={isCurrentManager}
+                        onPress={() => {
+                          Alert.alert(
+                            'Xác nhận chuyển quyền',
+                            `Bạn có chắc chắn muốn chuyển quyền chăm sóc "${transferDependentTarget.display_name}" cho ${m.display_name}?`,
+                            [
+                              { text: 'Hủy', style: 'cancel' },
+                              {
+                                text: 'Chuyển giao',
+                                onPress: () => handleTransferDependentManager(m),
+                              }
+                            ]
+                          );
+                        }}
+                      >
+                        <Text style={styles.roleActionBtnIcon}>{m.role === 'owner' ? '👑' : m.role === 'deputy' ? '⭐' : '👤'}</Text>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.roleActionBtnTitle}>
+                            {m.display_name} {isCurrentManager ? '(Đang chăm sóc)' : ''}
+                          </Text>
+                          <Text style={styles.roleActionBtnDesc}>
+                            {m.role === 'owner' ? 'Chủ hộ' : m.role === 'deputy' ? 'Phó chủ hộ' : 'Thành viên'} • {m.relationship || 'Thành viên'}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+              </ScrollView>
+
+              <Button
+                title="Hủy"
+                variant="outline"
+                onPress={() => setTransferDependentTarget(null)}
               />
             </View>
           </View>
@@ -993,16 +1150,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: borderRadius.sm,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
+    marginLeft: spacing.xs,
   },
   settingsRoleBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.textSecondary,
+    marginTop: -3,
   },
   badgeOwner: {
     backgroundColor: '#fef3c7',

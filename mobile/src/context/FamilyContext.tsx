@@ -71,8 +71,22 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
               role: matched.role,
               relationship: matched.relationship,
             });
+          } else if (sortedList.length > 0) {
+            const first = sortedList[0];
+            setActiveMember({
+              memberId: first.member_id,
+              displayName: first.display_name,
+              familyId: first.family_id,
+              familyName: first.family_name,
+              role: first.role,
+              relationship: first.relationship,
+            });
+          } else {
+            setActiveMember(null);
           }
         }
+      } else {
+        setActiveMember(null);
       }
     } catch (error) {
       console.warn('Lỗi lấy danh sách gia đình:', error);

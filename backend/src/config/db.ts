@@ -1225,6 +1225,14 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
 
+  if (sql.includes('UPDATE family_members SET managed_by')) {
+    const newMgr = params[0];
+    const memberId = params[1];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    if (m) m.managed_by = newMgr;
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
   if (sql.includes('SELECT role FROM family_members') || sql.includes('SELECT id, role FROM family_members')) {
     const famId = params[0];
     const uId = params[1];

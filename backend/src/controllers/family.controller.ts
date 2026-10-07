@@ -30,16 +30,24 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
     const memberRes = await client.query(
       `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
        VALUES ($1, $2, $3, 'owner', FALSE, NULL, $4)
-       RETURNING id, display_name, role, is_dependent, relationship`,
+       RETURNING id, family_id, display_name, role, is_dependent, relationship`,
       [newFamily.id, userId, memberDisplayName, relationship || 'Chủ hộ']
     );
 
     await client.query('COMMIT');
 
+    const membership = {
+      ...memberRes.rows[0],
+      member_id: memberRes.rows[0].id,
+      family_id: newFamily.id,
+      family_name: newFamily.name,
+      role: 'owner',
+    };
+
     res.status(201).json({
       message: 'Tạo không gian gia đình thành công.',
       family: newFamily,
-      membership: memberRes.rows[0],
+      membership,
     });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -60,7 +68,7 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
   }
 
   try {
-    const familyRes = await pool.query('SELECT id, name FROM families WHERE invite_code = $1', [
+    const familyRes = await pool.query('SELECT id, name, invite_code FROM families WHERE invite_code = $1', [
       inviteCode.trim().toUpperCase(),
     ]);
 
@@ -84,14 +92,23 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
     const memberRes = await pool.query(
       `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
        VALUES ($1, $2, $3, 'member', FALSE, NULL, $4)
-       RETURNING id, display_name, role, is_dependent, relationship, joined_at`,
+       RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
       [family.id, userId, displayName, relationship || 'Thành viên']
     );
 
+    const membership = {
+      ...memberRes.rows[0],
+      member_id: memberRes.rows[0].id,
+      family_id: family.id,
+      family_name: family.name,
+      invite_code: family.invite_code,
+      role: 'member',
+    };
+
     res.status(200).json({
-      message: `Tham gia gia đình ${family.name} thành công.`,
+      message: `Tham gia gia đình ${family.name} thành công với tư cách Thành viên.`,
       family,
-      membership: memberRes.rows[0],
+      membership,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi gia nhập gia đình.', error: (error as Error).message });
@@ -351,6 +368,72 @@ export const transferOwner = async (req: AuthRequest, res: Response): Promise<vo
     res.status(200).json({ message: 'Chuyển nhượng quyền Chủ hộ thành công.' });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi chuyển nhượng quyền chủ hộ.', error: (error as Error).message });
+  }
+};
+
+// 7b. Thay đổi người chăm sóc chính của Thành viên phụ thuộc
+export const transferDependentManager = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId, targetMemberId, newManagerUserId } = req.body;
+
+  if (!familyId || !targetMemberId || !newManagerUserId) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã gia đình, mã thành viên phụ thuộc và người chăm sóc mới.' });
+    return;
+  }
+
+  try {
+    const requesterRes = await pool.query(
+      'SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2',
+      [familyId, userId]
+    );
+    const requesterRole = requesterRes.rows[0]?.role;
+
+    const targetRes = await pool.query(
+      'SELECT is_dependent, managed_by, display_name FROM family_members WHERE id = $1 AND family_id = $2',
+      [targetMemberId, familyId]
+    );
+
+    if (targetRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy thành viên phụ thuộc.' });
+      return;
+    }
+
+    const target = targetRes.rows[0];
+    if (!target.is_dependent) {
+      res.status(400).json({ message: 'Chức năng chuyển quyền chăm sóc chỉ áp dụng cho thành viên phụ thuộc.' });
+      return;
+    }
+
+    const isOwner = requesterRole === 'owner';
+    const isDeputy = requesterRole === 'deputy';
+    const isCurrentManager = target.managed_by === userId;
+
+    if (!isOwner && !isDeputy && !isCurrentManager) {
+      res.status(403).json({ message: 'Bạn không có quyền chuyển đổi người chăm sóc thành viên này.' });
+      return;
+    }
+
+    // Tìm user_id của người chăm sóc mới trong cùng gia đình
+    const newManagerRes = await pool.query(
+      'SELECT user_id FROM family_members WHERE family_id = $1 AND (user_id = $2 OR id = $2) AND is_dependent = FALSE',
+      [familyId, newManagerUserId]
+    );
+
+    if (newManagerRes.rows.length === 0 || !newManagerRes.rows[0].user_id) {
+      res.status(400).json({ message: 'Người chăm sóc mới phải là một thành viên sử dụng app độc lập trong gia đình.' });
+      return;
+    }
+
+    const targetNewManagerUserId = newManagerRes.rows[0].user_id;
+
+    await pool.query(
+      'UPDATE family_members SET managed_by = $1 WHERE id = $2 AND family_id = $3',
+      [targetNewManagerUserId, targetMemberId, familyId]
+    );
+
+    res.status(200).json({ message: `Đã chuyển quyền chăm sóc chính của thành viên phụ thuộc thành công.` });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi chuyển quyền chăm sóc thành viên phụ thuộc.', error: (error as Error).message });
   }
 };
 

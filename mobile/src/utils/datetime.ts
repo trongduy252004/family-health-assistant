@@ -238,3 +238,135 @@ export const formatSmartRelativeTimeVN = (
   }
   return formatDateVN(d);
 };
+
+export interface ReminderDateRange {
+  startDate?: Date;
+  endDate?: Date;
+}
+
+export const getReminderDateRange = (rem: any): ReminderDateRange => {
+  if (!rem) return {};
+  let startDate: Date | undefined = undefined;
+  let endDate: Date | undefined = undefined;
+
+  const rawStart = rem.start_date || rem.startDate;
+  if (rawStart) {
+    if (typeof rawStart === 'string' && rawStart.includes('/')) {
+      const [d, m, y] = rawStart.split('/');
+      const p = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+      if (!isNaN(p.getTime())) startDate = p;
+    } else {
+      const p = new Date(rawStart);
+      if (!isNaN(p.getTime())) startDate = p;
+    }
+  }
+
+  const rawEnd = rem.end_date || rem.endDate;
+  if (rawEnd) {
+    if (typeof rawEnd === 'string' && rawEnd.includes('/')) {
+      const [d, m, y] = rawEnd.split('/');
+      const p = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+      if (!isNaN(p.getTime())) endDate = p;
+    } else {
+      const p = new Date(rawEnd);
+      if (!isNaN(p.getTime())) endDate = p;
+    }
+  }
+
+  if (rem.notes) {
+    const match = rem.notes.match(/\[Hạn:\s*([^~\]\s]+)(?:\s*~\s*([^\]\s]+))?\]/);
+    if (match) {
+      const sStr = match[1]?.trim();
+      const eStr = match[2]?.trim();
+
+      if (sStr && sStr !== 'Hôm nay' && !startDate) {
+        if (sStr.includes('/')) {
+          const [d, m, y] = sStr.split('/');
+          const p = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+          if (!isNaN(p.getTime())) startDate = p;
+        } else if (sStr.includes('-')) {
+          const p = new Date(sStr);
+          if (!isNaN(p.getTime())) startDate = p;
+        }
+      }
+
+      if (eStr && !endDate) {
+        if (eStr.includes('/')) {
+          const [d, m, y] = eStr.split('/');
+          const p = new Date(parseInt(y, 10), parseInt(m, 10) - 1, parseInt(d, 10));
+          if (!isNaN(p.getTime())) endDate = p;
+        } else if (eStr.includes('-')) {
+          const p = new Date(eStr);
+          if (!isNaN(p.getTime())) endDate = p;
+        }
+      }
+    }
+  }
+
+  if (!startDate && rem.created_at) {
+    const p = new Date(rem.created_at);
+    if (!isNaN(p.getTime())) startDate = p;
+  }
+
+  return { startDate, endDate };
+};
+
+export const isDateWithinRange = (targetDate: Date, startDate?: Date, endDate?: Date): boolean => {
+  const targetDay = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate()).getTime();
+
+  if (startDate) {
+    const startDay = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()).getTime();
+    if (targetDay < startDay) return false;
+  }
+
+  if (endDate) {
+    const endDay = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate()).getTime();
+    if (targetDay > endDay) return false;
+  }
+
+  return true;
+};
+
+export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
+  if (!rem) return false;
+  if (rem.is_active === false) return false;
+
+  const { startDate, endDate } = getReminderDateRange(rem);
+
+  if (!isDateWithinRange(targetDate, startDate, endDate)) {
+    return false;
+  }
+
+  const freq = rem.frequency_type || 'daily';
+
+  if (freq === 'none') {
+    if (!startDate) return true;
+    const targetYMD = `${targetDate.getFullYear()}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(targetDate.getDate()).padStart(2, '0')}`;
+    const startYMD = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
+    return targetYMD === startYMD;
+  }
+
+  if (freq === 'daily') {
+    return true;
+  }
+
+  if (freq === 'weekly') {
+    if (!startDate) return true;
+    return targetDate.getDay() === startDate.getDay();
+  }
+
+  if (freq === 'monthly') {
+    if (!startDate) return true;
+    return targetDate.getDate() === startDate.getDate();
+  }
+
+  if (freq === 'custom') {
+    const customDays: number[] = rem.custom_days || rem.customDays || [];
+    if (customDays.length === 0) return true;
+    return customDays.includes(targetDate.getDay());
+  }
+
+  return true;
+};
+
+

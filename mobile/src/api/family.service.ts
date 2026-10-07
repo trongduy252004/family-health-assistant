@@ -71,6 +71,11 @@ export const familyService = {
     return response.data;
   },
 
+  async transferDependentManager(familyId: string, targetMemberId: string, newManagerUserId: string): Promise<{ message: string }> {
+    const response = await apiClient.post('/family/transfer-manager', { familyId, targetMemberId, newManagerUserId });
+    return response.data;
+  },
+
   async dissolveFamily(familyId: string): Promise<{ message: string }> {
     const response = await apiClient.post('/family/dissolve', { familyId });
     return response.data;
