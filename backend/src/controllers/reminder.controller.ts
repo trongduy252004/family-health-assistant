@@ -2,6 +2,57 @@ import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
+const toDateOnly = (value?: string | null): string | null => {
+  if (!value) return null;
+  const s = String(value).trim();
+  if (!s || s === 'Hôm nay') return null;
+
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmy) {
+    const day = dmy[1].padStart(2, '0');
+    const month = dmy[2].padStart(2, '0');
+    return `${dmy[3]}-${month}-${day}`;
+  }
+
+  const ymd = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (ymd) {
+    const month = ymd[2].padStart(2, '0');
+    const day = ymd[3].padStart(2, '0');
+    return `${ymd[1]}-${month}-${day}`;
+  }
+
+  return null;
+};
+
+const normalizeCustomDays = (customDays: unknown): number[] | null => {
+  if (!Array.isArray(customDays)) return null;
+  const days = customDays
+    .map((d) => Number(d))
+    .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  return days.length > 0 ? Array.from(new Set(days)) : null;
+};
+
+const buildReminderNotes = (notes?: string, customTypeLabel?: string): string | null => {
+  let formattedNotes = notes || '';
+  if (customTypeLabel) {
+    formattedNotes = `[Loại: ${customTypeLabel}] ${formattedNotes}`.trim();
+  }
+  return formattedNotes || null;
+};
+
+const resolveScheduleDates = (
+  frequencyType: string,
+  startDate?: string,
+  endDate?: string
+): { start: string | null; end: string | null } => {
+  const start = toDateOnly(startDate);
+  let end = toDateOnly(endDate);
+  if (frequencyType === 'none') {
+    end = start;
+  }
+  return { start, end };
+};
+
 // 1. Tạo lịch nhắc nhở mới
 export const createReminder = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
@@ -15,6 +66,7 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
     startDate,
     endDate,
     customTypeLabel,
+    customDays,
   } = req.body;
 
   if (!familyMemberId || !reminderType || !title || !frequencyType || !reminderTimes || reminderTimes.length === 0) {
@@ -25,21 +77,28 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
   }
 
   try {
-    let formattedNotes = notes || '';
-    if (customTypeLabel) {
-      formattedNotes = `[Loại: ${customTypeLabel}] ${formattedNotes}`.trim();
-    }
-    if (startDate || endDate) {
-      const datesText = `[Hạn: ${startDate || 'Hôm nay'}${endDate ? ` ~ ${endDate}` : ''}]`;
-      formattedNotes = formattedNotes ? `${formattedNotes} ${datesText}` : datesText;
-    }
+    const formattedNotes = buildReminderNotes(notes, customTypeLabel);
+    const { start, end } = resolveScheduleDates(frequencyType, startDate, endDate);
+    const days = frequencyType === 'custom' ? normalizeCustomDays(customDays) : null;
 
     const result = await pool.query(
       `INSERT INTO reminders (
-        family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times,
+        start_date, end_date, custom_days
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
       RETURNING *`,
-      [familyMemberId, userId, reminderType, title, formattedNotes || null, frequencyType, reminderTimes]
+      [
+        familyMemberId,
+        userId,
+        reminderType,
+        title,
+        formattedNotes,
+        frequencyType,
+        reminderTimes,
+        start,
+        end,
+        days,
+      ]
     );
 
     res.status(201).json({
@@ -154,18 +213,15 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
     startDate,
     endDate,
     customTypeLabel,
+    customDays,
     isActive,
   } = req.body;
 
   try {
-    let formattedNotes = notes || '';
-    if (customTypeLabel) {
-      formattedNotes = `[Loại: ${customTypeLabel}] ${formattedNotes}`.trim();
-    }
-    if (startDate || endDate) {
-      const datesText = `[Hạn: ${startDate || 'Hôm nay'}${endDate ? ` ~ ${endDate}` : ''}]`;
-      formattedNotes = formattedNotes ? `${formattedNotes} ${datesText}` : datesText;
-    }
+    const formattedNotes = buildReminderNotes(notes, customTypeLabel);
+    const freq = frequencyType;
+    const { start, end } = resolveScheduleDates(freq || 'daily', startDate, endDate);
+    const days = freq === 'custom' ? normalizeCustomDays(customDays) : freq ? null : undefined;
 
     const result = await pool.query(
       `UPDATE reminders 
@@ -174,10 +230,34 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
            notes = COALESCE($3, notes),
            frequency_type = COALESCE($4, frequency_type),
            reminder_times = COALESCE($5, reminder_times),
-           is_active = COALESCE($6, is_active)
-       WHERE id = $7
+           is_active = COALESCE($6, is_active),
+           start_date = COALESCE($7, start_date),
+           end_date = CASE
+             WHEN $4 = 'none' THEN COALESCE($7, start_date)
+             WHEN $8::date IS NOT NULL THEN $8::date
+             WHEN $9 THEN NULL
+             ELSE end_date
+           END,
+           custom_days = CASE
+             WHEN $4 = 'custom' THEN $10
+             WHEN $4 IS NOT NULL THEN NULL
+             ELSE custom_days
+           END
+       WHERE id = $11
        RETURNING *`,
-      [reminderType, title, formattedNotes || null, frequencyType, reminderTimes, isActive, reminderId]
+      [
+        reminderType,
+        title,
+        formattedNotes,
+        frequencyType,
+        reminderTimes,
+        isActive,
+        start,
+        end,
+        Boolean(freq && freq !== 'none' && !endDate),
+        days,
+        reminderId,
+      ]
     );
 
     res.status(200).json({ message: 'Cập nhật lịch nhắc thành công.', reminder: result.rows[0] });

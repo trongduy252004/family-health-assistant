@@ -24,7 +24,7 @@ import { remindersService } from '../../api/reminders.service';
 import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
-import { getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../../utils/datetime';
+import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
@@ -273,6 +273,13 @@ export const RemindersScreen: React.FC = () => {
   const vaccinationReminders = reminders.filter((r) => {
     if (r.reminder_type !== 'vaccination' && r.reminder_type !== 'appointment') return false;
     const targetDate = getReminderTargetDate(r);
+    // One-off events belong to exactly one calendar day. The proximity window is
+    // useful for recurring reminders, but must not make a non-repeating event
+    // appear on dates before or after its scheduled date.
+    if ((r.frequency_type || 'daily') === 'none') {
+      return isReminderActiveOnDate(r, selectedDate);
+    }
+    if (!isReminderActiveOnDate(r, selectedDate)) return false;
     return isWithin15Days(targetDate, selectedDate);
   });
 

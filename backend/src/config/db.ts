@@ -185,6 +185,9 @@ const initDbSchema = async () => {
       ALTER TABLE reminders ALTER COLUMN reminder_type TYPE VARCHAR(100);
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS start_date DATE;
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS end_date DATE;
+      ALTER TABLE reminders ADD COLUMN IF NOT EXISTS custom_days INTEGER[];
+      ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_frequency_type_check;
+      ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_reminder_type_check;
     `);
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {
@@ -1124,6 +1127,9 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       notes: params[4],
       frequency_type: params[5],
       reminder_times: params[6],
+      start_date: params[7] ?? null,
+      end_date: params[8] ?? null,
+      custom_days: params[9] ?? null,
       is_active: true,
       created_at: new Date().toISOString(),
     };
@@ -1153,6 +1159,17 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       if (params[3] !== undefined && params[3] !== null) rem.frequency_type = params[3];
       if (params[4] !== undefined && params[4] !== null) rem.reminder_times = params[4];
       if (params[5] !== undefined && params[5] !== null) rem.is_active = params[5];
+      if (params.length > 7) {
+        if (params[6] !== undefined && params[6] !== null) rem.start_date = params[6];
+        if (params[3] === 'none') {
+          rem.end_date = params[6] ?? rem.start_date;
+          rem.custom_days = null;
+        } else {
+          if (params[8]) rem.end_date = null;
+          else if (params[7] !== undefined && params[7] !== null) rem.end_date = params[7];
+          rem.custom_days = params[3] === 'custom' ? params[9] : params[3] ? null : rem.custom_days;
+        }
+      }
       return { rows: [rem], rowCount: 1 };
     }
     return { rows: [], rowCount: 0 };
