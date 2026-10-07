@@ -33,6 +33,9 @@ import { FamilyHealthScoreCard } from '../../components/common/FamilyHealthScore
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
 import { SOSModal } from '../../components/common/SOSModal';
 import { DoctorReportModal } from '../../components/common/DoctorReportModal';
+import { ProactiveBriefingCard } from '../../components/ai/ProactiveBriefingCard';
+import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
+import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
@@ -55,6 +58,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showSymptomModal, setShowSymptomModal] = useState(false);
   const [showSOSModal, setShowSOSModal] = useState(false);
   const [showDoctorReportModal, setShowDoctorReportModal] = useState(false);
+  const [showVoiceLoggerModal, setShowVoiceLoggerModal] = useState(false);
+  const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
 
 
   const fetchLatestVitals = useCallback(async () => {
@@ -189,10 +194,18 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
 
+        {/* BÁO CÁO & DỰ BÁO SỨC KHỎE AI TỰ ĐỘNG (AUTONOMOUS BRIEFING BANNER) */}
+        <ProactiveBriefingCard
+          memberId={activeMember?.memberId}
+          memberName={activeMember?.displayName}
+          onOpenVoiceLogger={() => setShowVoiceLoggerModal(true)}
+          onOpenDoctorSummary={() => setShowDoctorVisitSummaryModal(true)}
+        />
+
         {/* ĐIỂM SỨC KHỎE GIA ĐÌNH (APPLE HEALTH INDEX WIDGET) */}
         <FamilyHealthScoreCard
           familyId={activeMember?.familyId}
-          onPressDetails={() => setShowDoctorReportModal(true)}
+          onPressDetails={() => setShowDoctorVisitSummaryModal(true)}
         />
 
         {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
@@ -211,12 +224,28 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Hành động nhanh</Text>
         </View>
         <View style={styles.actionGrid}>
+          {/* Ghi nhận AI Bằng Giọng nói / Tự nhiên */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowVoiceLoggerModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#EEF2FF' }]}>
+              <Text style={styles.actionSymbol}>🎙️</Text>
+            </View>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Nhập bằng AI</Text>
+          </TouchableOpacity>
+
           {/* Sàng lọc triệu chứng Ada Health */}
           <TouchableOpacity style={styles.actionItem} onPress={() => setShowSymptomModal(true)}>
             <View style={[styles.actionIconCircle, { backgroundColor: '#FEE2E2' }]}>
               <Text style={styles.actionSymbol}>🩺</Text>
             </View>
             <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
+          </TouchableOpacity>
+
+          {/* Bản tóm tắt cho Bác sĩ */}
+          <TouchableOpacity style={styles.actionItem} onPress={() => setShowDoctorVisitSummaryModal(true)}>
+            <View style={[styles.actionIconCircle, { backgroundColor: '#E0F2FE' }]}>
+              <Text style={styles.actionSymbol}>📄</Text>
+            </View>
+            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Tóm tắt BS</Text>
           </TouchableOpacity>
 
           {/* Ghi nhận & Thống kê chi phí y tế */}
@@ -240,25 +269,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('RecordsTab')}>
-            <View style={[styles.actionIconCircle, { backgroundColor: colors.secondaryLight }]}>
-              <Text style={styles.actionSymbol}>📋</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Xem bệnh án</Text>
-          </TouchableOpacity>
-
           <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('RemindersTab')}>
             <View style={[styles.actionIconCircle, { backgroundColor: '#FEF3C7' }]}>
               <Text style={styles.actionSymbol}>⏰</Text>
             </View>
             <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Lịch nhắc</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('AITab')}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#E0F2FE' }]}>
-              <Text style={styles.actionSymbol}>🤖</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Trợ lý AI</Text>
           </TouchableOpacity>
         </View>
 
@@ -368,6 +383,24 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       <DoctorReportModal
         visible={showDoctorReportModal}
         onClose={() => setShowDoctorReportModal(false)}
+        memberId={activeMember?.memberId}
+        memberName={activeMember?.displayName}
+      />
+
+      {/* AI AUTOMATION BIG UPDATE MODALS */}
+      <VoiceHealthLoggerModal
+        visible={showVoiceLoggerModal}
+        onClose={() => setShowVoiceLoggerModal(false)}
+        memberId={activeMember?.memberId}
+        memberName={activeMember?.displayName}
+        onSuccess={() => {
+          fetchLatestVitals();
+        }}
+      />
+
+      <DoctorVisitSummaryModal
+        visible={showDoctorVisitSummaryModal}
+        onClose={() => setShowDoctorVisitSummaryModal(false)}
         memberId={activeMember?.memberId}
         memberName={activeMember?.displayName}
       />

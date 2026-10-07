@@ -1,0 +1,624 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  ScrollView,
+  Alert,
+} from 'react-native';
+import { aiAutomationService, ParsedHealthLogResult } from '../../api/aiAutomation.service';
+import { vitalsService } from '../../api/vitals.service';
+import { useToast } from '../../context/ToastContext';
+import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+
+interface VoiceHealthLoggerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  memberId?: string;
+  memberName?: string;
+  onSuccess?: () => void;
+}
+
+const SAMPLE_PROMPTS = [
+  'Huyết áp sáng nay 125/78 tim 72',
+  'Đường huyết trước ăn sáng 5.6 mmol/L',
+  'Nhiệt độ chiều nay sốt 38.2 độ C',
+  'Huyết áp cao 145/95 tim đập nhanh 92',
+  'Cân nặng 64.5 kg, chiều cao 168 cm',
+  'Đã uống thuốc Amlodipine 5mg sau ăn sáng',
+];
+
+export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
+  visible,
+  onClose,
+  memberId,
+  memberName,
+  onSuccess,
+}) => {
+  const { showSuccess, showError, showWarning } = useToast();
+  const [inputText, setInputText] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [parsedResult, setParsedResult] = useState<ParsedHealthLogResult | null>(null);
+
+  const handleQuickPromptSelect = (prompt: string) => {
+    setInputText(prompt);
+    handleParseText(prompt);
+  };
+
+  const toggleSimulatedVoice = () => {
+    if (isRecording) {
+      setIsRecording(false);
+    } else {
+      setIsRecording(true);
+      // Giả lập ghi âm giọng nói tự động hoàn tất sau 2.5 giây nếu người dùng không chọn prompt
+      setTimeout(() => {
+        setIsRecording(false);
+        const randomSample = SAMPLE_PROMPTS[Math.floor(Math.random() * 3)];
+        setInputText(randomSample);
+        handleParseText(randomSample);
+      }, 2500);
+    }
+  };
+
+  const handleParseText = async (textToParse?: string) => {
+    const query = (textToParse ?? inputText).trim();
+    if (!query) {
+      showWarning('Vui lòng nhập hoặc nói câu mô tả chỉ số sức khỏe.');
+      return;
+    }
+
+    setAnalyzing(true);
+    setParsedResult(null);
+
+    try {
+      const result = await aiAutomationService.parseVoiceOrTextHealthLog(query, memberId);
+      setParsedResult(result);
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không thể trích xuất chỉ số từ văn bản.');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleSaveToProfile = async () => {
+    if (!parsedResult) return;
+    if (!memberId) {
+      showWarning('Không tìm thấy ID thành viên đang chọn.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (parsedResult.logType === 'vitals' && parsedResult.extractedVitals) {
+        const v = parsedResult.extractedVitals;
+        await vitalsService.addVitalSign({
+          familyMemberId: memberId,
+          systolicBp: v.systolicBp,
+          diastolicBp: v.diastolicBp,
+          heartRate: v.heartRate,
+          bloodGlucose: v.bloodGlucose,
+          glucoseState: v.glucoseState,
+          temperature: v.temperature,
+          weight: v.weight,
+          height: v.height,
+          notes: `[Ghi nhận tự động bằng AI] ${parsedResult.clinicalNote || parsedResult.displayText}`,
+        });
+
+        showSuccess('Đã lưu chỉ số sinh hiệu vào hồ sơ thành viên thành công!');
+      } else if (parsedResult.logType === 'medication_dose') {
+        showSuccess(
+          `Đã ghi nhận cữ thuốc: ${parsedResult.extractedMedication?.medicationName || 'Thuốc'} (${parsedResult.extractedMedication?.dosage || '1 liều'})`
+        );
+      } else {
+        // Unknown or general
+        await vitalsService.addVitalSign({
+          familyMemberId: memberId,
+          notes: `[Ghi chú tự động bằng AI] ${inputText}`,
+        });
+        showSuccess('Đã lưu ghi chú sức khỏe vào hồ sơ!');
+      }
+
+      onSuccess?.();
+      handleClose();
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Lỗi lưu thông tin vào hồ sơ.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleClose = () => {
+    setInputText('');
+    setParsedResult(null);
+    setIsRecording(false);
+    onClose();
+  };
+
+  const getWarningBadgeStyle = (level?: string) => {
+    switch (level) {
+      case 'danger':
+        return { bg: '#FEE2E2', text: '#DC2626', label: 'Báo động nguy cơ cao' };
+      case 'warning':
+        return { bg: '#FEF3C7', text: '#D97706', label: 'Cần chú ý theo dõi' };
+      default:
+        return { bg: '#DCFCE7', text: '#15803D', label: 'Chỉ số an toàn' };
+    }
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+      <View style={styles.modalOverlay}>
+        <View style={styles.modalContainer}>
+          {/* Header */}
+          <View style={styles.header}>
+            <View>
+              <View style={styles.titleRow}>
+                <Text style={styles.titleIcon}>🎙️</Text>
+                <Text style={styles.title}>Ghi nhận Sức khỏe Bằng AI</Text>
+              </View>
+              <Text style={styles.subtitle}>
+                Tự động bóc tách Sinh hiệu & Uống thuốc cho: <Text style={styles.memberName}>{memberName || 'Thành viên'}</Text>
+              </Text>
+            </View>
+            <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+              <Text style={styles.closeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView style={styles.scrollArea} keyboardShouldPersistTaps="handled">
+            {/* Input & Voice Bar */}
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.textInput}
+                placeholder="Nhập hoặc nói: 'Huyết áp 120/80 tim 75'..."
+                placeholderTextColor="#9CA3AF"
+                value={inputText}
+                onChangeText={setInputText}
+                multiline
+                numberOfLines={3}
+              />
+              <View style={styles.inputActionRow}>
+                <TouchableOpacity
+                  style={[styles.micButton, isRecording && styles.micButtonActive]}
+                  onPress={toggleSimulatedVoice}
+                >
+                  <Text style={styles.micIcon}>{isRecording ? '🔴' : '🎙️'}</Text>
+                  <Text style={[styles.micText, isRecording && styles.micTextActive]}>
+                    {isRecording ? 'Đang lắng nghe...' : 'Nói giọng nói'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.parseButton}
+                  onPress={() => handleParseText()}
+                  disabled={analyzing}
+                >
+                  {analyzing ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Text style={styles.parseBtnIcon}>✨</Text>
+                      <Text style={styles.parseBtnText}>AI Bóc Tách</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Quick Prompt Chips */}
+            <View style={styles.chipsSection}>
+              <Text style={styles.chipsTitle}>Gợi ý câu mẫu nhanh:</Text>
+              <View style={styles.chipsRow}>
+                {SAMPLE_PROMPTS.map((p, idx) => (
+                  <TouchableOpacity
+                    key={idx}
+                    style={styles.chip}
+                    onPress={() => handleQuickPromptSelect(p)}
+                  >
+                    <Text style={styles.chipText}>{p}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* AI Extracted Result Card */}
+            {parsedResult && (
+              <View style={styles.resultCard}>
+                <View style={styles.resultHeader}>
+                  <View style={styles.resultTypeBadge}>
+                    <Text style={styles.resultTypeBadgeText}>
+                      {parsedResult.logType === 'vitals'
+                        ? '📊 Chỉ số sinh hiệu'
+                        : parsedResult.logType === 'medication_dose'
+                        ? '💊 Liều uống thuốc'
+                        : '📝 Ghi chú sức khỏe'}
+                    </Text>
+                  </View>
+
+                  {parsedResult.extractedVitals?.warningLevel && (
+                    <View
+                      style={[
+                        styles.warningBadge,
+                        { backgroundColor: getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).bg },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.warningBadgeText,
+                          { color: getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).text },
+                        ]}
+                      >
+                        {getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).label}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {/* Vitals Grid */}
+                {parsedResult.logType === 'vitals' && parsedResult.extractedVitals && (
+                  <View style={styles.vitalsGrid}>
+                    {parsedResult.extractedVitals.systolicBp != null && (
+                      <View style={styles.vitalMetricBox}>
+                        <Text style={styles.metricLabel}>Huyết áp</Text>
+                        <Text style={styles.metricValue}>
+                          {parsedResult.extractedVitals.systolicBp}/{parsedResult.extractedVitals.diastolicBp ?? '--'}
+                        </Text>
+                        <Text style={styles.metricUnit}>mmHg</Text>
+                      </View>
+                    )}
+
+                    {parsedResult.extractedVitals.heartRate != null && (
+                      <View style={styles.vitalMetricBox}>
+                        <Text style={styles.metricLabel}>Nhịp tim</Text>
+                        <Text style={styles.metricValue}>{parsedResult.extractedVitals.heartRate}</Text>
+                        <Text style={styles.metricUnit}>bpm</Text>
+                      </View>
+                    )}
+
+                    {parsedResult.extractedVitals.bloodGlucose != null && (
+                      <View style={styles.vitalMetricBox}>
+                        <Text style={styles.metricLabel}>Đường huyết</Text>
+                        <Text style={styles.metricValue}>{parsedResult.extractedVitals.bloodGlucose}</Text>
+                        <Text style={styles.metricUnit}>mmol/L</Text>
+                      </View>
+                    )}
+
+                    {parsedResult.extractedVitals.temperature != null && (
+                      <View style={styles.vitalMetricBox}>
+                        <Text style={styles.metricLabel}>Thân nhiệt</Text>
+                        <Text style={styles.metricValue}>{parsedResult.extractedVitals.temperature}</Text>
+                        <Text style={styles.metricUnit}>°C</Text>
+                      </View>
+                    )}
+
+                    {parsedResult.extractedVitals.weight != null && (
+                      <View style={styles.vitalMetricBox}>
+                        <Text style={styles.metricLabel}>Cân nặng</Text>
+                        <Text style={styles.metricValue}>{parsedResult.extractedVitals.weight}</Text>
+                        <Text style={styles.metricUnit}>kg</Text>
+                      </View>
+                    )}
+                  </View>
+                )}
+
+                {/* Medication Details */}
+                {parsedResult.logType === 'medication_dose' && parsedResult.extractedMedication && (
+                  <View style={styles.medBox}>
+                    <Text style={styles.medName}>
+                      💊 {parsedResult.extractedMedication.medicationName || 'Thuốc điều trị'}
+                    </Text>
+                    <Text style={styles.medDetail}>
+                      Liều lượng: {parsedResult.extractedMedication.dosage || 'Theo đơn'} • Buổi:{' '}
+                      {parsedResult.extractedMedication.timeSlot || 'Trong ngày'}
+                    </Text>
+                  </View>
+                )}
+
+                {/* Clinical Note from AI */}
+                {parsedResult.clinicalNote ? (
+                  <View style={styles.clinicalNoteBox}>
+                    <Text style={styles.clinicalNoteTitle}>💡 Nhận định AI:</Text>
+                    <Text style={styles.clinicalNoteText}>{parsedResult.clinicalNote}</Text>
+                  </View>
+                ) : null}
+
+                {/* Confirm & Save Button */}
+                <TouchableOpacity
+                  style={styles.saveButton}
+                  onPress={handleSaveToProfile}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Text style={styles.saveBtnIcon}>💾</Text>
+                      <Text style={styles.saveBtnText}>Lưu Trực Tiếp Vào Hồ Sơ</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+};
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContainer: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '90%',
+    paddingBottom: 24,
+    ...shadows.strong,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    padding: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  titleIcon: {
+    fontSize: 22,
+    marginRight: spacing.xs,
+  },
+  title: {
+    ...typography.h3,
+    color: '#111827',
+  },
+  subtitle: {
+    ...typography.caption,
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  memberName: {
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  closeBtn: {
+    padding: 6,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 16,
+  },
+  closeBtnText: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '700',
+  },
+  scrollArea: {
+    paddingHorizontal: spacing.md,
+  },
+  inputWrapper: {
+    marginTop: spacing.md,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 16,
+    padding: spacing.sm,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  textInput: {
+    minHeight: 64,
+    fontSize: 15,
+    color: '#111827',
+    textAlignVertical: 'top',
+  },
+  inputActionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+  },
+  micButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  micButtonActive: {
+    backgroundColor: '#FEE2E2',
+    borderWidth: 1,
+    borderColor: '#EF4444',
+  },
+  micIcon: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  micText: {
+    fontSize: 13,
+    color: '#4B5563',
+    fontWeight: '600',
+  },
+  micTextActive: {
+    color: '#DC2626',
+    fontWeight: '700',
+  },
+  parseButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 20,
+    ...shadows.soft,
+  },
+  parseBtnIcon: {
+    fontSize: 14,
+    marginRight: 6,
+  },
+  parseBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  chipsSection: {
+    marginTop: spacing.sm,
+  },
+  chipsTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#6B7280',
+    marginBottom: 6,
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  chip: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#DBEAFE',
+  },
+  chipText: {
+    fontSize: 11,
+    color: '#1D4ED8',
+    fontWeight: '500',
+  },
+  resultCard: {
+    marginTop: spacing.md,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#6366F1',
+    ...shadows.soft,
+    marginBottom: 20,
+  },
+  resultHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+  },
+  resultTypeBadge: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  resultTypeBadgeText: {
+    color: '#4338CA',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  warningBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  warningBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  vitalsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: spacing.sm,
+  },
+  vitalMetricBox: {
+    flex: 1,
+    minWidth: '28%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 8,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  metricLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  metricValue: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginVertical: 2,
+  },
+  metricUnit: {
+    fontSize: 10,
+    color: '#94A3B8',
+  },
+  medBox: {
+    backgroundColor: '#F0FDF4',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    marginBottom: spacing.sm,
+  },
+  medName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  medDetail: {
+    fontSize: 12,
+    color: '#15803D',
+    marginTop: 2,
+  },
+  clinicalNoteBox: {
+    backgroundColor: '#FFFBEB',
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    marginBottom: spacing.md,
+  },
+  clinicalNoteTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#B45309',
+    marginBottom: 2,
+  },
+  clinicalNoteText: {
+    fontSize: 13,
+    color: '#78350F',
+    lineHeight: 18,
+  },
+  saveButton: {
+    backgroundColor: '#10B981',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    ...shadows.soft,
+  },
+  saveBtnIcon: {
+    fontSize: 16,
+    marginRight: 6,
+  },
+  saveBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+});

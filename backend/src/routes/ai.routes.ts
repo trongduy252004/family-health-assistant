@@ -6,6 +6,9 @@ import {
   symptomTriageHandler,
   drugInteractionHandler,
   familyHealthScoreHandler,
+  voiceHealthParseHandler,
+  proactiveBriefingHandler,
+  doctorVisitSummaryHandler,
 } from '../controllers/ai.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -19,9 +22,14 @@ router.post('/ocr-scan', ocrScanDocument);
 router.post('/ocr', ocrScanDocument);
 router.get('/history', getConversationHistory);
 
-// Big Update Endpoints
+// Health AI Modules
 router.post('/symptom-triage', symptomTriageHandler);
 router.post('/drug-interaction', drugInteractionHandler);
 router.get('/family-health-score/:familyId', familyHealthScoreHandler);
+
+// Autonomous AI Engine Endpoints
+router.post('/voice-health-parse', voiceHealthParseHandler);
+router.get('/proactive-briefing/:memberId', proactiveBriefingHandler);
+router.get('/doctor-visit-summary/:memberId', doctorVisitSummaryHandler);
 
 export default router;

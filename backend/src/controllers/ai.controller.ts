@@ -123,3 +123,57 @@ export const familyHealthScoreHandler = async (req: AuthRequest, res: Response):
     res.status(500).json({ message: 'Lỗi khi tính điểm sức khỏe gia đình.', error: (error as Error).message });
   }
 };
+
+// ==============================================================================
+// 4. AUTONOMOUS AI ENDPOINTS (VOICE LOGGER, PROACTIVE BRIEFING & CLINICAL SUMMARY)
+// ==============================================================================
+export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { text, memberId } = req.body;
+
+  if (!text || typeof text !== 'string') {
+    res.status(400).json({ message: 'Vui lòng cung cấp chuỗi văn bản hoặc giọng nói cần phân tích.' });
+    return;
+  }
+
+  try {
+    const { parseHealthLogFromVoiceText } = await import('../services/aiAutomation.service');
+    const result = await parseHealthLogFromVoiceText(text, memberId);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi phân tích ngữ nghĩa y tế bằng AI.', error: (error as Error).message });
+  }
+};
+
+export const proactiveBriefingHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { memberId } = req.params;
+
+  if (!memberId) {
+    res.status(400).json({ message: 'Thiếu mã thành viên (memberId).' });
+    return;
+  }
+
+  try {
+    const { generateProactiveHealthBriefing } = await import('../services/aiAutomation.service');
+    const briefing = await generateProactiveHealthBriefing(memberId as string);
+    res.status(200).json({ success: true, data: briefing });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tạo báo cáo tiên lượng sức khỏe AI.', error: (error as Error).message });
+  }
+};
+
+export const doctorVisitSummaryHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { memberId } = req.params;
+
+  if (!memberId) {
+    res.status(400).json({ message: 'Thiếu mã thành viên (memberId).' });
+    return;
+  }
+
+  try {
+    const { generateDoctorVisitClinicalSummary } = await import('../services/aiAutomation.service');
+    const summary = await generateDoctorVisitClinicalSummary(memberId as string);
+    res.status(200).json({ success: true, data: summary });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tạo tóm tắt bệnh án cho bác sĩ.', error: (error as Error).message });
+  }
+};
