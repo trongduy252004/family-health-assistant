@@ -14,13 +14,25 @@ const createTransporter = () => {
     return null;
   }
 
+  const cleanPass = pass.replace(/\s+/g, '');
+
+  if (host.includes('gmail')) {
+    return nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: user.trim(),
+        pass: cleanPass,
+      },
+    });
+  }
+
   return nodemailer.createTransport({
     host,
     port,
     secure: port === 465,
     auth: {
-      user,
-      pass,
+      user: user.trim(),
+      pass: cleanPass,
     },
   });
 };

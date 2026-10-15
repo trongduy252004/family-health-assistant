@@ -24,12 +24,40 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
   try {
     const existingUser = await pool.query(
-      'SELECT id FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
+      'SELECT id, is_verified FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
       [email || null, phone || null]
     );
 
     if (existingUser.rows.length > 0) {
-      res.status(409).json({ message: 'Email hoặc số điện thoại này đã được đăng ký trên hệ thống.' });
+      const u = existingUser.rows[0];
+      if (u.is_verified) {
+        res.status(409).json({ message: 'Email hoặc số điện thoại này đã được đăng ký trên hệ thống.' });
+        return;
+      }
+      // Người dùng đã đăng ký trước đó nhưng chưa hoàn tất nhập OTP: Cập nhật lại mật khẩu và gửi mã OTP mới
+      const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+      const otpCode = generateOtpCode();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 phút
+
+      await pool.query(
+        `UPDATE users SET full_name = $1, password_hash = $2, otp_code = $3, otp_expires_at = $4 WHERE id = $5`,
+        [fullName, passwordHash, otpCode, otpExpiresAt, u.id]
+      );
+
+      if (email) {
+        await emailService.sendOtpEmail(email, otpCode, 'register');
+      }
+
+      console.log(`🔑 [OTP RE-REGISTER]: Mã OTP mới của ${email || phone} là: ${otpCode}`);
+
+      res.status(200).json({
+        message: email
+          ? `Mã xác thực OTP đã được gửi đến email ${email}. Vui lòng nhập mã để hoàn tất đăng ký.`
+          : 'Mã xác thực OTP đã được tạo lại. Vui lòng nhập mã để hoàn tất đăng ký.',
+        requiresOtp: true,
+        account: email || phone,
+        previewOtp: otpCode,
+      });
       return;
     }
 

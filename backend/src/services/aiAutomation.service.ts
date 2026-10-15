@@ -101,9 +101,9 @@ export const parseHealthLogFromVoiceText = async (
   const diaMatch = lower.match(/(?:tâm trương)\s*(?:là|được|:)?\s*(\d{2,3})/);
   const hrMatch = lower.match(/(?:tim|nhịp tim|bpm|mạch)\s*(?:là|được|:)?\s*(\d{2,3})/);
   const spo2Match = lower.match(/(?:spo2|oxy|oxy máu|o2)\s*(?:là|được|:)?\s*(\d{2,3})%?/);
-  const gluMatch = lower.match(/(?:đường|đường huyết|glucose)\s*(?:là|được|:)?\s*(\d{1,3}(?:\.\d)?)/);
-  const tempMatch = lower.match(/(?:nhiệt độ|thân nhiệt|sốt)\s*(?:là|được|:)?\s*(\d{2}(?:\.\d)?)/);
-  const weightMatch = lower.match(/(?:cân nặng|nặng|cân)\s*(?:là|được|:)?\s*(\d{2,3}(?:\.\d)?)\s*(?:kg)?/);
+  const gluMatch = lower.match(/(?:đường|đường huyết|glucose)(?:[^\d]{1,25})?(\d{1,3}(?:\.\d)?)/);
+  const tempMatch = lower.match(/(?:nhiệt độ|thân nhiệt|sốt)(?:[^\d]{1,25})?(\d{2}(?:\.\d)?)/);
+  const weightMatch = lower.match(/(?:cân nặng|nặng|cân)(?:[^\d]{1,25})?(\d{2,3}(?:\.\d)?)\s*(?:kg)?/);
 
   let systolic: number | undefined = undefined;
   let diastolic: number | undefined = undefined;

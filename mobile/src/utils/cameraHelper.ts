@@ -81,8 +81,11 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
     }
 
     const asset = result.assets[0];
+    const dataUri = asset.base64
+      ? (asset.base64.startsWith('data:') ? asset.base64 : `data:image/jpeg;base64,${asset.base64}`)
+      : asset.uri;
     return {
-      uri: asset.uri,
+      uri: dataUri,
       base64: asset.base64 || undefined,
       name: asset.fileName || 'camera_photo.jpg',
     };
@@ -164,8 +167,11 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
     }
 
     const asset = result.assets[0];
+    const dataUri = asset.base64
+      ? (asset.base64.startsWith('data:') ? asset.base64 : `data:image/jpeg;base64,${asset.base64}`)
+      : asset.uri;
     return {
-      uri: asset.uri,
+      uri: dataUri,
       base64: asset.base64 || undefined,
       name: asset.fileName || 'gallery_photo.jpg',
     };

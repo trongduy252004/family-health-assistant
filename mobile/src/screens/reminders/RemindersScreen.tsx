@@ -27,11 +27,13 @@ import { DrugInteractionBanner } from '../../components/common/DrugInteractionBa
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
 import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 export type StreamModule = 'daily' | 'treatment' | 'vaccine';
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+const DAY_SHORT_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 // Helper format time to HH:mm
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -437,6 +439,37 @@ export const RemindersScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
 
+              {/* DẢI LỊCH TUẦN TRỰC QUAN (7-DAY VISUAL WEEK STRIP) */}
+              <View style={styles.weekStripRow}>
+                {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+                  const d = new Date(selectedDate);
+                  d.setDate(d.getDate() + offset);
+                  const isSelected = offset === 0;
+                  const isToday = getDateKey(d) === getDateKey(new Date());
+                  const dayLabel = DAY_SHORT_NAMES[d.getDay()];
+                  return (
+                    <TouchableOpacity
+                      key={offset}
+                      style={[
+                        styles.weekStripDay,
+                        isSelected && styles.weekStripDayActive,
+                        isToday && !isSelected && styles.weekStripDayToday,
+                      ]}
+                      onPress={() => setSelectedDate(d)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={[styles.weekStripDayName, isSelected && styles.weekStripDayNameActive]}>
+                        {dayLabel}
+                      </Text>
+                      <Text style={[styles.weekStripDayNum, isSelected && styles.weekStripDayNumActive]}>
+                        {d.getDate()}
+                      </Text>
+                      {isToday && <View style={[styles.weekStripDot, isSelected && styles.weekStripDotActive]} />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
               {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
               <DrugInteractionBanner
                 medicationNames={reminders
@@ -480,19 +513,29 @@ export const RemindersScreen: React.FC = () => {
       </ScrollView>
       )}
 
-      {/* Modal chỉnh sửa ngày tháng xem lịch */}
-      <Modal visible={showDatePickerModal} transparent animationType="fade">
+      {/* Modal chọn lịch ma trận chuẩn y tế (Visual Calendar Matrix) */}
+      <Modal visible={showDatePickerModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContentCard}>
-            <Text style={styles.modalHeaderTitle}>Chọn ngày xem lịch y tế</Text>
-            <Text style={styles.modalHeaderSub}>Nhập ngày theo định dạng DD/MM/YYYY:</Text>
+            <View style={styles.modalCalendarHeader}>
+              <View>
+                <Text style={styles.modalHeaderTitle}>📅 Ma Trận Lịch Y Tế</Text>
+                <Text style={styles.modalHeaderSub}>Chọn ngày xem chi tiết lịch thuốc & khám bệnh</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={styles.modalCloseBtn}>
+                <Text style={styles.modalCloseBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
 
-            <TextInput
-              style={styles.dateInput}
-              value={dateInputString}
-              onChangeText={setDateInputString}
-              placeholder="15/09/2026"
-              keyboardType="numbers-and-punctuation"
+            <CalendarPicker
+              value={getDateKey(selectedDate)}
+              onDateChange={(dateStr) => {
+                const parts = dateStr.split('-');
+                if (parts.length === 3) {
+                  setSelectedDate(new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+                }
+                setShowDatePickerModal(false);
+              }}
             />
 
             <View style={styles.quickDateRow}>
@@ -527,22 +570,6 @@ export const RemindersScreen: React.FC = () => {
               >
                 <Text style={styles.quickDateChipText}>Hôm qua</Text>
               </TouchableOpacity>
-            </View>
-
-            <View style={styles.modalActionRow}>
-              <Button
-                title="Hủy"
-                variant="outline"
-                size="sm"
-                onPress={() => setShowDatePickerModal(false)}
-                style={styles.modalCancelBtn}
-              />
-              <Button
-                title="Áp dụng"
-                size="sm"
-                onPress={applyCustomDateInput}
-                style={styles.modalApplyBtn}
-              />
             </View>
           </View>
         </View>
@@ -844,5 +871,81 @@ const styles = StyleSheet.create({
   modalApplyBtn: {
     width: 100,
     backgroundColor: '#129477',
+  },
+  modalCalendarHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 10,
+  },
+  modalCloseBtn: {
+    padding: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 16,
+  },
+  modalCloseBtnText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  // WEEK STRIP
+  weekStripRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#F1F5F9',
+  },
+  weekStripDay: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+    borderRadius: 12,
+    marginHorizontal: 2,
+  },
+  weekStripDayActive: {
+    backgroundColor: '#0D9488',
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  weekStripDayToday: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+  },
+  weekStripDayName: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 4,
+  },
+  weekStripDayNameActive: {
+    color: '#CCFBF1',
+  },
+  weekStripDayNum: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1E293B',
+  },
+  weekStripDayNumActive: {
+    color: '#FFFFFF',
+  },
+  weekStripDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#0D9488',
+    marginTop: 4,
+  },
+  weekStripDotActive: {
+    backgroundColor: '#FFFFFF',
   },
 });
