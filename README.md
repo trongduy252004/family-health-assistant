@@ -92,12 +92,20 @@ npm run dev
 # Backend chạy tại: http://localhost:5000
 ```
 
-### 2. Khởi chạy Ứng dụng Di động (Mobile / Web)
+### 2. Khởi chạy Ứng dụng Di động (Mobile App)
 ```bash
 cd mobile
 npm install
-npx expo start --web
-# Ứng dụng chạy tại: http://localhost:8081
+npx expo start
+# Ứng dụng chạy trên Expo Go / Trình giả lập: http://localhost:8081
+```
+
+### 3. Khởi chạy Cổng Quản Trị & Y Tế Gia Đình Trên Web (Web Portal)
+```bash
+cd web
+npm install
+npm run dev
+# Cổng quản trị Web chạy tại: http://localhost:3000
 ```
 
 ---
