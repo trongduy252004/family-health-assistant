@@ -1,6 +1,7 @@
 import { Pool } from 'pg';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
+import { vaccineDiseaseInfoSeed } from '../data/vaccineDiseaseInfoSeed';
 
 dotenv.config();
 
@@ -51,6 +52,7 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_code VARCHAR(10);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -69,8 +71,11 @@ const initDbSchema = async () => {
         is_dependent BOOLEAN DEFAULT FALSE,
         managed_by UUID REFERENCES users(id) ON DELETE SET NULL,
         relationship VARCHAR(50),
+        date_of_birth DATE,
         joined_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE family_members ADD COLUMN IF NOT EXISTS date_of_birth DATE;
 
       CREATE TABLE IF NOT EXISTS vital_signs (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -244,14 +249,53 @@ const initDbSchema = async () => {
         batch_number VARCHAR(50),
         notes TEXT,
         advance_alert_days INT DEFAULT 1,
+        recurrence_months INT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      CREATE TABLE IF NOT EXISTS vaccine_disease_info (
+        disease_key VARCHAR(160) PRIMARY KEY,
+        summary TEXT NOT NULL,
+        transmission TEXT NOT NULL,
+        concern TEXT NOT NULL,
+        causative_agent TEXT,
+        recommended_age TEXT,
+        vaccine_schedule_detail TEXT,
+        source_url TEXT,
+        strain_details TEXT,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS causative_agent TEXT;
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS recommended_age TEXT;
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS vaccine_schedule_detail TEXT;
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS source_url TEXT;
+      ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS strain_details TEXT;
+
+      ALTER TABLE vaccine_schedules ADD COLUMN IF NOT EXISTS recurrence_months INT;
+      -- Chuẩn hóa tên lịch cũ thành loại bệnh; giữ nguyên hồ sơ tiêm tùy chỉnh.
+      UPDATE vaccine_schedules SET vaccine_name = disease_prevented
+      WHERE target_age_group IS DISTINCT FROM 'Tùy chỉnh' AND vaccine_name IS DISTINCT FROM disease_prevented;
 
       ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS spo2 INT;
       ALTER TABLE family_members ALTER COLUMN role TYPE VARCHAR(50);
       ALTER TABLE family_members ALTER COLUMN relationship TYPE VARCHAR(50);
     `);
+    for (const [diseaseKey, info] of Object.entries(vaccineDiseaseInfoSeed)) {
+      await pool.query(
+        `INSERT INTO vaccine_disease_info
+         (disease_key, summary, transmission, concern, causative_agent, recommended_age, vaccine_schedule_detail, source_url, strain_details)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (disease_key) DO UPDATE SET
+           causative_agent = COALESCE(vaccine_disease_info.causative_agent, EXCLUDED.causative_agent),
+           recommended_age = COALESCE(vaccine_disease_info.recommended_age, EXCLUDED.recommended_age),
+           vaccine_schedule_detail = COALESCE(vaccine_disease_info.vaccine_schedule_detail, EXCLUDED.vaccine_schedule_detail),
+           source_url = COALESCE(vaccine_disease_info.source_url, EXCLUDED.source_url),
+           strain_details = COALESCE(vaccine_disease_info.strain_details, EXCLUDED.strain_details)`,
+        [diseaseKey, info.summary, info.transmission, info.concern, info.causative_agent, info.recommended_age, info.vaccine_schedule_detail, info.source_url, info.strain_details || null]
+      );
+    }
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {
     console.warn('Lỗi khởi tạo schema PostgreSQL:', (err as Error).message);

@@ -53,6 +53,7 @@ export interface FamilyMember {
   managed_by?: string;
   manager_name?: string;
   relationship?: string;
+  date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
   joined_at?: string;
 }
 
@@ -67,6 +68,7 @@ export interface MyFamilyItem {
   is_dependent?: boolean;
   managed_by?: string;
   manager_name?: string;
+  date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
 }
 
 export interface VitalSign {
@@ -268,6 +270,28 @@ export interface VaccineScheduleItem {
   notes?: string;
   advance_alert_days?: number;
   created_at?: string;
+  updated_at?: string;
+}
+
+// Response khi lấy lịch tiêm của thành viên
+export interface VaccineScheduleResponse {
+  vaccines: VaccineScheduleItem[];
+  needsBirthDate: boolean;
+  memberName?: string;
+  message?: string;
+}
+
+// Mũi tiêm sắp đến hạn (dùng cho widget trang chủ)
+export interface UpcomingVaccineItem {
+  id: string;
+  vaccine_name: string;
+  dose_name: string;
+  scheduled_date: string;
+  status: 'upcoming' | 'overdue' | 'scheduled';
+  advance_alert_days?: number;
+  member_id: string;
+  member_name: string;
+  is_dependent: boolean;
 }
 
 export interface HealthInsurance {
@@ -346,6 +370,7 @@ export type RootStackParamList = {
   Auth: undefined;
   ProfileSetup: undefined;
   Main: undefined;
+  VaccineDiseaseDetails: { memberId: string; memberName: string; diseaseName: string; canEdit: boolean };
 };
 
 export type AuthStackParamList = {

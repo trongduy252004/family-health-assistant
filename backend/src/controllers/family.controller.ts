@@ -203,9 +203,10 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
         fm.managed_by,
         fm.relationship,
         fm.joined_at,
+        COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
         COALESCE(fm_mgr.display_name, u.full_name, 'Chủ hộ') AS manager_name
        FROM family_members fm
-       LEFT JOIN users u ON fm.managed_by = u.id
+       LEFT JOIN users u ON fm.user_id = u.id
        LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
        WHERE fm.family_id = $1
        ORDER BY 
@@ -224,7 +225,7 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
 // 4. Tạo hồ sơ người phụ thuộc (Trẻ nhỏ, người lớn tuổi - Không có ứng dụng độc lập)
 export const createDependentProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { familyId, displayName, relationship } = req.body;
+  const { familyId, displayName, relationship, dateOfBirth } = req.body;
 
   if (!familyId || !displayName) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã gia đình và tên người phụ thuộc.' });
@@ -243,11 +244,20 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
       return;
     }
 
+    // Validate dateOfBirth nếu có
+    let validatedDob: string | null = null;
+    if (dateOfBirth) {
+      const dob = new Date(dateOfBirth);
+      if (!isNaN(dob.getTime()) && dob <= new Date()) {
+        validatedDob = dateOfBirth;
+      }
+    }
+
     const result = await pool.query(
-      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
-       VALUES ($1, NULL, $2, 'member', TRUE, $3, $4)
-       RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
-      [familyId, displayName.trim(), userId, relationship?.trim() || 'Thành viên phụ thuộc']
+      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship, date_of_birth)
+       VALUES ($1, NULL, $2, 'member', TRUE, $3, $4, $5)
+       RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, date_of_birth, joined_at`,
+      [familyId, displayName.trim(), userId, relationship?.trim() || 'Thành viên phụ thuộc', validatedDob]
     );
 
     res.status(201).json({
@@ -545,7 +555,7 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
 // 11. Chỉnh sửa thông tin thành viên / người phụ thuộc
 export const updateMemberProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { memberId, displayName, relationship } = req.body;
+  const { memberId, displayName, relationship, dateOfBirth } = req.body;
 
   if (!memberId || !displayName) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên và tên hiển thị.' });
@@ -576,20 +586,49 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
 
     const requesterRole = requesterRes.rows[0]?.role;
     const isSelf = member.user_id === userId;
-    const canManage = requesterRole === 'owner' || requesterRole === 'deputy' || isSelf;
+    const isManager = member.managed_by === userId;
+    const canManage = requesterRole === 'owner' || requesterRole === 'deputy' || isSelf || isManager;
 
     if (!canManage) {
-      res.status(403).json({ message: 'Chỉ Chủ hộ, Phó chủ hộ hoặc chính thành viên mới có quyền chỉnh sửa thông tin này.' });
+      res.status(403).json({ message: 'Chỉ Chủ hộ, Phó chủ hộ hoặc người quản lý mới có quyền chỉnh sửa thông tin này.' });
       return;
     }
 
-    const updated = await pool.query(
-      `UPDATE family_members
-       SET display_name = $1, relationship = $2
-       WHERE id = $3
-       RETURNING id, family_id, display_name, role, is_dependent, relationship`,
-      [displayName.trim(), relationship?.trim() || 'Thành viên', memberId]
-    );
+    // Validate dateOfBirth nếu có
+    let validatedDob: string | null | undefined = undefined;
+    if (dateOfBirth !== undefined) {
+      if (dateOfBirth === null || dateOfBirth === '') {
+        validatedDob = null;
+      } else {
+        const dob = new Date(dateOfBirth);
+        if (!isNaN(dob.getTime()) && dob <= new Date()) {
+          validatedDob = dateOfBirth;
+        } else {
+          res.status(400).json({ message: 'Ngày sinh không hợp lệ hoặc là ngày trong tương lai.' });
+          return;
+        }
+      }
+    }
+
+    // Cập nhật các trường — chỉ cập nhật date_of_birth nếu được cung cấp
+    let updated;
+    if (validatedDob !== undefined) {
+      updated = await pool.query(
+        `UPDATE family_members
+         SET display_name = $1, relationship = $2, date_of_birth = $3
+         WHERE id = $4
+         RETURNING id, family_id, display_name, role, is_dependent, relationship, date_of_birth`,
+        [displayName.trim(), relationship?.trim() || 'Thành viên', validatedDob, memberId]
+      );
+    } else {
+      updated = await pool.query(
+        `UPDATE family_members
+         SET display_name = $1, relationship = $2
+         WHERE id = $3
+         RETURNING id, family_id, display_name, role, is_dependent, relationship, date_of_birth`,
+        [displayName.trim(), relationship?.trim() || 'Thành viên', memberId]
+      );
+    }
 
     res.status(200).json({
       message: 'Cập nhật thông tin thành viên thành công.',

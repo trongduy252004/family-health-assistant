@@ -27,6 +27,7 @@ import { DrugInteractionBanner } from '../../components/common/DrugInteractionBa
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
 import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
+import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
@@ -96,6 +97,8 @@ export const RemindersScreen: React.FC = () => {
   const [dateInputString, setDateInputString] = useState('');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
+  // Badge quá hạn trên tab Sổ Tiêm Chủng
+  const [overdueVaccineCount, setOverdueVaccineCount] = useState(0);
 
   const fetchReminders = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -113,6 +116,24 @@ export const RemindersScreen: React.FC = () => {
   useEffect(() => {
     fetchReminders();
   }, [fetchReminders]);
+
+  // Lấy số mũi quá hạn cho badge khi active member thay đổi
+  useEffect(() => {
+    const fetchOverdueCount = async () => {
+      if (!activeMember?.memberId) {
+        setOverdueVaccineCount(0);
+        return;
+      }
+      try {
+        const response = await vaccineService.getMemberSchedule(activeMember.memberId);
+        const count = (response.vaccines || []).filter((v: any) => v.status === 'overdue').length;
+        setOverdueVaccineCount(count);
+      } catch {
+        setOverdueVaccineCount(0);
+      }
+    };
+    fetchOverdueCount();
+  }, [activeMember]);
 
   useFocusEffect(
     useCallback(() => {
@@ -359,7 +380,7 @@ export const RemindersScreen: React.FC = () => {
         )}
       </View>
 
-      {/* 3 PHÂN HỆ Y TẾ ĐỘC LẬP (SEPARATE STREAMS) */}
+      {/* 3 PHÂN HỆ Y TẾS ĐỘC LẬP (SEPARATE STREAMS) */}
       <View style={styles.streamTabBar}>
         <TouchableOpacity
           style={[styles.streamTabBtn, activeStream === 'daily' && styles.streamTabBtnActive]}
@@ -386,9 +407,18 @@ export const RemindersScreen: React.FC = () => {
           onPress={() => setActiveStream('vaccine')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
-            💉 Sổ Tiêm Chủng
-          </Text>
+          <View style={{ position: 'relative' }}>
+            <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
+              💉 Sổ Tiêm Chủng
+            </Text>
+            {overdueVaccineCount > 0 && (
+              <View style={styles.vaccineOverdueBadge}>
+                <Text style={styles.vaccineOverdueBadgeText}>
+                  {overdueVaccineCount > 9 ? '9+' : overdueVaccineCount}
+                </Text>
+              </View>
+            )}
+          </View>
         </TouchableOpacity>
       </View>
 
@@ -408,6 +438,7 @@ export const RemindersScreen: React.FC = () => {
             memberName={activeMember?.displayName || 'Thành viên'}
           />
         </View>
+
       ) : (
       <ScrollView
         style={styles.scrollBody}
@@ -642,6 +673,23 @@ const styles = StyleSheet.create({
   streamTabTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  vaccineOverdueBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -10,
+    backgroundColor: '#EF4444',
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 3,
+  },
+  vaccineOverdueBadgeText: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#FFFFFF',
   },
   streamContentWrapper: {
     flex: 1,

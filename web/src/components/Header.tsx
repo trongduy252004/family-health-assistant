@@ -27,6 +27,8 @@ export const Header: React.FC<HeaderProps> = ({ currentTab }) => {
         return 'Quản Lý Chi Phí Y Tế & Thẻ BHYT';
       case 'ai':
         return 'Trợ Lý Trí Tuệ Nhân Tạo Y Tế (GPT-4o Multimodal)';
+      case 'vaccine-diseases':
+        return 'Quản lý nội dung bệnh tiêm chủng';
       default:
         return 'Hệ Thống Y Tế Gia Đình';
     }

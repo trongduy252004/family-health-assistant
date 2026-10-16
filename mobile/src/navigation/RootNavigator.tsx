@@ -7,6 +7,7 @@ import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import { ProfileSetupScreen } from '../screens/auth/ProfileSetupScreen';
 import { LoadingState } from '../components/common/LoadingState';
+import { VaccineDiseaseDetailsScreen } from '../screens/vaccine/VaccineDiseaseDetailsScreen';
 
 export const navigationRef = createNavigationContainerRef<any>();
 
@@ -34,6 +35,9 @@ export const RootNavigator = () => {
           <Stack.Screen name="ProfileSetup" component={ProfileSetupScreen} />
         ) : (
           <Stack.Screen name="Main" component={MainTabNavigator} />
+        )}
+        {isAuthenticated && !needsProfileSetup && (
+          <Stack.Screen name="VaccineDiseaseDetails" component={VaccineDiseaseDetailsScreen} />
         )}
       </Stack.Navigator>
     </NavigationContainer>

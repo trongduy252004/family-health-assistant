@@ -1,4 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback, useMemo } from 'react';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
   View,
   Text,
@@ -11,8 +13,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { vaccineService } from '../../api/vaccine.service';
-import { VaccineScheduleItem } from '../../types';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { familyService } from '../../api/family.service';
+import { VaccineScheduleItem, RootStackParamList } from '../../types';
+import { BirthDateInputModal } from './BirthDateInputModal';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { requestLocalNotificationPermission, syncVaccineReminders } from '../../utils/notifications';
 
 interface VaccineScheduleViewProps {
   memberId: string;
@@ -20,8 +25,51 @@ interface VaccineScheduleViewProps {
   canEdit?: boolean;
 }
 
-type StatusFilter = 'all' | 'upcoming' | 'overdue' | 'completed' | 'booster';
+function getSingleDiseaseNames(value: string): string[] {
+  const normalized = value.replace(/\([^)]*\)/g, '').trim();
+  if (/não mô cầu/i.test(normalized)) {
+    if (/nhóm B\s+và\s+C/i.test(normalized)) return ['Bệnh do não mô cầu nhóm B và C'];
+    if (/nhóm A,\s*C,\s*W,\s*Y/i.test(normalized)) return ['Bệnh do não mô cầu các nhóm A, C, W và Y'];
+    return ['Bệnh do não mô cầu'];
+  }
+  if (/viêm gan A\s+và\s+B/i.test(normalized)) return ['Viêm gan siêu vi A', 'Viêm gan siêu vi B'];
+  const fullNames: Record<string, string> = {
+    'lao': 'Bệnh lao',
+    'viêm gan B': 'Viêm gan siêu vi B',
+    'viêm gan A': 'Viêm gan siêu vi A',
+    'hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
+    'bệnh do hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
+    'bệnh do phế cầu': 'Bệnh do vi khuẩn phế cầu',
+    'bệnh do hpv': 'Nhiễm vi rút papilloma ở người (HPV)',
+  };
+  return [...new Set(normalized.split(/,|\s+và\s+/i).map((d) => {
+    const name = d.trim();
+    return fullNames[name.toLocaleLowerCase('vi')] || name;
+  }).filter(Boolean))];
+}
 
+function getAgeOnlyLabel(group?: string, months?: number): string {
+  const source = group || '';
+  if (/sơ sinh/i.test(source)) return 'Sơ sinh';
+  const match = source.match(/(?:từ|trên|dưới)\s+\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)|\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)/i);
+  if (match) return match[0].replace(/\s+/g, ' ').trim();
+  if (months === 0) return 'Sơ sinh';
+  if (months === undefined) return 'Theo lịch bác sĩ';
+  if (months < 12) return `${months} tháng`;
+  const years = Math.floor(months / 12);
+  const remainder = months % 12;
+  return remainder ? `${years} tuổi ${remainder} tháng` : `${years} tuổi`;
+}
+
+/**
+ * Màn hình Sổ Tiêm Chủng — Luồng ưu tiên cho trẻ em
+ *
+ * Luồng:
+ * 1. Kiểm tra DOB → nếu chưa có, hiển thị BirthDateInputModal
+ * 2. Tổng quan: mũi tiếp theo, quá hạn, đã ghi nhận + nút "Thêm mũi đã tiêm"
+ * 3. Timeline: Quá hạn → Sắp đến → Đã tiêm (collapsible)
+ * 4. Modal ghi nhận mũi: không có giá trị mặc định giả
+ */
 export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   memberId,
   memberName,
@@ -30,22 +78,54 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [schedules, setSchedules] = useState<VaccineScheduleItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
-  const [activeFilter, setActiveFilter] = useState<StatusFilter>('all');
+  const [needsBirthDate, setNeedsBirthDate] = useState<boolean>(false);
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
-  // Record modal
-  const [selectedItem, setSelectedItem] = useState<VaccineScheduleItem | null>(null);
-  const [administeredDate, setAdministeredDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [administeredLocation, setAdministeredLocation] = useState('Trung tâm tiêm chủng VNVC');
-  const [batchNumber, setBatchNumber] = useState('');
-  const [notes, setNotes] = useState('Bình thường, không sốt');
-  const [savingRecord, setSavingRecord] = useState(false);
+  // Add custom vaccine modal
+  const [showAddCustomModal, setShowAddCustomModal] = useState(false);
+  const [showCustomDatePicker, setShowCustomDatePicker] = useState(false);
+  const [customVaccineName, setCustomVaccineName] = useState('');
+  const [customScheduledDate, setCustomScheduledDate] = useState('');
+  const [customAdministeredDate, setCustomAdministeredDate] = useState('');
+  const [customLocation, setCustomLocation] = useState('');
+  const [customBatch, setCustomBatch] = useState('');
+  const [customNotes, setCustomNotes] = useState('');
+  const [savingCustom, setSavingCustom] = useState(false);
+
+  const diseaseCards = useMemo(() => {
+    const groups = new Map<string, { name: string; items: VaccineScheduleItem[] }>();
+    schedules.forEach((item) => {
+      getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).forEach((name) => {
+        const key = name.toLocaleLowerCase('vi');
+        if (!groups.has(key)) groups.set(key, { name, items: [] });
+        groups.get(key)!.items.push(item);
+      });
+    });
+    return [...groups.values()].map((group) => {
+      const byDose = new Map<number, VaccineScheduleItem[]>();
+      group.items.forEach((item) => {
+        const dose = Number(item.dose_order) || 1;
+        byDose.set(dose, [...(byDose.get(dose) || []), item]);
+      });
+      const completed = [...byDose.values()].filter((items) => items.some((item) => item.status === 'completed')).length;
+      const total = Math.max(1, ...byDose.keys());
+      const ages = [...new Set(group.items.map((item) => getAgeOnlyLabel(item.target_age_group, item.target_age_months)))];
+      const nextDose = [...byDose.entries()]
+        .filter(([, items]) => !items.some((item) => item.status === 'completed'))
+        .sort(([a], [b]) => a - b)[0]?.[1]
+        ?.sort((a, b) => a.scheduled_date.localeCompare(b.scheduled_date))[0];
+      return { ...group, completed, total, ages, nextDose };
+    }).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [schedules]);
 
   const fetchVaccines = useCallback(async () => {
     if (!memberId) return;
     setLoading(true);
     try {
-      const data = await vaccineService.getMemberSchedule(memberId);
-      setSchedules(data);
+      const response = await vaccineService.getMemberSchedule(memberId);
+      setSchedules(response.vaccines);
+      setNeedsBirthDate(response.needsBirthDate);
+      await syncVaccineReminders(response.vaccines, memberName, memberId);
     } catch (e) {
       console.warn('Lỗi lấy lịch tiêm chủng:', e);
     } finally {
@@ -53,763 +133,418 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   }, [memberId]);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     fetchVaccines();
-  }, [fetchVaccines]);
+  }, [fetchVaccines]));
 
-  const handleGenerateSchedule = async () => {
+  const handleBirthDateConfirm = async (birthDate: string) => {
     setGenerating(true);
     try {
-      const data = await vaccineService.generateSchedule(memberId);
-      Alert.alert(
-        'Thành công',
-        `Hệ thống y tế đã tự động khởi tạo ${data.length} mũi tiêm chủng chuẩn WHO/Bộ Y tế dựa theo ngày sinh của ${memberName}!`
-      );
-      fetchVaccines();
+      // Cập nhật ngày sinh vào hồ sơ thành viên
+      await familyService.updateMemberBirthDate(memberId, memberName, birthDate);
+      // Sinh lịch tiêm dựa trên ngày sinh thật
+      await requestLocalNotificationPermission();
+      await vaccineService.generateSchedule(memberId, birthDate);
+      setNeedsBirthDate(false);
+      await fetchVaccines();
+      Alert.alert('Thành công', `Đã tạo lịch tiêm chủng cho ${memberName}!`);
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo lộ trình tiêm chủng.');
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo lịch tiêm chủng.');
+      throw e; // để modal không đóng khi lỗi
     } finally {
       setGenerating(false);
     }
   };
 
-  const handleOpenRecordModal = (item: VaccineScheduleItem) => {
-    setSelectedItem(item);
-    setAdministeredDate(item.administered_date || new Date().toISOString().split('T')[0]);
-    setAdministeredLocation(item.administered_location || 'Trung tâm tiêm chủng VNVC');
-    setBatchNumber(item.batch_number || '');
-    setNotes(item.notes || 'Bình thường, theo dõi tại nhà tốt');
-  };
-
-  const handleSaveRecord = async () => {
-    if (!selectedItem) return;
-    setSavingRecord(true);
+  const handleSaveCustomVaccine = async () => {
+    if (!customVaccineName || !customScheduledDate) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên vắc xin và ngày tiêm/hẹn tiêm.');
+      return;
+    }
+    setSavingCustom(true);
     try {
-      await vaccineService.recordShot(selectedItem.id, {
-        administeredDate,
-        administeredLocation,
-        batchNumber,
-        notes,
-        status: 'completed',
+      await vaccineService.addCustomVaccine({
+        familyMemberId: memberId,
+        vaccineName: customVaccineName,
+        diseasePrevented: customVaccineName,
+        scheduledDate: customScheduledDate,
+        administeredDate: customAdministeredDate || undefined,
+        administeredLocation: customLocation || undefined,
+        batchNumber: customBatch || undefined,
+        notes: customNotes || undefined,
       });
-      Alert.alert('Thành công', 'Đã lưu chứng nhận mũi tiêm thành công!');
-      setSelectedItem(null);
+      Alert.alert('Thành công', 'Đã thêm mũi tiêm!');
+      setShowAddCustomModal(false);
+      setCustomVaccineName('');
+      setCustomScheduledDate('');
+      setCustomAdministeredDate('');
+      setCustomLocation('');
+      setCustomBatch('');
+      setCustomNotes('');
       fetchVaccines();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật mũi tiêm.');
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể thêm mũi tiêm.');
     } finally {
-      setSavingRecord(false);
+      setSavingCustom(false);
     }
   };
 
-  // Filter items
-  const filteredItems = schedules.filter((item) => {
-    const st = item.status;
-    if (activeFilter === 'all') return true;
-    if (activeFilter === 'upcoming') return st === 'upcoming' || st === 'scheduled';
-    if (activeFilter === 'overdue') return st === 'overdue';
-    if (activeFilter === 'completed') return st === 'completed';
-    if (activeFilter === 'booster') return st === 'booster';
-    return true;
-  });
-
-  // Calculate status counts
   const totalCount = schedules.length;
-  const completedCount = schedules.filter((s) => s.status === 'completed').length;
-  const overdueCount = schedules.filter((s) => s.status === 'overdue').length;
-  const upcomingCount = schedules.filter((s) => s.status === 'upcoming' || s.status === 'scheduled').length;
-  const boosterCount = schedules.filter((s) => s.status === 'booster').length;
-  const completionPct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  // Nếu đang tải
+  if (loading) {
+    return (
+      <View style={styles.loadingBox}>
+        <ActivityIndicator size="large" color="#0D9488" />
+        <Text style={styles.loadingText}>Đang tải sổ tiêm chủng...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
-      {/* Top Header */}
-      <View style={styles.topBar}>
-        <View style={styles.topBarLeft}>
-          <Text style={styles.sectionHeading}>💉 Sổ Tiêm Chủng Chuẩn Y Tế</Text>
-          <Text style={styles.sectionSubtitle}>
-            Theo khuyến cáo Bộ Y tế & WHO cho {memberName}
+      {/* Modal nhập ngày sinh — hiển thị khi thiếu DOB */}
+      <BirthDateInputModal
+        visible={needsBirthDate}
+        memberName={memberName}
+        onConfirm={handleBirthDateConfirm}
+        onCancel={() => setNeedsBirthDate(false)}
+      />
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+
+        {/* DISCLAIMER */}
+        <View style={styles.disclaimerBanner}>
+          <Text style={styles.disclaimerText}>
+            📋 Lịch tham khảo gồm lịch Tiêm chủng mở rộng và các phác đồ dịch vụ trong danh mục bạn cung cấp. Các lựa chọn 5 trong 1/6 trong 1, OPV/IPV, Rota và phế cầu có thể thay thế nhau; không tiêm cộng dồn chỉ vì cùng xuất hiện ở đây. Đối chiếu sổ tiêm và xác nhận phác đồ với cơ sở y tế. Bật quyền thông báo để nhận nhắc trên thiết bị này.
           </Text>
         </View>
-        {canEdit && (
-          <TouchableOpacity
-            style={styles.btnSync}
-            onPress={handleGenerateSchedule}
-            disabled={generating}
-            activeOpacity={0.8}
-          >
-            {generating ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.btnSyncText}>⚡ Sinh Lịch Chuẩn</Text>
-            )}
-          </TouchableOpacity>
-        )}
-      </View>
 
-      {/* KPI Card */}
-      {totalCount > 0 && (
-        <View style={styles.kpiCard}>
-          <View style={styles.kpiItem}>
-            <Text style={styles.kpiLabel}>Hoàn thành</Text>
-            <Text style={[styles.kpiVal, { color: '#16A34A' }]}>
-              {completedCount}/{totalCount}
+        {/* KHI CHƯA CÓ LỊCH (và đã có DOB) */}
+        {!needsBirthDate && totalCount === 0 && (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyIcon}>💉</Text>
+            <Text style={styles.emptyTitle}>Chưa có lịch tiêm chủng</Text>
+            <Text style={styles.emptyDesc}>
+              Nhập ngày sinh của {memberName} để tạo lịch dự kiến theo lịch Tiêm chủng mở rộng Việt Nam.
             </Text>
+            {canEdit && (
+              <TouchableOpacity
+                style={styles.btnGenerateLarge}
+                onPress={() => setNeedsBirthDate(true)}
+                disabled={generating}
+              >
+                {generating ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnGenerateLargeText}>📅 Nhập ngày sinh để tạo lịch</Text>
+                )}
+              </TouchableOpacity>
+            )}
           </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiItem}>
-            <Text style={styles.kpiLabel}>Đến hẹn</Text>
-            <Text style={[styles.kpiVal, { color: '#0284C7' }]}>{upcomingCount}</Text>
-          </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiItem}>
-            <Text style={styles.kpiLabel}>Quá hạn</Text>
-            <Text style={[styles.kpiVal, { color: '#DC2626' }]}>{overdueCount}</Text>
-          </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiItem}>
-            <Text style={styles.kpiLabel}>Độ phủ vaccine</Text>
-            <Text style={[styles.kpiVal, { color: '#0D9488' }]}>{completionPct}%</Text>
-          </View>
-        </View>
-      )}
+        )}
 
-      {/* Filter Pills */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersScroll}>
-        {[
-          { key: 'all', label: `Tất cả (${totalCount})` },
-          { key: 'upcoming', label: `⏰ Đến hẹn (${upcomingCount})` },
-          { key: 'overdue', label: `🚨 Quá hạn (${overdueCount})` },
-          { key: 'completed', label: `✅ Đã tiêm (${completedCount})` },
-          { key: 'booster', label: `🔄 Mũi nhắc (${boosterCount})` },
-        ].map((f) => {
-          const isActive = activeFilter === f.key;
-          return (
-            <TouchableOpacity
-              key={f.key}
-              style={[styles.filterPill, isActive && styles.filterPillActive]}
-              onPress={() => setActiveFilter(f.key as StatusFilter)}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.filterPillText, isActive && styles.filterPillTextActive]}>
-                {f.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
+        {totalCount > 0 && (
+          <>
+            <Text style={styles.overviewTitle}>Lịch tiêm của {memberName}</Text>
+            {diseaseCards.map((card) => (
+              <TouchableOpacity
+                key={card.name}
+                style={styles.diseaseCard}
+                activeOpacity={0.75}
+                onPress={() => navigation.navigate('VaccineDiseaseDetails', { memberId, memberName, diseaseName: card.name, canEdit })}
+              >
+                <View style={styles.diseaseCardTop}>
+                  <Text style={styles.diseaseCardName}>{card.name}</Text>
+                  <Text style={styles.diseaseProgress}>{card.completed}/{card.total}</Text>
+                </View>
+                <Text style={styles.diseaseAge}>Độ tuổi: {card.ages.join(', ')}</Text>
+              </TouchableOpacity>
+            ))}
+            {canEdit && (
+              <TouchableOpacity style={styles.btnAddCustom} onPress={() => setShowAddCustomModal(true)} activeOpacity={0.8}>
+                <Text style={styles.btnAddCustomText}>＋ Thêm bệnh/mũi đã tiêm</Text>
+              </TouchableOpacity>
+            )}
+          </>
+        )}
       </ScrollView>
 
-      {/* Content */}
-      {loading ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={styles.loadingText}>Đang tải sổ tiêm chủng...</Text>
-        </View>
-      ) : totalCount === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>💉</Text>
-          <Text style={styles.emptyTitle}>Chưa có lịch tiêm chủng cho thành viên này</Text>
-          <Text style={styles.emptyDesc}>
-            Hệ thống sẽ tự động tính toán toàn bộ phác đồ tiêm chủng chuẩn quốc gia (từ sơ sinh, trẻ nhỏ đến người cao tuổi) dựa theo ngày sinh của {memberName}.
-          </Text>
-          {canEdit && (
-            <TouchableOpacity
-              style={styles.btnGenerateLarge}
-              onPress={handleGenerateSchedule}
-              disabled={generating}
-            >
-              <Text style={styles.btnGenerateLargeText}>⚡ Tự Động Sinh Lịch Tiêm Chủng Chuẩn</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-      ) : filteredItems.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyTitle}>Không có mũi tiêm nào theo bộ lọc này</Text>
-          <TouchableOpacity onPress={() => setActiveFilter('all')}>
-            <Text style={styles.btnResetFilter}>Xem tất cả</Text>
-          </TouchableOpacity>
-        </View>
-      ) : (
-        <ScrollView showsVerticalScrollIndicator={false}>
-          {filteredItems.map((item) => {
-            const isDone = item.status === 'completed';
-            const isOverdue = item.status === 'overdue';
-            const isUpcoming = item.status === 'upcoming' || item.status === 'scheduled';
-            const isBooster = item.status === 'booster';
-
-            return (
-              <View
-                key={item.id}
-                style={[
-                  styles.vaccineCard,
-                  isDone && styles.cardDone,
-                  isOverdue && styles.cardOverdue,
-                ]}
-              >
-                <View style={styles.cardHeader}>
-                  <View style={styles.cardTitleWrap}>
-                    <Text style={styles.vaccineName}>{item.vaccine_name}</Text>
-                    <Text style={styles.diseasePrevent}>
-                      🛡️ Phòng: {item.disease_prevented}
-                    </Text>
-                  </View>
-                  <View style={styles.statusBadgeWrap}>
-                    <View
-                      style={[
-                        styles.statusBadge,
-                        isDone
-                          ? styles.badgeDone
-                          : isOverdue
-                          ? styles.badgeOverdue
-                          : styles.badgeUpcoming,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusBadgeText,
-                          isDone
-                            ? styles.badgeDoneText
-                            : isOverdue
-                            ? styles.badgeOverdueText
-                            : styles.badgeUpcomingText,
-                        ]}
-                      >
-                        {isDone
-                          ? '✅ Đã tiêm'
-                          : isOverdue
-                          ? '🚨 Quá hạn'
-                          : isUpcoming
-                          ? '⏰ Đến hẹn'
-                          : '🔄 Mũi nhắc'}
-                      </Text>
-                    </View>
-                    {isBooster && (
-                      <View style={styles.boosterBadge}>
-                        <Text style={styles.boosterBadgeText}>🔄 Mũi nhắc</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-
-                {/* Details row */}
-                <View style={styles.detailsRow}>
-                  <Text style={styles.detailText}>
-                    🎯 Mũi:{' '}
-                    <Text style={styles.boldText}>
-                      {item.dose_name || `Mũi #${item.dose_order}`}
-                    </Text>{' '}
-                    • Nhóm tuổi:{' '}
-                    <Text style={styles.boldText}>
-                      {item.target_age_group || `${item.target_age_months || 0} tháng`}
-                    </Text>
-                  </Text>
-                  <Text style={styles.detailText}>
-                    📅 Hẹn tiêm:{' '}
-                    <Text style={styles.boldText}>{item.scheduled_date}</Text>
-                  </Text>
-                </View>
-
-                {/* If administered, show details */}
-                {isDone && (
-                  <View style={styles.administeredBox}>
-                    <Text style={styles.administeredText}>
-                      ✓ Ngày tiêm: {item.administered_date}
-                    </Text>
-                    {item.administered_location && (
-                      <Text style={styles.administeredText}>
-                        🏥 Cơ sở: {item.administered_location}
-                      </Text>
-                    )}
-                    {item.batch_number && (
-                      <Text style={styles.administeredText}>
-                        🏷️ Lô vắc xin: {item.batch_number}
-                      </Text>
-                    )}
-                    {item.notes && (
-                      <Text style={styles.reactionText}>
-                        Ghi chú: {item.notes}
-                      </Text>
-                    )}
-                  </View>
-                )}
-
-                {/* Action button */}
-                {canEdit && (
-                  <View style={styles.actionRow}>
-                    <TouchableOpacity
-                      style={[
-                        styles.btnAction,
-                        isDone ? styles.btnActionEdit : styles.btnActionRecord,
-                      ]}
-                      onPress={() => handleOpenRecordModal(item)}
-                      activeOpacity={0.8}
-                    >
-                      <Text
-                        style={[
-                          styles.btnActionTextCustom,
-                          isDone ? styles.btnActionTextEdit : styles.btnActionTextRecord,
-                        ]}
-                      >
-                        {isDone ? '📝 Cập nhật chứng nhận' : '💉 Ghi nhận đã tiêm'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                )}
-              </View>
-            );
-          })}
-        </ScrollView>
-      )}
-
-      {/* Record Modal */}
-      <Modal visible={Boolean(selectedItem)} transparent animationType="slide">
+      {/* ===== MODAL THÊM MŨI TÙY CHỈNH ===== */}
+      <Modal visible={showAddCustomModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                Ghi Nhận Mũi Tiêm: {selectedItem?.vaccine_name}
-              </Text>
-              <TouchableOpacity onPress={() => setSelectedItem(null)}>
+              <Text style={styles.modalTitle}>➕ Thêm mũi đã tiêm</Text>
+              <TouchableOpacity onPress={() => setShowAddCustomModal(false)} style={styles.modalCloseBtn}>
                 <Text style={styles.modalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
-            <ScrollView style={styles.modalScroll}>
-              <Text style={styles.fieldLabel}>Mũi tiêm số</Text>
-              <Text style={styles.readOnlyText}>
-                {selectedItem?.dose_name} ({selectedItem?.target_age_group})
-              </Text>
+            <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+              <Text style={styles.fieldLabel}>🛡️ Loại bệnh/nhóm bệnh (*)</Text>
+              <TextInput style={styles.input} value={customVaccineName} onChangeText={setCustomVaccineName}
+                placeholder="Ví dụ: Cúm, viêm gan A, bệnh do phế cầu..." placeholderTextColor="#94A3B8" />
 
-              <Text style={styles.fieldLabel}>Ngày tiêm thực tế (YYYY-MM-DD) (*)</Text>
-              <TextInput
-                style={styles.input}
-                value={administeredDate}
-                onChangeText={setAdministeredDate}
-                placeholder="2026-10-07"
-              />
+              <Text style={styles.fieldLabel}>📅 Ngày đã tiêm (*)</Text>
+              <TouchableOpacity style={styles.customDateField} onPress={() => setShowCustomDatePicker(true)}>
+                <Text style={customAdministeredDate ? styles.customDateValue : styles.customDatePlaceholder}>
+                  {customAdministeredDate || 'Chọn ngày đã tiêm'}
+                </Text>
+                <Text style={styles.customDateIcon}>▦</Text>
+              </TouchableOpacity>
 
-              <Text style={styles.fieldLabel}>Cơ sở / Điểm tiêm chủng (*)</Text>
-              <TextInput
-                style={styles.input}
-                value={administeredLocation}
-                onChangeText={setAdministeredLocation}
-                placeholder="Ví dụ: Trung tâm tiêm chủng VNVC, Trạm Y Tế..."
-              />
+              <Text style={styles.fieldLabel}>🏥 Cơ sở tiêm chủng</Text>
+              <TextInput style={styles.input} value={customLocation} onChangeText={setCustomLocation}
+                placeholder="Tên cơ sở tiêm..." placeholderTextColor="#94A3B8" />
 
-              <Text style={styles.fieldLabel}>Số lô sản xuất của vắc xin (Lot No.)</Text>
-              <TextInput
-                style={styles.input}
-                value={batchNumber}
-                onChangeText={setBatchNumber}
-                placeholder="Ví dụ: ABX94819"
-              />
+              <Text style={styles.fieldLabel}>🏷️ Số lô vắc xin</Text>
+              <TextInput style={styles.input} value={customBatch} onChangeText={setCustomBatch}
+                placeholder="Lot No. trên nhãn vắc xin" placeholderTextColor="#94A3B8" />
 
-              <Text style={styles.fieldLabel}>Theo dõi phản ứng sau tiêm</Text>
-              <TextInput
-                style={[styles.input, { height: 60 }]}
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Bình thường / Sốt nhẹ 37.8 độ / Hơi sưng đau vết tiêm..."
-                multiline
-              />
+              <Text style={styles.fieldLabel}>📝 Ghi chú</Text>
+              <TextInput style={[styles.input, { height: 60 }]} value={customNotes} onChangeText={setCustomNotes}
+                placeholder="Lưu ý từ cơ sở tiêm hoặc thông tin khác... Không cần ghi hãng vắc-xin." placeholderTextColor="#94A3B8" multiline />
             </ScrollView>
 
             <View style={styles.modalFooter}>
-              <TouchableOpacity
-                style={styles.btnCancel}
-                onPress={() => setSelectedItem(null)}
-              >
+              <TouchableOpacity style={styles.btnCancel} onPress={() => setShowAddCustomModal(false)}>
                 <Text style={styles.btnCancelText}>Hủy</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                style={styles.btnConfirm}
-                onPress={handleSaveRecord}
-                disabled={savingRecord}
+                style={[styles.btnConfirm, savingCustom && { opacity: 0.6 }]}
+                onPress={handleSaveCustomVaccine}
+                disabled={savingCustom}
               >
-                {savingRecord ? (
+                {savingCustom ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.btnConfirmText}>Xác Nhận Đã Tiêm</Text>
+                  <Text style={styles.btnConfirmText}>Lưu mũi tiêm</Text>
                 )}
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </Modal>
+
+      <Modal visible={showCustomDatePicker} transparent animationType="slide" onRequestClose={() => setShowCustomDatePicker(false)}>
+        <View style={styles.customCalendarOverlay}>
+          <View style={styles.customCalendarCard}>
+            <View style={styles.customCalendarHeader}>
+              <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
+              <TouchableOpacity onPress={() => setShowCustomDatePicker(false)}><Text style={styles.modalClose}>✕</Text></TouchableOpacity>
+            </View>
+            <CalendarPicker
+              value={customAdministeredDate || undefined}
+              locale="vi"
+              onDateChange={(date) => {
+                if (date > new Date().toISOString().slice(0, 10)) {
+                  Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                  return;
+                }
+                setCustomAdministeredDate(date);
+                setCustomScheduledDate(date);
+                setShowCustomDatePicker(false);
+              }}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
+
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.sm,
-    paddingHorizontal: 4,
-  },
-  topBarLeft: {
-    flex: 1,
-    marginRight: 8,
-  },
-  sectionHeading: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  sectionSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  btnSync: {
-    backgroundColor: '#0D9488',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 8,
-  },
-  btnSyncText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  kpiCard: {
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 10,
-  },
-  kpiItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  kpiDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: '#E2E8F0',
-  },
-  kpiLabel: {
-    fontSize: 10,
-    color: '#64748B',
-    marginBottom: 2,
-  },
-  kpiVal: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  filtersScroll: {
-    maxHeight: 38,
-    marginBottom: 10,
-  },
-  filterPill: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
-    marginRight: 6,
-  },
-  filterPillActive: {
-    backgroundColor: '#0D9488',
-  },
-  filterPillText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  filterPillTextActive: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
+  container: { flex: 1 },
+  scrollContent: { paddingBottom: 32 },
   loadingBox: {
-    padding: 30,
-    alignItems: 'center',
+    flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60,
   },
   loadingText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 8,
+    fontSize: 13, color: '#64748B', marginTop: 10,
   },
+
+  // Disclaimer
+  disclaimerBanner: {
+    backgroundColor: '#EFF6FF',
+    borderRadius: 10,
+    padding: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  disclaimerText: {
+    fontSize: 11, color: '#1D4ED8', lineHeight: 16,
+  },
+
+  // Empty state
   emptyCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 24,
+    borderRadius: 16,
+    padding: 28,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    marginVertical: 12,
+    marginVertical: 16,
   },
-  emptyIcon: {
-    fontSize: 40,
-    marginBottom: 8,
-  },
+  emptyIcon: { fontSize: 48, marginBottom: 10 },
   emptyTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-    marginBottom: 4,
-    textAlign: 'center',
+    fontSize: 16, fontWeight: '700', color: '#1E293B', marginBottom: 6, textAlign: 'center',
   },
   emptyDesc: {
-    fontSize: 12,
-    color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 18,
-    marginBottom: 16,
+    fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 18, marginBottom: 18,
   },
   btnGenerateLarge: {
-    backgroundColor: '#0D9488',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    backgroundColor: '#0D9488', paddingHorizontal: 20, paddingVertical: 12,
+    borderRadius: 12, alignItems: 'center',
+  },
+  btnGenerateLargeText: { color: '#FFFFFF', fontWeight: '700', fontSize: 14 },
+
+  overviewTitle: {
+    fontSize: 15, fontWeight: '700', color: '#0F172A', marginBottom: 12,
+  },
+
+  diseaseCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, marginBottom: 9,
+    borderWidth: 1, borderColor: '#E2E8F0',
+  },
+  diseaseCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  diseaseCardName: { flex: 1, fontSize: 14, fontWeight: '700', color: '#0F172A' },
+  diseaseProgress: { fontSize: 14, fontWeight: '800', color: '#0D9488' },
+  diseaseAge: { marginTop: 7, fontSize: 12, color: '#64748B', lineHeight: 18 },
+  customDateField: { minHeight: 42, paddingHorizontal: 12, borderWidth: 1, borderColor: '#E2E8F0', borderRadius: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC' },
+  customDateValue: { fontSize: 13, color: '#0F172A', fontWeight: '600' },
+  customDatePlaceholder: { fontSize: 13, color: '#94A3B8' },
+  customDateIcon: { fontSize: 18, color: '#0D9488' },
+  customCalendarOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  customCalendarCard: { padding: 16, backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  customCalendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+
+  btnAddCustom: {
+    backgroundColor: '#F0FDF4',
     borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderStyle: 'dashed',
   },
-  btnGenerateLargeText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
+  btnAddCustomText: { fontSize: 13, fontWeight: '600', color: '#15803D' },
+
+  // Section headers
+  section: { marginBottom: 16 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  btnResetFilter: {
-    fontSize: 13,
-    color: '#0D9488',
-    fontWeight: '600',
-    marginTop: 8,
+  sectionDot: {
+    width: 8, height: 8, borderRadius: 4, marginRight: 8,
   },
+  sectionTitle: {
+    fontSize: 13, fontWeight: '700', flex: 1,
+  },
+  sectionCollapseIcon: {
+    fontSize: 12, color: '#94A3B8', marginLeft: 6,
+  },
+
+  // Vaccine Card
   vaccineCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     padding: 12,
-    marginBottom: 10,
+    marginBottom: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  cardDone: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  cardOverdue: {
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
-  },
+  cardDone: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+  cardOverdue: { backgroundColor: '#FEF2F2', borderColor: '#FECACA' },
+
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     marginBottom: 6,
   },
-  cardTitleWrap: {
-    flex: 1,
-    marginRight: 6,
-  },
-  vaccineName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  diseasePrevent: {
-    fontSize: 11,
-    color: '#0D9488',
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  statusBadgeWrap: {
-    alignItems: 'flex-end',
-    gap: 4,
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  badgeDone: {
-    backgroundColor: '#DCFCE7',
-  },
-  badgeDoneText: {
-    color: '#15803D',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  badgeOverdue: {
-    backgroundColor: '#FEE2E2',
-  },
-  badgeOverdueText: {
-    color: '#B91C1C',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  badgeUpcoming: {
-    backgroundColor: '#E0F2FE',
-  },
-  badgeUpcomingText: {
-    color: '#0369A1',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  statusBadgeText: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  boosterBadge: {
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  boosterBadgeText: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#B45309',
-  },
-  detailsRow: {
-    marginTop: 2,
-    gap: 2,
-  },
-  detailText: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  boldText: {
-    fontWeight: '700',
-    color: '#1E293B',
-  },
+  cardTitleWrap: { flex: 1, marginRight: 8 },
+  vaccineName: { fontSize: 13, fontWeight: '700', color: '#0F172A' },
+  diseasePrevented: { fontSize: 11, color: '#0D9488', marginTop: 2, fontWeight: '500' },
+
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  badgeDone: { backgroundColor: '#DCFCE7' },
+  badgeDoneText: { color: '#15803D', fontSize: 10, fontWeight: '700' },
+  badgeOverdue: { backgroundColor: '#FEE2E2' },
+  badgeOverdueText: { color: '#B91C1C', fontSize: 10, fontWeight: '700' },
+  badgeUpcoming: { backgroundColor: '#E0F2FE' },
+  badgeUpcomingText: { color: '#0369A1', fontSize: 10, fontWeight: '700' },
+  statusBadgeText: { fontSize: 10, fontWeight: '700' },
+
+  detailsRow: { gap: 2, marginBottom: 6 },
+  detailText: { fontSize: 11, color: '#64748B' },
+  boldText: { fontWeight: '700', color: '#1E293B' },
+
   administeredBox: {
-    marginTop: 8,
-    padding: 8,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-    gap: 2,
+    marginTop: 6, padding: 8,
+    backgroundColor: '#FFFFFF', borderRadius: 8,
+    borderWidth: 1, borderColor: '#DCFCE7', gap: 2,
   },
-  administeredText: {
-    fontSize: 11,
-    color: '#15803D',
-  },
-  reactionText: {
-    fontSize: 10,
-    color: '#64748B',
-    fontStyle: 'italic',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 8,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-  },
+  administeredText: { fontSize: 11, color: '#15803D' },
+  reactionText: { fontSize: 10, color: '#64748B', fontStyle: 'italic' },
+
   btnAction: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    marginTop: 8, paddingVertical: 7, paddingHorizontal: 12,
+    borderRadius: 8, alignSelf: 'flex-end',
   },
-  btnActionRecord: {
-    backgroundColor: '#0D9488',
-  },
-  btnActionEdit: {
-    backgroundColor: '#F1F5F9',
-  },
-  btnActionTextCustom: {
-    fontSize: 11,
-    fontWeight: '600',
-  },
-  btnActionTextRecord: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  btnActionTextEdit: {
-    color: '#475569',
-  },
+  btnActionRecord: { backgroundColor: '#0D9488' },
+  btnActionEdit: { backgroundColor: '#F1F5F9' },
+  btnActionText: { fontSize: 12, fontWeight: '700' },
+  btnActionTextRecord: { color: '#FFFFFF' },
+  btnActionTextEdit: { color: '#475569' },
+
+  // Modal
   modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    maxHeight: '90%',
-    padding: 16,
+    backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    maxHeight: '92%', paddingBottom: 8,
   },
   modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
+    flexDirection: 'row', alignItems: 'flex-start',
+    padding: 16, borderBottomWidth: 1, borderBottomColor: '#F1F5F9',
   },
-  modalTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    flex: 1,
-  },
-  modalClose: {
-    fontSize: 18,
-    color: '#64748B',
-    padding: 4,
-  },
-  modalScroll: {
-    maxHeight: 400,
-  },
+  modalTitle: { fontSize: 15, fontWeight: '800', color: '#0F172A' },
+  modalSubtitle: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  modalCloseBtn: { padding: 4, marginLeft: 8 },
+  modalClose: { fontSize: 18, color: '#64748B' },
+  modalScroll: { maxHeight: 380, paddingHorizontal: 16, paddingTop: 4 },
+
   fieldLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#334155',
-    marginBottom: 4,
-    marginTop: 8,
+    fontSize: 12, fontWeight: '600', color: '#334155', marginBottom: 4, marginTop: 12,
   },
   readOnlyText: {
-    fontSize: 13,
-    color: '#0D9488',
-    fontWeight: '700',
-    marginBottom: 4,
+    fontSize: 13, color: '#0D9488', fontWeight: '700', marginBottom: 4,
   },
   input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    fontSize: 13,
-    color: '#0F172A',
+    backgroundColor: '#F8FAFC', borderWidth: 1, borderColor: '#E2E8F0',
+    borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9,
+    fontSize: 13, color: '#0F172A',
   },
+
   modalFooter: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    flexDirection: 'row', gap: 10, padding: 16,
+    borderTopWidth: 1, borderTopColor: '#F1F5F9',
   },
   btnCancel: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
+    flex: 1, paddingVertical: 12, borderRadius: 12,
+    backgroundColor: '#F1F5F9', alignItems: 'center',
   },
-  btnCancelText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#475569',
-  },
+  btnCancelText: { fontSize: 13, fontWeight: '600', color: '#64748B' },
   btnConfirm: {
-    flex: 2,
-    paddingVertical: 10,
-    borderRadius: 10,
-    backgroundColor: '#0D9488',
-    alignItems: 'center',
+    flex: 2, paddingVertical: 12, borderRadius: 12,
+    backgroundColor: '#0D9488', alignItems: 'center',
   },
-  btnConfirmText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
+  btnConfirmText: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
 });

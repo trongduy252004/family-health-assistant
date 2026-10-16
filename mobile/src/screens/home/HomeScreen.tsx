@@ -36,6 +36,8 @@ import { DoctorReportModal } from '../../components/common/DoctorReportModal';
 import { ProactiveBriefingCard } from '../../components/ai/ProactiveBriefingCard';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
+import { vaccineService } from '../../api/vaccine.service';
+import { UpcomingVaccineItem } from '../../types';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
@@ -61,6 +63,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showVoiceLoggerModal, setShowVoiceLoggerModal] = useState(false);
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
 
+  // Widget tiêm chủng sắp đến hạn
+  const [upcomingVaccines, setUpcomingVaccines] = useState<UpcomingVaccineItem[]>([]);
+
 
   const fetchLatestVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -78,6 +83,21 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   useEffect(() => {
     fetchLatestVitals();
   }, [fetchLatestVitals]);
+
+  // Lấy mũi tiêm sắp đến của trẻ trong gia đình (cho widget)
+  useEffect(() => {
+    const fetchUpcomingVaccines = async () => {
+      if (!activeMember?.familyId) return;
+      try {
+        const items = await vaccineService.getUpcomingForFamily(activeMember.familyId);
+        // Chỉ hiển thị mũi của thành viên phụ thuộc (is_dependent = true)
+        setUpcomingVaccines(items.filter((v) => v.is_dependent));
+      } catch {
+        setUpcomingVaccines([]);
+      }
+    };
+    fetchUpcomingVaccines();
+  }, [activeMember?.familyId]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -277,6 +297,51 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           </TouchableOpacity>
         </View>
 
+
+        {/* WIDGET TIÊM CHỦNG SẬP ĐẾN HẠN (chỉ hiển khi có mũi sắp đến trong 30 ngày) */}
+        {upcomingVaccines.length > 0 && (
+          <TouchableOpacity
+            style={styles.vaccineWidget}
+            onPress={() => navigation.navigate('RemindersTab')}
+            activeOpacity={0.85}
+          >
+            <View style={styles.vaccineWidgetHeader}>
+              <Text style={styles.vaccineWidgetIcon}>💉</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.vaccineWidgetTitle}>Tiêm chủng sắp đến hạn</Text>
+                <Text style={styles.vaccineWidgetSub}>
+                  {upcomingVaccines.length} mũi trong 30 ngày tới
+                </Text>
+              </View>
+              <Text style={styles.vaccineWidgetArrow}>›</Text>
+            </View>
+            {upcomingVaccines.slice(0, 2).map((v) => (
+              <View key={v.id} style={[
+                styles.vaccineWidgetRow,
+                v.status === 'overdue' && styles.vaccineWidgetRowOverdue,
+              ]}>
+                <View style={styles.vaccineWidgetRowLeft}>
+                  <Text style={styles.vaccineWidgetRowName} numberOfLines={1}>{v.vaccine_name}</Text>
+                  <Text style={styles.vaccineWidgetRowMember}>👶 {v.member_name}</Text>
+                </View>
+                <View style={[
+                  styles.vaccineWidgetRowBadge,
+                  v.status === 'overdue' && styles.vaccineWidgetRowBadgeOverdue,
+                ]}>
+                  <Text style={[
+                    styles.vaccineWidgetRowBadgeText,
+                    v.status === 'overdue' && styles.vaccineWidgetRowBadgeTextOverdue,
+                  ]}>
+                    {v.status === 'overdue' ? '🚨 Quá hạn' : v.scheduled_date}
+                  </Text>
+                </View>
+              </View>
+            ))}
+            {upcomingVaccines.length > 2 && (
+              <Text style={styles.vaccineWidgetMore}>+{upcomingVaccines.length - 2} mũi khác → Xem sổ tiêm chủng</Text>
+            )}
+          </TouchableOpacity>
+        )}
 
         {/* Tóm tắt Sinh hiệu Mới nhất */}
         <View style={styles.sectionHeader}>
@@ -508,6 +573,98 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
     marginTop: -2,
+  },
+
+  // Vaccine upcoming widget
+  vaccineWidget: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: spacing.md,
+    borderWidth: 1.5,
+    borderColor: '#0D9488',
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  vaccineWidgetHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+    gap: 10,
+  },
+  vaccineWidgetIcon: {
+    fontSize: 26,
+  },
+  vaccineWidgetTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  vaccineWidgetSub: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  vaccineWidgetArrow: {
+    fontSize: 22,
+    color: '#0D9488',
+    fontWeight: '700',
+  },
+  vaccineWidgetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F0FDF4',
+    borderRadius: 10,
+    padding: 9,
+    marginBottom: 6,
+    borderWidth: 1,
+    borderColor: '#DCFCE7',
+  },
+  vaccineWidgetRowOverdue: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  vaccineWidgetRowLeft: {
+    flex: 1,
+    marginRight: 8,
+  },
+  vaccineWidgetRowName: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  vaccineWidgetRowMember: {
+    fontSize: 10,
+    color: '#64748B',
+    marginTop: 1,
+  },
+  vaccineWidgetRowBadge: {
+    backgroundColor: '#DCFCE7',
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  vaccineWidgetRowBadgeOverdue: {
+    backgroundColor: '#FEE2E2',
+  },
+  vaccineWidgetRowBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#15803D',
+  },
+  vaccineWidgetRowBadgeTextOverdue: {
+    color: '#B91C1C',
+  },
+  vaccineWidgetMore: {
+    fontSize: 11,
+    color: '#0D9488',
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 4,
   },
 });
 

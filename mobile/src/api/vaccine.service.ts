@@ -1,23 +1,58 @@
 import { apiClient } from './client';
-import { VaccineScheduleItem } from '../types';
+import { VaccineScheduleItem, VaccineScheduleResponse, UpcomingVaccineItem } from '../types';
+
+export interface VaccineDiseaseInfo {
+  disease_key: string;
+  summary: string;
+  transmission: string;
+  concern: string;
+  causative_agent?: string;
+  recommended_age?: string;
+  vaccine_schedule_detail?: string;
+  source_url?: string;
+  strain_details?: string;
+}
 
 export const vaccineService = {
-  async getMemberSchedule(memberId: string): Promise<VaccineScheduleItem[]> {
-    const res = await apiClient.get<{ vaccines: VaccineScheduleItem[] }>(`/vaccine/schedule/${memberId}`);
+  async getDiseaseInfo(): Promise<VaccineDiseaseInfo[]> {
+    const res = await apiClient.get<{ diseases: VaccineDiseaseInfo[] }>('/vaccine/diseases');
+    return res.data.diseases || [];
+  },
+  /**
+   * Lấy lịch tiêm chủng của thành viên.
+   * Response mới có thêm needsBirthDate flag.
+   */
+  async getMemberSchedule(memberId: string): Promise<VaccineScheduleResponse> {
+    const res = await apiClient.get<VaccineScheduleResponse>(`/vaccine/schedule/${memberId}`);
+    return {
+      vaccines: res.data.vaccines || [],
+      needsBirthDate: res.data.needsBirthDate ?? false,
+      memberName: res.data.memberName,
+      message: res.data.message,
+    };
+  },
+
+  /**
+   * Sinh lại lịch tiêm chủng theo ngày sinh.
+   * Bắt buộc phải truyền birthDate (YYYY-MM-DD).
+   * Bảo toàn các mũi đã completed.
+   */
+  async generateSchedule(memberId: string, birthDate: string): Promise<VaccineScheduleItem[]> {
+    const res = await apiClient.post<{ message: string; vaccines: VaccineScheduleItem[]; preservedCount: number }>(
+      `/vaccine/generate/${memberId}`,
+      { birthDate }
+    );
     return res.data.vaccines || [];
   },
 
-  async generateSchedule(memberId: string, birthDate?: string): Promise<VaccineScheduleItem[]> {
-    const res = await apiClient.post<{ message: string; vaccines: VaccineScheduleItem[] }>(`/vaccine/generate/${memberId}`, {
-      birthDate,
-    });
-    return res.data.vaccines || [];
-  },
-
+  /**
+   * Ghi nhận mũi tiêm thực tế.
+   * administeredDate là bắt buộc.
+   */
   async recordShot(
     id: string,
     payload: {
-      administeredDate?: string;
+      administeredDate: string;
       administeredLocation?: string;
       batchNumber?: string;
       notes?: string;
@@ -28,6 +63,9 @@ export const vaccineService = {
     return res.data.vaccine;
   },
 
+  /**
+   * Thêm mũi tiêm tùy chỉnh ngoài phác đồ chuẩn.
+   */
   async addCustomVaccine(payload: {
     familyMemberId: string;
     vaccineName: string;
@@ -43,7 +81,21 @@ export const vaccineService = {
     return res.data.vaccine;
   },
 
+  /**
+   * Xóa mũi tiêm chưa ghi nhận.
+   */
   async deleteVaccine(id: string): Promise<void> {
     await apiClient.delete(`/vaccine/${id}`);
+  },
+
+  /**
+   * Lấy danh sách mũi tiêm sắp đến hạn (≤30 ngày) của tất cả trẻ trong gia đình.
+   * Dùng cho widget trang chủ.
+   */
+  async getUpcomingForFamily(familyId: string): Promise<UpcomingVaccineItem[]> {
+    const res = await apiClient.get<{ upcoming: UpcomingVaccineItem[] }>(
+      `/vaccine/upcoming/family/${familyId}`
+    );
+    return res.data.upcoming || [];
   },
 };

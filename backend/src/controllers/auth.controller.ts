@@ -297,7 +297,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
   try {
     const userId = req.user?.userId;
     const result = await pool.query(
-      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, created_at 
+      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, is_admin, created_at
        FROM users WHERE id = $1`,
       [userId]
     );

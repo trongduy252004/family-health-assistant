@@ -17,6 +17,7 @@ export interface User {
   date_of_birth?: string;
   gender?: string;
   is_verified?: boolean;
+  is_admin?: boolean;
 }
 
 export interface FamilyMember {
@@ -127,15 +128,17 @@ export interface Insurance {
 
 export interface Vaccine {
   id: string;
-  name: string;
+  vaccine_name: string;
   disease_prevented: string;
-  target_age: string;
-  doses_required: number;
-  dose_number?: number;
-  scheduled_date?: string;
+  dose_order: number;
+  dose_name: string;
+  target_age_months?: number;
+  target_age_group?: string;
+  scheduled_date: string;
   administered_date?: string;
-  status: 'COMPLETED' | 'UPCOMING' | 'OVERDUE';
-  facility_name?: string;
+  administered_location?: string;
+  batch_number?: string;
+  status: 'completed' | 'upcoming' | 'overdue' | 'scheduled' | 'booster';
   notes?: string;
 }
 

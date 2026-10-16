@@ -11,6 +11,7 @@ import { VitalsAnalyticsView } from './views/VitalsAnalyticsView';
 import { RemindersScheduleView } from './views/RemindersScheduleView';
 import { ExpensesInsuranceView } from './views/ExpensesInsuranceView';
 import { AIAssistantView } from './views/AIAssistantView';
+import { VaccineDiseaseAdminView } from './views/VaccineDiseaseAdminView';
 import { HeartPulse } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
@@ -73,6 +74,8 @@ const MainLayout: React.FC = () => {
         return <ExpensesInsuranceView />;
       case 'ai':
         return <AIAssistantView />;
+      case 'vaccine-diseases':
+        return user.is_admin ? <VaccineDiseaseAdminView /> : <DashboardView onNavigate={setCurrentTab} />;
       default:
         return <DashboardView onNavigate={setCurrentTab} />;
     }

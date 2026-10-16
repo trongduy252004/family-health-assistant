@@ -10,6 +10,7 @@ import {
   HeartPulse,
   LogOut,
   ShieldCheck,
+  Syringe,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -29,6 +30,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
     { id: 'reminders', label: 'Lịch Y Tế & Nhắc Thuốc', icon: CalendarCheck },
     { id: 'expenses', label: 'Chi Phí & Thẻ BHYT', icon: CreditCard },
     { id: 'ai', label: 'Trợ Lý AI Y Tế 4.0', icon: Bot, isHighlight: true },
+    ...(user?.is_admin ? [{ id: 'vaccine-diseases', label: 'Danh mục bệnh tiêm chủng', icon: Syringe }] : []),
   ];
 
   return (

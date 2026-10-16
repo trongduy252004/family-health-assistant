@@ -17,12 +17,14 @@ export interface CreateDependentPayload {
   familyId: string;
   displayName: string;
   relationship?: string;
+  dateOfBirth?: string; // YYYY-MM-DD — ngày sinh riêng cho trẻ phụ thuộc
 }
 
 export interface UpdateMemberPayload {
   memberId: string;
   displayName: string;
   relationship?: string;
+  dateOfBirth?: string | null; // YYYY-MM-DD hoặc null để xóa
 }
 
 export const familyService = {
@@ -88,6 +90,23 @@ export const familyService = {
 
   async getFamilyQRCode(familyId: string): Promise<{ family: any; inviteCode: string; qrPayload: string }> {
     const response = await apiClient.get(`/family/qr/${familyId}`);
+    return response.data;
+  },
+
+  /**
+   * Cập nhật ngày sinh cho thành viên phụ thuộc.
+   * Gọi riêng khi phụ huynh nhập ngày sinh trong luồng tiêm chủng.
+   */
+  async updateMemberBirthDate(
+    memberId: string,
+    displayName: string,
+    dateOfBirth: string
+  ): Promise<{ message: string; member: any }> {
+    const response = await apiClient.post('/family/update-member', {
+      memberId,
+      displayName,
+      dateOfBirth,
+    });
     return response.data;
   },
 };

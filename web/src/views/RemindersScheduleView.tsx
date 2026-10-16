@@ -257,9 +257,12 @@ export const RemindersScheduleView: React.FC = () => {
       ) : (
         /* Vaccine Tab */
         <div className="glass-panel" style={{ padding: 24 }}>
-          <h3 style={{ fontSize: 16, fontWeight: 700, color: '#f8fafc', marginBottom: 16 }}>
-            Lịch Tiêm Chủng Chuẩn Bộ Y Tế & Tiêm Chủng Mở Rộng
+          <h3 style={{ fontSize: 16, fontWeight: 700, color: '#f8fafc', marginBottom: 8 }}>
+            Lịch Tiêm chủng mở rộng Việt Nam
           </h3>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 16px' }}>
+            Theo Thông tư 52/2025/TT-BYT. Mũi trước ngày hiện tại cần đối chiếu sổ tiêm; lịch tiêm bù phải được cơ sở y tế xác nhận.
+          </p>
 
           {vaccines.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px 0', color: '#64748b', fontSize: 13 }}>
@@ -296,23 +299,25 @@ export const RemindersScheduleView: React.FC = () => {
                     </div>
 
                     <div>
-                      <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc' }}>{vac.name}</div>
+                      <div style={{ fontSize: 14, fontWeight: 700, color: '#f8fafc' }}>{vac.vaccine_name}</div>
                       <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                        Phòng ngừa: <span style={{ color: '#cbd5e1' }}>{vac.disease_prevented}</span> • Độ tuổi: {vac.target_age}
+                        {vac.dose_name} • {vac.target_age_group || `${vac.target_age_months ?? 0} tháng`} • Hẹn: {vac.scheduled_date}
+                        <br />Phòng ngừa: <span style={{ color: '#cbd5e1' }}>{vac.disease_prevented}</span>
+                        {vac.administered_date ? <><br />Đã ghi nhận: {vac.administered_date}{vac.administered_location ? ` • ${vac.administered_location}` : ''}</> : null}
                       </div>
                     </div>
                   </div>
 
                   <span
                     className={`badge ${
-                      vac.status === 'COMPLETED'
+                      vac.status === 'completed'
                         ? 'badge-success'
-                        : vac.status === 'OVERDUE'
+                        : vac.status === 'overdue'
                         ? 'badge-danger'
                         : 'badge-caregiver'
                     }`}
                   >
-                    {vac.status === 'COMPLETED' ? 'Đã hoàn thành' : vac.status === 'OVERDUE' ? 'Quá hạn' : 'Sắp tới'}
+                    {vac.status === 'completed' ? 'Đã ghi nhận' : vac.status === 'overdue' ? 'Cần xác nhận / quá hạn' : 'Sắp tới'}
                   </span>
                 </div>
               ))}

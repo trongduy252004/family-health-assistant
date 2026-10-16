@@ -15,6 +15,7 @@ CREATE TABLE users (
     allergies TEXT,
     underlying_conditions TEXT,
     fcm_token TEXT,
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
@@ -38,6 +39,9 @@ CREATE TABLE family_members (
     is_dependent BOOLEAN DEFAULT FALSE,
     managed_by UUID REFERENCES users(id) ON DELETE SET NULL,
     relationship VARCHAR(50),
+    -- Ngày sinh riêng cho thành viên phụ thuộc (trẻ em, người cao tuổi không có tài khoản)
+    -- Ưu tiên trường này; fallback sang users.date_of_birth nếu thành viên có tài khoản
+    date_of_birth DATE,
     joined_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -146,4 +150,17 @@ CREATE TABLE ai_conversations (
     content TEXT NOT NULL,
     intent VARCHAR(50),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+-- Nội dung mô tả bệnh dùng chung cho màn hình chi tiết lịch tiêm.
+CREATE TABLE IF NOT EXISTS vaccine_disease_info (
+    disease_key VARCHAR(160) PRIMARY KEY,
+    summary TEXT NOT NULL,
+    transmission TEXT NOT NULL,
+    concern TEXT NOT NULL,
+    causative_agent TEXT,
+    recommended_age TEXT,
+    vaccine_schedule_detail TEXT,
+    source_url TEXT,
+    strain_details TEXT,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
