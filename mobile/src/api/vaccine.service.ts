@@ -11,6 +11,21 @@ export interface VaccineDiseaseInfo {
   vaccine_schedule_detail?: string;
   source_url?: string;
   strain_details?: string;
+  catalog_templates?: Array<{
+    id: string;
+    plan_key: string;
+    disease_name: string;
+    vaccine_label: string;
+    dose_order: number;
+    dose_count: number;
+    dose_name: string;
+    target_age_months: number;
+    target_age_days: number;
+    target_age_group: string;
+    route: 'injection' | 'oral' | 'nasal' | 'other';
+    recurrence_months: number | null;
+    is_active: boolean;
+  }>;
 }
 
 export const vaccineService = {

@@ -164,3 +164,31 @@ CREATE TABLE IF NOT EXISTS vaccine_disease_info (
     strain_details TEXT,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Danh mục lịch tiêm chuẩn dùng chung. Trạng thái và ngày tiêm thực tế nằm ở vaccine_schedules.
+CREATE TABLE IF NOT EXISTS vaccine_schedule_catalog (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    template_key TEXT NOT NULL UNIQUE,
+    plan_key TEXT NOT NULL,
+    disease_name VARCHAR(255) NOT NULL,
+    disease_keys TEXT[] NOT NULL DEFAULT '{}',
+    vaccine_label VARCHAR(200) NOT NULL,
+    dose_order INT NOT NULL,
+    dose_count INT NOT NULL,
+    dose_name VARCHAR(150) NOT NULL,
+    target_age_months INT NOT NULL DEFAULT 0,
+    target_age_days INT NOT NULL DEFAULT 0,
+    target_age_group VARCHAR(120) NOT NULL,
+    route VARCHAR(30) NOT NULL DEFAULT 'injection',
+    advance_alert_days INT NOT NULL DEFAULT 1,
+    recurrence_months INT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_deprecated BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS vaccine_schedule_catalog_diseases (
+    template_id UUID NOT NULL REFERENCES vaccine_schedule_catalog(id) ON DELETE CASCADE,
+    disease_key VARCHAR(160) NOT NULL REFERENCES vaccine_disease_info(disease_key) ON DELETE CASCADE,
+    PRIMARY KEY (template_id, disease_key)
+);

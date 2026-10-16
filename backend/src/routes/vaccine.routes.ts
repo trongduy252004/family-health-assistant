@@ -8,6 +8,9 @@ import {
   deleteVaccine,
   getUpcomingVaccinesForFamily,
   getVaccineDiseaseInfo,
+  getVaccineScheduleCatalog,
+  updateVaccineScheduleCatalog,
+  createVaccineScheduleCatalog,
   createVaccineDiseaseInfo,
   updateVaccineDiseaseInfo,
   deleteVaccineDiseaseInfo,
@@ -20,6 +23,9 @@ router.use(authenticateToken);
 
 router.get('/schedule/:memberId', getMemberVaccineSchedule);
 router.get('/diseases', getVaccineDiseaseInfo);
+router.get('/catalog', getVaccineScheduleCatalog);
+router.post('/catalog', requireAdmin, createVaccineScheduleCatalog);
+router.put('/catalog/:id', requireAdmin, updateVaccineScheduleCatalog);
 router.post('/diseases', requireAdmin, createVaccineDiseaseInfo);
 router.put('/diseases/:diseaseKey', requireAdmin, updateVaccineDiseaseInfo);
 router.delete('/diseases/:diseaseKey', requireAdmin, deleteVaccineDiseaseInfo);

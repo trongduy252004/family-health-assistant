@@ -1,70 +1,11 @@
 import { Response } from 'express';
+import { randomUUID } from 'crypto';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
 // TCMR Việt Nam; Thông tư 52/2025/TT-BYT (hiệu lực 15/02/2026).
 export const VACCINE_SCHEDULE_SOURCE = { name: 'Bộ Y tế Việt Nam — Thông tư 52/2025/TT-BYT', url: 'https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=185600', version: '2026-02-15' };
-export const STANDARD_VACCINE_TEMPLATES = [
-  { name: 'Vắc xin lao (BCG)', disease: 'Lao', doseOrder: 1, doseName: 'Mũi duy nhất (trong tháng đầu)', ageMonths: 1, ageGroup: 'Trong tháng đầu', advanceAlertDays: 3 },
-  { name: 'Vắc xin viêm gan B sơ sinh', disease: 'Viêm gan B', doseOrder: 1, doseName: 'Liều sơ sinh (trong 24 giờ đầu)', ageMonths: 0, ageGroup: 'Sơ sinh', advanceAlertDays: 1 },
-  { name: 'Vắc xin phối hợp 5 trong 1 (DPT-VGB-Hib)', disease: 'Bạch hầu, ho gà, uốn ván, viêm gan B, Hib', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 2, ageGroup: '2 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt uống (OPV)', disease: 'Bại liệt', doseOrder: 1, doseName: 'Uống lần 1', ageMonths: 2, ageGroup: '2 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rota (uống)', disease: 'Tiêu chảy do vi rút Rota', doseOrder: 1, doseName: 'Uống lần 1', ageMonths: 2, ageGroup: '2 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin phế cầu (PCV)', disease: 'Bệnh do phế cầu', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 2, ageGroup: '2 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin phối hợp 5 trong 1 (DPT-VGB-Hib)', disease: 'Bạch hầu, ho gà, uốn ván, viêm gan B, Hib', doseOrder: 2, doseName: 'Mũi 2', ageMonths: 3, ageGroup: '3 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt uống (OPV)', disease: 'Bại liệt', doseOrder: 2, doseName: 'Uống lần 2', ageMonths: 3, ageGroup: '3 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin phối hợp 5 trong 1 (DPT-VGB-Hib)', disease: 'Bạch hầu, ho gà, uốn ván, viêm gan B, Hib', doseOrder: 3, doseName: 'Mũi 3', ageMonths: 4, ageGroup: '4 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt uống (OPV)', disease: 'Bại liệt', doseOrder: 3, doseName: 'Uống lần 3', ageMonths: 4, ageGroup: '4 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt tiêm (IPV)', disease: 'Bại liệt', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 5, ageGroup: '5 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rota (uống)', disease: 'Tiêu chảy do vi rút Rota', doseOrder: 2, doseName: 'Uống lần 2 (hoàn thành trước 6 tháng)', ageMonths: 3, ageGroup: '3 tháng tuổi', advanceAlertDays: 3 },
-  { name: 'Vắc xin sởi', disease: 'Sởi', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 9, ageGroup: '9 tháng tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin bại liệt tiêm (IPV)', disease: 'Bại liệt', doseOrder: 2, doseName: 'Mũi 2', ageMonths: 9, ageGroup: '9 tháng tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm não Nhật Bản', disease: 'Viêm não Nhật Bản', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 12, ageGroup: 'Đủ 1 tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm não Nhật Bản', disease: 'Viêm não Nhật Bản', doseOrder: 2, doseName: 'Mũi 2 (sau mũi 1 từ 1–2 tuần)', ageMonths: 12, ageDays: 14, ageGroup: '1 tuổi + 1–2 tuần', advanceAlertDays: 7 },
-  { name: 'Vắc xin phế cầu (PCV)', disease: 'Bệnh do phế cầu', doseOrder: 2, doseName: 'Mũi 2 (ít nhất 2 tháng sau mũi 1)', ageMonths: 4, ageGroup: '4 tháng tuổi hoặc theo lịch cơ sở tiêm', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp có thành phần sởi và rubella', disease: 'Sởi, rubella', doseOrder: 2, doseName: 'Mũi nhắc', ageMonths: 18, ageGroup: '18 tháng tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp có thành phần bạch hầu, ho gà, uốn ván', disease: 'Bạch hầu, ho gà, uốn ván', doseOrder: 4, doseName: 'Mũi nhắc', ageMonths: 18, ageGroup: '18 tháng tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm não Nhật Bản', disease: 'Viêm não Nhật Bản', doseOrder: 3, doseName: 'Mũi 3 (1 năm sau mũi 1)', ageMonths: 24, ageGroup: '2 tuổi', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp có thành phần bạch hầu giảm liều', disease: 'Bạch hầu, uốn ván, ho gà (tùy loại vắc xin)', doseOrder: 5, doseName: 'Mũi nhắc lần 2', ageMonths: 84, ageGroup: '7 tuổi', advanceAlertDays: 14 },
-  { name: 'Vắc xin phối hợp bạch hầu-ho gà-uốn ván (Tdap)', disease: 'Bạch hầu, ho gà, uốn ván', doseOrder: 6, doseName: 'Mũi nhắc tuổi thiếu niên', ageMonths: 120, ageGroup: '10–13 tuổi', advanceAlertDays: 14, recurrenceMonths: 120 },
-  // Các mốc tham khảo theo danh mục bệnh viện người dùng cung cấp.
-  // Các dòng có nhãn dịch vụ/tuỳ chọn là lựa chọn thay thế theo sản phẩm, không phải tiêm cộng dồn.
-  { name: 'Vắc xin 6 trong 1 (nhắc DTaP-HepB-Hib)', disease: 'Bạch hầu, ho gà, uốn ván, viêm gan B, Hib', doseOrder: 4, doseName: 'Mũi nhắc (lựa chọn phác đồ 6 trong 1)', ageMonths: 18, ageGroup: '18 tháng • phác đồ dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp 4 trong 1 (DTaP-IPV)', disease: 'Bạch hầu, ho gà, uốn ván, bại liệt', doseOrder: 5, doseName: 'Mũi nhắc tiền học đường', ageMonths: 48, ageGroup: '4–6 tuổi • phác đồ dịch vụ', advanceAlertDays: 14 },
-  { name: 'Vắc xin Hib đơn giá (chỉ khi chưa đủ Hib trong vắc xin phối hợp)', disease: 'Bệnh do Hib', doseOrder: 1, doseName: 'Liều 1', ageMonths: 2, ageGroup: 'Lựa chọn thay thế • 2 đến dưới 12 tháng', advanceAlertDays: 3 },
-  { name: 'Vắc xin Hib đơn giá (chỉ khi chưa đủ Hib trong vắc xin phối hợp)', disease: 'Bệnh do Hib', doseOrder: 2, doseName: 'Liều 2 (cách liều trước tối thiểu 8 tuần)', ageMonths: 4, ageGroup: 'Lựa chọn thay thế • 2 đến dưới 12 tháng', advanceAlertDays: 3 },
-  { name: 'Vắc xin Hib đơn giá (chỉ khi chưa đủ Hib trong vắc xin phối hợp)', disease: 'Bệnh do Hib', doseOrder: 3, doseName: 'Liều 3 (cách liều trước tối thiểu 8 tuần)', ageMonths: 6, ageGroup: 'Lựa chọn thay thế • 2 đến dưới 12 tháng', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt tiêm (IPV, phác đồ dịch vụ)', disease: 'Bại liệt', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 2, ageGroup: 'Lựa chọn dịch vụ thay OPV/IPV của TCMR', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt tiêm (IPV, phác đồ dịch vụ)', disease: 'Bại liệt', doseOrder: 2, doseName: 'Mũi 2', ageMonths: 3, ageGroup: 'Lựa chọn dịch vụ thay OPV/IPV của TCMR', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt tiêm (IPV, phác đồ dịch vụ)', disease: 'Bại liệt', doseOrder: 3, doseName: 'Mũi 3', ageMonths: 4, ageGroup: 'Lựa chọn dịch vụ thay OPV/IPV của TCMR', advanceAlertDays: 3 },
-  { name: 'Vắc xin bại liệt tiêm (IPV, phác đồ dịch vụ)', disease: 'Bại liệt', doseOrder: 4, doseName: 'Mũi nhắc', ageMonths: 18, ageGroup: 'Lựa chọn dịch vụ thay OPV/IPV của TCMR', advanceAlertDays: 7 },
-  { name: 'Vắc xin Rotarix (uống)', disease: 'Tiêu chảy do Rotavirus', doseOrder: 1, doseName: 'Liều 1 (từ 6 tuần tuổi)', ageMonths: 0, ageDays: 42, ageGroup: 'Phác đồ Rotarix • lựa chọn dịch vụ', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rotarix (uống)', disease: 'Tiêu chảy do Rotavirus', doseOrder: 2, doseName: 'Liều 2 (cách liều 1 ít nhất 4 tuần)', ageMonths: 2, ageGroup: 'Phác đồ Rotarix • hoàn tất trước 24 tuần', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rota (Rotateq, uống)', disease: 'Tiêu chảy do Rotavirus', doseOrder: 1, doseName: 'Liều 1 (7–12 tuần tuổi)', ageMonths: 2, ageGroup: 'Phác đồ Rotateq • lựa chọn dịch vụ', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rota (Rotateq, uống)', disease: 'Tiêu chảy do Rotavirus', doseOrder: 2, doseName: 'Liều 2 (cách liều trước ít nhất 1 tháng)', ageMonths: 3, ageGroup: 'Phác đồ Rotateq • hoàn tất trước 32 tuần', advanceAlertDays: 3 },
-  { name: 'Vắc xin Rota (Rotateq, uống)', disease: 'Tiêu chảy do Rotavirus', doseOrder: 3, doseName: 'Liều 3 (cách liều trước ít nhất 1 tháng)', ageMonths: 4, ageGroup: 'Phác đồ Rotateq • hoàn tất trước 32 tuần', advanceAlertDays: 3 },
-  { name: 'Vắc xin phế cầu (PCV, phác đồ 3+1 tham khảo)', disease: 'Bệnh do phế cầu', doseOrder: 3, doseName: 'Mũi 3 (cách mũi 2 tối thiểu 1 tháng)', ageMonths: 4, ageGroup: 'Lựa chọn dịch vụ • theo sản phẩm', advanceAlertDays: 3 },
-  { name: 'Vắc xin phế cầu (PCV, phác đồ 3+1 tham khảo)', disease: 'Bệnh do phế cầu', doseOrder: 4, doseName: 'Mũi nhắc (ít nhất 6 tháng sau mũi 3)', ageMonths: 12, ageGroup: 'Lựa chọn dịch vụ • theo sản phẩm', advanceAlertDays: 7 },
-  { name: 'Vắc xin cúm mùa', disease: 'Cúm mùa', doseOrder: 1, doseName: 'Liều đầu tiên', ageMonths: 6, ageGroup: 'Từ 6 tháng • nhắc hằng năm theo cơ sở tiêm', advanceAlertDays: 7 },
-  { name: 'Vắc xin cúm mùa', disease: 'Cúm mùa', doseOrder: 2, doseName: 'Liều 2 (nếu là lần đầu tiêm, cách liều 1 ít nhất 1 tháng)', ageMonths: 7, ageGroup: 'Lần đầu tiêm khi trẻ dưới 9 tuổi', advanceAlertDays: 7, recurrenceMonths: 12 },
-  { name: 'Vắc xin não mô cầu BC', disease: 'Bệnh do não mô cầu nhóm B và C', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 6, ageGroup: 'Từ 6 tháng • phác đồ dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin não mô cầu BC', disease: 'Bệnh do não mô cầu nhóm B và C', doseOrder: 2, doseName: 'Mũi 2 (sau 6–8 tuần)', ageMonths: 8, ageGroup: 'Phác đồ dịch vụ', advanceAlertDays: 7, recurrenceMonths: 36 },
-  { name: 'Vắc xin sởi-quai bị-rubella (MMR)', disease: 'Sởi, quai bị, rubella', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 15, ageGroup: 'Từ 12 tháng • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin sởi-quai bị-rubella (MMR)', disease: 'Sởi, quai bị, rubella', doseOrder: 2, doseName: 'Mũi nhắc (sau khoảng 4 năm)', ageMonths: 63, ageGroup: 'Lựa chọn dịch vụ • 4–6 tuổi', advanceAlertDays: 14 },
-  { name: 'Vắc xin viêm não Nhật Bản (Imojev)', disease: 'Viêm não Nhật Bản', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 9, ageGroup: 'Phác đồ Imojev • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm não Nhật Bản (Imojev)', disease: 'Viêm não Nhật Bản', doseOrder: 2, doseName: 'Mũi 2 (sau 1–2 năm)', ageMonths: 21, ageGroup: 'Phác đồ Imojev • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin thủy đậu', disease: 'Thủy đậu', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 12, ageGroup: 'Từ 12 tháng • phác đồ tùy sản phẩm', advanceAlertDays: 7 },
-  { name: 'Vắc xin thủy đậu', disease: 'Thủy đậu', doseOrder: 2, doseName: 'Mũi 2 (nếu sản phẩm/độ tuổi yêu cầu)', ageMonths: 15, ageGroup: 'Phác đồ tùy sản phẩm', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm gan A', disease: 'Viêm gan A', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 12, ageGroup: 'Từ 12 tháng • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin viêm gan A', disease: 'Viêm gan A', doseOrder: 2, doseName: 'Mũi 2 (theo khoảng cách của sản phẩm)', ageMonths: 18, ageGroup: 'Lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp viêm gan A+B', disease: 'Viêm gan A và B', doseOrder: 1, doseName: 'Liều 1', ageMonths: 12, ageGroup: 'Từ 12 tháng • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin phối hợp viêm gan A+B', disease: 'Viêm gan A và B', doseOrder: 2, doseName: 'Liều 2 (sau 6 tháng)', ageMonths: 18, ageGroup: 'Lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin não mô cầu ACWY', disease: 'Bệnh do não mô cầu A, C, W, Y', doseOrder: 1, doseName: 'Mũi 1', ageMonths: 24, ageGroup: 'Từ 2 tuổi • lựa chọn dịch vụ', advanceAlertDays: 7 },
-  { name: 'Vắc xin thương hàn', disease: 'Thương hàn', doseOrder: 1, doseName: 'Mũi 1 (khi có chỉ định/nguy cơ)', ageMonths: 24, ageGroup: 'Từ 2 tuổi • không phải lịch thường quy', advanceAlertDays: 7 },
-  { name: 'Vắc xin HPV (Gardasil, phác đồ 3 liều tham khảo)', disease: 'Bệnh do HPV', doseOrder: 1, doseName: 'Liều 1', ageMonths: 108, ageGroup: 'Từ 9 tuổi • cần xác nhận loại vắc xin', advanceAlertDays: 14 },
-  { name: 'Vắc xin HPV (Gardasil, phác đồ 3 liều tham khảo)', disease: 'Bệnh do HPV', doseOrder: 2, doseName: 'Liều 2 (sau 2 tháng)', ageMonths: 110, ageGroup: 'Phác đồ tham khảo', advanceAlertDays: 14 },
-  { name: 'Vắc xin HPV (Gardasil, phác đồ 3 liều tham khảo)', disease: 'Bệnh do HPV', doseOrder: 3, doseName: 'Liều 3 (sau liều 2 khoảng 4 tháng)', ageMonths: 114, ageGroup: 'Phác đồ tham khảo', advanceAlertDays: 14 },
-];
+
 
 /**
  * Tính toán ngày tiêm dự kiến dựa theo Ngày sinh + Số tháng tuổi
@@ -96,6 +37,18 @@ function computeDynamicStatus(scheduledDate: string): 'overdue' | 'upcoming' | '
   return 'scheduled';
 }
 
+async function loadVaccineScheduleTemplates() {
+  const result = await pool.query(
+    `SELECT id AS catalog_template_id, disease_name AS disease, dose_order AS "doseOrder",
+            dose_name AS "doseName", target_age_months AS "ageMonths", target_age_days AS "ageDays",
+            target_age_group AS "ageGroup", advance_alert_days AS "advanceAlertDays",
+            recurrence_months AS "recurrenceMonths"
+     FROM vaccine_schedule_catalog WHERE is_active = TRUE AND is_deprecated = FALSE
+     ORDER BY target_age_months, target_age_days, disease_name, dose_order`
+  );
+  return result.rows;
+}
+
 /**
  * Kiểm tra user có quyền truy cập thành viên trong gia đình không
  */
@@ -117,7 +70,7 @@ async function checkMemberAccess(memberId: string, userId: string): Promise<bool
  * KHÔNG tự đánh dấu mũi là completed.
  */
 export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { memberId } = req.params;
+  const memberId = String(req.params.memberId);
   const userId = req.user?.userId;
 
   try {
@@ -186,15 +139,17 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
 
     // Có DOB — tự động sinh lịch lần đầu (không đánh dấu completed giả)
     const items = [];
-    for (const t of STANDARD_VACCINE_TEMPLATES) {
+    const templates = await loadVaccineScheduleTemplates();
+    if (!templates.length) throw new Error('Danh mục lịch tiêm chuẩn trong database chưa được khởi tạo.');
+    for (const t of templates) {
       const scheduledDate = addMonthsToDate(dob, t.ageMonths, t.ageDays || 0);
       const status = computeDynamicStatus(scheduledDate);
 
       const insertRes = await pool.query(
         `INSERT INTO vaccine_schedules (
           family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
-          target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months, catalog_template_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING *`,
         [
           memberId,
@@ -208,6 +163,7 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
           status,
           t.advanceAlertDays,
           t.recurrenceMonths || null,
+          t.catalog_template_id,
         ]
       );
       items.push(insertRes.rows[0]);
@@ -225,7 +181,7 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
  * Yêu cầu birthDate trong body (không dùng fallback giả).
  */
 export const generateVaccineSchedule = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { memberId } = req.params;
+  const memberId = String(req.params.memberId);
   const { birthDate } = req.body;
   const userId = req.user?.userId;
 
@@ -273,7 +229,9 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
     );
 
     const items = [];
-    for (const t of STANDARD_VACCINE_TEMPLATES) {
+    const templates = await loadVaccineScheduleTemplates();
+    if (!templates.length) throw new Error('Danh mục lịch tiêm chuẩn trong database chưa được khởi tạo.');
+    for (const t of templates) {
       const key = `${t.disease}__${t.doseOrder}__${t.ageGroup}`;
       // Bỏ qua nếu mũi này đã được ghi nhận completed
       if (completedSet.has(key)) continue;
@@ -284,8 +242,8 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
       const resInsert = await pool.query(
         `INSERT INTO vaccine_schedules (
           family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
-          target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months, catalog_template_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING *`,
         [
           memberId,
@@ -299,6 +257,7 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
           status,
           t.advanceAlertDays,
           t.recurrenceMonths || null,
+          t.catalog_template_id,
         ]
       );
       items.push(resInsert.rows[0]);
@@ -319,7 +278,7 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
  * Có kiểm tra quyền truy cập.
  */
 export const recordVaccineShot = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const { administeredDate, administeredLocation, batchNumber, notes, status } = req.body;
   const userId = req.user?.userId;
 
@@ -458,7 +417,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
  * 5. Xóa mũi tiêm — có kiểm tra quyền và không cho xóa mũi đã completed
  */
 export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { id } = req.params;
+  const id = String(req.params.id);
   const userId = req.user?.userId;
 
   try {
@@ -497,7 +456,7 @@ export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<vo
  * Dùng cho widget trang chủ
  */
 export const getUpcomingVaccinesForFamily = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { familyId } = req.params;
+  const familyId = String(req.params.familyId);
   const userId = req.user?.userId;
 
   try {
@@ -547,12 +506,123 @@ export const getUpcomingVaccinesForFamily = async (req: AuthRequest, res: Respon
 export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
     const result = await pool.query(
-      `SELECT disease_key, summary, transmission, concern, causative_agent, recommended_age, vaccine_schedule_detail, source_url, strain_details
-       FROM vaccine_disease_info ORDER BY disease_key`
+      `SELECT i.disease_key, i.summary, i.transmission, i.concern, i.causative_agent, i.recommended_age,
+              i.vaccine_schedule_detail, i.source_url, i.strain_details,
+              COALESCE((SELECT json_agg(json_build_object(
+                'id', c.id, 'plan_key', c.plan_key, 'disease_name', c.disease_name,
+                'vaccine_label', c.vaccine_label, 'dose_order', c.dose_order, 'dose_count', c.dose_count,
+                'dose_name', c.dose_name, 'target_age_months', c.target_age_months,
+                'target_age_days', c.target_age_days, 'target_age_group', c.target_age_group,
+                'route', c.route, 'recurrence_months', c.recurrence_months, 'is_active', c.is_active
+              ) ORDER BY c.plan_key, c.dose_order)
+              FROM vaccine_schedule_catalog_diseases cd
+              JOIN vaccine_schedule_catalog c ON c.id = cd.template_id
+              WHERE cd.disease_key = i.disease_key AND c.is_deprecated = FALSE), '[]'::json) AS catalog_templates
+       FROM vaccine_disease_info i ORDER BY i.disease_key`
     );
     res.status(200).json({ diseases: result.rows });
   } catch (error) {
     res.status(500).json({ message: 'Không thể tải thông tin bệnh.', error: (error as Error).message });
+  }
+};
+
+export const getVaccineScheduleCatalog = async (_req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const result = await pool.query(
+      `SELECT c.*,
+              COALESCE((SELECT json_agg(json_build_object(
+                'disease_key', i.disease_key, 'summary', i.summary, 'causative_agent', i.causative_agent,
+                'transmission', i.transmission, 'concern', i.concern, 'source_url', i.source_url
+              ) ORDER BY i.disease_key)
+              FROM vaccine_schedule_catalog_diseases cd
+              JOIN vaccine_disease_info i ON i.disease_key = cd.disease_key
+              WHERE cd.template_id = c.id), '[]'::json) AS disease_info
+       FROM vaccine_schedule_catalog c
+       WHERE c.is_deprecated = FALSE
+       ORDER BY c.target_age_months, c.target_age_days, c.disease_name, c.dose_order`
+    );
+    res.status(200).json({ templates: result.rows });
+  } catch (error) {
+    res.status(500).json({ message: 'Không thể tải danh mục lịch tiêm chuẩn.', error: (error as Error).message });
+  }
+};
+
+export const updateVaccineScheduleCatalog = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  const { doseCount, doseName, targetAgeMonths, targetAgeDays, targetAgeGroup, route, advanceAlertDays, recurrenceMonths, isActive } = req.body;
+  const integers = [doseCount, targetAgeMonths, targetAgeDays ?? 0, advanceAlertDays ?? 1];
+  if (integers.some((value) => !Number.isInteger(Number(value))) || Number(doseCount) < 1 || Number(targetAgeMonths) < 0 || Number(targetAgeDays ?? 0) < 0 || !doseName?.trim() || !targetAgeGroup?.trim() || !['injection', 'oral', 'nasal', 'other'].includes(route)) {
+    res.status(400).json({ message: 'Thông tin liều, độ tuổi, đường dùng không hợp lệ.' });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT plan_key FROM vaccine_schedule_catalog WHERE id = $1', [id]);
+    if (!current.rows.length) {
+      await client.query('ROLLBACK');
+      res.status(404).json({ message: 'Không tìm thấy mốc lịch chuẩn.' });
+      return;
+    }
+    await client.query(
+      `UPDATE vaccine_schedule_catalog
+       SET dose_count = $2, dose_name = $3, target_age_months = $4, target_age_days = $5,
+           target_age_group = $6, route = $7, advance_alert_days = $8, recurrence_months = $9,
+           is_active = COALESCE($10, is_active), updated_at = CURRENT_TIMESTAMP
+       WHERE id = $1`,
+      [id, Number(doseCount), doseName.trim(), Number(targetAgeMonths), Number(targetAgeDays || 0), targetAgeGroup.trim(), route,
+        Number(advanceAlertDays || 1), recurrenceMonths ? Number(recurrenceMonths) : null, typeof isActive === 'boolean' ? isActive : null]
+    );
+    await client.query('UPDATE vaccine_schedule_catalog SET dose_count = $2, updated_at = CURRENT_TIMESTAMP WHERE plan_key = $1', [current.rows[0].plan_key, Number(doseCount)]);
+    const updated = await client.query('SELECT * FROM vaccine_schedule_catalog WHERE id = $1', [id]);
+    await client.query('COMMIT');
+    res.status(200).json({ template: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ message: 'Không thể cập nhật mốc lịch chuẩn.', error: (error as Error).message });
+  } finally {
+    client.release();
+  }
+};
+
+export const createVaccineScheduleCatalog = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { diseaseName, diseaseKeys, planKey, doseOrder, doseCount, doseName, targetAgeMonths, targetAgeDays, targetAgeGroup, route, advanceAlertDays, recurrenceMonths, isActive } = req.body;
+  const numeric = [doseOrder, doseCount, targetAgeMonths, targetAgeDays ?? 0, advanceAlertDays ?? 1];
+  if (!diseaseName?.trim() || !Array.isArray(diseaseKeys) || !diseaseKeys.length || numeric.some((value) => !Number.isInteger(Number(value))) || Number(doseOrder) < 1 || Number(doseCount) < 1 || Number(targetAgeMonths) < 0 || Number(targetAgeDays ?? 0) < 0 || !doseName?.trim() || !targetAgeGroup?.trim() || !['injection', 'oral', 'nasal', 'other'].includes(route)) {
+    res.status(400).json({ message: 'Vui lòng nhập bệnh, liều, tuổi, đường dùng và thông tin map hợp lệ.' });
+    return;
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const info = await client.query('SELECT disease_key FROM vaccine_disease_info WHERE disease_key = ANY($1::varchar[])', [diseaseKeys]);
+    if (info.rows.length !== diseaseKeys.length) {
+      await client.query('ROLLBACK');
+      res.status(400).json({ message: 'Có mã bệnh chưa tồn tại trong danh mục thông tin bệnh.' });
+      return;
+    }
+    const key = `admin::${randomUUID()}`;
+    const normalizedPlanKey = planKey?.trim() || `${diseaseName.trim().toLocaleLowerCase('vi')}::custom`;
+    const inserted = await client.query(
+      `INSERT INTO vaccine_schedule_catalog
+       (template_key, plan_key, disease_name, disease_keys, vaccine_label, dose_order, dose_count, dose_name,
+        target_age_months, target_age_days, target_age_group, route, advance_alert_days, recurrence_months, is_active)
+       VALUES ($1, $2, $3, $4, $3, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+       RETURNING *`,
+      [key, normalizedPlanKey, diseaseName.trim(), diseaseKeys, Number(doseOrder), Number(doseCount), doseName.trim(),
+        Number(targetAgeMonths), Number(targetAgeDays || 0), targetAgeGroup.trim(), route, Number(advanceAlertDays || 1),
+        recurrenceMonths ? Number(recurrenceMonths) : null, isActive !== false]
+    );
+    for (const diseaseKey of diseaseKeys) {
+      await client.query('INSERT INTO vaccine_schedule_catalog_diseases (template_id, disease_key) VALUES ($1, $2)', [inserted.rows[0].id, diseaseKey]);
+    }
+    await client.query('COMMIT');
+    res.status(201).json({ template: inserted.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ message: 'Không thể thêm mốc lịch chuẩn.', error: (error as Error).message });
+  } finally {
+    client.release();
   }
 };
 
@@ -578,7 +648,7 @@ export const createVaccineDiseaseInfo = async (req: AuthRequest, res: Response):
 };
 
 export const updateVaccineDiseaseInfo = async (req: AuthRequest, res: Response): Promise<void> => {
-  const diseaseKey = req.params.diseaseKey.toLocaleLowerCase('vi');
+  const diseaseKey = String(req.params.diseaseKey).toLocaleLowerCase('vi');
   const { summary, transmission, concern, causativeAgent, recommendedAge, vaccineScheduleDetail, sourceUrl, strainDetails } = req.body;
   if (!summary?.trim() || !transmission?.trim() || !concern?.trim() || !causativeAgent?.trim() || !recommendedAge?.trim() || !vaccineScheduleDetail?.trim()) {
     res.status(400).json({ message: 'Các nội dung mô tả chi tiết đều bắt buộc.' });
@@ -603,7 +673,7 @@ export const updateVaccineDiseaseInfo = async (req: AuthRequest, res: Response):
 
 export const deleteVaccineDiseaseInfo = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const result = await pool.query('DELETE FROM vaccine_disease_info WHERE disease_key = $1 RETURNING disease_key', [req.params.diseaseKey.toLocaleLowerCase('vi')]);
+    const result = await pool.query('DELETE FROM vaccine_disease_info WHERE disease_key = $1 RETURNING disease_key', [String(req.params.diseaseKey).toLocaleLowerCase('vi')]);
     if (!result.rows.length) {
       res.status(404).json({ message: 'Không tìm thấy thông tin bệnh.' });
       return;

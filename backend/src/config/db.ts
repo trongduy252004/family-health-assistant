@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
 import { vaccineDiseaseInfoSeed } from '../data/vaccineDiseaseInfoSeed';
+import { buildVaccineScheduleCatalogSeed } from '../data/vaccineScheduleTemplateSeed';
 
 dotenv.config();
 
@@ -273,6 +274,37 @@ const initDbSchema = async () => {
       ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS source_url TEXT;
       ALTER TABLE vaccine_disease_info ADD COLUMN IF NOT EXISTS strain_details TEXT;
 
+      -- Lịch chuẩn dùng chung; không lưu trạng thái tiêm của từng trẻ trong bảng này.
+      CREATE TABLE IF NOT EXISTS vaccine_schedule_catalog (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        template_key TEXT NOT NULL UNIQUE,
+        plan_key TEXT NOT NULL,
+        disease_name VARCHAR(255) NOT NULL,
+        disease_keys TEXT[] NOT NULL DEFAULT '{}',
+        vaccine_label VARCHAR(200) NOT NULL,
+        dose_order INT NOT NULL,
+        dose_count INT NOT NULL,
+        dose_name VARCHAR(150) NOT NULL,
+        target_age_months INT NOT NULL DEFAULT 0,
+        target_age_days INT NOT NULL DEFAULT 0,
+        target_age_group VARCHAR(120) NOT NULL,
+        route VARCHAR(30) NOT NULL DEFAULT 'injection',
+        advance_alert_days INT NOT NULL DEFAULT 1,
+        recurrence_months INT,
+        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+        is_deprecated BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      ALTER TABLE vaccine_schedule_catalog ADD COLUMN IF NOT EXISTS is_deprecated BOOLEAN NOT NULL DEFAULT FALSE;
+      ALTER TABLE vaccine_schedule_catalog DROP CONSTRAINT IF EXISTS vaccine_schedule_catalog_plan_key_dose_order_target_age_gro_key;
+      CREATE TABLE IF NOT EXISTS vaccine_schedule_catalog_diseases (
+        template_id UUID NOT NULL REFERENCES vaccine_schedule_catalog(id) ON DELETE CASCADE,
+        disease_key VARCHAR(160) NOT NULL REFERENCES vaccine_disease_info(disease_key) ON DELETE CASCADE,
+        PRIMARY KEY (template_id, disease_key)
+      );
+      ALTER TABLE vaccine_schedules ADD COLUMN IF NOT EXISTS catalog_template_id UUID REFERENCES vaccine_schedule_catalog(id) ON DELETE SET NULL;
+
       ALTER TABLE vaccine_schedules ADD COLUMN IF NOT EXISTS recurrence_months INT;
       -- Chuẩn hóa tên lịch cũ thành loại bệnh; giữ nguyên hồ sơ tiêm tùy chỉnh.
       UPDATE vaccine_schedules SET vaccine_name = disease_prevented
@@ -296,6 +328,49 @@ const initDbSchema = async () => {
         [diseaseKey, info.summary, info.transmission, info.concern, info.causative_agent, info.recommended_age, info.vaccine_schedule_detail, info.source_url, info.strain_details || null]
       );
     }
+    const catalogSeed = buildVaccineScheduleCatalogSeed();
+    for (const template of catalogSeed) {
+      const route = /uống/i.test(template.name) || /uống/i.test(template.doseName) ? 'oral' : 'injection';
+      await pool.query(
+        `INSERT INTO vaccine_schedule_catalog
+         (template_key, plan_key, disease_name, disease_keys, vaccine_label, dose_order, dose_count, dose_name,
+          target_age_months, target_age_days, target_age_group, route, advance_alert_days, recurrence_months, is_active)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+         ON CONFLICT (template_key) DO NOTHING`,
+        [template.templateKey, template.planKey, template.disease, template.diseaseKeys, template.disease,
+          template.doseOrder, template.doseCount, template.doseName, template.ageMonths, template.ageDays || 0,
+          template.ageGroup, route, template.advanceAlertDays, template.recurrenceMonths || null, template.isActive !== false]
+      );
+      const catalogId = await pool.query('SELECT id FROM vaccine_schedule_catalog WHERE template_key = $1', [template.templateKey]);
+      for (const diseaseKey of template.diseaseKeys) {
+        await pool.query(
+          'INSERT INTO vaccine_schedule_catalog_diseases (template_id, disease_key) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+          [catalogId.rows[0].id, diseaseKey]
+        );
+      }
+    }
+    await pool.query(
+      `UPDATE vaccine_schedule_catalog SET is_active = FALSE, is_deprecated = TRUE, updated_at = CURRENT_TIMESTAMP
+       WHERE template_key = ANY($1::text[]) AND NOT (template_key = ANY($2::text[]))`,
+      [catalogSeed.map((template) => template.legacyTemplateKey), catalogSeed.map((template) => template.templateKey)]
+    );
+    // Gắn các lịch cũ vào danh mục khi khớp chính xác; không sửa trạng thái/ngày tiêm.
+    await pool.query(
+      `WITH unique_matches AS (
+         SELECT s.id AS schedule_id, MIN(c.id::text)::uuid AS template_id
+         FROM vaccine_schedules s
+         JOIN vaccine_schedule_catalog c
+           ON s.disease_prevented = c.disease_name
+          AND s.dose_order = c.dose_order
+          AND s.target_age_months IS NOT DISTINCT FROM c.target_age_months
+         AND s.target_age_group = c.target_age_group
+          AND c.is_deprecated = FALSE
+         WHERE s.catalog_template_id IS NULL
+         GROUP BY s.id HAVING COUNT(*) = 1
+       )
+       UPDATE vaccine_schedules s SET catalog_template_id = m.template_id
+       FROM unique_matches m WHERE s.id = m.schedule_id`
+    );
     console.log('✅ [PostgreSQL Schema]: Khởi tạo các bảng cơ sở dữ liệu PostgreSQL thành công.');
   } catch (err) {
     console.warn('Lỗi khởi tạo schema PostgreSQL:', (err as Error).message);
@@ -304,7 +379,10 @@ const initDbSchema = async () => {
 
 pool.connect((err, client, done) => {
   if (err) {
-    console.warn('⚠️ [PostgreSQL]: Chưa kết nối được DB Postgres. Hệ thống chuyển sang kho dữ liệu In-Memory Fallback.');
+    const pgError = err as NodeJS.ErrnoException;
+    console.warn(
+      `⚠️ [PostgreSQL]: Không kết nối được DB (mã: ${pgError.code || 'không rõ'}, lý do: ${pgError.message}). Hệ thống chuyển sang kho dữ liệu In-Memory Fallback.`,
+    );
     isPgConnected = false;
   } else {
     console.log('✅ [PostgreSQL]: Đã kết nối thành công với PostgreSQL Database.');

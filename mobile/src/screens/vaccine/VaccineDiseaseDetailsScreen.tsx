@@ -182,6 +182,14 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
         </> : null}
         <Text style={styles.infoLabel}>Độ tuổi khuyến nghị</Text>
         <Text style={styles.infoText}>{diseaseInfo.recommended_age || 'Tùy vắc-xin và hướng dẫn của cơ sở tiêm.'}</Text>
+        {!!diseaseInfo.catalog_templates?.length && <>
+          <Text style={styles.infoLabel}>Các mốc trong danh mục lịch chuẩn</Text>
+          {diseaseInfo.catalog_templates.map((template) => (
+            <Text key={template.id} style={styles.infoText}>
+              {template.vaccine_label}: mũi {template.dose_order}/{template.dose_count} — {template.dose_name}; {template.target_age_group} ({template.route === 'oral' ? 'uống' : template.route === 'nasal' ? 'xịt mũi' : 'tiêm'}){template.is_active ? '' : ' • tham khảo, không tự tạo lịch'}
+            </Text>
+          ))}
+        </>}
         <Text style={styles.infoLabel}>Lịch và lưu ý về vắc-xin</Text>
         <Text style={styles.infoText}>{diseaseInfo.vaccine_schedule_detail || 'Hãy xác nhận phác đồ với cơ sở tiêm chủng.'}</Text>
         <Text style={styles.infoLabel}>Lây truyền</Text>
