@@ -405,7 +405,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     try {
       // 6. AUTOMATION ENGINE: SỔ TIÊM CHỦNG CHUẨN Y TẾ (VACCINE SCHEDULE ALERTS)
-      const vaccines = await vaccineService.getMemberSchedule(activeMember.memberId);
+      const res = await vaccineService.getMemberSchedule(activeMember.memberId);
+      const vaccines = res.vaccines || [];
       for (const v of vaccines) {
         if (v.status === 'overdue') {
           const notifId = `vac_overdue_${v.id}`;
