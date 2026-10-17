@@ -400,6 +400,22 @@ const inMemoryStore = {
   users: [
     {
       id: DEFAULT_DAD_ID,
+      full_name: 'Nguyễn Văn Cường',
+      email: 'bo.cuong@familyhealth.vn',
+      phone: '0912345678',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1981-05-10',
+      gender: 'male',
+      blood_type: 'O+',
+      height: 172,
+      weight: 68,
+      allergies: 'Không có',
+      underlying_conditions: 'Sức khỏe tốt',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-demo-001',
       full_name: 'Trần Văn Bố',
       email: 'demo@familyhealth.vn',
       phone: '0901234567',
@@ -411,6 +427,38 @@ const inMemoryStore = {
       weight: 68,
       allergies: 'Dị ứng phấn hoa nhẹ',
       underlying_conditions: 'Sức khỏe tốt',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-mom-001',
+      full_name: 'Lê Thị Dung',
+      email: 'me.dung@familyhealth.vn',
+      phone: '0912345679',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1984-08-20',
+      gender: 'female',
+      blood_type: 'A+',
+      height: 160,
+      weight: 52,
+      allergies: 'Không có',
+      underlying_conditions: 'Khỏe mạnh',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-duy-001',
+      full_name: 'Đào Trọng Duy',
+      email: 'trongduysv7@gmail.com',
+      phone: '0987654321',
+      password_hash: '$2b$10$QXV1YBuTA6DPiNOcyX4qlukOVqR2wvyZYDFq/2HqA33M3PU3q.UGq', // Password123!
+      date_of_birth: '2004-02-25',
+      gender: 'male',
+      blood_type: 'O+',
+      height: 175,
+      weight: 65,
+      allergies: 'Không có',
+      underlying_conditions: 'Khỏe mạnh',
       is_verified: true,
       created_at: new Date().toISOString(),
     },
@@ -1159,7 +1207,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [newExp], rowCount: 1 };
   }
 
-  if (sql.includes('FROM medical_expenses WHERE family_member_id = $1') || sql.includes('FROM medical_expenses') && sql.includes('family_member_id = $1')) {
+  if ((sql.includes('FROM medical_expenses WHERE family_member_id = $1') || (sql.includes('FROM medical_expenses') && sql.includes('family_member_id = $1'))) && !sql.includes('FROM medical_records')) {
     const memId = params[0];
     const list = inMemoryStore.medicalExpenses.filter((e) => e.family_member_id === memId);
     if (sql.includes('COALESCE(SUM(')) {
