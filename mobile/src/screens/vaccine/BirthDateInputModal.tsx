@@ -21,6 +21,14 @@ interface BirthDateInputModalProps {
   onCancel: () => void;
 }
 
+const showAppAlert = (title: string, message: string) => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(`${title}\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+};
+
 /**
  * Modal yêu cầu phụ huynh nhập ngày sinh của bé trước khi tạo lịch tiêm chủng.
  * Chỉ hiển thị khi API trả về needsBirthDate = true.
@@ -42,17 +50,17 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
     const y = parseInt(year, 10);
 
     if (isNaN(d) || isNaN(m) || isNaN(y) || d < 1 || d > 31 || m < 1 || m > 12 || y < 1900 || y > new Date().getFullYear()) {
-      Alert.alert('Ngày sinh không hợp lệ', 'Vui lòng kiểm tra lại ngày, tháng, năm sinh.');
+      showAppAlert('Ngày sinh không hợp lệ', 'Vui lòng kiểm tra lại ngày, tháng, năm sinh.');
       return;
     }
 
     const testDate = new Date(y, m - 1, d);
     if (testDate.getFullYear() !== y || testDate.getMonth() !== m - 1 || testDate.getDate() !== d) {
-      Alert.alert('Ngày sinh không hợp lệ', 'Ngày tháng năm không tồn tại. Vui lòng kiểm tra lại.');
+      showAppAlert('Ngày sinh không hợp lệ', 'Ngày tháng năm không tồn tại. Vui lòng kiểm tra lại.');
       return;
     }
     if (testDate > new Date()) {
-      Alert.alert('Ngày sinh không hợp lệ', 'Ngày sinh không thể là ngày trong tương lai.');
+      showAppAlert('Ngày sinh không hợp lệ', 'Ngày sinh không thể là ngày trong tương lai.');
       return;
     }
 

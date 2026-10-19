@@ -162,6 +162,14 @@ export const generateHealthAdvice = async ({
        VALUES ($1, 'user', $2, $3), ($1, 'assistant', $4, $3)`,
       [userId, question, intent, replyText]
     );
+    // Retention Policy: Giữ tối đa 30 tin nhắn gần nhất mỗi user để tối ưu dung lượng DB
+    await pool.query(
+      `DELETE FROM ai_conversations 
+       WHERE user_id = $1 AND id NOT IN (
+         SELECT id FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30
+       )`,
+      [userId]
+    );
   } catch (e) {}
 
   return { answer: replyText, intent };

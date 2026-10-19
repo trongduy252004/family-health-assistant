@@ -83,6 +83,32 @@ const isWithin15Days = (itemDate: Date, baseDate: Date): boolean => {
   return diffDays <= 15;
 };
 
+// Helper tính toán các chấm màu sự kiện theo loại (Uống thuốc, Khám, Tiêm, Xét nghiệm)
+const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => {
+  const dots: string[] = [];
+  const hasMed = allReminders.some(
+    (r) => r.reminder_type === 'medication' && isReminderActiveOnDate(r, date)
+  );
+  if (hasMed) dots.push('#10B981'); // Xanh lá: Uống thuốc
+
+  const hasAppt = allReminders.some(
+    (r) => r.reminder_type === 'appointment' && isReminderActiveOnDate(r, date)
+  );
+  if (hasAppt) dots.push('#F59E0B'); // Vàng hổ phách: Khám/Tái khám
+
+  const hasVac = allReminders.some(
+    (r) => r.reminder_type === 'vaccination' && isReminderActiveOnDate(r, date)
+  );
+  if (hasVac) dots.push('#8B5CF6'); // Tím: Tiêm chủng
+
+  const hasLab = allReminders.some(
+    (r) => (r.reminder_type === 'vital_check' || (r.title && r.title.toLowerCase().includes('xét nghiệm'))) && isReminderActiveOnDate(r, date)
+  );
+  if (hasLab) dots.push('#EF4444'); // Đỏ: Xét nghiệm / Đo sinh hiệu
+
+  return dots;
+};
+
 export const RemindersScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { refreshNotifications } = useNotifications();
@@ -470,7 +496,7 @@ export const RemindersScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
 
-              {/* DẢI LỊCH TUẦN TRỰC QUAN (7-DAY VISUAL WEEK STRIP) */}
+              {/* DẢI LỊCH TUẦN TRỰC QUAN KÈM CHẤM MÀU SỰ KIỆN (COLOR-CODED AGENDA STRIP) */}
               <View style={styles.weekStripRow}>
                 {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
                   const d = new Date(selectedDate);
@@ -478,6 +504,7 @@ export const RemindersScreen: React.FC = () => {
                   const isSelected = offset === 0;
                   const isToday = getDateKey(d) === getDateKey(new Date());
                   const dayLabel = DAY_SHORT_NAMES[d.getDay()];
+                  const dayDots = getEventDotsForDate(d, reminders);
                   return (
                     <TouchableOpacity
                       key={offset}
@@ -495,10 +522,43 @@ export const RemindersScreen: React.FC = () => {
                       <Text style={[styles.weekStripDayNum, isSelected && styles.weekStripDayNumActive]}>
                         {d.getDate()}
                       </Text>
-                      {isToday && <View style={[styles.weekStripDot, isSelected && styles.weekStripDotActive]} />}
+                      <View style={styles.eventDotsContainer}>
+                        {dayDots.map((dotColor, dotIdx) => (
+                          <View
+                            key={dotIdx}
+                            style={[
+                              styles.eventDot,
+                              { backgroundColor: isSelected ? '#FFFFFF' : dotColor }
+                            ]}
+                          />
+                        ))}
+                        {dayDots.length === 0 && isToday && (
+                          <View style={[styles.weekStripDot, isSelected && styles.weekStripDotActive]} />
+                        )}
+                      </View>
                     </TouchableOpacity>
                   );
                 })}
+              </View>
+
+              {/* Chú giải chấm màu theo loại sự kiện y khoa (Yêu cầu Giảng viên #6) */}
+              <View style={styles.legendContainer}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                  <Text style={styles.legendText}>Thuốc</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                  <Text style={styles.legendText}>Khám</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
+                  <Text style={styles.legendText}>Tiêm</Text>
+                </View>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+                  <Text style={styles.legendText}>Xét nghiệm</Text>
+                </View>
               </View>
 
               {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
@@ -995,5 +1055,45 @@ const styles = StyleSheet.create({
   },
   weekStripDotActive: {
     backgroundColor: '#FFFFFF',
+  },
+  eventDotsContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    marginTop: 4,
+    minHeight: 6,
+  },
+  eventDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+  },
+  legendContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  legendDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  legendText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
   },
 });

@@ -11,7 +11,16 @@ import {
   Modal,
   Alert,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
+
+const showAppAlert = (title: string, message: string) => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    window.alert(`${title}\n${message}`);
+  } else {
+    Alert.alert(title, message);
+  }
+};
 import { vaccineService } from '../../api/vaccine.service';
 import { familyService } from '../../api/family.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
@@ -147,9 +156,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       await vaccineService.generateSchedule(memberId, birthDate);
       setNeedsBirthDate(false);
       await fetchVaccines();
-      Alert.alert('Thành công', `Đã tạo lịch tiêm chủng cho ${memberName}!`);
+      showAppAlert('Thành công', `Đã tạo lịch tiêm chủng cho ${memberName}!`);
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo lịch tiêm chủng.');
+      const msg = e?.response?.data?.message || e?.message || 'Không thể tạo lịch tiêm chủng.';
+      showAppAlert('Lỗi', msg);
       throw e; // để modal không đóng khi lỗi
     } finally {
       setGenerating(false);

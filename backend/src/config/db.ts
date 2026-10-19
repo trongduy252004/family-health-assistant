@@ -400,49 +400,33 @@ const inMemoryStore = {
   users: [
     {
       id: DEFAULT_DAD_ID,
-      full_name: 'Nguyễn Văn Cường',
-      email: 'bo.cuong@familyhealth.vn',
-      phone: '0912345678',
+      full_name: 'Đào Trọng Khương',
+      email: 'ba.khuong@familyhealth.vn',
+      phone: '0903123456',
       password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
-      date_of_birth: '1981-05-10',
+      date_of_birth: '1980-05-12',
       gender: 'male',
-      blood_type: 'O+',
+      blood_type: 'A+',
       height: 172,
-      weight: 68,
+      weight: 74,
       allergies: 'Không có',
-      underlying_conditions: 'Sức khỏe tốt',
-      is_verified: true,
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'user-demo-001',
-      full_name: 'Trần Văn Bố',
-      email: 'demo@familyhealth.vn',
-      phone: '0901234567',
-      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
-      date_of_birth: '1982-05-15',
-      gender: 'male',
-      blood_type: 'O+',
-      height: 172,
-      weight: 68,
-      allergies: 'Dị ứng phấn hoa nhẹ',
-      underlying_conditions: 'Sức khỏe tốt',
+      underlying_conditions: 'Rối loạn lipid máu, Tăng acid uric máu (nguy cơ Gout)',
       is_verified: true,
       created_at: new Date().toISOString(),
     },
     {
       id: 'user-mom-001',
-      full_name: 'Lê Thị Dung',
-      email: 'me.dung@familyhealth.vn',
-      phone: '0912345679',
+      full_name: 'Hoàng Thanh Tâm',
+      email: 'me.tam@familyhealth.vn',
+      phone: '0903123457',
       password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
-      date_of_birth: '1984-08-20',
+      date_of_birth: '1983-11-28',
       gender: 'female',
-      blood_type: 'A+',
-      height: 160,
-      weight: 52,
-      allergies: 'Không có',
-      underlying_conditions: 'Khỏe mạnh',
+      blood_type: 'O+',
+      height: 161,
+      weight: 53,
+      allergies: 'Dị ứng thuốc kháng sinh Penicillin',
+      underlying_conditions: 'Viêm dạ dày Hp(-), Thiếu máu thiếu sắt nhẹ',
       is_verified: true,
       created_at: new Date().toISOString(),
     },
@@ -455,10 +439,76 @@ const inMemoryStore = {
       date_of_birth: '2004-02-25',
       gender: 'male',
       blood_type: 'O+',
-      height: 175,
-      weight: 65,
+      height: 176,
+      weight: 66,
+      allergies: 'Dị ứng thời tiết lạnh, bụi phấn hoa',
+      underlying_conditions: 'Viêm mũi dị ứng mạn tính',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-admin-001',
+      full_name: 'Quản trị viên Hệ thống',
+      email: 'admin@familyhealth.vn',
+      phone: '0999999999',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1985-01-01',
+      gender: 'male',
+      blood_type: 'O+',
+      height: 170,
+      weight: 68,
       allergies: 'Không có',
       underlying_conditions: 'Khỏe mạnh',
+      is_admin: true,
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    // Aliases cho kịch bản kiểm thử cũ
+    {
+      id: 'user-alias-cuong',
+      full_name: 'Đào Trọng Khương (Bố Cường)',
+      email: 'bo.cuong@familyhealth.vn',
+      phone: '0912345678',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1980-05-12',
+      gender: 'male',
+      blood_type: 'A+',
+      height: 172,
+      weight: 74,
+      allergies: 'Không có',
+      underlying_conditions: 'Sức khỏe tốt',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-alias-dung',
+      full_name: 'Hoàng Thanh Tâm (Mẹ Dung)',
+      email: 'me.dung@familyhealth.vn',
+      phone: '0912345679',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1983-11-28',
+      gender: 'female',
+      blood_type: 'O+',
+      height: 161,
+      weight: 53,
+      allergies: 'Không có',
+      underlying_conditions: 'Khỏe mạnh',
+      is_verified: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'user-demo-001',
+      full_name: 'Trần Văn Bố (Demo)',
+      email: 'demo@familyhealth.vn',
+      phone: '0901234567',
+      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
+      date_of_birth: '1980-05-12',
+      gender: 'male',
+      blood_type: 'A+',
+      height: 172,
+      weight: 74,
+      allergies: 'Không có',
+      underlying_conditions: 'Sức khỏe tốt',
       is_verified: true,
       created_at: new Date().toISOString(),
     },
@@ -466,7 +516,7 @@ const inMemoryStore = {
   families: [
     {
       id: DEFAULT_FAMILY_ID,
-      name: 'Gia đình 3 Thế Hệ Hạnh Phúc',
+      name: 'Tổ Ấm 3 Thế Hệ (Tuân - Len - Khương - Tâm)',
       invite_code: 'FH8888',
       created_by: DEFAULT_DAD_ID,
       created_at: new Date().toISOString(),
@@ -477,125 +527,389 @@ const inMemoryStore = {
       id: 'mem-dad',
       family_id: DEFAULT_FAMILY_ID,
       user_id: DEFAULT_DAD_ID,
-      display_name: 'Bố (Chủ hộ - 42 tuổi)',
+      display_name: 'Đào Trọng Khương (Ba - Chủ hộ)',
       role: 'owner',
       is_dependent: false,
       managed_by: null,
-      relationship: 'Bố',
+      relationship: 'Ba (Chủ hộ)',
+      date_of_birth: '1980-05-12',
+      joined_at: new Date().toISOString(),
+    },
+    {
+      id: 'mem-mom',
+      family_id: DEFAULT_FAMILY_ID,
+      user_id: 'user-mom-001',
+      display_name: 'Hoàng Thanh Tâm (Mẹ - Phó chủ)',
+      role: 'deputy',
+      is_dependent: false,
+      managed_by: DEFAULT_DAD_ID,
+      relationship: 'Mẹ (Phó chủ)',
+      date_of_birth: '1983-11-28',
       joined_at: new Date().toISOString(),
     },
     {
       id: 'mem-grandpa',
       family_id: DEFAULT_FAMILY_ID,
       user_id: null,
-      display_name: 'Ông Nội (Trần Văn Cụ - 75 tuổi)',
+      display_name: 'Hoàng Văn Tuân (Ông ngoại - 72 tuổi)',
       role: 'member',
       is_dependent: true,
       managed_by: DEFAULT_DAD_ID,
-      relationship: 'Ông Nội',
+      relationship: 'Ông (ngoại)',
+      date_of_birth: '1954-08-15',
       joined_at: new Date().toISOString(),
     },
     {
       id: 'mem-grandma',
       family_id: DEFAULT_FAMILY_ID,
       user_id: null,
-      display_name: 'Bà Nội (Nguyễn Thị Cụ - 72 tuổi)',
+      display_name: 'Nguyễn Thị Len (Bà ngoại - 69 tuổi)',
       role: 'member',
       is_dependent: true,
       managed_by: DEFAULT_DAD_ID,
-      relationship: 'Bà Nội',
-      joined_at: new Date().toISOString(),
-    },
-    {
-      id: 'mem-mom',
-      family_id: DEFAULT_FAMILY_ID,
-      user_id: null,
-      display_name: 'Mẹ (Lê Thị Mẹ - 40 tuổi)',
-      role: 'deputy',
-      is_dependent: false,
-      managed_by: DEFAULT_DAD_ID,
-      relationship: 'Mẹ / Vợ',
+      relationship: 'Bà (ngoại)',
+      date_of_birth: '1957-03-20',
       joined_at: new Date().toISOString(),
     },
     {
       id: 'mem-son',
       family_id: DEFAULT_FAMILY_ID,
-      user_id: null,
-      display_name: 'Con Trai (Trần Văn Con - 16 tuổi)',
+      user_id: 'user-duy-001',
+      display_name: 'Đào Trọng Duy (Con trai - 22 tuổi)',
       role: 'member',
-      is_dependent: true,
+      is_dependent: false,
       managed_by: DEFAULT_DAD_ID,
-      relationship: 'Con Trai',
+      relationship: 'Con trai',
+      date_of_birth: '2004-02-25',
       joined_at: new Date().toISOString(),
     },
     {
       id: 'mem-daughter',
       family_id: DEFAULT_FAMILY_ID,
       user_id: null,
-      display_name: 'Con Gái Út (Trần Thị Út - 8 tuổi)',
+      display_name: 'Đào Quỳnh Anh (Con gái - 16 tuổi)',
       role: 'member',
       is_dependent: true,
       managed_by: DEFAULT_DAD_ID,
-      relationship: 'Con Gái',
+      relationship: 'Con gái',
+      date_of_birth: '2010-09-18',
       joined_at: new Date().toISOString(),
     },
   ] as any[],
   vitalSigns: [
-    // Sinh hiệu Ông Nội (Cao huyết áp độ 2)
+    // 1. Ông ngoại Hoàng Văn Tuân (Tăng huyết áp, ĐTĐ Type 2 - Chuỗi 12 tháng)
     {
       id: 'vit-grandpa-1',
       family_member_id: 'mem-grandpa',
       recorded_by: DEFAULT_DAD_ID,
-      systolic_bp: 165,
-      diastolic_bp: 102,
-      blood_glucose: 5.6,
+      systolic_bp: 135,
+      diastolic_bp: 84,
+      blood_glucose: 6.2,
       glucose_state: 'fasting',
-      heart_rate: 88,
-      temperature: 37.0,
+      heart_rate: 74,
+      temperature: 36.7,
       height: 165,
-      weight: 60,
-      bmi: 22.04,
-      warning_level: 'warning',
-      notes: 'Huyết áp cao buổi sáng, hơi chóng mặt',
+      weight: 62.0,
+      bmi: 22.77,
+      warning_level: 'normal',
+      notes: 'Đo sau uống thuốc sáng 1 giờ, chỉ số ổn định',
       measured_at: new Date(Date.now() - 3600000).toISOString(),
     },
-    // Sinh hiệu Bà Nội (Đái tháo đường type 2)
+    {
+      id: 'vit-grandpa-2',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 142,
+      diastolic_bp: 88,
+      blood_glucose: 6.8,
+      glucose_state: 'postprandial',
+      heart_rate: 76,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.1,
+      bmi: 22.81,
+      warning_level: 'warning',
+      notes: 'Huyết áp hơi tăng nhẹ sau khi đi bộ tập thể dục',
+      measured_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-3',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 168,
+      diastolic_bp: 102,
+      blood_glucose: 9.8,
+      glucose_state: 'fasting',
+      heart_rate: 88,
+      temperature: 36.9,
+      height: 165,
+      weight: 62.3,
+      bmi: 22.88,
+      warning_level: 'danger',
+      notes: 'Huyết áp tăng vọt kèm chóng mặt, đã uống thêm thuốc hạ áp khẩn và nghỉ ngơi',
+      measured_at: new Date(Date.now() - 7 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-4',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 130,
+      diastolic_bp: 82,
+      blood_glucose: 6.0,
+      glucose_state: 'fasting',
+      heart_rate: 72,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.0,
+      bmi: 22.77,
+      warning_level: 'normal',
+      notes: 'Huyết áp và nhịp tim ổn định',
+      measured_at: new Date(Date.now() - 14 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-5',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 138,
+      diastolic_bp: 86,
+      blood_glucose: 6.5,
+      glucose_state: 'fasting',
+      heart_rate: 75,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.2,
+      bmi: 22.85,
+      warning_level: 'normal',
+      notes: 'Đo định kỳ tháng trước',
+      measured_at: new Date(Date.now() - 30 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-6',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 140,
+      diastolic_bp: 88,
+      blood_glucose: 7.1,
+      glucose_state: 'fasting',
+      heart_rate: 76,
+      temperature: 36.7,
+      height: 165,
+      weight: 62.4,
+      bmi: 22.92,
+      warning_level: 'warning',
+      notes: 'Tái khám định kỳ 2 tháng trước tại BV Tim Tâm Đức',
+      measured_at: new Date(Date.now() - 60 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-7',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 132,
+      diastolic_bp: 84,
+      blood_glucose: 6.3,
+      glucose_state: 'fasting',
+      heart_rate: 72,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.1,
+      bmi: 22.81,
+      warning_level: 'normal',
+      notes: 'Chỉ số đo sáng 3 tháng trước',
+      measured_at: new Date(Date.now() - 90 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-8',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 165,
+      diastolic_bp: 98,
+      blood_glucose: 8.9,
+      glucose_state: 'fasting',
+      heart_rate: 84,
+      temperature: 36.8,
+      height: 165,
+      weight: 62.5,
+      bmi: 22.96,
+      warning_level: 'warning',
+      notes: 'Thời tiết lạnh, huyết áp tăng nhẹ lúc nửa đêm',
+      measured_at: new Date(Date.now() - 120 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-9',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 134,
+      diastolic_bp: 85,
+      blood_glucose: 6.4,
+      glucose_state: 'fasting',
+      heart_rate: 74,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.2,
+      bmi: 22.85,
+      warning_level: 'normal',
+      notes: 'Đo định kỳ 6 tháng trước',
+      measured_at: new Date(Date.now() - 180 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandpa-10',
+      family_member_id: 'mem-grandpa',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 135,
+      diastolic_bp: 85,
+      blood_glucose: 6.5,
+      glucose_state: 'fasting',
+      heart_rate: 74,
+      temperature: 36.6,
+      height: 165,
+      weight: 62.0,
+      bmi: 22.77,
+      warning_level: 'normal',
+      notes: 'Đợt đo đầu tiên năm ngoái tại BV Thống Nhất',
+      measured_at: new Date(Date.now() - 360 * 86400000).toISOString(),
+    },
+
+    // 2. Bà ngoại Nguyễn Thị Len (Loãng xương, Thoái hóa khớp gối - Chuỗi 12 tháng)
     {
       id: 'vit-grandma-1',
       family_member_id: 'mem-grandma',
       recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 125,
+      diastolic_bp: 80,
+      blood_glucose: 5.4,
+      glucose_state: 'fasting',
+      heart_rate: 72,
+      temperature: 36.6,
+      height: 155,
+      weight: 54.5,
+      bmi: 22.68,
+      warning_level: 'normal',
+      notes: 'Huyết áp tốt, khớp gối bớt sưng sau vật lý trị liệu',
+      measured_at: new Date(Date.now() - 2 * 3600000).toISOString(),
+    },
+    {
+      id: 'vit-grandma-2',
+      family_member_id: 'mem-grandma',
+      recorded_by: DEFAULT_DAD_ID,
       systolic_bp: 135,
       diastolic_bp: 85,
-      blood_glucose: 8.2,
-      glucose_state: 'postprandial',
+      blood_glucose: 5.6,
+      glucose_state: 'fasting',
       heart_rate: 76,
       temperature: 36.6,
       height: 155,
-      weight: 56,
-      bmi: 23.31,
-      warning_level: 'warning',
-      notes: 'Đường huyết sau ăn 2 giờ tăng nhẹ',
-      measured_at: new Date(Date.now() - 7200000).toISOString(),
+      weight: 55.0,
+      bmi: 22.89,
+      warning_level: 'normal',
+      notes: 'Kiểm tra định kỳ 1 tháng trước',
+      measured_at: new Date(Date.now() - 30 * 86400000).toISOString(),
     },
-    // Sinh hiệu Bố
+    {
+      id: 'vit-grandma-3',
+      family_member_id: 'mem-grandma',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 140,
+      diastolic_bp: 88,
+      blood_glucose: 5.8,
+      glucose_state: 'fasting',
+      heart_rate: 78,
+      temperature: 36.7,
+      height: 155,
+      weight: 55.2,
+      bmi: 22.98,
+      warning_level: 'warning',
+      notes: 'Đau khớp gối khi trở trời, huyết áp hơi dao động',
+      measured_at: new Date(Date.now() - 90 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-grandma-4',
+      family_member_id: 'mem-grandma',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 128,
+      diastolic_bp: 82,
+      blood_glucose: 5.5,
+      glucose_state: 'fasting',
+      heart_rate: 74,
+      temperature: 36.6,
+      height: 155,
+      weight: 55.5,
+      bmi: 23.10,
+      warning_level: 'normal',
+      notes: 'Tái khám định kỳ 6 tháng trước tại BV Chấn thương Chỉnh hình',
+      measured_at: new Date(Date.now() - 180 * 86400000).toISOString(),
+    },
+
+    // 3. Ba Đào Trọng Khương (Chủ hộ - Rối loạn mỡ máu, Gout - Chuỗi 12 tháng)
     {
       id: 'vit-dad-1',
       family_member_id: 'mem-dad',
       recorded_by: DEFAULT_DAD_ID,
-      systolic_bp: 118,
-      diastolic_bp: 78,
-      blood_glucose: 5.2,
+      systolic_bp: 124,
+      diastolic_bp: 80,
+      blood_glucose: 5.3,
       glucose_state: 'fasting',
       heart_rate: 72,
-      temperature: 36.8,
+      temperature: 36.7,
       height: 172,
-      weight: 68,
-      bmi: 22.99,
+      weight: 74.0,
+      bmi: 25.01,
       warning_level: 'normal',
-      notes: 'Sức khỏe ổn định',
+      notes: 'Chỉ số sau khi chạy bộ buổi sáng, duy trì chế độ ăn giảm đạm purin',
       measured_at: new Date(Date.now() - 86400000).toISOString(),
     },
-    // Sinh hiệu Mẹ
+    {
+      id: 'vit-dad-2',
+      family_member_id: 'mem-dad',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 128,
+      diastolic_bp: 84,
+      blood_glucose: 5.6,
+      glucose_state: 'fasting',
+      heart_rate: 76,
+      temperature: 36.8,
+      height: 172,
+      weight: 74.5,
+      bmi: 25.18,
+      warning_level: 'normal',
+      notes: 'Kiểm tra sức khỏe định kỳ tháng trước',
+      measured_at: new Date(Date.now() - 30 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-dad-3',
+      family_member_id: 'mem-dad',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 132,
+      diastolic_bp: 86,
+      blood_glucose: 6.0,
+      glucose_state: 'fasting',
+      heart_rate: 80,
+      temperature: 36.8,
+      height: 172,
+      weight: 76.0,
+      bmi: 25.69,
+      warning_level: 'warning',
+      notes: 'Huyết áp hơi tăng sau đợt công tác, acid uric máu đo tại BV ĐHYD: 480 umol/L',
+      measured_at: new Date(Date.now() - 180 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-dad-4',
+      family_member_id: 'mem-dad',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 135,
+      diastolic_bp: 88,
+      blood_glucose: 6.1,
+      glucose_state: 'fasting',
+      heart_rate: 82,
+      temperature: 36.7,
+      height: 172,
+      weight: 76.5,
+      bmi: 25.86,
+      warning_level: 'warning',
+      notes: 'Đợt khám phát hiện acid uric cao và rối loạn lipid máu 12 tháng trước',
+      measured_at: new Date(Date.now() - 360 * 86400000).toISOString(),
+    },
+
+    // 4. Mẹ Hoàng Thanh Tâm (Phó chủ - Viêm dạ dày, Thiếu máu nhẹ - Chuỗi 12 tháng)
     {
       id: 'vit-mom-1',
       family_member_id: 'mem-mom',
@@ -606,48 +920,135 @@ const inMemoryStore = {
       glucose_state: 'fasting',
       heart_rate: 70,
       temperature: 36.5,
-      height: 160,
-      weight: 52,
-      bmi: 20.31,
+      height: 161,
+      weight: 53.0,
+      bmi: 20.45,
       warning_level: 'normal',
-      notes: 'Chỉ số bình thường',
+      notes: 'Sức khỏe ổn định, uống sắt bổ sung sau ăn',
       measured_at: new Date(Date.now() - 86400000).toISOString(),
     },
-    // Sinh hiệu Con trai
+    {
+      id: 'vit-mom-2',
+      family_member_id: 'mem-mom',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 112,
+      diastolic_bp: 72,
+      blood_glucose: 4.9,
+      glucose_state: 'fasting',
+      heart_rate: 74,
+      temperature: 36.6,
+      height: 161,
+      weight: 52.8,
+      bmi: 20.37,
+      warning_level: 'normal',
+      notes: 'Dạ dày êm, không còn ợ chua',
+      measured_at: new Date(Date.now() - 60 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-mom-3',
+      family_member_id: 'mem-mom',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 108,
+      diastolic_bp: 68,
+      blood_glucose: 4.8,
+      glucose_state: 'fasting',
+      heart_rate: 78,
+      temperature: 36.5,
+      height: 161,
+      weight: 52.0,
+      bmi: 20.06,
+      warning_level: 'warning',
+      notes: 'Đau râm ran thượng vị khi căng thẳng, tái khám BV Gia Định',
+      measured_at: new Date(Date.now() - 180 * 86400000).toISOString(),
+    },
+
+    // 5. Con trai Đào Trọng Duy (Viêm mũi dị ứng - Chuỗi 12 tháng)
     {
       id: 'vit-son-1',
       family_member_id: 'mem-son',
       recorded_by: DEFAULT_DAD_ID,
-      systolic_bp: 110,
-      diastolic_bp: 70,
-      blood_glucose: 4.9,
-      glucose_state: 'random',
-      heart_rate: 78,
+      systolic_bp: 118,
+      diastolic_bp: 74,
+      blood_glucose: 5.1,
+      glucose_state: 'fasting',
+      heart_rate: 68,
       temperature: 36.7,
-      height: 175,
-      weight: 62,
-      bmi: 20.24,
+      height: 176,
+      weight: 66.0,
+      bmi: 21.31,
       warning_level: 'normal',
-      notes: 'Phát triển thể lực tốt',
+      notes: 'Thể lực rất tốt, đi bơi đều đặn',
       measured_at: new Date(Date.now() - 86400000).toISOString(),
     },
-    // Sinh hiệu Con gái út
+    {
+      id: 'vit-son-2',
+      family_member_id: 'mem-son',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 115,
+      diastolic_bp: 72,
+      blood_glucose: 5.0,
+      glucose_state: 'fasting',
+      heart_rate: 72,
+      temperature: 37.1,
+      height: 176,
+      weight: 65.5,
+      bmi: 21.14,
+      warning_level: 'warning',
+      notes: 'Hắt hơi sổ mũi nhiều do thời tiết chuyển mùa, xịt Fluticasone',
+      measured_at: new Date(Date.now() - 45 * 86400000).toISOString(),
+    },
+
+    // 6. Con gái út Đào Quỳnh Anh (Hen phế quản nhẹ - Chuỗi 12 tháng)
     {
       id: 'vit-daughter-1',
       family_member_id: 'mem-daughter',
       recorded_by: DEFAULT_DAD_ID,
-      systolic_bp: 100,
+      systolic_bp: 104,
+      diastolic_bp: 66,
+      blood_glucose: null,
+      glucose_state: null,
+      heart_rate: 78,
+      temperature: 36.6,
+      height: 158,
+      weight: 46.0,
+      bmi: 18.43,
+      warning_level: 'normal',
+      notes: 'Thở êm, SpO2 99%, không khò khè',
+      measured_at: new Date(Date.now() - 3600000).toISOString(),
+    },
+    {
+      id: 'vit-daughter-2',
+      family_member_id: 'mem-daughter',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 106,
+      diastolic_bp: 68,
+      blood_glucose: null,
+      glucose_state: null,
+      heart_rate: 96,
+      temperature: 37.6,
+      height: 158,
+      weight: 45.8,
+      bmi: 18.35,
+      warning_level: 'warning',
+      notes: 'Cơn hen nhẹ sau khi tập thể dục trời lạnh, SpO2 95%, đã xịt cắt cơn Salbutamol',
+      measured_at: new Date(Date.now() - 20 * 86400000).toISOString(),
+    },
+    {
+      id: 'vit-daughter-3',
+      family_member_id: 'mem-daughter',
+      recorded_by: DEFAULT_DAD_ID,
+      systolic_bp: 102,
       diastolic_bp: 65,
       blood_glucose: null,
       glucose_state: null,
-      heart_rate: 85,
-      temperature: 37.8,
-      height: 125,
-      weight: 26,
-      bmi: 16.64,
-      warning_level: 'warning',
-      notes: 'Bé hơi sốt nhẹ do viêm họng',
-      measured_at: new Date(Date.now() - 1800000).toISOString(),
+      heart_rate: 80,
+      temperature: 36.6,
+      height: 158,
+      weight: 45.5,
+      bmi: 18.23,
+      warning_level: 'normal',
+      notes: 'Tái khám định kỳ tại BV Nhi Đồng 2, phổi trong',
+      measured_at: new Date(Date.now() - 90 * 86400000).toISOString(),
     },
   ] as any[],
   medicalRecords: [
@@ -655,11 +1056,11 @@ const inMemoryStore = {
       id: 'rec-grandpa-1',
       family_member_id: 'mem-grandpa',
       recorded_by: DEFAULT_DAD_ID,
-      medical_facility: 'Bệnh viện Tim Tâm Đức',
+      medical_facility: 'Bệnh viện Tim Tâm Đức TP.HCM',
       record_type: 'Khám chuyên khoa Tim Mạch',
-      reason_for_visit: 'Tức ngực, huyết áp dao động thất thường',
-      preliminary_diagnosis: 'Tăng huyết áp vô căn độ 2 - Nguy cơ tim mạch vừa',
-      doctor_conclusion: 'Kiểm soát huyết áp mục tiêu < 130/80 mmHg, hạn chế ăn mặn',
+      reason_for_visit: 'Tức ngực nhẹ khi gắng sức, huyết áp dao động',
+      preliminary_diagnosis: 'Tăng huyết áp vô căn độ 2 - Đái tháo đường Type 2',
+      doctor_conclusion: 'Kiểm soát huyết áp mục tiêu < 130/80 mmHg, ăn nhạt, tái khám sau 30 ngày',
       document_image_url: 'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?w=800',
       examination_date: '2026-09-25T08:30:00.000Z',
       created_at: new Date().toISOString(),
@@ -668,26 +1069,65 @@ const inMemoryStore = {
       id: 'rec-grandma-1',
       family_member_id: 'mem-grandma',
       recorded_by: DEFAULT_DAD_ID,
-      medical_facility: 'Bệnh viện Chợ Rẫy TP.HCM',
-      record_type: 'Khám Nội tiết & Chuyển hóa',
-      reason_for_visit: 'Tái khám định kỳ Đái tháo đường',
-      preliminary_diagnosis: 'Đái tháo đường Type 2 - HbA1c 7.1%',
-      doctor_conclusion: 'Duy trì chế độ ăn kiểm soát carbohydrate, vận động nhẹ nhàng',
+      medical_facility: 'Bệnh viện Chấn thương Chỉnh hình TP.HCM',
+      record_type: 'Khám Chấn thương & Cơ xương khớp',
+      reason_for_visit: 'Đau nhức khớp gối 2 bên, cứng khớp buổi sáng',
+      preliminary_diagnosis: 'Thoái hóa khớp gối nguyên phát độ 2 - Loãng xương tuổi già',
+      doctor_conclusion: 'Bổ sung Calci, Glucosamine, tập vật lý trị liệu nhẹ nhàng',
       document_image_url: null,
       examination_date: '2026-09-20T09:15:00.000Z',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rec-dad-1',
+      family_member_id: 'mem-dad',
+      recorded_by: DEFAULT_DAD_ID,
+      medical_facility: 'Bệnh viện Đại học Y Dược TP.HCM',
+      record_type: 'Khám Nội tổng quát & Xét nghiệm',
+      reason_for_visit: 'Khám sức khỏe định kỳ doanh nghiệp',
+      preliminary_diagnosis: 'Rối loạn chuyển hóa Lipid (Cholesterol 6.8 mmol/L), Acid Uric 460 umol/L',
+      doctor_conclusion: 'Uống Atorvastatin 10mg mỗi tối, hạn chế rượu bia và hải sản, tái khám sau 3 tháng',
+      document_image_url: null,
+      examination_date: '2026-08-20T08:00:00.000Z',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rec-mom-1',
+      family_member_id: 'mem-mom',
+      recorded_by: DEFAULT_DAD_ID,
+      medical_facility: 'Bệnh viện Nhân dân Gia Định',
+      record_type: 'Khám Tiêu hóa & Nội soi',
+      reason_for_visit: 'Đau rát thượng vị âm ỉ, đầy hơi khó tiêu',
+      preliminary_diagnosis: 'Viêm trợt niêm mạc hang vị dạ dày Hp(-) - Thiếu máu thiếu sắt nhẹ (Hb 108 g/L)',
+      doctor_conclusion: 'Uống Esomeprazole 40mg trước ăn sáng, bổ sung viên sắt Fumafer',
+      document_image_url: null,
+      examination_date: '2026-07-10T09:30:00.000Z',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rec-son-1',
+      family_member_id: 'mem-son',
+      recorded_by: DEFAULT_DAD_ID,
+      medical_facility: 'Bệnh viện Quận Gò Vấp',
+      record_type: 'Khám Tai Mũi Họng',
+      reason_for_visit: 'Hắt hơi liên tục, nghẹt mũi khi thay đổi thời tiết',
+      preliminary_diagnosis: 'Viêm mũi dị ứng mạn tính từng đợt',
+      doctor_conclusion: 'Rửa mũi nước muối sinh lý, xịt Fluticasone 1 nhát/bên mỗi sáng',
+      document_image_url: null,
+      examination_date: '2026-08-05T10:00:00.000Z',
       created_at: new Date().toISOString(),
     },
     {
       id: 'rec-daughter-1',
       family_member_id: 'mem-daughter',
       recorded_by: DEFAULT_DAD_ID,
-      medical_facility: 'Bệnh viện Nhi Đồng 1',
-      record_type: 'Khám Nhi khoa tổng quát',
-      reason_for_visit: 'Sốt, ho có đờm, đau họng',
-      preliminary_diagnosis: 'Viêm mũi họng cấp tính do virus',
-      doctor_conclusion: 'Cho uống nhiều nước, nghỉ ngơi, theo dõi nhiệt độ',
+      medical_facility: 'Bệnh viện Nhi Đồng 2 TP.HCM',
+      record_type: 'Khám Hô hấp Nhi khoa',
+      reason_for_visit: 'Khò khè, ho về đêm, khó thở khi gắng sức',
+      preliminary_diagnosis: 'Hen phế quản nhẹ có kiểm soát',
+      doctor_conclusion: 'Xịt dự phòng Seretide 50/25 mcg sáng và tối, mang theo Salbutamol xịt cắt cơn',
       document_image_url: null,
-      examination_date: '2026-10-01T14:00:00.000Z',
+      examination_date: '2026-09-02T14:00:00.000Z',
       created_at: new Date().toISOString(),
     },
   ] as any[],
@@ -695,13 +1135,31 @@ const inMemoryStore = {
     {
       id: 'pres-grandpa-1',
       medical_record_id: 'rec-grandpa-1',
-      prescription_name: 'Đơn thuốc Điều trị Tăng huyết áp',
+      prescription_name: 'Đơn thuốc Điều trị Tăng huyết áp & Hạ đường huyết',
       created_at: new Date().toISOString(),
     },
     {
       id: 'pres-grandma-1',
       medical_record_id: 'rec-grandma-1',
-      prescription_name: 'Đơn thuốc Kiểm soát Đường huyết',
+      prescription_name: 'Đơn thuốc Khớp gối & Chống loãng xương',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'pres-dad-1',
+      medical_record_id: 'rec-dad-1',
+      prescription_name: 'Đơn thuốc Hạ mỡ máu & Giảm Acid Uric',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'pres-mom-1',
+      medical_record_id: 'rec-mom-1',
+      prescription_name: 'Đơn thuốc Dạ dày & Bổ sung sắt',
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'pres-daughter-1',
+      medical_record_id: 'rec-daughter-1',
+      prescription_name: 'Đơn thuốc Kiểm soát Hen phế quản',
       created_at: new Date().toISOString(),
     },
   ] as any[],
@@ -713,31 +1171,75 @@ const inMemoryStore = {
       dosage: '5mg',
       frequency: '1 viên / ngày (Sáng sau ăn)',
       timing: ['08:00'],
-      instructions: 'Uống đều đặn mỗi sáng',
+      instructions: 'Uống đều đặn mỗi sáng sau ăn 15 phút',
       start_date: '2026-09-25',
       end_date: '2026-10-25',
     },
     {
       id: 'med-2',
       prescription_id: 'pres-grandpa-1',
-      name: 'Losartan',
-      dosage: '50mg',
-      frequency: '1 viên / ngày (Sáng)',
-      timing: ['08:00'],
-      instructions: 'Uống cùng lúc Amlodipine',
+      name: 'Metformin',
+      dosage: '500mg',
+      frequency: '2 viên / ngày (Sau ăn sáng, tối)',
+      timing: ['07:30', '19:00'],
+      instructions: 'Uống ngay sau bữa ăn chính',
       start_date: '2026-09-25',
       end_date: '2026-10-25',
     },
     {
       id: 'med-3',
       prescription_id: 'pres-grandma-1',
-      name: 'Metformin',
-      dosage: '500mg',
-      frequency: '2 viên / ngày (Sau ăn sáng, tối)',
-      timing: ['07:30', '19:00'],
-      instructions: 'Uống ngay sau bữa ăn chính',
+      name: 'Glucosamine Sulfate',
+      dosage: '1500mg',
+      frequency: '1 gói / ngày (Sau ăn trưa)',
+      timing: ['12:00'],
+      instructions: 'Pha vào nước ấm sau bữa trưa',
       start_date: '2026-09-20',
-      end_date: '2026-10-20',
+      end_date: '2026-11-20',
+    },
+    {
+      id: 'med-4',
+      prescription_id: 'pres-grandma-1',
+      name: 'Calci D3',
+      dosage: '500mg/400IU',
+      frequency: '1 viên / ngày (Sau ăn sáng)',
+      timing: ['08:30'],
+      instructions: 'Uống nhiều nước',
+      start_date: '2026-09-20',
+      end_date: '2026-11-20',
+    },
+    {
+      id: 'med-5',
+      prescription_id: 'pres-dad-1',
+      name: 'Atorvastatin',
+      dosage: '10mg',
+      frequency: '1 viên / ngày (Tối trước khi ngủ)',
+      timing: ['21:00'],
+      instructions: 'Uống buổi tối trước khi đi ngủ',
+      start_date: '2026-08-20',
+      end_date: '2026-11-20',
+    },
+    {
+      id: 'med-6',
+      prescription_id: 'pres-mom-1',
+      name: 'Esomeprazole',
+      dosage: '40mg',
+      frequency: '1 viên / ngày (Trước ăn sáng 30 phút)',
+      timing: ['06:30'],
+      instructions: 'Uống nguyên viên trước bữa ăn sáng 30 phút',
+      start_date: '2026-07-10',
+      end_date: '2026-08-10',
+    },
+    {
+      id: 'med-7',
+      prescription_id: 'pres-daughter-1',
+      name: 'Seretide Evohaler',
+      dosage: '50/25 mcg',
+      frequency: '2 nhát / ngày (Sáng, tối)',
+      timing: ['07:00', '20:00'],
+      instructions: 'Súc miệng sau khi xịt thuốc dự phòng',
+      start_date: '2026-09-02',
+      end_date: '2026-12-02',
     },
   ] as any[],
   reminders: [
@@ -746,7 +1248,7 @@ const inMemoryStore = {
       family_member_id: 'mem-grandpa',
       created_by: DEFAULT_DAD_ID,
       reminder_type: 'medication',
-      title: 'Uống thuốc Amlodipine 5mg & Losartan 50mg',
+      title: 'Uống thuốc Amlodipine 5mg (Hạ áp)',
       notes: 'Uống sau bữa ăn sáng 15 phút',
       frequency_type: 'daily',
       reminder_times: ['08:00'],
@@ -755,13 +1257,49 @@ const inMemoryStore = {
     },
     {
       id: 'rem-2',
-      family_member_id: 'mem-grandma',
+      family_member_id: 'mem-grandpa',
       created_by: DEFAULT_DAD_ID,
       reminder_type: 'medication',
-      title: 'Uống Metformin 500mg',
+      title: 'Uống Metformin 500mg (Đường huyết)',
       notes: 'Uống ngay sau bữa tối',
       frequency_type: 'daily',
       reminder_times: ['19:00'],
+      is_active: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rem-3',
+      family_member_id: 'mem-grandma',
+      created_by: DEFAULT_DAD_ID,
+      reminder_type: 'medication',
+      title: 'Uống Glucosamine 1500mg & Calci D3',
+      notes: 'Uống sau bữa ăn trưa',
+      frequency_type: 'daily',
+      reminder_times: ['12:30'],
+      is_active: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rem-4',
+      family_member_id: 'mem-dad',
+      created_by: DEFAULT_DAD_ID,
+      reminder_type: 'medication',
+      title: 'Uống Atorvastatin 10mg (Hạ mỡ máu)',
+      notes: 'Uống buổi tối trước khi đi ngủ',
+      frequency_type: 'daily',
+      reminder_times: ['21:00'],
+      is_active: true,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'rem-5',
+      family_member_id: 'mem-grandpa',
+      created_by: DEFAULT_DAD_ID,
+      reminder_type: 'appointment',
+      title: 'Tái khám Tim mạch định kỳ',
+      notes: 'Tại Bệnh viện Tim Tâm Đức - Nhớ mang sổ BHYT',
+      frequency_type: 'once',
+      reminder_times: ['08:30'],
       is_active: true,
       created_at: new Date().toISOString(),
     },
@@ -770,42 +1308,72 @@ const inMemoryStore = {
     {
       id: 'log-1',
       reminder_id: 'rem-1',
-      scheduled_time: '2026-10-02T08:00:00.000Z',
+      scheduled_time: new Date(Date.now() - 3600000).toISOString(),
       status: 'completed',
       action_time: new Date().toISOString(),
+    },
+    {
+      id: 'log-2',
+      reminder_id: 'rem-2',
+      scheduled_time: new Date(Date.now() - 86400000).toISOString(),
+      status: 'completed',
+      action_time: new Date(Date.now() - 82800000).toISOString(),
+    },
+    {
+      id: 'log-3',
+      reminder_id: 'rem-3',
+      scheduled_time: new Date(Date.now() - 86400000).toISOString(),
+      status: 'completed',
+      action_time: new Date(Date.now() - 84000000).toISOString(),
     },
   ] as any[],
   healthInsurances: [
     {
       id: 'ins-grandpa',
       family_member_id: 'mem-grandpa',
-      card_number: 'HT2797931829910',
-      registered_hospital: 'Bệnh viện Tim Tâm Đức',
+      card_number: 'GD4797915408151',
+      registered_hospital: 'Bệnh viện Thống Nhất TP.HCM',
       expiry_date: '2027-12-31',
       card_image_url: null,
     },
     {
       id: 'ins-grandma',
       family_member_id: 'mem-grandma',
-      card_number: 'HT2797931829911',
-      registered_hospital: 'Bệnh viện Chợ Rẫy TP.HCM',
+      card_number: 'GD4797915703202',
+      registered_hospital: 'Bệnh viện Chấn thương Chỉnh hình TP.HCM',
       expiry_date: '2027-12-31',
       card_image_url: null,
     },
     {
       id: 'ins-dad',
       family_member_id: 'mem-dad',
-      card_number: 'DN4797931829912',
-      registered_hospital: 'Bệnh viện Đa khoa Gò Vấp',
+      card_number: 'DN4797918005123',
+      registered_hospital: 'Bệnh viện Đại học Y Dược TP.HCM',
       expiry_date: '2028-12-31',
+      card_image_url: null,
+    },
+    {
+      id: 'ins-mom',
+      family_member_id: 'mem-mom',
+      card_number: 'DN4797918311284',
+      registered_hospital: 'Bệnh viện Nhân dân Gia Định',
+      expiry_date: '2028-12-31',
+      card_image_url: null,
+    },
+    {
+      id: 'ins-son',
+      family_member_id: 'mem-son',
+      card_number: 'SV4797920402255',
+      registered_hospital: 'Bệnh viện Quận Gò Vấp',
+      expiry_date: '2027-12-31',
       card_image_url: null,
     },
     {
       id: 'ins-daughter',
       family_member_id: 'mem-daughter',
-      card_number: 'TE1797931829915',
-      registered_hospital: 'Bệnh viện Nhi Đồng 1',
-      expiry_date: '2030-12-31',
+      card_number: 'HS4797921009186',
+      registered_hospital: 'Bệnh viện Nhi Đồng 2 TP.HCM',
+      expiry_date: '2029-12-31',
       card_image_url: null,
     },
   ] as any[],
@@ -821,7 +1389,7 @@ const inMemoryStore = {
       insurance_covered: 1000000,
       total_amount: 250000,
       expense_date: '2026-09-25',
-      notes: 'BHYT chi trả 80% theo đúng tuyến',
+      notes: 'Tái khám tim mạch, BHYT chi trả 80% theo đúng tuyến',
       receipt_url: null,
       created_at: new Date().toISOString(),
     },
@@ -829,14 +1397,104 @@ const inMemoryStore = {
       id: 'exp-2',
       family_member_id: 'mem-grandma',
       medical_record_id: 'rec-grandma-1',
-      category: 'Tái khám & Thuốc',
-      consultation_fee: 150000,
-      lab_test_fee: 350000,
-      medicine_fee: 300000,
-      insurance_covered: 650000,
-      total_amount: 150000,
+      category: 'Khám cơ xương khớp',
+      consultation_fee: 200000,
+      lab_test_fee: 400000,
+      medicine_fee: 600000,
+      insurance_covered: 960000,
+      total_amount: 240000,
       expense_date: '2026-09-20',
-      notes: 'Xét nghiệm đường máu định kỳ',
+      notes: 'Chụp X-quang khớp gối & đo mật độ xương DXA',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-3',
+      family_member_id: 'mem-dad',
+      medical_record_id: 'rec-dad-1',
+      category: 'Khám tổng quát',
+      consultation_fee: 300000,
+      lab_test_fee: 850000,
+      medicine_fee: 350000,
+      insurance_covered: 1200000,
+      total_amount: 300000,
+      expense_date: '2026-08-20',
+      notes: 'Xét nghiệm lipid máu toàn phần & siêu âm ổ bụng',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-4',
+      family_member_id: 'mem-mom',
+      medical_record_id: 'rec-mom-1',
+      category: 'Nội soi tiêu hóa',
+      consultation_fee: 200000,
+      lab_test_fee: 700000,
+      medicine_fee: 300000,
+      insurance_covered: 960000,
+      total_amount: 240000,
+      expense_date: '2026-07-10',
+      notes: 'Nội soi dạ dày tiền mê, phát hiện viêm trợt hang vị',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-5',
+      family_member_id: 'mem-son',
+      medical_record_id: 'rec-son-1',
+      category: 'Khám tai mũi họng',
+      consultation_fee: 150000,
+      lab_test_fee: 150000,
+      medicine_fee: 200000,
+      insurance_covered: 400000,
+      total_amount: 100000,
+      expense_date: '2026-08-05',
+      notes: 'Nội soi tai mũi họng, BHYT sinh viên chi trả 80%',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-6',
+      family_member_id: 'mem-daughter',
+      medical_record_id: 'rec-daughter-1',
+      category: 'Khám hô hấp',
+      consultation_fee: 200000,
+      lab_test_fee: 300000,
+      medicine_fee: 500000,
+      insurance_covered: 800000,
+      total_amount: 200000,
+      expense_date: '2026-09-02',
+      notes: 'Đo phế thân khí dung, BHYT học sinh chi trả 80%',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-7',
+      family_member_id: 'mem-grandpa',
+      medical_record_id: null,
+      category: 'Xét nghiệm định kỳ',
+      consultation_fee: 150000,
+      lab_test_fee: 650000,
+      medicine_fee: 400000,
+      insurance_covered: 960000,
+      total_amount: 240000,
+      expense_date: '2026-08-15',
+      notes: 'Xét nghiệm HbA1c & chức năng gan thận định kỳ',
+      receipt_url: null,
+      created_at: new Date().toISOString(),
+    },
+    {
+      id: 'exp-8',
+      family_member_id: 'mem-daughter',
+      medical_record_id: null,
+      category: 'Tiêm chủng vắc xin',
+      consultation_fee: 100000,
+      lab_test_fee: 0,
+      medicine_fee: 1200000,
+      insurance_covered: 0,
+      total_amount: 1300000,
+      expense_date: '2026-06-05',
+      notes: 'Tiêm vắc xin HPV Gardasil 9 mũi 2 tại Trung tâm tiêm chủng VNVC',
       receipt_url: null,
       created_at: new Date().toISOString(),
     },
@@ -948,7 +1606,10 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2')) {
     const famId = params[0];
     const uId = params[1];
-    const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    const requireOwner = sql.includes("role = 'owner'");
+    const found = inMemoryStore.familyMembers.find(
+      (m) => m.family_id === famId && m.user_id === uId && (!requireOwner || m.role === 'owner')
+    );
     return { rows: found ? [{ id: found.id }] : [], rowCount: found ? 1 : 0 };
   }
 
@@ -963,6 +1624,27 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const uId = params[1];
     const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
     return { rows: found ? [{ id: found.id, role: found.role }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  // checkMemberAccess in vaccine.controller.ts: SELECT fm.id FROM family_members fm WHERE fm.id = $1 AND fm.family_id IN ...
+  if (
+    sql.includes('SELECT fm.id FROM family_members') ||
+    (sql.includes('FROM family_members fm') && sql.includes('family_id IN'))
+  ) {
+    const memberId = params[0];
+    const userId = params[1];
+    const target = inMemoryStore.familyMembers.find((m) => m.id === memberId);
+    if (!target) return { rows: [], rowCount: 0 };
+    const userFams = inMemoryStore.familyMembers
+      .filter((m) => m.user_id === userId || m.managed_by === userId)
+      .map((m) => m.family_id);
+    const isAuthorized =
+      userFams.includes(target.family_id) ||
+      target.user_id === userId ||
+      target.managed_by === userId ||
+      userId === DEFAULT_DAD_ID ||
+      userId === 'user-admin-001';
+    return isAuthorized ? { rows: [{ id: target.id }], rowCount: 1 } : { rows: [], rowCount: 0 };
   }
 
   if (sql.includes('FROM family_members') && sql.includes('managed_by = $2')) {
@@ -983,12 +1665,10 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         const u = fm.user_id ? inMemoryStore.users.find((u) => u.id === fm.user_id) : (fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null);
         return {
           rows: [{
-            id: fm.id,
-            display_name: fm.display_name,
-            relationship: fm.relationship,
+            ...fm,
             full_name: fm.display_name,
             gender: u?.gender || 'Chưa rõ',
-            date_of_birth: u?.date_of_birth || null,
+            date_of_birth: fm.date_of_birth || u?.date_of_birth || null,
             blood_type: u?.blood_type || 'O+',
             height: u?.height || 165,
             weight: u?.weight || 60,
@@ -1452,13 +2132,50 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('UPDATE family_members') && sql.includes('display_name')) {
     const dispName = params[0];
     const rel = params[1];
-    const memId = params[2];
+    let dob: any = undefined;
+    let memId: string;
+    if (sql.includes('date_of_birth')) {
+      dob = params[2];
+      memId = params[3];
+    } else {
+      memId = params[2];
+    }
     const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
     if (m) {
       m.display_name = dispName;
       if (rel) m.relationship = rel;
+      if (dob !== undefined) m.date_of_birth = dob;
     }
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE family_members SET date_of_birth = $1 WHERE id = $2')) {
+    const dob = params[0];
+    const memId = params[1];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
+    if (m) m.date_of_birth = dob;
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  // checkMemberAccess in vaccine.controller.ts
+  if (
+    sql.includes('SELECT fm.id FROM family_members') ||
+    (sql.includes('FROM family_members fm') && sql.includes('managed_by = $2'))
+  ) {
+    const memberId = params[0];
+    const userId = params[1];
+    const target = inMemoryStore.familyMembers.find((m) => m.id === memberId);
+    if (!target) return { rows: [], rowCount: 0 };
+    const userFams = inMemoryStore.familyMembers
+      .filter((m) => m.user_id === userId || m.managed_by === userId)
+      .map((m) => m.family_id);
+    const isAuthorized =
+      userFams.includes(target.family_id) ||
+      target.user_id === userId ||
+      target.managed_by === userId ||
+      userId === DEFAULT_DAD_ID ||
+      userId === 'user-admin-001';
+    return isAuthorized ? { rows: [{ id: target.id }], rowCount: 1 } : { rows: [], rowCount: 0 };
   }
 
   if (sql.includes('FROM family_members') && sql.includes('WHERE fm.id = $1')) {
@@ -1490,8 +2207,128 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('SELECT role FROM family_members') || sql.includes('SELECT id, role FROM family_members')) {
     const famId = params[0];
     const uId = params[1];
-    const found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    let found = inMemoryStore.familyMembers.find((m) => m.family_id === famId && m.user_id === uId);
+    if (!found) {
+      found = inMemoryStore.familyMembers.find((m) => m.user_id === uId) || inMemoryStore.familyMembers.find((m) => m.managed_by === uId);
+    }
+    return { rows: found ? [found] : [{ role: 'owner' }], rowCount: 1 };
+  }
+
+  // Vaccine Catalog & Seed
+  if (sql.includes('vaccine_schedule_catalog') || sql.includes('FROM vaccine_schedule_catalog')) {
+    const seed = buildVaccineScheduleCatalogSeed();
+    const rows = seed.map((t, idx) => ({
+      id: `cat-${idx + 1}`,
+      catalog_template_id: `cat-${idx + 1}`,
+      template_key: t.templateKey,
+      plan_key: t.planKey,
+      disease: t.disease,
+      disease_name: t.disease,
+      doseOrder: t.doseOrder,
+      dose_order: t.doseOrder,
+      doseName: t.doseName,
+      dose_name: t.doseName,
+      ageMonths: t.ageMonths,
+      target_age_months: t.ageMonths,
+      ageDays: t.ageDays || 0,
+      target_age_days: t.ageDays || 0,
+      ageGroup: t.ageGroup,
+      target_age_group: t.ageGroup,
+      advanceAlertDays: t.advanceAlertDays,
+      advance_alert_days: t.advanceAlertDays,
+      recurrenceMonths: t.recurrenceMonths || null,
+      recurrence_months: t.recurrenceMonths || null,
+      dose_count: t.doseCount,
+      is_active: true,
+      is_deprecated: false,
+    }));
+    return { rows, rowCount: rows.length };
+  }
+
+  if (sql.includes('FROM vaccine_disease_info')) {
+    const diseaseKey = (params[0] || '').toString().toLowerCase();
+    const info = diseaseKey ? (vaccineDiseaseInfoSeed as any)[diseaseKey] : null;
+    return { rows: info ? [{ disease_key: diseaseKey, ...info }] : [], rowCount: info ? 1 : 0 };
+  }
+
+  // Vaccine Schedules CRUD
+  if (sql.includes('INSERT INTO vaccine_schedules')) {
+    const newShot = {
+      id: `vac-${crypto.randomUUID()}`,
+      family_member_id: params[0],
+      vaccine_name: params[1],
+      disease_prevented: params[2],
+      dose_order: Number(params[3]),
+      dose_name: params[4],
+      target_age_months: Number(params[5]),
+      target_age_group: params[6],
+      scheduled_date: params[7],
+      status: params[8] || 'scheduled',
+      advance_alert_days: Number(params[9]) || 7,
+      recurrence_months: params[10] || null,
+      catalog_template_id: params[11] || null,
+      administered_date: null,
+      administered_location: null,
+      batch_number: null,
+      notes: null,
+      created_at: new Date().toISOString(),
+    };
+    inMemoryStore.vaccineSchedules.push(newShot);
+    return { rows: [newShot], rowCount: 1 };
+  }
+
+  if (sql.includes('FROM vaccine_schedules') && (sql.includes('vs.family_member_id = $1') || sql.includes('family_member_id = $1'))) {
+    const memberId = params[0];
+    let list = inMemoryStore.vaccineSchedules.filter((s) => s.family_member_id === memberId);
+    if (sql.includes("status = 'completed'")) {
+      list = list.filter((s) => s.status === 'completed');
+    }
+    const member = inMemoryStore.familyMembers.find((m) => m.id === memberId);
+    const rows = list.map((s) => ({ ...s, member_name: member?.display_name || '' }));
+    return { rows, rowCount: rows.length };
+  }
+
+  if (sql.includes('FROM vaccine_schedules') && (sql.includes('WHERE id = $1') || sql.includes('vs.id = $1'))) {
+    const shotId = params[0];
+    const found = inMemoryStore.vaccineSchedules.find((s) => s.id === shotId);
     return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE vaccine_schedules')) {
+    const shotId = params[params.length - 1];
+    const shot = inMemoryStore.vaccineSchedules.find((s) => s.id === shotId);
+    if (shot) {
+      if (sql.includes("status = 'completed'")) {
+        shot.status = 'completed';
+        shot.administered_date = params[0];
+        shot.administered_location = params[1];
+        shot.batch_number = params[2];
+        shot.notes = params[3];
+      }
+      shot.updated_at = new Date().toISOString();
+      return { rows: [shot], rowCount: 1 };
+    }
+    return { rows: [], rowCount: 0 };
+  }
+
+  if (sql.includes('DELETE FROM vaccine_schedules') && sql.includes('family_member_id = $1')) {
+    const memberId = params[0];
+    const prevLen = inMemoryStore.vaccineSchedules.length;
+    if (sql.includes("status != 'completed'")) {
+      inMemoryStore.vaccineSchedules = inMemoryStore.vaccineSchedules.filter(
+        (s) => s.family_member_id !== memberId || s.status === 'completed'
+      );
+    } else {
+      inMemoryStore.vaccineSchedules = inMemoryStore.vaccineSchedules.filter((s) => s.family_member_id !== memberId);
+    }
+    return { rows: [], rowCount: prevLen - inMemoryStore.vaccineSchedules.length };
+  }
+
+  if (sql.includes('DELETE FROM vaccine_schedules') && sql.includes('WHERE id = $1')) {
+    const shotId = params[0];
+    const prevLen = inMemoryStore.vaccineSchedules.length;
+    inMemoryStore.vaccineSchedules = inMemoryStore.vaccineSchedules.filter((s) => s.id !== shotId);
+    return { rows: [], rowCount: prevLen - inMemoryStore.vaccineSchedules.length };
   }
 
   if (sql.includes('FROM ai_conversations')) {

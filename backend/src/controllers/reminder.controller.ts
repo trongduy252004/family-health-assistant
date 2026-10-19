@@ -170,6 +170,15 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
       [reminderId, timestamp, status]
     );
 
+    // Retention: Tự động dọn dẹp log quá 90 ngày để tránh phình dung lượng CSDL
+    try {
+      await pool.query(
+        `DELETE FROM reminder_logs 
+         WHERE reminder_id = $1 AND scheduled_time < CURRENT_TIMESTAMP - INTERVAL '90 days'`,
+        [reminderId]
+      );
+    } catch (cleanErr) {}
+
     res.status(201).json({
       message: 'Cập nhật trạng thái nhắc nhở thành công.',
       log: result.rows[0],

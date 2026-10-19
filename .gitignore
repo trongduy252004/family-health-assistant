@@ -1,18 +1,33 @@
 # Dependencies
 node_modules/
+**/node_modules/
 package-lock.json
 
-# Environment Variables (Chứa API key - Cấm đẩy lên Git)
+# Environment Variables (Chứa API key & database credentials - Tuyệt đối cấm đẩy lên Git)
 .env
-.env.local
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
-# Expo / React Native
-.expo/
+# Build Artifacts & Distribution
 dist/
+**/dist/
+dist_test/
+**/dist_test/
 web-build/
+.expo/
 *.jks
 *.p8
 *.p12
+
+# Logs & Temporary files
+*.log
+**/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
 # OS generated files
 .DS_Store
