@@ -147,6 +147,13 @@ async function seedMaster() {
       memberMap[m.name] = row.id;
     }
 
+    // Dọn dẹp mọi bản ghi test cũ dư thừa, đảm bảo gia đình có đúng 6 thành viên chuẩn
+    const officialNames = members.map(m => m.name);
+    await client.query(
+      'DELETE FROM family_members WHERE family_id = $1 AND NOT (display_name = ANY($2))',
+      [familyId, officialNames]
+    );
+
     const grandpaId = memberMap['Hoàng Văn Tuân'];
     const grandmaId = memberMap['Nguyễn Thị Len'];
     const dadMemId = memberMap['Đào Trọng Khương'];

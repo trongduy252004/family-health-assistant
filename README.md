@@ -145,14 +145,10 @@ npx expo start
 ## 🧪 KIỂM THỬ HỆ THỐNG TỰ ĐỘNG
 Hệ thống tích hợp bộ kịch bản kiểm thử tự động toàn diện:
 ```bash
-# Chạy toàn bộ 32 Use Cases cốt lõi:
-node backend/scripts/test_all_features.js
-
-# Kiểm thử Trí tuệ Nhân tạo AI (Voice-to-vitals, RAG, Prognosis):
-node backend/scripts/test_ai_automation_features.js
-
-# Kiểm thử tương tác đồng thời 2 tài khoản (Chủ hộ & Phó chủ):
-node backend/scripts/test_two_accounts_collaboration.js
+# Kiểm thử toàn diện tất cả các phân hệ: Xác thực, RBAC, Gia đình, Chỉ số sinh tồn, Đơn thuốc, Lộ trình, Vaccine, BHYT, Chi phí, AI:
+npm --prefix backend run test
+# Hoặc chạy trực tiếp:
+node backend/scripts/test_comprehensive.js
 ```
 
 ---

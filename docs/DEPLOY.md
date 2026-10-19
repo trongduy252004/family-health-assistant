@@ -52,17 +52,15 @@ Toàn bộ dữ liệu gia đình 3 thế hệ với lịch sử 12 tháng đã 
 
 ## 3. TRIỂN KHAI CƠ SỞ DỮ LIỆU (DATABASE DEPLOYMENT)
 
-### 3.1. Cấu hình trên Neon Cloud PostgreSQL
-1. Truy cập [Neon Console](https://console.neon.tech), tạo một Project mới.
-2. Sao chép chuỗi kết nối `postgres://<user>:<password>@<host>/<dbname>?sslmode=require`.
-3. Chạy script tối ưu Schema (đã loại bỏ base64, sử dụng kiểu dữ liệu tiết kiệm dung lượng `smallint`, `numeric(3,1)`):
+### 3.1. Cấu hình trên Cloud PostgreSQL (Railway / Neon)
+1. Tạo một cơ sở dữ liệu PostgreSQL trên Railway hoặc Neon.
+2. Sao chép chuỗi kết nối `postgresql://<user>:<password>@<host>:<port>/<dbname>`.
+3. Cấu hình biến `DATABASE_URL` trong file `backend/.env`.
+4. Nạp cấu trúc bảng tối ưu và toàn bộ dữ liệu 3 thế hệ mẫu (4 tài khoản, đầy đủ lịch tiêm 67 liều, hồ sơ bệnh án, sinh tồn):
    ```bash
    cd backend
-   node scripts/migrate_and_seed_neon.js
-   ```
-4. Nạp bộ dữ liệu gia đình 3 thế hệ mẫu (6-12 tháng thực tế):
-   ```bash
-   node scripts/seed_family_3_generations.js
+   npm run seed
+   # Hoặc chạy trực tiếp: node scripts/seed_master_all_cases.js
    ```
 
 ### 3.2. Cơ chế Tự động Dự phòng (Failover Engine)

@@ -1,13 +1,13 @@
 /**
- * COMPREHENSIVE PHASE 5 TEST SUITE
+ * COMPREHENSIVE AUTOMATED TEST SUITE - FAMILY HEALTH ASSISTANT
  * Kiểm thử toàn diện API, Phân quyền RBAC, Error Handling, Trí tuệ nhân tạo AI y tế, Web Admin
  */
 
 const API_BASE = 'http://localhost:5000/api';
 
-async function runPhase5Tests() {
+async function runComprehensiveTests() {
   console.log('================================================================');
-  console.log('🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN GIAI ĐOẠN 5 (API, RBAC, AI, ADMIN)');
+  console.log('🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN HỆ THỐNG (API, RBAC, AI, ADMIN)');
   console.log('================================================================\n');
 
   let totalTests = 0;
@@ -251,7 +251,7 @@ async function runPhase5Tests() {
     record('Web Admin', 'Xác thực quyền Quản trị viên truy cập trang Dashboard Web Admin', adminToken !== null, `Admin Token hợp lệ, Role: Administrator`);
 
     console.log('\n================================================================');
-    console.log(`📊 TỔNG KẾT BỘ KIỂM THỬ GIAI ĐOẠN 5:`);
+    console.log(`📊 TỔNG KẾT BỘ KIỂM THỬ HỆ THỐNG:`);
     console.log(`Tổng số ca kiểm thử: ${totalTests}`);
     console.log(`Thành công (PASS): ${passedTests}`);
     console.log(`Thất bại (FAIL): ${totalTests - passedTests}`);
@@ -265,4 +265,4 @@ async function runPhase5Tests() {
   }
 }
 
-runPhase5Tests();
+runComprehensiveTests();
