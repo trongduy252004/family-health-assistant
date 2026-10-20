@@ -435,7 +435,7 @@ export const RemindersScreen: React.FC = () => {
         >
           <View style={{ position: 'relative' }}>
             <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
-              💉 Sổ Tiêm Chủng
+              💉 Tiêm chủng
             </Text>
             {overdueVaccineCount > 0 && (
               <View style={styles.vaccineOverdueBadge}>

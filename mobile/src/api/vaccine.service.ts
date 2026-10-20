@@ -43,6 +43,7 @@ export const vaccineService = {
       vaccines: res.data.vaccines || [],
       needsBirthDate: res.data.needsBirthDate ?? false,
       memberName: res.data.memberName,
+      birthDate: res.data.birthDate,
       message: res.data.message,
     };
   },

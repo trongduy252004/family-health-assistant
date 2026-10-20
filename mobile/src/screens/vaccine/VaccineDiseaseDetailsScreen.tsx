@@ -31,27 +31,29 @@ const formatDate = (value: string) => {
   return year && month && day ? `${day}/${month}/${year}` : value;
 };
 
-const splitDiseases = (value: string) => {
-  const normalized = value.replace(/\([^)]*\)/g, '').trim();
-  if (/não mô cầu/i.test(normalized)) {
-    if (/nhóm B\s+và\s+C/i.test(normalized)) return ['Bệnh do não mô cầu nhóm B và C'];
-    if (/nhóm A,\s*C,\s*W,\s*Y/i.test(normalized)) return ['Bệnh do não mô cầu các nhóm A, C, W và Y'];
-    return ['Bệnh do não mô cầu'];
-  }
-  if (/viêm gan A\s+và\s+B/i.test(normalized)) return ['Viêm gan siêu vi A', 'Viêm gan siêu vi B'];
-  const fullNames: Record<string, string> = {
-    'lao': 'Bệnh lao',
-    'viêm gan B': 'Viêm gan siêu vi B',
-    'viêm gan A': 'Viêm gan siêu vi A',
-    'hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
-    'bệnh do hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
-    'bệnh do phế cầu': 'Bệnh do vi khuẩn phế cầu',
-    'bệnh do hpv': 'Nhiễm vi rút papilloma ở người (HPV)',
-  };
-  return normalized.split(/,|\s+và\s+/i).map((x) => {
-    const name = x.trim();
-    return fullNames[name.toLocaleLowerCase('vi')] || name;
-  }).filter(Boolean);
+const getDiseaseMatchKeys = (value: string): string[] => {
+  const cleaned = (value || '').replace(/\([^)]*\)/g, '').trim();
+  if (!cleaned) return [];
+
+  const candidates = [cleaned, cleaned.replace(/^vắc\s*xin\s+/i, ''), cleaned.replace(/^bệnh\s+do\s+/i, '')];
+  const normalized = candidates
+    .map((item) => normalizeVaccineDiseaseName(item))
+    .filter(Boolean);
+
+  return [...new Set(normalized)];
+};
+
+const matchesSelectedDisease = (item: VaccineScheduleItem, selectedDiseaseName: string) => {
+  const selectedKey = normalizeVaccineDiseaseName(selectedDiseaseName);
+  const itemKeys = [
+    item.disease_prevented,
+    item.vaccine_name,
+    item.dose_name,
+  ].flatMap((value) => getDiseaseMatchKeys(value || ''));
+
+  if (!selectedKey || itemKeys.length === 0) return false;
+
+  return itemKeys.includes(selectedKey) || itemKeys.some((key) => key.includes(selectedKey) || selectedKey.includes(key));
 };
 
 const ageLabel = (item: VaccineScheduleItem) => {
@@ -85,14 +87,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     setLoading(true);
     try {
       const response = await vaccineService.getMemberSchedule(memberId);
-      const filtered = response.vaccines.filter((item) =>
-        splitDiseases(item.disease_prevented || item.vaccine_name)
-          .some((name) => {
-            const itemName = normalizeVaccineDiseaseName(name);
-            const selectedName = normalizeVaccineDiseaseName(diseaseName);
-            return itemName === selectedName || (selectedName === 'lao màng não' && itemName === 'lao');
-          })
-      );
+      const filtered = response.vaccines.filter((item) => matchesSelectedDisease(item, diseaseName));
       setItems(filtered.sort((a, b) => Number(a.dose_order) - Number(b.dose_order) || a.scheduled_date.localeCompare(b.scheduled_date)));
     } catch (error: any) {
       Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể tải chi tiết lịch tiêm.');
@@ -170,40 +165,41 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
         </View>
       </View>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.infoTitle}>Thông tin cơ bản về bệnh</Text>
-        {diseaseInfo ? <>
-        <Text style={styles.infoText}>{diseaseInfo.summary}</Text>
-        <Text style={styles.infoLabel}>Tác nhân gây bệnh</Text>
-        <Text style={styles.infoText}>{diseaseInfo.causative_agent || 'Chưa cập nhật'}</Text>
-        {diseaseInfo.strain_details ? <>
-          <Text style={styles.infoLabel}>Các chủng vi-rút</Text>
-          <Text style={styles.infoText}>{diseaseInfo.strain_details}</Text>
-        </> : null}
-        <Text style={styles.infoLabel}>Độ tuổi khuyến nghị</Text>
-        <Text style={styles.infoText}>{diseaseInfo.recommended_age || 'Tùy vắc-xin và hướng dẫn của cơ sở tiêm.'}</Text>
-        {!!diseaseInfo.catalog_templates?.length && <>
-          <Text style={styles.infoLabel}>Các mốc trong danh mục lịch chuẩn</Text>
-          {diseaseInfo.catalog_templates.map((template) => (
-            <Text key={template.id} style={styles.infoText}>
-              {template.vaccine_label}: mũi {template.dose_order}/{template.dose_count} — {template.dose_name}; {template.target_age_group} ({template.route === 'oral' ? 'uống' : template.route === 'nasal' ? 'xịt mũi' : 'tiêm'}){template.is_active ? '' : ' • tham khảo, không tự tạo lịch'}
-            </Text>
-          ))}
-        </>}
-        <Text style={styles.infoLabel}>Lịch và lưu ý về vắc-xin</Text>
-        <Text style={styles.infoText}>{diseaseInfo.vaccine_schedule_detail || 'Hãy xác nhận phác đồ với cơ sở tiêm chủng.'}</Text>
-        <Text style={styles.infoLabel}>Lây truyền</Text>
-        <Text style={styles.infoText}>{diseaseInfo.transmission}</Text>
-        <Text style={styles.infoLabel}>Vì sao cần phòng bệnh</Text>
-        <Text style={styles.infoText}>{diseaseInfo.concern}</Text>
-        <TouchableOpacity disabled={!diseaseInfo.source_url} onPress={() => diseaseInfo.source_url && Linking.openURL(diseaseInfo.source_url)}>
-          <Text style={styles.sourceText}>{diseaseInfo.source_url ? 'Mở nguồn tham khảo (WHO)' : 'Nguồn tham khảo: Tổ chức Y tế Thế giới (WHO)'}</Text>
-        </TouchableOpacity>
-        </> : <Text style={styles.infoText}>Chưa có thông tin mô tả cho bệnh này.</Text>}
-      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>Thông tin cơ bản về bệnh</Text>
+          {diseaseInfo ? <>
+          <Text style={styles.infoText}>{diseaseInfo.summary}</Text>
+          <Text style={styles.infoLabel}>Tác nhân gây bệnh</Text>
+          <Text style={styles.infoText}>{diseaseInfo.causative_agent || 'Chưa cập nhật'}</Text>
+          {diseaseInfo.strain_details ? <>
+            <Text style={styles.infoLabel}>Các chủng vi-rút</Text>
+            <Text style={styles.infoText}>{diseaseInfo.strain_details}</Text>
+          </> : null}
+          <Text style={styles.infoLabel}>Độ tuổi khuyến nghị</Text>
+          <Text style={styles.infoText}>{diseaseInfo.recommended_age || 'Tùy vắc-xin và hướng dẫn của cơ sở tiêm.'}</Text>
+          {!!diseaseInfo.catalog_templates?.length && <>
+            <Text style={styles.infoLabel}>Các mốc trong danh mục lịch chuẩn</Text>
+            {diseaseInfo.catalog_templates.map((template) => (
+              <Text key={template.id} style={styles.infoText}>
+                {template.vaccine_label}: mũi {template.dose_order}/{template.dose_count} — {template.dose_name}; {template.target_age_group} ({template.route === 'oral' ? 'uống' : template.route === 'nasal' ? 'xịt mũi' : 'tiêm'}){template.is_active ? '' : ' • tham khảo, không tự tạo lịch'}
+              </Text>
+            ))}
+          </>}
+          <Text style={styles.infoLabel}>Lịch và lưu ý về vắc-xin</Text>
+          <Text style={styles.infoText}>{diseaseInfo.vaccine_schedule_detail || 'Hãy xác nhận phác đồ với cơ sở tiêm chủng.'}</Text>
+          <Text style={styles.infoLabel}>Lây truyền</Text>
+          <Text style={styles.infoText}>{diseaseInfo.transmission}</Text>
+          <Text style={styles.infoLabel}>Vì sao cần phòng bệnh</Text>
+          <Text style={styles.infoText}>{diseaseInfo.concern}</Text>
+          <TouchableOpacity disabled={!diseaseInfo.source_url} onPress={() => diseaseInfo.source_url && Linking.openURL(diseaseInfo.source_url)}>
+            <Text style={styles.sourceText}>{diseaseInfo.source_url ? 'Mở nguồn tham khảo (WHO)' : 'Nguồn tham khảo: Tổ chức Y tế Thế giới (WHO)'}</Text>
+          </TouchableOpacity>
+          </> : <Text style={styles.infoText}>Chưa có thông tin mô tả cho bệnh này.</Text>}
+        </View>
 
-      {selected ? (
-        <ScrollView contentContainerStyle={styles.content}>
+        {selected ? (
+          <>
           <View style={styles.detailCard}>
             <Text style={styles.doseTitle}>Mũi {selected.dose_order}</Text>
             <Text style={styles.detailLine}>Tên mũi/vắc-xin: {selected.dose_name || selected.vaccine_name}</Text>
@@ -234,10 +230,10 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
               </TouchableOpacity>
             </View>
           )}
-        </ScrollView>
+          </>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          {items.length === 0 ? <View style={styles.detailCard}>
+          <>
+            {items.length === 0 ? <View style={styles.detailCard}>
             <Text style={styles.infoText}>Chưa có mũi tiêm nào trong lịch của hồ sơ được liên kết với mục này. Hãy trao đổi với cơ sở tiêm để xác nhận có cần thêm lịch riêng hay không.</Text>
           </View> : items.map((item) => (
             <TouchableOpacity key={item.id} style={styles.doseRow} onPress={() => startRecording(item)}>
@@ -250,9 +246,10 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
               </Text>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
-          ))}
-        </ScrollView>
+            ))}
+          </>
       )}
+      </ScrollView>
 
       <Modal visible={showCalendar} transparent animationType="slide" onRequestClose={() => setShowCalendar(false)}>
         <View style={styles.calendarOverlay}>
@@ -290,7 +287,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
   headerSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
   content: { padding: 16, paddingBottom: 32 },
-  infoCard: { marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 12, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
+  infoCard: { marginBottom: 12, padding: 14, borderRadius: 12, backgroundColor: '#EFF6FF', borderWidth: 1, borderColor: '#BFDBFE' },
   infoTitle: { fontSize: 14, fontWeight: '800', color: '#1E3A8A', marginBottom: 7 },
   infoLabel: { fontSize: 11, fontWeight: '800', color: '#334155', marginTop: 8, marginBottom: 2 },
   infoText: { fontSize: 12, lineHeight: 18, color: '#334155' },

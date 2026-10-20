@@ -71,10 +71,10 @@ function getAgeOnlyLabel(group?: string, months?: number): string {
 }
 
 /**
- * Màn hình Sổ Tiêm Chủng — Luồng ưu tiên cho trẻ em
+ * Màn hình Tiêm chủng — Luồng ưu tiên cho trẻ em
  *
  * Luồng:
- * 1. Kiểm tra DOB → nếu chưa có, hiển thị BirthDateInputModal
+ * 1. Lấy DOB từ hồ sơ tài khoản/người phụ thuộc → yêu cầu xác nhận, có thể chỉnh sửa
  * 2. Tổng quan: mũi tiếp theo, quá hạn, đã ghi nhận + nút "Thêm mũi đã tiêm"
  * 3. Timeline: Quá hạn → Sắp đến → Đã tiêm (collapsible)
  * 4. Modal ghi nhận mũi: không có giá trị mặc định giả
@@ -88,6 +88,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
   const [needsBirthDate, setNeedsBirthDate] = useState<boolean>(false);
+  const [suggestedBirthDate, setSuggestedBirthDate] = useState<string | undefined>();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
 
   // Add custom vaccine modal
@@ -134,6 +135,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       const response = await vaccineService.getMemberSchedule(memberId);
       setSchedules(response.vaccines);
       setNeedsBirthDate(response.needsBirthDate);
+      setSuggestedBirthDate(response.birthDate);
       await syncVaccineReminders(response.vaccines, memberName, memberId);
     } catch (e) {
       console.warn('Lỗi lấy lịch tiêm chủng:', e);
@@ -156,7 +158,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       await vaccineService.generateSchedule(memberId, birthDate);
       setNeedsBirthDate(false);
       await fetchVaccines();
-      showAppAlert('Thành công', `Đã tạo lịch tiêm chủng cho ${memberName}!`);
+      showAppAlert('Thành công', `Đã tạo hồ sơ tiêm chủng cho ${memberName}!`);
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.message || 'Không thể tạo lịch tiêm chủng.';
       showAppAlert('Lỗi', msg);
@@ -213,10 +215,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Modal nhập ngày sinh — hiển thị khi thiếu DOB */}
+      {/* Modal xác nhận ngày sinh trước khi tạo hồ sơ tiêm chủng */}
       <BirthDateInputModal
         visible={needsBirthDate}
         memberName={memberName}
+        initialBirthDate={suggestedBirthDate}
         onConfirm={handleBirthDateConfirm}
         onCancel={() => setNeedsBirthDate(false)}
       />
@@ -236,7 +239,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             <Text style={styles.emptyIcon}>💉</Text>
             <Text style={styles.emptyTitle}>Chưa có lịch tiêm chủng</Text>
             <Text style={styles.emptyDesc}>
-              Nhập ngày sinh của {memberName} để tạo lịch dự kiến theo lịch Tiêm chủng mở rộng Việt Nam.
+              Xác nhận ngày sinh của {memberName} để tạo lịch dự kiến theo lịch Tiêm chủng mở rộng Việt Nam.
             </Text>
             {canEdit && (
               <TouchableOpacity
@@ -247,7 +250,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 {generating ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.btnGenerateLargeText}>📅 Nhập ngày sinh để tạo lịch</Text>
+                  <Text style={styles.btnGenerateLargeText}>📅 Xác nhận ngày sinh để tạo lịch</Text>
                 )}
               </TouchableOpacity>
             )}

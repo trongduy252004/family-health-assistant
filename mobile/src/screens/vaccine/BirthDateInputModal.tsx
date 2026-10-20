@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { colors, spacing, borderRadius } from '../../theme';
 interface BirthDateInputModalProps {
   visible: boolean;
   memberName: string;
+  initialBirthDate?: string;
   onConfirm: (birthDate: string) => Promise<void>;
   onCancel: () => void;
 }
@@ -30,12 +31,13 @@ const showAppAlert = (title: string, message: string) => {
 };
 
 /**
- * Modal yêu cầu phụ huynh nhập ngày sinh của bé trước khi tạo lịch tiêm chủng.
- * Chỉ hiển thị khi API trả về needsBirthDate = true.
+ * Modal xác nhận ngày sinh trước khi tạo hồ sơ tiêm chủng.
+ * Nếu hồ sơ tài khoản hoặc hồ sơ phụ thuộc đã có ngày sinh, ngày đó được tự điền.
  */
 export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
   visible,
   memberName,
+  initialBirthDate,
   onConfirm,
   onCancel,
 }) => {
@@ -43,6 +45,14 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
   const [month, setMonth] = useState('');
   const [year, setYear] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!visible) return;
+    const [yearValue = '', monthValue = '', dayValue = ''] = (initialBirthDate || '').slice(0, 10).split('-');
+    setDay(dayValue);
+    setMonth(monthValue);
+    setYear(yearValue);
+  }, [visible, initialBirthDate]);
 
   const handleConfirm = async () => {
     const d = parseInt(day, 10);
@@ -93,9 +103,11 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
           <View style={styles.iconWrap}>
             <Text style={styles.icon}>👶</Text>
           </View>
-          <Text style={styles.title}>Nhập ngày sinh của {memberName}</Text>
+          <Text style={styles.title}>Tạo hồ sơ tiêm chủng</Text>
           <Text style={styles.subtitle}>
-            Lịch tiêm chủng được tính theo ngày sinh. Vui lòng nhập chính xác để đảm bảo đúng phác đồ.
+            {initialBirthDate
+              ? `Ngày sinh của ${memberName} được lấy từ hồ sơ. Vui lòng xác nhận hoặc sửa lại nếu chưa đúng.`
+              : `Lịch tiêm chủng của ${memberName} được tính theo ngày sinh. Vui lòng nhập chính xác để đảm bảo đúng phác đồ.`}
           </Text>
 
           {/* Date Input — 3 ô tách biệt để tránh lỗi nhập liệu */}
@@ -169,7 +181,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
               {loading ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.btnConfirmText}>Tạo lịch tiêm 💉</Text>
+                <Text style={styles.btnConfirmText}>Xác nhận và tạo hồ sơ 💉</Text>
               )}
             </TouchableOpacity>
           </View>

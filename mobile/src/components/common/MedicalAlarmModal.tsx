@@ -27,6 +27,7 @@ interface MedicalAlarmModalProps {
   data: MedicalAlarmData | null;
   onClose: () => void;
   onComplete: (data: MedicalAlarmData) => Promise<void> | void;
+  onSkip?: (data: MedicalAlarmData) => Promise<void> | void;
   onSnooze?: (data: MedicalAlarmData) => void;
 }
 
@@ -35,6 +36,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
   data,
   onClose,
   onComplete,
+  onSkip,
   onSnooze,
 }) => {
   const [isMuted, setIsMuted] = useState(false);
@@ -91,6 +93,14 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
   const handleCompletePress = async () => {
     soundManager.stopAlarm();
     await onComplete(data);
+    onClose();
+  };
+
+  const handleSkipPress = async () => {
+    soundManager.stopAlarm();
+    if (onSkip) {
+      await onSkip(data);
+    }
     onClose();
   };
 
@@ -169,7 +179,6 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
 
           {/* Bottom Action Controls */}
           <View style={styles.actionButtons}>
-            {/* Primary Emerald Button: Completed */}
             <TouchableOpacity
               style={styles.completeBtn}
               onPress={handleCompletePress}
@@ -182,22 +191,20 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
             </TouchableOpacity>
 
             <View style={styles.secondaryRow}>
-              {/* Snooze Button (Báo lại sau 5 phút) */}
+              <TouchableOpacity
+                style={styles.skipBtn}
+                onPress={handleSkipPress}
+                activeOpacity={0.7}
+              >
+                <Text style={styles.skipBtnText}>✕ Bỏ qua</Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 style={styles.snoozeBtn}
                 onPress={handleSnoozePress}
                 activeOpacity={0.7}
               >
-                <Text style={styles.snoozeBtnText}>⏰ Báo lại sau 5 phút</Text>
-              </TouchableOpacity>
-
-              {/* Dismiss Button */}
-              <TouchableOpacity
-                style={styles.dismissBtn}
-                onPress={handleDismiss}
-                activeOpacity={0.7}
-              >
-                <Text style={styles.dismissBtnText}>Tắt chuông</Text>
+                <Text style={styles.snoozeBtnText}>⏰ Nhắc lại sau 5 phút</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -358,6 +365,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
+  skipBtn: {
+    flex: 1,
+    backgroundColor: '#F59E0B',
+    paddingVertical: 14,
+    borderRadius: borderRadius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  skipBtnText: {
+    color: '#FFF7ED',
+    fontSize: 14,
+    fontWeight: '700',
+  },
   snoozeBtn: {
     flex: 1,
     backgroundColor: '#F59E0B20',
@@ -372,18 +392,5 @@ const styles = StyleSheet.create({
     color: '#F59E0B',
     fontSize: 14,
     fontWeight: '700',
-  },
-  dismissBtn: {
-    flex: 1,
-    backgroundColor: '#334155',
-    paddingVertical: 14,
-    borderRadius: borderRadius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dismissBtnText: {
-    color: '#CBD5E1',
-    fontSize: 14,
-    fontWeight: '600',
   },
 });

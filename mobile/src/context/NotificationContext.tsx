@@ -8,6 +8,7 @@ import { vaccineService } from '../api/vaccine.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
 import { formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
+import { sendReminderSystemNotification } from '../utils/notifications';
 
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
@@ -40,12 +41,13 @@ interface NotificationContextType {
   refreshNotifications: () => Promise<void>;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
-  completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string) => Promise<void>;
+  completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string, status?: 'completed' | 'skipped') => Promise<void>;
   dismissNotification: (id: string) => void;
   activeAlarm: any | null;
   triggerAlarm: (data: any) => void;
   closeAlarm: () => void;
-  checkInAlarm: (data: any) => Promise<void>;
+  checkInAlarm: (data: any, status?: 'completed' | 'skipped') => Promise<void>;
+  skipAlarm: (data: any) => Promise<void>;
   snoozeAlarm: (data: any) => void;
 }
 
@@ -570,7 +572,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
-  const completeReminderNotif = async (notifId: string, reminderId: string, scheduledTimeStr: string) => {
+  const completeReminderNotif = async (notifId: string, reminderId: string, scheduledTimeStr: string, status: 'completed' | 'skipped' = 'completed') => {
     setCompletedNotifIds((prev) => {
       const updated = prev.includes(notifId) ? prev : [...prev, notifId];
       storage.setItem(COMPLETED_IDS_KEY, JSON.stringify(updated));
@@ -583,9 +585,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const timeClean = scheduledTimeStr.length === 5 ? `${scheduledTimeStr}:00` : scheduledTimeStr;
       const fullScheduledTime = `${todayYMD}T${timeClean}`;
-      await remindersService.logReminderAction(reminderId, fullScheduledTime, 'completed');
+      await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
     } catch (e) {
-      console.warn('Lỗi ghi nhận hoàn thành lịch nhắc từ thông báo:', e);
+      console.warn('Lỗi ghi nhận hành động lịch nhắc từ thông báo:', e);
     }
   };
 
@@ -599,6 +601,13 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const triggerAlarm = (data: any) => {
+    if (data?.reminderId && data?.title) {
+      sendReminderSystemNotification({
+        title: data.title,
+        body: `Đến giờ ${data.time || 'hôm nay'} - ${data.dosage || 'Vui lòng xác nhận'}`,
+        reminderId: data.reminderId,
+      });
+    }
     setActiveAlarm(data);
   };
 
@@ -606,16 +615,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setActiveAlarm(null);
   };
 
-  const checkInAlarm = async (data: any) => {
+  const checkInAlarm = async (data: any, status: 'completed' | 'skipped' = 'completed') => {
     if (data?.reminderId) {
       const now = new Date();
       const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const timeClean = (data.time || '08:00').substring(0, 5) + ':00';
       const fullScheduledTime = `${todayYMD}T${timeClean}`;
       try {
-        await remindersService.logReminderAction(data.reminderId, fullScheduledTime, 'completed');
+        await remindersService.logReminderAction(data.reminderId, fullScheduledTime, status);
       } catch (e) {
-        console.warn('Lỗi ghi nhận hoàn thành lịch nhắc từ báo thức:', e);
+        console.warn('Lỗi ghi nhận trạng thái lịch nhắc từ báo thức:', e);
       }
       if (data.id) {
         dismissNotification(data.id);
@@ -625,9 +634,28 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     await refreshNotifications();
   };
 
+  const skipAlarm = async (data: any) => {
+    if (data?.reminderId) {
+      await checkInAlarm(data, 'skipped');
+      return;
+    }
+    if (data?.id) {
+      dismissNotification(data.id);
+    }
+    setActiveAlarm(null);
+    await refreshNotifications();
+  };
+
   const snoozeAlarm = (data: any) => {
     setActiveAlarm(null);
     setTimeout(() => {
+      if (data?.reminderId && data?.title) {
+        sendReminderSystemNotification({
+          title: `Nhắc lại sau 5 phút: ${data.title}`,
+          body: `Đã đến giờ nhắc lại cho ${data.time || 'lịch nhắc'} - ${data.dosage || 'Vui lòng xác nhận'}`,
+          reminderId: data.reminderId,
+        });
+      }
       setActiveAlarm(data);
     }, 5 * 60 * 1000);
   };
@@ -654,6 +682,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         triggerAlarm,
         closeAlarm,
         checkInAlarm,
+        skipAlarm,
         snoozeAlarm,
       }}
     >

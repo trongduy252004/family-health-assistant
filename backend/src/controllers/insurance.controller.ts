@@ -16,28 +16,19 @@ export const addOrUpdateInsurance = async (req: AuthRequest, res: Response): Pro
   }
 
   try {
-    const existing = await pool.query('SELECT id FROM health_insurances WHERE family_member_id = $1', [familyMemberId]);
-
-    if (existing.rows.length > 0) {
-      const updated = await pool.query(
-        `UPDATE health_insurances
-         SET card_number = $1, registered_hospital = $2, expiry_date = $3, card_image_url = $4
-         WHERE family_member_id = $5
-         RETURNING *`,
-        [cardNumber, registeredHospital, expiryDate, cardImageUrl || null, familyMemberId]
-      );
-      res.status(200).json({ message: 'Cập nhật thẻ BHYT thành công.', insurance: updated.rows[0] });
-      return;
-    }
-
-    const created = await pool.query(
+    const saved = await pool.query(
       `INSERT INTO health_insurances (family_member_id, card_number, registered_hospital, expiry_date, card_image_url)
        VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (family_member_id) DO UPDATE SET
+         card_number = EXCLUDED.card_number,
+         registered_hospital = EXCLUDED.registered_hospital,
+         expiry_date = EXCLUDED.expiry_date,
+         card_image_url = EXCLUDED.card_image_url
        RETURNING *`,
       [familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl || null]
     );
 
-    res.status(201).json({ message: 'Thêm thẻ BHYT thành công.', insurance: created.rows[0] });
+    res.status(200).json({ message: 'Đã lưu thẻ BHYT thành công.', insurance: saved.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lưu thẻ BHYT.', error: (error as Error).message });
   }

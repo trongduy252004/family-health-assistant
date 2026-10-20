@@ -14,13 +14,14 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
 function GlobalAlarmOverlay() {
-  const { activeAlarm, closeAlarm, checkInAlarm, snoozeAlarm } = useNotifications();
+  const { activeAlarm, closeAlarm, checkInAlarm, skipAlarm, snoozeAlarm } = useNotifications();
   return (
     <MedicalAlarmModal
       visible={Boolean(activeAlarm)}
       data={activeAlarm}
       onClose={closeAlarm}
       onComplete={checkInAlarm}
+      onSkip={skipAlarm}
       onSnooze={snoozeAlarm}
     />
   );

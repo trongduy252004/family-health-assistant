@@ -160,3 +160,33 @@ export const requestLocalNotificationPermission = async (): Promise<boolean> => 
     return false;
   }
 };
+
+export const sendReminderSystemNotification = async ({
+  title,
+  body,
+  reminderId,
+}: {
+  title: string;
+  body: string;
+  reminderId?: string;
+}): Promise<void> => {
+  if (Platform.OS === 'web' || !Notifications) return;
+
+  try {
+    const permission = await Notifications.getPermissionsAsync();
+    if (permission.status !== 'granted') return;
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        data: reminderId ? { reminderId } : {},
+        priority: Notifications.AndroidNotificationPriority?.MAX,
+      },
+      trigger: null,
+    });
+  } catch (error) {
+    console.warn('Lỗi gửi thông báo hệ thống cho lịch nhắc:', error);
+  }
+};

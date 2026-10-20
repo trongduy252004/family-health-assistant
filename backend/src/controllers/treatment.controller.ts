@@ -244,6 +244,9 @@ export const logTreatmentDose = async (req: AuthRequest, res: Response): Promise
       `INSERT INTO treatment_dose_logs (
         roadmap_id, medication_id, log_date, time_slot, status
       ) VALUES ($1, $2, $3, $4, $5)
+      ON CONFLICT DO UPDATE SET
+        status = EXCLUDED.status,
+        logged_at = CURRENT_TIMESTAMP
       RETURNING *`,
       [roadmapId, medicationId || null, logDate, timeSlot, status || 'taken']
     );

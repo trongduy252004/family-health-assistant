@@ -24,7 +24,7 @@ export const NotificationModal: React.FC = () => {
     markAllAsRead,
     completeReminderNotif,
     dismissNotification,
-    triggerAlarm,
+    snoozeAlarm,
   } = useNotifications();
 
   if (!showModal) return null;
@@ -154,7 +154,7 @@ export const NotificationModal: React.FC = () => {
                             <TouchableOpacity
                               style={styles.completeNotifBtn}
                               onPress={() => {
-                                completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime);
+                                completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime, 'completed');
                               }}
                             >
                               <Text style={styles.completeNotifBtnText}>✓ Hoàn thành</Text>
@@ -164,7 +164,7 @@ export const NotificationModal: React.FC = () => {
                               style={[styles.completeNotifBtn, { backgroundColor: '#F59E0B' }]}
                               onPress={() => {
                                 closeModal();
-                                triggerAlarm({
+                                snoozeAlarm({
                                   id: item.id,
                                   reminderId: item.data.reminderId,
                                   title: item.title,
@@ -175,14 +175,20 @@ export const NotificationModal: React.FC = () => {
                                 });
                               }}
                             >
-                              <Text style={styles.completeNotifBtnText}>🔔 Chuông báo</Text>
+                              <Text style={styles.completeNotifBtnText}>⏰ Nhắc lại sau 5 phút</Text>
                             </TouchableOpacity>
                           </>
                         ) : null}
 
                         <TouchableOpacity
                           style={styles.dismissNotifBtn}
-                          onPress={() => dismissNotification(item.id)}
+                          onPress={() => {
+                            if (item.type === 'reminder_due' && item.data?.reminderId) {
+                              completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime, 'skipped');
+                              return;
+                            }
+                            dismissNotification(item.id);
+                          }}
                         >
                           <Text style={styles.dismissNotifBtnText}>✕ Bỏ qua</Text>
                         </TouchableOpacity>

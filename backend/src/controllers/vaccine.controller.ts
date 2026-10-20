@@ -66,7 +66,8 @@ async function checkMemberAccess(memberId: string, userId: string): Promise<bool
 
 /**
  * 1. Lấy danh sách lộ trình tiêm chủng của thành viên.
- * KHÔNG tự sinh lịch khi chưa có — trả về needsBirthDate nếu thiếu DOB.
+ * Chỉ sinh lịch sau khi người dùng xác nhận ngày sinh — trả về ngày sinh có sẵn
+ * từ hồ sơ tài khoản hoặc hồ sơ người phụ thuộc để giao diện cho phép kiểm tra/chỉnh sửa.
  * KHÔNG tự đánh dấu mũi là completed.
  */
 export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -124,52 +125,22 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
       return;
     }
 
-    // Chưa có lịch — kiểm tra DOB trước khi cho phép tạo
-    const dob = member.date_of_birth ? new Date(member.date_of_birth) : null;
-    if (!dob || isNaN(dob.getTime())) {
-      // Thiếu DOB — yêu cầu FE hỏi phụ huynh nhập ngày sinh
-      res.status(200).json({
-        vaccines: [],
-        needsBirthDate: true,
-        memberName: member.display_name,
-        message: `Vui lòng nhập ngày sinh của ${member.display_name} để tạo lịch tiêm chủng.`,
-      });
-      return;
-    }
+    // Chưa có lịch: luôn yêu cầu người dùng xác nhận ngày sinh trước khi tạo.
+    // date_of_birth đã dùng COALESCE(fm.date_of_birth, u.date_of_birth), nên giá trị
+    // này tự lấy từ hồ sơ phụ thuộc hoặc hồ sơ tài khoản tương ứng.
+    const birthDate = member.date_of_birth
+      ? new Date(member.date_of_birth).toISOString().slice(0, 10)
+      : undefined;
 
-    // Có DOB — tự động sinh lịch lần đầu (không đánh dấu completed giả)
-    const items = [];
-    const templates = await loadVaccineScheduleTemplates();
-    if (!templates.length) throw new Error('Danh mục lịch tiêm chuẩn trong database chưa được khởi tạo.');
-    for (const t of templates) {
-      const scheduledDate = addMonthsToDate(dob, t.ageMonths, t.ageDays || 0);
-      const status = computeDynamicStatus(scheduledDate);
-
-      const insertRes = await pool.query(
-        `INSERT INTO vaccine_schedules (
-          family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
-          target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months, catalog_template_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-        RETURNING *`,
-        [
-          memberId,
-          t.disease,
-          t.disease,
-          t.doseOrder,
-          t.doseName,
-          t.ageMonths,
-          t.ageGroup,
-          scheduledDate,
-          status,
-          t.advanceAlertDays,
-          t.recurrenceMonths || null,
-          t.catalog_template_id,
-        ]
-      );
-      items.push(insertRes.rows[0]);
-    }
-
-    res.status(200).json({ vaccines: items, needsBirthDate: false });
+    res.status(200).json({
+      vaccines: [],
+      needsBirthDate: true,
+      memberName: member.display_name,
+      birthDate,
+      message: birthDate
+        ? `Vui lòng xác nhận ngày sinh của ${member.display_name} trước khi tạo hồ sơ tiêm chủng.`
+        : `Vui lòng nhập ngày sinh của ${member.display_name} để tạo hồ sơ tiêm chủng.`,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi truy vấn lộ trình tiêm chủng.', error: (error as Error).message });
   }

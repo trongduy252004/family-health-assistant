@@ -23,7 +23,7 @@ export type TimeRange = '7d' | '1m' | '1y' | '3y' | 'all';
 
 export interface ChartDataPoint {
   label: string;
-  value: number;
+  value: number | null;
   secondaryValue?: number;
   dateStr?: string;
   measuredAt?: string;
@@ -110,22 +110,24 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   })();
 
   // Statistical calculations
-  const values = data.map((d) => d.value).filter((v) => typeof v === 'number' && !isNaN(v));
-  const latestPoint = data.length > 0 ? data[data.length - 1] : null;
+  const values = data
+    .map((d) => d.value)
+    .filter((v): v is number => typeof v === 'number' && !isNaN(v));
+  const latestPoint = [...data].reverse().find((d) => typeof d.value === 'number' && !isNaN(d.value)) || null;
   const avgValue = values.length > 0 ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
   const minValue = values.length > 0 ? Math.min(...values) : 0;
   const maxValue = values.length > 0 ? Math.max(...values) : 0;
 
   // Percentage in safe target range
   const inTargetCount = resolvedTargetRange
-    ? data.filter((d) => d.value >= resolvedTargetRange.min && d.value <= resolvedTargetRange.max).length
+    ? data.filter((d) => typeof d.value === 'number' && !isNaN(d.value) && d.value >= resolvedTargetRange.min && d.value <= resolvedTargetRange.max).length
     : 0;
-  const targetPct = data.length > 0 ? Math.round((inTargetCount / data.length) * 100) : 100;
+  const targetPct = values.length > 0 ? Math.round((inTargetCount / values.length) * 100) : 100;
 
   // Compute Scales
   const allYValues: number[] = [];
   data.forEach((d) => {
-    allYValues.push(d.value);
+    if (typeof d.value === 'number' && !isNaN(d.value)) allYValues.push(d.value);
     if (d.secondaryValue !== undefined) allYValues.push(d.secondaryValue);
   });
   if (resolvedTargetRange) {
@@ -154,6 +156,17 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     return paddingLeft + (index / (data.length - 1)) * plotWidth;
   };
 
+  const movingAverageWindow = 3;
+  const movingAveragePoints = data.map((d, i) => {
+    if (typeof d.value !== 'number' || isNaN(d.value)) return null;
+    const window = data
+      .slice(Math.max(0, i - movingAverageWindow + 1), i + 1)
+      .map((item) => (typeof item.value === 'number' && !isNaN(item.value) ? item.value : null))
+      .filter((item): item is number => item !== null);
+    const maValue = window.length > 0 ? window.reduce((sum, item) => sum + item, 0) / window.length : d.value;
+    return { x: getXCoord(i), y: getYCoord(maValue) };
+  });
+
   // Build SVG path strings with smooth curves
   const makeSmoothPath = (pts: { x: number; y: number }[]) => {
     if (pts.length === 0) return '';
@@ -173,22 +186,58 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     return d;
   };
 
-  const primaryPoints = data.map((d, i) => ({ x: getXCoord(i), y: getYCoord(d.value) }));
+  const buildSegments = (points: Array<{ x: number; y: number } | null>) => {
+    const segments: string[] = [];
+    let current: { x: number; y: number }[] = [];
+
+    const pushCurrent = () => {
+      if (current.length > 0) {
+        segments.push(makeSmoothPath(current));
+        current = [];
+      }
+    };
+
+    points.forEach((point) => {
+      if (point) {
+        current.push(point);
+      } else {
+        pushCurrent();
+      }
+    });
+    pushCurrent();
+
+    return segments;
+  };
+
+  const primaryPoints = data.map((d, i) =>
+    typeof d.value === 'number' && !isNaN(d.value) ? { x: getXCoord(i), y: getYCoord(d.value) } : null
+  );
   const secondaryPoints = data
-    .map((d, i) => (d.secondaryValue !== undefined ? { x: getXCoord(i), y: getYCoord(d.secondaryValue) } : null))
+    .map((d, i) =>
+      d.secondaryValue !== undefined && typeof d.secondaryValue === 'number' && !isNaN(d.secondaryValue)
+        ? { x: getXCoord(i), y: getYCoord(d.secondaryValue) }
+        : null
+    )
     .filter(Boolean) as { x: number; y: number }[];
 
-  const primaryLineD = makeSmoothPath(primaryPoints);
-  const secondaryLineD = makeSmoothPath(secondaryPoints);
+  const primaryLineSegments = buildSegments(primaryPoints);
+  const secondaryLineSegments = buildSegments(secondaryPoints);
+  const movingAverageLineD = makeSmoothPath(movingAveragePoints.filter((p): p is { x: number; y: number } => p !== null));
 
   const baselineBottom = paddingTop + plotHeight;
-  const primaryAreaD =
-    primaryPoints.length > 0
-      ? `${primaryLineD} L ${primaryPoints[primaryPoints.length - 1].x} ${baselineBottom} L ${primaryPoints[0].x} ${baselineBottom} Z`
-      : '';
+  const primaryAreaSegments = primaryLineSegments.map((lineD) => {
+    const points = primaryPoints.filter((p): p is { x: number; y: number } => p !== null);
+    if (points.length === 0) return '';
+    const last = points[points.length - 1];
+    const first = points[0];
+    return `${lineD} L ${last.x} ${baselineBottom} L ${first.x} ${baselineBottom} Z`;
+  });
 
   // Currently focused point for interactive tooltip
-  const activePoint = selectedIndex !== null && data[selectedIndex] ? data[selectedIndex] : null;
+  const activePoint =
+    selectedIndex !== null && data[selectedIndex] && typeof data[selectedIndex].value === 'number' && !isNaN(data[selectedIndex].value)
+      ? data[selectedIndex]
+      : null;
 
   return (
     <View style={styles.container} onLayout={handleLayout}>
@@ -438,30 +487,34 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             {chartMode === 'line' ? (
               <G>
                 {/* Primary Area Fill */}
-                {primaryAreaD ? <Path d={primaryAreaD} fill="url(#primaryAreaGrad)" /> : null}
+                {primaryAreaSegments.map((areaD, idx) => (
+                  <Path key={`area-${idx}`} d={areaD} fill="url(#primaryAreaGrad)" />
+                ))}
 
                 {/* Secondary Line (e.g. Diastolic) */}
-                {secondaryLineD ? (
+                {secondaryLineSegments.map((segmentD, idx) => (
                   <Path
-                    d={secondaryLineD}
+                    key={`secondary-line-${idx}`}
+                    d={segmentD}
                     fill="none"
                     stroke={secondaryColor}
                     strokeWidth="2.2"
                     strokeDasharray="5,3"
                   />
-                ) : null}
+                ))}
 
                 {/* Primary Line */}
-                {primaryLineD ? (
+                {primaryLineSegments.map((segmentD, idx) => (
                   <Path
-                    d={primaryLineD}
+                    key={`primary-line-${idx}`}
+                    d={segmentD}
                     fill="none"
                     stroke={primaryColor}
                     strokeWidth="3"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
-                ) : null}
+                ))}
 
                 {/* Active vertical crosshair */}
                 {selectedIndex !== null && primaryPoints[selectedIndex] && (
@@ -479,6 +532,10 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 {/* Data Points */}
                 {data.map((d, i) => {
                   const pt = primaryPoints[i];
+                  if (!pt || (typeof d.value !== 'number' && d.value !== null)) {
+                    return null;
+                  }
+
                   const isSelected = selectedIndex === i;
                   const isDanger = d.warningLevel === 'danger';
                   const isWarning = d.warningLevel === 'warning';
@@ -531,11 +588,37 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             ) : (
               /* Render Bar Chart */
               <G>
+                {movingAverageLineD && (
+                  <G>
+                    <Path
+                      d={movingAverageLineD}
+                      fill="none"
+                      stroke="#0F172A"
+                      strokeWidth="2"
+                      strokeDasharray="6,4"
+                      strokeOpacity="0.9"
+                    />
+                    <SvgText
+                      x={paddingLeft + plotWidth - 4}
+                      y={getYCoord(avgValue) - 6}
+                      fill="#0F172A"
+                      fontSize="9"
+                      fontWeight="700"
+                      textAnchor="end"
+                    >
+                      MA
+                    </SvgText>
+                  </G>
+                )}
+
                 {data.map((d, i) => {
                   const x = getXCoord(i);
+                  if (d.value === null || typeof d.value !== 'number' || isNaN(d.value)) {
+                    return null;
+                  }
                   const y = getYCoord(d.value);
                   const barH = Math.max(baselineBottom - y, 4);
-                  const barW = Math.min(Math.max(plotWidth / (data.length * 2), 8), 24);
+                  const barW = Math.min(Math.max(plotWidth / (data.length * 10), 3), 10);
                   const isSelected = selectedIndex === i;
                   const isDanger = d.warningLevel === 'danger';
                   const isWarning = d.warningLevel === 'warning';
@@ -548,17 +631,17 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                         y={y}
                         width={barW}
                         height={barH}
-                        rx="4"
+                        rx="3"
                         fill={barFill}
                         fillOpacity={isSelected ? 1 : 0.82}
                         stroke={isSelected ? '#0F172A' : 'none'}
-                        strokeWidth="1.5"
+                        strokeWidth="1.2"
                       />
                       <SvgText
                         x={x}
                         y={y - 5}
                         fill="#334155"
-                        fontSize="9"
+                        fontSize="8"
                         fontWeight="600"
                         textAnchor="middle"
                       >

@@ -166,6 +166,9 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
     const result = await pool.query(
       `INSERT INTO reminder_logs (reminder_id, scheduled_time, status, action_time)
        VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+       ON CONFLICT (reminder_id, scheduled_time) DO UPDATE SET
+         status = EXCLUDED.status,
+         action_time = CURRENT_TIMESTAMP
        RETURNING *`,
       [reminderId, timestamp, status]
     );

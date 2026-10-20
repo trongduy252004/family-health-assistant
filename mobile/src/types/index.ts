@@ -278,6 +278,8 @@ export interface VaccineScheduleResponse {
   vaccines: VaccineScheduleItem[];
   needsBirthDate: boolean;
   memberName?: string;
+  /** Ngày sinh từ hồ sơ tài khoản hoặc hồ sơ phụ thuộc, để người dùng xác nhận. */
+  birthDate?: string;
   message?: string;
 }
 

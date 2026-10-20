@@ -142,29 +142,52 @@ export const VitalsScreen: React.FC = () => {
   const getChartPoints = (): ChartDataPoint[] => {
     if (!vitals || vitals.length === 0) return [];
 
-    const now = new Date().getTime();
+    const now = new Date();
+    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+
+    const getVitalValue = (v: VitalSign): number | null => {
+      if (selectedVitalType === 'blood_pressure') {
+        const val = Number(v.systolic_bp ?? v.systolicBp ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'heart_rate') {
+        const val = Number(v.heart_rate ?? v.heartRate ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'blood_glucose') {
+        const val = Number(v.blood_glucose ?? v.bloodGlucose ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'spo2') {
+        const val = Number(v.spo2 ?? (v as any).spO2 ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'weight') {
+        const val = Number(v.weight ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'height') {
+        const val = Number(v.height ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      if (selectedVitalType === 'temperature') {
+        const val = Number(v.temperature ?? 0);
+        return Number.isFinite(val) && val > 0 ? val : null;
+      }
+      return null;
+    };
 
     const filtered = vitals.filter((v) => {
-      // 1. Filter by vital type
-      let hasValue = false;
-      if (selectedVitalType === 'blood_pressure') hasValue = Boolean(v.systolic_bp || v.systolicBp);
-      else if (selectedVitalType === 'heart_rate') hasValue = Boolean(v.heart_rate || v.heartRate);
-      else if (selectedVitalType === 'blood_glucose') hasValue = Boolean(v.blood_glucose || v.bloodGlucose);
-      else if (selectedVitalType === 'spo2') hasValue = Boolean(v.spo2 !== undefined || (v as any).spO2 !== undefined);
-      else if (selectedVitalType === 'weight') hasValue = Boolean(v.weight);
-      else if (selectedVitalType === 'height') hasValue = Boolean(v.height);
-      else if (selectedVitalType === 'temperature') hasValue = Boolean(v.temperature);
-
+      const hasValue = getVitalValue(v) !== null;
       if (!hasValue) return false;
 
-      // 2. Filter by timeframe range (7d, 1m, 1y, 3y, all)
       if (timeframe === 'all') return true;
 
       const dateStr = v.measured_at || v.measuredAt || '';
       const d = new Date(dateStr);
       if (isNaN(d.getTime())) return true;
 
-      const diffDays = (now - d.getTime()) / (1000 * 60 * 60 * 24);
+      const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
       if (timeframe === '7d') return diffDays <= 7;
       if (timeframe === '1m') return diffDays <= 30;
       if (timeframe === '1y') return diffDays <= 365;
@@ -179,45 +202,58 @@ export const VitalsScreen: React.FC = () => {
       return da - db;
     });
 
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+    if (timeframe === 'all') {
+      return sorted.map((v) => {
+        const dateStr = v.measured_at || v.measuredAt || '';
+        const d = new Date(dateStr);
+        const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+        const detailedDateStr = isNaN(d.getTime())
+          ? ''
+          : `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 
-    return sorted.map((v) => {
+        return {
+          label,
+          value: getVitalValue(v),
+          secondaryValue: undefined,
+          dateStr: detailedDateStr,
+          measuredAt: dateStr,
+          warningLevel: v.warning_level || v.warningLevel || 'normal',
+        };
+      });
+    }
+
+    const rangeDays = timeframe === '7d' ? 7 : timeframe === '1m' ? 30 : timeframe === '1y' ? 365 : 1095;
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startDate = new Date(startOfToday.getTime() - (rangeDays - 1) * 24 * 60 * 60 * 1000);
+    const dayMap = new Map<number, VitalSign>();
+
+    sorted.forEach((v) => {
       const dateStr = v.measured_at || v.measuredAt || '';
       const d = new Date(dateStr);
-      const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
-      const detailedDateStr = isNaN(d.getTime())
-        ? ''
-        : `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-
-      let val = 0;
-      let secVal: number | undefined = undefined;
-
-      if (selectedVitalType === 'blood_pressure') {
-        val = Number(v.systolic_bp || v.systolicBp || 0);
-        secVal = Number(v.diastolic_bp || v.diastolicBp || 0);
-      } else if (selectedVitalType === 'heart_rate') {
-        val = Number(v.heart_rate || v.heartRate || 0);
-      } else if (selectedVitalType === 'blood_glucose') {
-        val = Number(v.blood_glucose || v.bloodGlucose || 0);
-      } else if (selectedVitalType === 'spo2') {
-        val = Number(v.spo2 !== undefined ? v.spo2 : (v as any).spO2 || 0);
-      } else if (selectedVitalType === 'weight') {
-        val = Number(v.weight || 0);
-      } else if (selectedVitalType === 'height') {
-        val = Number(v.height || 0);
-      } else if (selectedVitalType === 'temperature') {
-        val = Number(v.temperature || 0);
-      }
-
-      return {
-        label,
-        value: val,
-        secondaryValue: secVal,
-        dateStr: detailedDateStr,
-        measuredAt: dateStr,
-        warningLevel: v.warning_level || v.warningLevel || 'normal',
-      };
+      if (isNaN(d.getTime())) return;
+      const dayKey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      dayMap.set(dayKey, v);
     });
+
+    const points: ChartDataPoint[] = [];
+    for (let i = 0; i < rangeDays; i++) {
+      const currentDay = new Date(startDate.getTime() + i * 24 * 60 * 60 * 1000);
+      const dayKey = new Date(currentDay.getFullYear(), currentDay.getMonth(), currentDay.getDate()).getTime();
+      const match = dayMap.get(dayKey);
+
+      points.push({
+        label: `${currentDay.getDate()}/${currentDay.getMonth() + 1}`,
+        value: match ? getVitalValue(match) : null,
+        secondaryValue: undefined,
+        dateStr: match
+          ? `${pad(match.measured_at ? new Date(match.measured_at).getHours() : 0)}:${pad(match.measured_at ? new Date(match.measured_at).getMinutes() : 0)} - ${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`
+          : `${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`,
+        measuredAt: match ? match.measured_at || match.measuredAt : undefined,
+        warningLevel: match ? match.warning_level || match.warningLevel || 'normal' : 'normal',
+      });
+    }
+
+    return points;
   };
 
   // Label hiển thị trên nút lọc theo ngày

@@ -122,9 +122,16 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   }, [activeMember, visible]);
 
+  useEffect(() => {
+    if (!visible) {
+      setLoading(false);
+    }
+  }, [visible]);
+
   // Pre-fill initialData or reset on open
   useEffect(() => {
     if (visible) {
+      setLoading(false);
       if (initialData) {
         const sys = initialData.systolic_bp || initialData.systolicBp;
         const dia = initialData.diastolic_bp || initialData.diastolicBp;
@@ -237,6 +244,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       return;
     }
 
+    if (loading) return;
+
     setLoading(true);
     try {
       const payload = {
@@ -276,6 +285,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       onClose();
     } catch (e: any) {
       Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể lưu chỉ số sinh hiệu.');
+    } finally {
       setLoading(false);
     }
   };
