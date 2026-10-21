@@ -144,6 +144,23 @@ export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): 
   }
 };
 
+export const meterImageParseHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { imageBase64, memberId } = req.body;
+
+  if (!imageBase64 || typeof imageBase64 !== 'string') {
+    res.status(400).json({ message: 'Vui lòng cung cấp dữ liệu hình ảnh máy đo.' });
+    return;
+  }
+
+  try {
+    const { parseHealthLogFromMeterImage } = await import('../services/aiAutomation.service');
+    const result = await parseHealthLogFromMeterImage(imageBase64, memberId);
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi phân tích hình ảnh máy đo bằng AI.', error: (error as Error).message });
+  }
+};
+
 export const proactiveBriefingHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   const { memberId } = req.params;
 

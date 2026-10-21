@@ -14,7 +14,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const TabIcon = ({ symbol, focused, label }: { symbol: string; focused: boolean; label: string }) => {
   return (
-    <View style={styles.tabItem}>
+    <View style={[styles.tabItem, focused && styles.tabItemActive]}>
       <Text style={[styles.iconText, focused && styles.iconTextActive]}>{symbol}</Text>
       <Text style={[styles.labelText, focused && styles.labelTextActive]}>{label}</Text>
     </View>
@@ -89,6 +89,19 @@ const styles = StyleSheet.create({
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 16,
+  },
+  tabItemActive: {
+    backgroundColor: '#E6F4F1',
+    borderWidth: 1,
+    borderColor: 'rgba(13, 148, 136, 0.3)',
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.12,
+    shadowRadius: 4,
+    elevation: 2,
   },
   iconText: {
     fontSize: 18,
@@ -97,7 +110,7 @@ const styles = StyleSheet.create({
   },
   iconTextActive: {
     opacity: 1,
-    transform: [{ scale: 1.1 }],
+    transform: [{ scale: 1.15 }],
   },
   labelText: {
     ...typography.caption,

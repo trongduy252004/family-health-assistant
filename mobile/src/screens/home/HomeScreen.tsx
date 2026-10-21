@@ -308,35 +308,40 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.vaccineWidgetHeader}>
               <Text style={styles.vaccineWidgetIcon}>💉</Text>
               <View style={{ flex: 1 }}>
-                <Text style={styles.vaccineWidgetTitle}>Tiêm chủng sắp đến hạn</Text>
+                <Text style={styles.vaccineWidgetTitle}>Các mũi cần tiêm trong thời gian tới</Text>
                 <Text style={styles.vaccineWidgetSub}>
-                  {upcomingVaccines.length} mũi trong 30 ngày tới
+                  {upcomingVaccines.length} mũi tiêm theo dõi theo độ tuổi
                 </Text>
               </View>
               <Text style={styles.vaccineWidgetArrow}>›</Text>
             </View>
-            {upcomingVaccines.slice(0, 2).map((v) => (
-              <View key={v.id} style={[
-                styles.vaccineWidgetRow,
-                v.status === 'overdue' && styles.vaccineWidgetRowOverdue,
-              ]}>
-                <View style={styles.vaccineWidgetRowLeft}>
-                  <Text style={styles.vaccineWidgetRowName} numberOfLines={1}>{v.vaccine_name}</Text>
-                  <Text style={styles.vaccineWidgetRowMember}>👶 {v.member_name}</Text>
-                </View>
-                <View style={[
-                  styles.vaccineWidgetRowBadge,
-                  v.status === 'overdue' && styles.vaccineWidgetRowBadgeOverdue,
+            {upcomingVaccines.slice(0, 2).map((v) => {
+              const displayDate = v.scheduled_date
+                ? (v.scheduled_date.includes('T') ? v.scheduled_date.split('T')[0].split('-').reverse().join('/') : v.scheduled_date.split('-').reverse().join('/'))
+                : 'Theo hẹn';
+              return (
+                <View key={v.id} style={[
+                  styles.vaccineWidgetRow,
+                  v.status === 'overdue' && styles.vaccineWidgetRowOverdue,
                 ]}>
-                  <Text style={[
-                    styles.vaccineWidgetRowBadgeText,
-                    v.status === 'overdue' && styles.vaccineWidgetRowBadgeTextOverdue,
+                  <View style={styles.vaccineWidgetRowLeft}>
+                    <Text style={styles.vaccineWidgetRowName} numberOfLines={1}>{v.vaccine_name}</Text>
+                    <Text style={styles.vaccineWidgetRowMember}>🛡️ {v.member_name}</Text>
+                  </View>
+                  <View style={[
+                    styles.vaccineWidgetRowBadge,
+                    v.status === 'overdue' && styles.vaccineWidgetRowBadgeOverdue,
                   ]}>
-                    {v.status === 'overdue' ? '🚨 Quá hạn' : v.scheduled_date}
-                  </Text>
+                    <Text style={[
+                      styles.vaccineWidgetRowBadgeText,
+                      v.status === 'overdue' && styles.vaccineWidgetRowBadgeTextOverdue,
+                    ]}>
+                      {v.status === 'overdue' ? 'Cần tiêm sớm' : displayDate}
+                    </Text>
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
             {upcomingVaccines.length > 2 && (
               <Text style={styles.vaccineWidgetMore}>+{upcomingVaccines.length - 2} mũi khác → Xem sổ tiêm chủng</Text>
             )}

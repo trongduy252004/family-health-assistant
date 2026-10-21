@@ -60,6 +60,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
     } catch (error) {
       console.warn('Xác thực ban đầu thất bại hoặc token hết hạn:', error);
+      await authService.logout();
       setUser(null);
       setNeedsProfileSetup(false);
     } finally {

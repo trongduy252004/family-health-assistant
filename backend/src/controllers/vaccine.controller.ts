@@ -355,29 +355,61 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
-    const result = await pool.query(
-      `INSERT INTO vaccine_schedules (
-        family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
-        target_age_group, scheduled_date, status, administered_date, administered_location, batch_number, notes
-      ) VALUES ($1, $2, $3, 1, $4, 'Tùy chỉnh', $5, $6, $7, $8, $9, $10)
-      RETURNING *`,
-      [
-        familyMemberId,
-        vaccineName.trim(),
-        diseasePrevented ? diseasePrevented.trim() : 'Phòng bệnh truyền nhiễm',
-        doseName ? doseName.trim() : 'Mũi tiêm bổ sung',
-        scheduledDate,
-        status || (administeredDate ? 'completed' : 'scheduled'),
-        administeredDate || null,
-        administeredLocation ? administeredLocation.trim() : null,
-        batchNumber ? batchNumber.trim() : null,
-        notes ? notes.trim() : null,
-      ]
-    );
+    // Lấy family_id của thành viên
+    const famRes = await pool.query(`SELECT family_id FROM family_members WHERE id = $1`, [familyMemberId]);
+    const familyId = famRes.rows[0]?.family_id;
+
+    // Lấy tất cả thành viên trong gia đình
+    const allMembersRes = familyId
+      ? await pool.query(`SELECT id FROM family_members WHERE family_id = $1`, [familyId])
+      : { rows: [{ id: familyMemberId }] };
+
+    const targetDisease = diseasePrevented ? diseasePrevented.trim() : vaccineName.trim();
+    const targetDoseName = doseName ? doseName.trim() : 'Mũi tiêm bổ sung';
+
+    let primaryResult: any = null;
+
+    for (const member of allMembersRes.rows) {
+      const isTargetMember = member.id === familyMemberId;
+      const memberStatus = isTargetMember
+        ? (status || (administeredDate ? 'completed' : 'scheduled'))
+        : computeDynamicStatus(scheduledDate);
+      const memberAdminDate = isTargetMember ? (administeredDate || null) : null;
+      const memberLocation = isTargetMember ? (administeredLocation?.trim() || null) : null;
+      const memberBatch = isTargetMember ? (batchNumber?.trim() || null) : null;
+      const memberNotes = isTargetMember
+        ? (notes?.trim() || null)
+        : 'Mũi tiêm đăng ký chung cho gia đình';
+
+      const resInsert = await pool.query(
+        `INSERT INTO vaccine_schedules (
+          family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
+          target_age_group, scheduled_date, status, administered_date, administered_location, batch_number, notes
+        ) VALUES ($1, $2, $3, 1, $4, 'Cả gia đình', $5, $6, $7, $8, $9, $10)
+        RETURNING *`,
+        [
+          member.id,
+          vaccineName.trim(),
+          targetDisease,
+          targetDoseName,
+          scheduledDate,
+          memberStatus,
+          memberAdminDate,
+          memberLocation,
+          memberBatch,
+          memberNotes,
+        ]
+      );
+
+      if (isTargetMember) {
+        primaryResult = resInsert.rows[0];
+      }
+    }
 
     res.status(201).json({
-      message: 'Thêm mũi tiêm thành công!',
-      vaccine: result.rows[0],
+      message: `Đã thêm mũi tiêm thành công cho tất cả ${allMembersRes.rows.length} thành viên trong gia đình!`,
+      vaccine: primaryResult,
+      totalAdded: allMembersRes.rows.length,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi thêm mũi tiêm.', error: (error as Error).message });

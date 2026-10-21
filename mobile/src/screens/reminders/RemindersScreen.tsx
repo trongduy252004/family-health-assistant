@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
+import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { Button } from '../../components/common/Button';
 import { AddReminderModal } from './AddReminderModal';
@@ -384,7 +385,7 @@ export const RemindersScreen: React.FC = () => {
       <View style={styles.customHeaderContainer}>
         <View style={styles.headerTitleGroup}>
           <TouchableOpacity onPress={() => setShowFamilyModal(true)} style={styles.headerTitleRow}>
-            <Text style={styles.mainTitle}>Lịch y tế</Text>
+            <Text style={styles.mainTitle}>Lịch nhắc</Text>
             <Text style={styles.memberDropdownIcon}>▾</Text>
           </TouchableOpacity>
           <Text style={styles.subTitleText}>
@@ -406,7 +407,10 @@ export const RemindersScreen: React.FC = () => {
         )}
       </View>
 
-      {/* 3 PHÂN HỆ Y TẾS ĐỘC LẬP (SEPARATE STREAMS) */}
+      {/* Member selector bar giống các trang khác */}
+      <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginBottom: spacing.xs }} />
+
+      {/* 3 PHÂN HỆ Y TẾ ĐỘC LẬP (SEPARATE STREAMS) */}
       <View style={styles.streamTabBar}>
         <TouchableOpacity
           style={[styles.streamTabBtn, activeStream === 'daily' && styles.streamTabBtnActive]}
@@ -424,7 +428,7 @@ export const RemindersScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
-            💊 Đơn Thuốc Đợt
+            💊 Lộ trình
           </Text>
         </TouchableOpacity>
 

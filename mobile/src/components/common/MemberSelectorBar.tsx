@@ -58,10 +58,14 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
           const isDependent = m.is_dependent;
           const managerName = m.manager_name || 'Chủ hộ';
 
-          // Định dạng theo yêu cầu: [Tên Thành Viên] (Chăm sóc chính: [Tên Người Chăm Sóc])
-          const displayNameText = isDependent
-            ? `${m.display_name} (Chăm sóc chính: ${managerName})`
-            : m.display_name;
+          // Tên hiển thị sạch sẽ theo đúng yêu cầu
+          const displayNameText = m.display_name;
+
+          const roleOrRel = m.role === 'owner'
+            ? 'Chủ hộ'
+            : (m.relationship && m.relationship !== 'Thành viên'
+              ? m.relationship
+              : (m.role === 'deputy' ? 'Mẹ (Phó chủ)' : 'Thành viên'));
 
           return (
             <TouchableOpacity
@@ -141,7 +145,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                     ]}
                     numberOfLines={1}
                   >
-                    {m.relationship || (m.role === 'owner' ? 'Chủ hộ' : 'Thành viên')}
+                    {roleOrRel}
                   </Text>
                 </View>
               </View>

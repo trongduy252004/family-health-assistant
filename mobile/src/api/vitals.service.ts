@@ -10,6 +10,8 @@ export interface AddVitalSignPayload {
   temperature?: number;
   tempLocation?: TempLocation | string;
   heartRate?: number;
+  spO2?: number;
+  spo2?: number;
   height?: number;
   weight?: number;
   notes?: string;

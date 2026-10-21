@@ -15,6 +15,7 @@ import { aiAutomationService, ParsedHealthLogResult } from '../../api/aiAutomati
 import { vitalsService } from '../../api/vitals.service';
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
 interface VoiceHealthLoggerModalProps {
   visible: boolean;
@@ -111,6 +112,43 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
     }
   };
 
+  const handleCaptureMeterCamera = async () => {
+    try {
+      const photo = await takePhotoWithCamera();
+      if (!photo || !photo.base64) return;
+      await processMeterImage(photo.base64);
+    } catch (e: any) {
+      showError('Không thể mở Camera chụp máy đo: ' + (e?.message || 'Lỗi không xác định'));
+    }
+  };
+
+  const handlePickMeterGallery = async () => {
+    try {
+      const photo = await pickPhotoFromGallery();
+      if (!photo || !photo.base64) return;
+      await processMeterImage(photo.base64);
+    } catch (e: any) {
+      showError('Không thể mở thư viện ảnh: ' + (e?.message || 'Lỗi không xác định'));
+    }
+  };
+
+  const processMeterImage = async (base64: string) => {
+    setAnalyzing(true);
+    setParsedResult(null);
+    try {
+      const result = await aiAutomationService.parseMeterImageHealthLog(base64, memberId);
+      setParsedResult(result);
+      if (result.displayText) {
+        setInputText(`[Ảnh máy đo]: ${result.displayText}`);
+      }
+      showSuccess('AI đã bóc tách xong các chỉ số từ ảnh máy đo!');
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không thể bóc tách chỉ số từ ảnh máy đo.');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
   const handleSaveToProfile = async () => {
     if (!parsedResult) return;
     if (!memberId) {
@@ -127,6 +165,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
           systolicBp: v.systolicBp,
           diastolicBp: v.diastolicBp,
           heartRate: v.heartRate,
+          spO2: (v as any).spO2 ?? (v as any).spo2,
           bloodGlucose: v.bloodGlucose,
           glucoseState: v.glucoseState,
           temperature: v.temperature,
@@ -240,6 +279,29 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                       <Text style={styles.parseBtnText}>AI Bóc Tách</Text>
                     </>
                   )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Chụp ảnh màn hình máy đo y tế điện tử */}
+              <View style={styles.meterScanActionRow}>
+                <TouchableOpacity
+                  style={styles.meterScanBtn}
+                  onPress={handleCaptureMeterCamera}
+                  activeOpacity={0.8}
+                  disabled={analyzing}
+                >
+                  <Text style={styles.meterScanIcon}>📸</Text>
+                  <Text style={styles.meterScanText}>Chụp màn hình máy đo</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.meterScanBtnSecondary}
+                  onPress={handlePickMeterGallery}
+                  activeOpacity={0.8}
+                  disabled={analyzing}
+                >
+                  <Text style={styles.meterScanIcon}>🖼️</Text>
+                  <Text style={styles.meterScanTextSecondary}>Tải ảnh máy đo</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -671,5 +733,45 @@ const styles = StyleSheet.create({
   voiceTipTextBold: {
     fontWeight: '700',
     color: '#0284C7',
+  },
+  meterScanActionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  meterScanBtn: {
+    flex: 1.2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0D9488',
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  meterScanBtnSecondary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1.2,
+    borderColor: '#99F6E4',
+    paddingVertical: 10,
+    borderRadius: 10,
+    gap: 6,
+  },
+  meterScanIcon: {
+    fontSize: 16,
+  },
+  meterScanText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  meterScanTextSecondary: {
+    color: '#0F766E',
+    fontWeight: '700',
+    fontSize: 12,
   },
 });

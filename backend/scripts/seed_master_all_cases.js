@@ -143,6 +143,11 @@ async function seedMaster() {
           RETURNING id;
         `, [familyId, m.userId, m.name, m.role, m.isDep, m.managedBy, m.rel, m.dob]);
         row = ins.rows[0];
+      } else {
+        await client.query(
+          'UPDATE family_members SET role = $1, relationship = $2, is_dependent = $3, managed_by = $4 WHERE id = $5',
+          [m.role, m.rel, m.isDep, m.managedBy, row.id]
+        );
       }
       memberMap[m.name] = row.id;
     }

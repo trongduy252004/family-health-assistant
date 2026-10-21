@@ -109,6 +109,14 @@ export const aiAutomationService = {
     return res.data.data;
   },
 
+  async parseMeterImageHealthLog(imageBase64: string, memberId?: string): Promise<ParsedHealthLogResult> {
+    const res = await apiClient.post<{ success: boolean; data: ParsedHealthLogResult }>('/ai/meter-image-parse', {
+      imageBase64,
+      memberId,
+    }, { timeout: 60000 });
+    return res.data.data;
+  },
+
   async getProactiveBriefing(memberId: string): Promise<ProactiveBriefingData> {
     const res = await apiClient.get<{ success: boolean; data: ProactiveBriefingData }>(`/ai/proactive-briefing/${memberId}`);
     return res.data.data;

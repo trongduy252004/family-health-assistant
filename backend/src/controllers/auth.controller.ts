@@ -338,6 +338,10 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
 
     res.status(200).json({ user: formattedUser });
   } catch (error) {
+    if ((error as any)?.code === '22P02') {
+      res.status(401).json({ message: 'Phiên đăng nhập không hợp lệ, vui lòng đăng nhập lại.' });
+      return;
+    }
     res.status(500).json({ message: 'Lỗi máy chủ khi lấy dữ liệu hồ sơ.', error: (error as Error).message });
   }
 };

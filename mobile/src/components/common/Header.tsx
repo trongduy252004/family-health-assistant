@@ -39,7 +39,6 @@ export const Header: React.FC<HeaderProps> = ({
           <View style={styles.liveDot} />
           <Text style={[styles.activeUserText, { fontSize: scaleFont(11) }]} numberOfLines={1}>
             Tài khoản: <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.fullName || user?.full_name || 'Đang đăng nhập'}</Text>
-            {activeMember?.role === 'owner' ? ' • 👑 Chủ hộ' : activeMember?.role === 'deputy' ? ' • 🛡️ Người chăm sóc' : ''}
           </Text>
         </View>
       </View>
@@ -73,13 +72,13 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <View style={styles.avatarCircle}>
               <Text style={[styles.avatarText, { fontSize: scaleFont(12) }]}>
-                {activeMember?.displayName ? activeMember.displayName.charAt(0).toUpperCase() : 'G'}
+                🏠
               </Text>
             </View>
             <View style={styles.memberInfo}>
-              <Text style={[styles.memberLabel, { fontSize: scaleFont(12) }]}>Đang xem hồ sơ:</Text>
+              <Text style={[styles.memberLabel, { fontSize: scaleFont(11) }]}>Nhóm gia đình:</Text>
               <Text style={[styles.memberName, { fontSize: scaleFont(13) }]} numberOfLines={1}>
-                {activeMember ? `${activeMember.displayName} (${activeMember.relationship || 'Thành viên'})` : 'Chọn thành viên'}
+                {activeMember?.familyName || 'Gia đình 3 Thế Hệ Hạnh Phúc'}
               </Text>
             </View>
             <Text style={[styles.chevronText, { fontSize: scaleFont(14) }]}>▾</Text>

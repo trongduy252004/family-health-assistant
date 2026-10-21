@@ -13,6 +13,18 @@ import {
 import { treatmentService } from '../../api/treatment.service';
 import { TreatmentRoadmap, TreatmentMedication, CycleStatus } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
+
+// Helper format date sang chuẩn Việt Nam DD/MM/YYYY
+const formatVNDate = (dateStr?: string): string => {
+  if (!dateStr) return '';
+  const clean = dateStr.split('T')[0];
+  const parts = clean.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return dateStr;
+};
 
 interface TreatmentRoadmapViewProps {
   memberId: string;
@@ -28,6 +40,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
   const [roadmaps, setRoadmaps] = useState<TreatmentRoadmap[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
+  const [pickerTarget, setPickerTarget] = useState<'start' | 'end' | null>(null);
 
   // Form states for adding roadmap
   const [title, setTitle] = useState('');
@@ -189,9 +202,9 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
       {/* Header Bar */}
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
-          <Text style={styles.sectionHeading}>💊 Lộ Trình Đơn Thuốc Theo Đợt</Text>
+          <Text style={styles.sectionHeading}>💊 Lộ Trình Điều Trị Theo Đợt</Text>
           <Text style={styles.sectionSubtitle}>
-            Hồ sơ thuốc của {memberName} • Chu kỳ uống/nghỉ thông minh
+            Hồ sơ thuốc của {memberName} • Chu kỳ uống/nghỉ khoa học
           </Text>
         </View>
         {canEdit && (
@@ -200,9 +213,20 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
             onPress={() => setShowAddModal(true)}
             activeOpacity={0.8}
           >
-            <Text style={styles.btnAddRoadmapText}>+ Thêm Đợt Mới</Text>
+            <Text style={styles.btnAddRoadmapText}>+ Thêm Lộ Trình Mới</Text>
           </TouchableOpacity>
         )}
+      </View>
+
+      {/* Banner giải thích lộ trình điều trị */}
+      <View style={styles.infoBanner}>
+        <Text style={styles.infoBannerIcon}>💡</Text>
+        <View style={styles.infoBannerContent}>
+          <Text style={styles.infoBannerTitle}>Lộ trình điều trị là gì?</Text>
+          <Text style={styles.infoBannerText}>
+            Là phác đồ dùng thuốc có thời hạn (ví dụ: đợt kháng sinh 7 ngày, đơn thuốc huyết áp 1 tháng, hoặc chu kỳ uống liên tục và nghỉ ngơi khoa học). Giúp theo dõi đúng ngày, đúng liều và không bị quên hay dừng thuốc tùy tiện.
+          </Text>
+        </View>
       </View>
 
       {loading ? (
@@ -274,7 +298,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     <View style={[styles.progressBarFill, { width: `${pct}%` }]} />
                   </View>
                   <Text style={styles.cycleNote}>
-                    📅 Thời gian đợt: {rm.start_date} ➔ {rm.end_date}
+                    📅 Thời gian đợt: {formatVNDate(rm.start_date)} ➔ {formatVNDate(rm.end_date)}
                   </Text>
                 </View>
 
@@ -364,14 +388,14 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
         <View style={styles.modalOverlay}>
           <View style={styles.modalContainer}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Thêm Lộ Trình Đơn Thuốc</Text>
+              <Text style={styles.modalTitle}>+ Tạo Lộ Trình Điều Trị Mới</Text>
               <TouchableOpacity onPress={() => setShowAddModal(false)}>
                 <Text style={styles.modalClose}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={styles.modalScroll}>
-              <Text style={styles.fieldLabel}>Tên đợt điều trị / Bệnh lý (*)</Text>
+              <Text style={styles.fieldLabel}>Tên lộ trình điều trị / Bệnh lý (*)</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Ví dụ: Đơn thuốc Huyết Áp & Tim Mạch Tháng 10"
@@ -382,27 +406,33 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
               <Text style={styles.fieldLabel}>Chẩn đoán bệnh</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Ví dụ: Tăng huyết áp độ 2, Thiếu máu cơ tim"
+                placeholder="Ví dụ: Tăng huyết áp độ 2, Rối loạn mỡ máu"
                 value={diagnosis}
                 onChangeText={setDiagnosis}
               />
 
               <View style={styles.rowInputs}>
                 <View style={styles.halfInput}>
-                  <Text style={styles.fieldLabel}>Ngày bắt đầu (YYYY-MM-DD)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={startDate}
-                    onChangeText={setStartDate}
-                  />
+                  <Text style={styles.fieldLabel}>Ngày bắt đầu (DD/MM/YYYY) (*)</Text>
+                  <TouchableOpacity
+                    style={styles.datePickerBtn}
+                    onPress={() => setPickerTarget('start')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.datePickerBtnIcon}>📅</Text>
+                    <Text style={styles.datePickerBtnText}>{formatVNDate(startDate)}</Text>
+                  </TouchableOpacity>
                 </View>
                 <View style={styles.halfInput}>
-                  <Text style={styles.fieldLabel}>Ngày kết thúc (YYYY-MM-DD)</Text>
-                  <TextInput
-                    style={styles.input}
-                    value={endDate}
-                    onChangeText={setEndDate}
-                  />
+                  <Text style={styles.fieldLabel}>Ngày kết thúc (DD/MM/YYYY) (*)</Text>
+                  <TouchableOpacity
+                    style={styles.datePickerBtn}
+                    onPress={() => setPickerTarget('end')}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.datePickerBtnIcon}>📅</Text>
+                    <Text style={styles.datePickerBtnText}>{formatVNDate(endDate)}</Text>
+                  </TouchableOpacity>
                 </View>
               </View>
 
@@ -576,6 +606,33 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                 <Text style={styles.btnConfirmText}>Lưu Lộ Trình</Text>
               </TouchableOpacity>
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modal chọn ngày bằng CalendarPicker */}
+      <Modal visible={pickerTarget !== null} transparent animationType="fade">
+        <View style={styles.dateModalOverlay}>
+          <View style={styles.dateModalContent}>
+            <View style={styles.dateModalHeader}>
+              <Text style={styles.dateModalTitle}>
+                {pickerTarget === 'start' ? '📅 Chọn ngày bắt đầu lộ trình' : '📅 Chọn ngày kết thúc lộ trình'}
+              </Text>
+              <TouchableOpacity onPress={() => setPickerTarget(null)}>
+                <Text style={styles.modalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            <CalendarPicker
+              value={pickerTarget === 'start' ? startDate : endDate}
+              onDateChange={(newDate) => {
+                if (pickerTarget === 'start') {
+                  setStartDate(newDate);
+                } else {
+                  setEndDate(newDate);
+                }
+                setPickerTarget(null);
+              }}
+            />
           </View>
         </View>
       </Modal>
@@ -1012,5 +1069,85 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: spacing.sm,
+    gap: 8,
+  },
+  infoBannerIcon: {
+    fontSize: 18,
+  },
+  infoBannerContent: {
+    flex: 1,
+  },
+  infoBannerTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F766E',
+    marginBottom: 2,
+  },
+  infoBannerText: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: '#115E59',
+  },
+  datePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  datePickerBtnIcon: {
+    fontSize: 14,
+  },
+  datePickerBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  dateModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 16,
+  },
+  dateModalContent: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    width: '100%',
+    maxWidth: 380,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 5,
+  },
+  dateModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  dateModalTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
   },
 });

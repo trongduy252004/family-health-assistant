@@ -7,6 +7,7 @@ import {
   drugInteractionHandler,
   familyHealthScoreHandler,
   voiceHealthParseHandler,
+  meterImageParseHandler,
   proactiveBriefingHandler,
   doctorVisitSummaryHandler,
 } from '../controllers/ai.controller';
@@ -29,6 +30,7 @@ router.get('/family-health-score/:familyId', familyHealthScoreHandler);
 
 // Autonomous AI Engine Endpoints
 router.post('/voice-health-parse', voiceHealthParseHandler);
+router.post('/meter-image-parse', meterImageParseHandler);
 router.get('/proactive-briefing/:memberId', proactiveBriefingHandler);
 router.get('/doctor-visit-summary/:memberId', doctorVisitSummaryHandler);
 
