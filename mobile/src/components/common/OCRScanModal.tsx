@@ -46,7 +46,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        quality: 0.85,
+        quality: 0.5,
         base64: true,
       });
 
@@ -76,7 +76,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        quality: 0.85,
+        quality: 0.5,
         base64: true,
       });
 

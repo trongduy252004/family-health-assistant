@@ -117,7 +117,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       }
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        quality: 0.8,
+        quality: 0.5,
         base64: true,
       });
       if (!result.canceled && result.assets && result.assets[0]) {
@@ -141,7 +141,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        quality: 0.8,
+        quality: 0.5,
         base64: true,
       });
       if (!result.canceled && result.assets && result.assets[0]) {

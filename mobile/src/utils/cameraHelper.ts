@@ -72,7 +72,7 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.85,
+      quality: 0.5,
       base64: true,
     });
 
@@ -158,7 +158,7 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.85,
+      quality: 0.5,
       base64: true,
     });
 
