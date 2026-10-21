@@ -10,16 +10,31 @@ export const parseVietnamDate = (dateInput?: string | Date | number | null): Dat
   }
   const str = String(dateInput).trim();
   if (!str) return null;
-  // Match YYYY-MM-DD
-  const ymdMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (ymdMatch) {
-    return new Date(Number(ymdMatch[1]), Number(ymdMatch[2]) - 1, Number(ymdMatch[3]), 12, 0, 0);
+  // 1. Nếu chuỗi có định dạng DD/MM/YYYY HH:mm(:ss)?
+  const dmyTimeMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  if (dmyTimeMatch) {
+    return new Date(
+      Number(dmyTimeMatch[3]),
+      Number(dmyTimeMatch[2]) - 1,
+      Number(dmyTimeMatch[1]),
+      Number(dmyTimeMatch[4]),
+      Number(dmyTimeMatch[5]),
+      dmyTimeMatch[6] ? Number(dmyTimeMatch[6]) : 0
+    );
   }
-  // Match DD/MM/YYYY
-  const dmyMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  if (dmyMatch) {
-    return new Date(Number(dmyMatch[3]), Number(dmyMatch[2]) - 1, Number(dmyMatch[1]), 12, 0, 0);
+
+  // 2. Nếu chuỗi CHỈ CÓ ngày (không có phần giờ phút) -> dùng 12:00 để tránh trôi ngày do lệch múi giờ
+  const ymdOnlyMatch = str.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (ymdOnlyMatch) {
+    return new Date(Number(ymdOnlyMatch[1]), Number(ymdOnlyMatch[2]) - 1, Number(ymdOnlyMatch[3]), 12, 0, 0);
   }
+
+  const dmyOnlyMatch = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmyOnlyMatch) {
+    return new Date(Number(dmyOnlyMatch[3]), Number(dmyOnlyMatch[2]) - 1, Number(dmyOnlyMatch[1]), 12, 0, 0);
+  }
+
+  // 3. Chuỗi ISO hoặc timestamp tiêu chuẩn đầy đủ thời gian (VD: 2026-10-21T14:35:00.000Z)
   const d = new Date(str);
   return isNaN(d.getTime()) ? null : d;
 };

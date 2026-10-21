@@ -15,7 +15,7 @@ export interface VitalHistoryCardProps {
 }
 
 const formatMeasuredTimeAndDate = (dateStr?: string): string => {
-  if (!dateStr) return '14:32:00 30/09/2026';
+  if (!dateStr) return formatDateTimeVN(new Date());
   return formatDateTimeVN(dateStr);
 };
 

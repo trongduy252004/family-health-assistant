@@ -22,7 +22,7 @@ const getBaseUrl = (): string => {
     }
   }
   // Fallback LAN IP của máy tính phát triển để điện thoại thật luôn gọi đúng Backend
-  return 'http://192.168.1.43:5000/api';
+  return 'http://10.10.62.8:5000/api';
 };
 
 export const apiClient = axios.create({

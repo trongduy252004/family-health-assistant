@@ -94,9 +94,16 @@ export const parseHealthLogFromVoiceText = async (
   }
 
   // 2. Bộ phân tích xác định bằng biểu thức chính quy (Deterministic NLP Rule-Engine)
-  const lower = cleanText.toLowerCase();
+  // Chuẩn hóa phát âm số thập phân và độ trong tiếng Việt (VD: "37 độ 5" -> "37.5", "6 chấm 5" -> "6.5", "6,5" -> "6.5")
+  let normalizedText = cleanText
+    .replace(/(\d+)\s*chấm\s*(\d+)/gi, '$1.$2')
+    .replace(/(\d+),(\d+)/g, '$1.$2')
+    .replace(/(\d{2})\s*độ\s*(\d{1,2})/gi, '$1.$2');
 
-  const bpSlash = lower.match(/(\d{2,3})\s*(?:\/|trên|\-)\s*(\d{2,3})/);
+  const lower = normalizedText.toLowerCase();
+
+  // Pattern huyết áp: 120/80, 120 trên 80, 120-80, huyết áp 120 80, huyết áp 120 và 80
+  const bpSlash = lower.match(/(\d{2,3})\s*(?:\/|trên|\-|và|\s+)\s*(\d{2,3})/);
   const sysMatch = lower.match(/(?:tâm thu|huyết áp|ha)\s*(?:là|được|:)?\s*(\d{2,3})/);
   const diaMatch = lower.match(/(?:tâm trương)\s*(?:là|được|:)?\s*(\d{2,3})/);
   const hrMatch = lower.match(/(?:tim|nhịp tim|bpm|mạch)\s*(?:là|được|:)?\s*(\d{2,3})/);
@@ -104,6 +111,7 @@ export const parseHealthLogFromVoiceText = async (
   const gluMatch = lower.match(/(?:đường|đường huyết|glucose)(?:[^\d]{1,25})?(\d{1,3}(?:\.\d)?)/);
   const tempMatch = lower.match(/(?:nhiệt độ|thân nhiệt|sốt)(?:[^\d]{1,25})?(\d{2}(?:\.\d)?)/);
   const weightMatch = lower.match(/(?:cân nặng|nặng|cân)(?:[^\d]{1,25})?(\d{2,3}(?:\.\d)?)\s*(?:kg)?/);
+  const heightMatch = lower.match(/(?:chiều cao|cao)(?:[^\d]{1,25})?(\d{2,3}(?:\.\d)?)\s*(?:cm)?/);
 
   let systolic: number | undefined = undefined;
   let diastolic: number | undefined = undefined;
@@ -112,11 +120,18 @@ export const parseHealthLogFromVoiceText = async (
   let glucose: number | undefined = undefined;
   let temp: number | undefined = undefined;
   let weight: number | undefined = undefined;
+  let height: number | undefined = undefined;
 
   if (bpSlash) {
-    systolic = parseInt(bpSlash[1], 10);
-    diastolic = parseInt(bpSlash[2], 10);
-  } else if (sysMatch) {
+    const val1 = parseInt(bpSlash[1], 10);
+    const val2 = parseInt(bpSlash[2], 10);
+    if (val1 >= 60 && val1 <= 260 && val2 >= 30 && val2 <= 160) {
+      systolic = val1;
+      diastolic = val2;
+    }
+  }
+  
+  if (!systolic && sysMatch) {
     systolic = parseInt(sysMatch[1], 10);
     if (diaMatch) diastolic = parseInt(diaMatch[1], 10);
   }
@@ -125,8 +140,9 @@ export const parseHealthLogFromVoiceText = async (
   if (gluMatch) glucose = parseFloat(gluMatch[1]);
   if (tempMatch) temp = parseFloat(tempMatch[1]);
   if (weightMatch) weight = parseFloat(weightMatch[1]);
+  if (heightMatch) height = parseFloat(heightMatch[1]);
 
-  if (systolic || heartRate || spo2 || glucose || temp || weight) {
+  if (systolic || heartRate || spo2 || glucose || temp || weight || height) {
     let warningLevel: 'normal' | 'warning' | 'danger' = 'normal';
     if (
       (systolic && (systolic >= 160 || systolic < 85)) ||
@@ -149,6 +165,7 @@ export const parseHealthLogFromVoiceText = async (
     if (glucose) summaryParts.push(`Đường huyết: ${glucose} mg/dL`);
     if (temp) summaryParts.push(`Nhiệt độ: ${temp}°C`);
     if (weight) summaryParts.push(`Cân nặng: ${weight} kg`);
+    if (height) summaryParts.push(`Chiều cao: ${height} cm`);
 
     return {
       logType: 'vitals',
@@ -162,6 +179,7 @@ export const parseHealthLogFromVoiceText = async (
         glucoseState: lower.includes('đói') || lower.includes('sáng') ? 'fasting' : 'after_meal',
         temperature: temp,
         weight,
+        height,
         warningLevel,
       },
       displayText: summaryParts.join(' • '),

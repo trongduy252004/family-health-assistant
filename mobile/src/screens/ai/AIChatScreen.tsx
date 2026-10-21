@@ -10,6 +10,7 @@ import {
   Platform,
   ActivityIndicator,
   ScrollView,
+  Alert,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
@@ -48,15 +49,34 @@ export const AIChatScreen: React.FC = () => {
       recognition.onend = () => setIsListening(false);
       recognition.start();
     } else {
-      // Voice AI simulation picker for seniors & web preview
-      const prompts = [
-        'Huyết áp của tôi sáng nay là 135/85 mmHg, có cao không?',
-        'Tôi cảm thấy đau tức ngực khi thở sâu, cần làm gì?',
-        'Uống Aspirin chung với thuốc hạ áp có sao không?',
-        'Tóm tắt các đơn thuốc tôi đã dùng trong tháng này.',
-      ];
-      const randomPrompt = prompts[Math.floor(Math.random() * prompts.length)];
-      setInputQuestion(randomPrompt);
+      // Nếu người dùng đã gõ câu hỏi -> gửi luôn
+      if (inputQuestion.trim()) {
+        handleSendPrompt(inputQuestion);
+        return;
+      }
+      // Voice AI helper for mobile keyboard dictation
+      Alert.alert(
+        '🎙️ Nhập Giọng Nói Trợ Lý AI',
+        'Để trò chuyện bằng giọng nói tự nhiên, hãy chạm vào ô chat và bấm biểu tượng MICRO 🎙️ trên bàn phím điện thoại để nói.\n\nHoặc bạn muốn chọn câu hỏi sức khỏe mẫu?',
+        [
+          { text: 'Tự nói qua bàn phím', style: 'cancel' },
+          {
+            text: 'Dùng câu mẫu',
+            onPress: () => {
+              const prompts = [
+                'Huyết áp của tôi sáng nay là 135/85 mmHg, có cao không?',
+                'Tôi cảm thấy đau tức ngực khi thở sâu, cần làm gì?',
+                'Uống Aspirin chung với thuốc hạ áp có sao không?',
+                'Tóm tắt các đơn thuốc tôi đã dùng trong tháng này.',
+                'Đường huyết sau ăn 8.2 mmol/L có đáng lo ngại không?',
+                'Chỉ số SpO2 bao nhiêu là an toàn cho người lớn tuổi?'
+              ];
+              const randomPrompt = prompts[Math.floor(Math.random() * prompts.length)];
+              setInputQuestion(randomPrompt);
+            }
+          }
+        ]
+      );
     }
   };
 

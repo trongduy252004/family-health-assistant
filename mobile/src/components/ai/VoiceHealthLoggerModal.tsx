@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Alert,
+  Platform,
 } from 'react-native';
 import { aiAutomationService, ParsedHealthLogResult } from '../../api/aiAutomation.service';
 import { vitalsService } from '../../api/vitals.service';
@@ -45,25 +46,49 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [parsedResult, setParsedResult] = useState<ParsedHealthLogResult | null>(null);
+  const inputRef = useRef<TextInput>(null);
 
   const handleQuickPromptSelect = (prompt: string) => {
     setInputText(prompt);
     handleParseText(prompt);
   };
 
-  const toggleSimulatedVoice = () => {
-    if (isRecording) {
-      setIsRecording(false);
-    } else {
+  const toggleVoiceInput = () => {
+    // 1. Kiểm tra Web Speech API nếu chạy trên Web hoặc trình duyệt hỗ trợ
+    if (typeof window !== 'undefined' && ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition)) {
+      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
+      const recognition = new SpeechRecognition();
+      recognition.lang = 'vi-VN';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
       setIsRecording(true);
-      // Giả lập ghi âm giọng nói tự động hoàn tất sau 2.5 giây nếu người dùng không chọn prompt
-      setTimeout(() => {
+      recognition.onresult = (event: any) => {
+        const transcript = event.results?.[0]?.[0]?.transcript;
+        if (transcript) {
+          setInputText(transcript);
+          handleParseText(transcript);
+        }
         setIsRecording(false);
-        const randomSample = SAMPLE_PROMPTS[Math.floor(Math.random() * 3)];
-        setInputText(randomSample);
-        handleParseText(randomSample);
-      }, 2500);
+      };
+      recognition.onerror = () => setIsRecording(false);
+      recognition.onend = () => setIsRecording(false);
+      recognition.start();
+      return;
     }
+
+    // 2. Nếu người dùng đã nhập nội dung vào ô -> Phân tích ngay câu đó!
+    if (inputText.trim()) {
+      handleParseText(inputText.trim());
+      return;
+    }
+
+    // 3. Nếu chưa có chữ: Mở bàn phím để người dùng dùng phím Micro của bàn phím nói tiếng Việt
+    inputRef.current?.focus();
+    Alert.alert(
+      '🎙️ Hướng Dẫn Nhập Giọng Nói',
+      'Trên bàn phím điện thoại của bạn (Gboard / Samsung / iPhone), hãy nhấn vào biểu tượng MICRO 🎙️ để nói bằng tiếng Việt tự nhiên.\n\nCâu nói sẽ lập tức chuyển thành văn bản để AI phân tích. Hoặc bạn cũng có thể chọn nhanh các câu gợi ý mẫu bên dưới!',
+      [{ text: 'Đã hiểu' }]
+    );
   };
 
   const handleParseText = async (textToParse?: string) => {
@@ -175,6 +200,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
             {/* Input & Voice Bar */}
             <View style={styles.inputWrapper}>
               <TextInput
+                ref={inputRef}
                 style={styles.textInput}
                 placeholder="Nhập hoặc nói: 'Huyết áp 120/80 tim 75'..."
                 placeholderTextColor="#9CA3AF"
@@ -183,14 +209,21 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                 multiline
                 numberOfLines={3}
               />
+
+              <View style={styles.voiceTipBanner}>
+                <Text style={styles.voiceTipText}>
+                  💡 <Text style={styles.voiceTipTextBold}>Mẹo nói giọng nói:</Text> Chạm vào ô nhập và bấm biểu tượng <Text style={styles.voiceTipTextBold}>Micro 🎙️</Text> trên bàn phím điện thoại để nói tiếng Việt tự nhiên!
+                </Text>
+              </View>
+
               <View style={styles.inputActionRow}>
                 <TouchableOpacity
                   style={[styles.micButton, isRecording && styles.micButtonActive]}
-                  onPress={toggleSimulatedVoice}
+                  onPress={toggleVoiceInput}
                 >
                   <Text style={styles.micIcon}>{isRecording ? '🔴' : '🎙️'}</Text>
                   <Text style={[styles.micText, isRecording && styles.micTextActive]}>
-                    {isRecording ? 'Đang lắng nghe...' : 'Nói giọng nói'}
+                    {isRecording ? 'Đang lắng nghe...' : inputText.trim() ? 'Phân tích câu này' : 'Nói giọng nói'}
                   </Text>
                 </TouchableOpacity>
 
@@ -620,5 +653,23 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
     fontSize: 14,
+  },
+  voiceTipBanner: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    marginTop: 8,
+  },
+  voiceTipText: {
+    fontSize: 12,
+    color: '#0369A1',
+    lineHeight: 17,
+  },
+  voiceTipTextBold: {
+    fontWeight: '700',
+    color: '#0284C7',
   },
 });
