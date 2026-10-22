@@ -4,13 +4,40 @@ import { pool } from '../config/db';
 const isValidGeminiKey = (key?: string): boolean => {
   if (!key) return false;
   const trimmed = key.trim();
-  if (trimmed.startsWith('AQ.')) return false;
   return trimmed.length > 20;
 };
 
-const ai = isValidGeminiKey(process.env.GEMINI_API_KEY)
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() })
-  : null;
+const getAiClient = () => {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (isValidGeminiKey(key)) {
+    return new GoogleGenAI({ apiKey: key });
+  }
+  return null;
+};
+
+const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
+
+const callGemini = async (contents: any, config?: any) => {
+  const client = getAiClient();
+  if (!client) throw new Error('AI client not initialized');
+  let lastError: any = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      return await client.models.generateContent({
+        model,
+        contents,
+        ...(config ? { config } : {}),
+      });
+    } catch (err: any) {
+      lastError = err;
+      if (err?.message?.includes('429') || err?.message?.includes('404') || err?.message?.includes('503') || err?.message?.includes('UNAVAILABLE')) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+};
 
 // ==============================================================================
 // 1. AI VOICE & NATURAL LANGUAGE HEALTH LOGGER (NHẬP LIỆU GIỌNG NÓI & NGÔN NGỮ TỰ NHIÊN)
@@ -46,8 +73,8 @@ export const parseHealthLogFromVoiceText = async (
 ): Promise<ParsedHealthLog> => {
   const cleanText = text.trim();
 
-  // 1. Ưu tiên Gemini 2.5 Flash nếu có API key
-  if (ai && process.env.GEMINI_API_KEY) {
+  // 1. Ưu tiên Gemini AI nếu có API key
+  if (getAiClient()) {
     try {
       const prompt = `
         Bạn là Hệ thống AI phân tích ngôn ngữ tự nhiên y tế (Medical NLP Health Parser).
@@ -82,10 +109,7 @@ export const parseHealthLogFromVoiceText = async (
           "clinicalNote": "Nhận xét lâm sàng nhanh về các chỉ số vừa trích xuất"
         }
       `;
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-      });
+      const response = await callGemini(prompt);
       const raw = response.text || '';
       const match = raw.match(/\{[\s\S]*\}/);
       if (match) {
@@ -234,7 +258,7 @@ export const parseHealthLogFromMeterImage = async (
 ): Promise<ParsedHealthLog> => {
   const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
 
-  if (ai && process.env.GEMINI_API_KEY) {
+  if (getAiClient()) {
     try {
       const prompt = `
         Bạn là Hệ thống AI Chuyên gia Thị giác Máy tính Y tế (Medical Device Screen Multimodal Vision OCR).
@@ -271,10 +295,7 @@ export const parseHealthLogFromMeterImage = async (
         },
       ];
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: parts,
-      });
+      const response = await callGemini(parts);
 
       const raw = response.text || '';
       const match = raw.match(/\{[\s\S]*\}/);

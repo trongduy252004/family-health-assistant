@@ -6,14 +6,41 @@ import path from 'path';
 const isValidGeminiKey = (key?: string): boolean => {
   if (!key) return false;
   const trimmed = key.trim();
-  // Valid Google Gemini API keys start with AIzaSy or similar, and are not OAuth tokens (starting with AQ.)
-  if (trimmed.startsWith('AQ.')) return false;
   return trimmed.length > 20;
 };
 
-const ai = isValidGeminiKey(process.env.GEMINI_API_KEY)
-  ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!.trim() })
-  : null;
+const getAiClient = () => {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (isValidGeminiKey(key)) {
+    return new GoogleGenAI({ apiKey: key });
+  }
+  return null;
+};
+
+const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
+
+const callGemini = async (contents: any, config?: any) => {
+  const client = getAiClient();
+  if (!client) throw new Error('AI client not initialized');
+  let lastError: any = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      return await client.models.generateContent({
+        model,
+        contents,
+        ...(config ? { config } : {}),
+      });
+    } catch (err: any) {
+      lastError = err;
+      // If 404 or 429 quota exhausted, try next model
+      if (err?.message?.includes('429') || err?.message?.includes('404') || err?.message?.includes('503') || err?.message?.includes('UNAVAILABLE')) {
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw lastError;
+};
 
 // Lấy tri thức y khoa chuẩn RAG từ file Vector Knowledge Base
 const loadVectorKnowledgeBase = () => {
@@ -128,7 +155,7 @@ export const generateHealthAdvice = async ({
 
   let replyText = '';
 
-  if (ai && process.env.GEMINI_API_KEY) {
+  if (getAiClient()) {
     try {
       const systemInstruction = `
         Bạn là Trợ lý Sức khỏe Gia đình AI (Family Health Assistant).
@@ -140,11 +167,10 @@ export const generateHealthAdvice = async ({
         4. Luôn kèm lời khuyên chế độ ăn uống & theo dõi cụ thể.
       `;
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: `[Chức năng RAG Intent: ${intent}]\nTri thức y tế: ${ragTriThuc}\nHồ sơ bệnh nhân: ${healthContext}\nCâu hỏi: "${question}"`,
-        config: { systemInstruction, temperature: 0.3 },
-      });
+      const response = await callGemini(
+        `[Chức năng RAG Intent: ${intent}]\nTri thức y tế: ${ragTriThuc}\nHồ sơ bệnh nhân: ${healthContext}\nCâu hỏi: "${question}"`,
+        { systemInstruction, temperature: 0.3 }
+      );
 
       replyText = response.text || 'Trợ lý AI đã phân tích câu hỏi của bạn.';
     } catch (error) {
@@ -209,7 +235,7 @@ export const scanMedicalDocumentImage = async ({
     }
   `;
 
-  if (ai && process.env.GEMINI_API_KEY && (imageBase64 || imageUrl)) {
+  if (getAiClient() && (imageBase64 || imageUrl)) {
     try {
       const parts: any[] = [{ text: promptInstruction }];
       if (imageBase64) {
@@ -222,10 +248,7 @@ export const scanMedicalDocumentImage = async ({
         });
       }
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: parts,
-      });
+      const response = await callGemini(parts);
 
       const rawText = response.text || '';
       const jsonMatch = rawText.match(/\{[\s\S]*\}/);
@@ -334,7 +357,7 @@ export const checkDrugInteractions = async (medicationNames: string[]): Promise<
   }
 
   // 2. Nếu có AI Gemini, yêu cầu AI kiểm tra tương tác chuyên sâu
-  if (ai && process.env.GEMINI_API_KEY) {
+  if (getAiClient()) {
     try {
       const prompt = `
         Bạn là Dược sĩ Lâm sàng Chuyên gia.
@@ -348,10 +371,7 @@ export const checkDrugInteractions = async (medicationNames: string[]): Promise<
           "clinicalAdvice": "Lời khuyên lâm sàng ngắn gọn"
         }
       `;
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-      });
+      const response = await callGemini(prompt);
       const raw = response.text || '';
       const match = raw.match(/\{[\s\S]*\}/);
       if (match) {
@@ -422,7 +442,7 @@ export const conductSymptomTriage = async (input: SymptomTriageInput): Promise<S
   }
 
   // 2. Sử dụng AI nếu có
-  if (ai && process.env.GEMINI_API_KEY) {
+  if (getAiClient()) {
     try {
       const prompt = `
         Bạn là Hệ thống Sàng lọc Triệu chứng Y tế Lâm sàng (Clinical Symptom Triage).
@@ -444,10 +464,7 @@ export const conductSymptomTriage = async (input: SymptomTriageInput): Promise<S
           "homeCareAdvice": "Hướng dẫn chăm sóc hỗ trợ tại nhà (nghỉ ngơi, dinh dưỡng, v.v.)"
         }
       `;
-      const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-      });
+      const response = await callGemini(prompt);
       const raw = response.text || '';
       const match = raw.match(/\{[\s\S]*\}/);
       if (match) {

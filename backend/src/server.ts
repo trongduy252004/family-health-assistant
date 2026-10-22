@@ -1,6 +1,7 @@
+import dotenv from 'dotenv';
+dotenv.config({ override: true });
 import express, { Request, Response } from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { pool } from './config/db';
 import authRoutes from './routes/auth.routes';
 import familyRoutes from './routes/family.routes';
