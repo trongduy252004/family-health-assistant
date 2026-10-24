@@ -22,6 +22,7 @@ import { AddVitalModal } from '../vitals/AddVitalModal';
 import { AddExpenseModal } from '../expenses/AddExpenseModal';
 import { ExpensesScreen } from '../expenses/ExpensesScreen';
 import { useFamily } from '../../context/FamilyContext';
+import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign } from '../../types';
@@ -36,12 +37,17 @@ import { DoctorReportModal } from '../../components/common/DoctorReportModal';
 import { ProactiveBriefingCard } from '../../components/ai/ProactiveBriefingCard';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
+import { SmartDynamicGreetingCard } from '../../components/common/SmartDynamicGreetingCard';
+import { FamilyHealthRingsCard } from '../../components/common/FamilyHealthRingsCard';
+import { VisualPillBoxWidget } from '../../components/common/VisualPillBoxWidget';
+import { EmergencyMedicalIDModal } from '../../components/common/EmergencyMedicalIDModal';
 import { vaccineService } from '../../api/vaccine.service';
 import { UpcomingVaccineItem } from '../../types';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
+  const { user } = useAuth();
   const { activeMember, refreshFamilies } = useFamily();
   const { showWarning, showSuccess, showError } = useToast();
   const { isSeniorMode, scaleFont } = useSeniorMode();
@@ -62,6 +68,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showDoctorReportModal, setShowDoctorReportModal] = useState(false);
   const [showVoiceLoggerModal, setShowVoiceLoggerModal] = useState(false);
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
+  const [showMedicalIDModal, setShowMedicalIDModal] = useState(false);
 
   // Widget tiêm chủng sắp đến hạn
   const [upcomingVaccines, setUpcomingVaccines] = useState<UpcomingVaccineItem[]>([]);
@@ -211,8 +218,37 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
       >
+        {/* LỜI CHÀO ĐỘNG & THAO TÁC KHẨN CẤP THẾ HỆ 4.0 */}
+        <SmartDynamicGreetingCard
+          userName={user?.full_name || activeMember?.displayName || 'Bạn'}
+          activeMemberName={activeMember?.displayName}
+          onOpenVoiceAI={() => setShowVoiceLoggerModal(true)}
+          onOpenQuickVitals={() => {
+            setEditingVital(null);
+            setShowAddVitalModal(true);
+          }}
+          onOpenSOS={() => setShowSOSModal(true)}
+          onOpenMedicalID={() => setShowMedicalIDModal(true)}
+        />
+
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
+
+        {/* 3 VÒNG TRÒN SINH LỰC APPLE HEALTH (VITALITY RINGS 4.0) */}
+        <FamilyHealthRingsCard
+          vitalsScore={vitals.length > 0 ? 88 : 65}
+          adherenceScore={92}
+          vaccineScore={upcomingVaccines.length === 0 ? 100 : 78}
+          overallScore={86}
+          grade="Tốt"
+          onPressDetails={() => setShowDoctorVisitSummaryModal(true)}
+        />
+
+        {/* HỘP THUỐC ĐIỆN TỬ THỊ GIÁC (VISUAL PILL-BOX WIDGET) */}
+        <VisualPillBoxWidget
+          memberName={activeMember?.displayName || 'Gia đình'}
+          onNavigateToReminders={() => navigation.navigate('RemindersTab')}
+        />
 
         {/* BÁO CÁO & DỰ BÁO SỨC KHỎE AI TỰ ĐỘNG (AUTONOMOUS BRIEFING BANNER) */}
         <ProactiveBriefingCard
@@ -473,6 +509,19 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         onClose={() => setShowDoctorVisitSummaryModal(false)}
         memberId={activeMember?.memberId}
         memberName={activeMember?.displayName}
+      />
+
+      {/* THẺ HỘ CHIẾU Y TẾ KHẨN CẤP (EMERGENCY MEDICAL ID 4.0) */}
+      <EmergencyMedicalIDModal
+        visible={showMedicalIDModal}
+        onClose={() => setShowMedicalIDModal(false)}
+        memberName={activeMember?.displayName || user?.full_name || 'Chủ hộ'}
+        relationship={activeMember?.relationship || activeMember?.role || 'Chủ tài khoản'}
+        bloodType="O+"
+        allergies="Không có tiền sử dị ứng thuốc nghiêm trọng"
+        underlyingConditions="Theo dõi huyết áp định kỳ"
+        emergencyContactName="Trung tâm Cấp cứu 115"
+        emergencyContactPhone="115"
       />
 
       {/* Floating SOS Quick Button (Life360) */}

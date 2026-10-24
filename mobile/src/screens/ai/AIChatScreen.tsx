@@ -146,8 +146,33 @@ export const AIChatScreen: React.FC = () => {
     handleSendPrompt(textPrompt, 'record_summary');
   };
 
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+
+  const handleSpeak = (text: string, msgId?: string) => {
+    const id = msgId || 'unknown';
+    if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      if (speakingMsgId === id) {
+        window.speechSynthesis.cancel();
+        setSpeakingMsgId(null);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const cleanText = text.replace(/[*#_•\-~`]/g, ' ');
+      const utterance = new SpeechSynthesisUtterance(cleanText);
+      utterance.lang = 'vi-VN';
+      utterance.rate = 1.0;
+      utterance.onend = () => setSpeakingMsgId(null);
+      utterance.onerror = () => setSpeakingMsgId(null);
+      setSpeakingMsgId(id);
+      window.speechSynthesis.speak(utterance);
+    } else {
+      Alert.alert('🔊 Giọng đọc Bác sĩ AI', text.slice(0, 300) + '...');
+    }
+  };
+
   const renderMessageBubble = ({ item }: { item: AIChatMessage }) => {
     const isUser = item.role === 'user';
+    const isSpeaking = speakingMsgId === item.id;
 
     return (
       <View style={[styles.messageRow, isUser ? styles.userRow : styles.aiRow]}>
@@ -161,6 +186,15 @@ export const AIChatScreen: React.FC = () => {
           {!isUser && (
             <View style={styles.aiBadgeRow}>
               <Text style={styles.aiBadgeText}>Trợ lý Y tế 4.0 • RAG WHO</Text>
+              <TouchableOpacity
+                style={[styles.speakBtn, isSpeaking && styles.speakBtnActive]}
+                onPress={() => handleSpeak(item.content, item.id)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.speakBtnText, isSpeaking && styles.speakBtnTextActive]}>
+                  {isSpeaking ? '⏹ Dừng' : '🔊 Nghe đọc'}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
           <Text
@@ -525,7 +559,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   aiBadgeRow: {
-    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#F0FDF4',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -533,11 +568,29 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     borderWidth: 1,
     borderColor: '#BBF7D0',
+    gap: 6,
   },
   aiBadgeText: {
     fontSize: 9.5,
     fontWeight: '700',
     color: '#15803D',
+  },
+  speakBtn: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 4,
+  },
+  speakBtnActive: {
+    backgroundColor: '#FEE2E2',
+  },
+  speakBtnText: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  speakBtnTextActive: {
+    color: '#DC2626',
   },
   messageContent: {
     ...typography.bodyRegular,
