@@ -117,13 +117,29 @@ STT | Tên chức năng chi tiết                               | Chủ hộ | 
 32  | Thống kê và trực quan hóa chi phí toàn gia đình     |   X    |     X      |     -      |          -          
 33  | Xuất báo cáo y tế lâm sàng kèm mã QR bác sĩ         |   X    |     X      |     X*     |          -          
 ----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 7: TRỢ LÝ AI Y TẾ THẾ HỆ 4.0               |        |            |            |                     
-34  | Trò chuyện hỏi - đáp y tế thông minh (GPT-4.0 RAG)  |   X    |     X      |     X      |          T          
+    | PHÂN HỆ 7: TRỢ LÝ AI Y TẾ THẾ HỆ 4.0 (NÂNG CẤP)     |        |            |            |                     
+34  | Trò chuyện hỏi - đáp y tế thông minh (GPT/Gemini RAG)|   X    |     X      |     X      |          T          
 35  | Sàng lọc triệu chứng lâm sàng (Smart Symptom Triage)|   X    |     X      |     X      |          T          
 36  | Tương tác nhập liệu bằng giọng nói (Voice AI)       |   X    |     X      |     X      |          T          
 37  | Phân tích kết quả xét nghiệm cận lâm sàng (ALT,..)  |   X    |     X      |     X      |          T          
 38  | Tóm tắt lịch sử bệnh án phục vụ tái khám            |   X    |     X      |     X      |          T          
 39  | Phân tích xu hướng sức khỏe đa biến bằng AI 4.0     |   X    |     X      |     X      |          T          
+40  | Hàng rào bảo vệ chuyên môn Y tế (Medical Guardrail) |   X    |     X      |     X      |          T          
+41  | Bóc tách ảnh máy đo y tế bằng AI Multimodal Vision  |   X    |     X      |     X*     |          T          
+42  | Bản tin dự báo y tế gia đình buổi sáng (Briefing)   |   X    |     X      |     X      |          T          
+----+-----------------------------------------------------+--------+------------+------------+---------------------
+    | PHÂN HỆ 8: QUẢN LÝ LỘ TRÌNH TIÊM CHỦNG QUỐC GIA     |        |            |            |                     
+43  | Tự động sinh lịch tiêm chuẩn Thông tư 52/2025/TT-BYT|   X    |     X      |     X*     |          T          
+44  | Phân loại mốc tuổi tiêm chủng (Sơ sinh, 1-6T,...)   |   X    |     X      |     X*     |          -          
+45  | Theo dõi trạng thái mũi tiêm (Đã tiêm, Sắp tới, Trễ)|   X    |     X      |     X*     |          -          
+46  | Tra cứu kiến thức bệnh học & đường lây vắc xin      |   X    |     X      |     X      |          -          
+47  | Thêm mũi tiêm dịch vụ / ngoài danh mục mở rộng      |   X    |     X      |     X*     |          -          
+48  | Đồng bộ lịch tiêm vào Widget trang chủ & thông báo  |   X    |     X      |     X      |          T          
+----+-----------------------------------------------------+--------+------------+------------+---------------------
+    | PHÂN HỆ 9: LỘ TRÌNH ĐIỀU TRỊ THUỐC VÀ TUÂN THỦ      |        |            |            |                     
+49  | Khởi tạo đợt điều trị thuốc theo chu kỳ ngày        |   X    |     X      |     X*     |          -          
+50  | Phân bổ danh mục thuốc theo các buổi uống trong ngày|   X    |     X      |     X*     |          -          
+51  | Check-in tuân thủ liều thuốc & tính phần trăm %     |   X    |     X      |     X*     |          T          
 -------------------------------------------------------------------------------------------------------------
 *Ghi chú bổ sung cho Bảng 1.1:
 - [X*]: Thành viên thông thường chỉ có quyền chỉnh sửa/thao tác trên hồ sơ và dữ liệu thuộc quyền sở hữu của chính mình.
@@ -186,3 +202,19 @@ STT | Tên chức năng chi tiết                               | Chủ hộ | 
 - Tóm tắt bệnh án: AI tự động tổng hợp lịch sử bệnh lý, các đợt khám và đơn thuốc thành đoạn tóm tắt ngắn gọn phục vụ tái khám.
 - Phân tích xu hướng sức khỏe đa biến: Kết nối trực tiếp chuỗi số liệu sinh hiệu để nhận định xu hướng ổn định hay dao động của sức khỏe.
 - Quy tắc an toàn y tế và Tuyên bố miễn trừ trách nhiệm (Medical Disclaimer): Luôn đính kèm khuyến cáo y khoa bắt buộc trong mọi phản hồi của Trợ lý AI.
+- Hàng rào bảo vệ chuyên môn y tế (Medical Domain Guardrail): Hệ thống áp dụng bộ quy tắc kiểm soát ngữ cảnh nghiêm ngặt đối với mô hình ngôn ngữ lớn (LLM). Khi người dùng đưa ra các câu hỏi ngoài phạm vi y tế/sức khỏe (như lập trình, chính trị, giải trí, toán học,...), Trợ lý AI sẽ tự động kích hoạt cơ chế phòng vệ từ chối lịch sự và hướng dẫn người dùng quay trở lại các vấn đề sức khỏe gia đình, ngăn chặn triệt để nguy cơ sử dụng sai mục đích.
+- Thị giác máy tính nhận diện thiết bị đo y tế (Medical Device Screen Multimodal Vision OCR): Cho phép người dùng chụp ảnh trực tiếp màn hình máy đo huyết áp điện tử (Omron, Microlife), máy đo đường huyết (Accu-Chek, OneTouch) hoặc nhiệt kế điện tử. AI Multimodal sẽ tự động nhận diện, định vị và trích xuất chính xác các chỉ số (huyết áp tâm thu/tâm trương, nhịp tim, đường huyết) chuyển đổi thành dữ liệu sinh hiệu có cấu trúc.
+- Bản tin y tế gia đình chủ động buổi sáng (Autonomous Daily Family Health Briefing): Mỗi ngày, tác nhân AI tự động tổng hợp toàn bộ diễn biến sinh hiệu, nhật ký uống thuốc và lịch tiêm chủng của từng thành viên trong gia đình để phát hành bản tin dự báo sức khỏe cá nhân hóa, gợi ý chế độ dinh dưỡng và nhắc nhở nguy cơ sức khỏe trước khi người dùng bắt đầu ngày mới.
+
+1.4.8 Phân hệ quản lý lộ trình tiêm chủng quốc gia và cá nhân hóa (Thông tư 52/2025/TT-BYT & WHO)
+- Tự động sinh lịch tiêm chủng chuẩn Bộ Y Tế: Dựa trên ngày sinh và độ tuổi của thành viên (đặc biệt là trẻ sơ sinh và trẻ nhỏ), hệ thống tự động sinh toàn bộ lộ trình tiêm phòng tiêu chuẩn quốc gia theo Thông tư 52/2025/TT-BYT và khuyến nghị của Tổ chức Y tế Thế giới (WHO).
+- Phân nhóm mốc tuổi tiêm chủng trực quan: Cung cấp bộ lọc theo 6 mốc tuổi: Sơ sinh (trong 24h & 30 ngày đầu), 0 - 12 tháng tuổi, 1 - 6 tuổi, 7 - 18 tuổi, 19 - 49 tuổi và người cao tuổi (≥ 50 tuổi).
+- Quản lý trạng thái mũi tiêm đa cấp: Phân biệt rõ ràng 4 trạng thái: Đã hoàn thành (Completed - xanh lá), Sắp tới trong vòng 30 ngày (Upcoming - xanh dương), Đã lên lịch dài hạn (Scheduled - vàng cam) và Cần tiêm sớm / Trễ hạn (Overdue - đỏ cảnh báo).
+- Bách khoa thư bệnh học và vắc xin tích hợp: Cho phép người dùng chạm vào từng loại vắc xin để tra cứu tức thì thông tin bệnh lý dự phòng, đường lây truyền, mức độ nguy hiểm, độ tuổi khuyến nghị và phác đồ khoảng cách giữa các mũi tiêm chuẩn y khoa.
+- Quản lý mũi tiêm dịch vụ và nhắc lịch tự động: Hỗ trợ bổ sung các mũi vắc xin dịch vụ ngoài chương trình TCMR (như Phế cầu Synflorix/Prevenar 13, Cúm tứ giá, Não mô cầu Menactra, Thủy đậu Varivax, HPV Gardasil 9). Tự động đẩy thông báo nhắc lịch tiêm trước 7 ngày và tích hợp Widget nhắc mũi tiêm sắp đến trực tiếp trên Trang chủ.
+
+1.4.9 Phân hệ quản lý lộ trình đợt điều trị thuốc và tuân thủ y lệnh (Treatment Roadmap & Adherence Tracker)
+- Khởi tạo đợt điều trị theo phác đồ bác sĩ: Cho phép người chăm sóc tạo lập một đợt điều trị có thời hạn cụ thể (Start Date đến End Date) tương ứng với từng đơn thuốc sau mỗi đợt khám bệnh (ví dụ: 'Đợt điều trị Viêm phế quản cấp 7 ngày', 'Liệu trình kiểm soát Huyết áp tháng 10').
+- Thiết lập chu kỳ uống và nghỉ thuốc: Hỗ trợ cài đặt phác đồ uống thuốc liên tục hoặc theo chu kỳ ngắt quãng (uống N ngày, nghỉ M ngày) phù hợp với các đơn thuốc chuyên khoa như kháng sinh, corticoid hoặc phác đồ ung bướu.
+- Phân bổ chi tiết thuốc theo 4 khung giờ: Quản lý danh mục các loại thuốc trong đợt điều trị với liều lượng, hướng dẫn uống trước/sau ăn và phân bổ chính xác theo 4 buổi (Sáng, Trưa, Chiều, Tối).
+- Nhật ký tuân thủ và thanh tiến độ điều trị: Cho phép người dùng chạm check-in 'Đã uống' hoặc 'Bỏ qua' cho từng cữ thuốc mỗi ngày. Hệ thống tự động tính toán tỷ lệ tuân thủ điều trị (%) theo thời gian thực và trực quan hóa tiến độ lộ trình (ví dụ: 'Ngày 4/7 - Hoàn thành 57%'), giúp Bác sĩ đánh giá chính xác mức độ hợp tác điều trị của bệnh nhân trong các lần tái khám.

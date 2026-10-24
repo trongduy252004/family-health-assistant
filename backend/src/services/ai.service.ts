@@ -89,7 +89,7 @@ export const generateHealthAdvice = async ({
   familyMemberId,
   question,
   presetIntent,
-}: AskAssistantParams): Promise<{ answer: string; intent: string }> => {
+}: AskAssistantParams): Promise<{ answer: string; intent: string; isAiGenerated?: boolean }> => {
   let healthContext = 'Chưa có dữ liệu hồ sơ cá nhân.';
 
   if (familyMemberId) {
@@ -153,18 +153,37 @@ export const generateHealthAdvice = async ({
     else if (/xu hướng|huyết áp|đường huyết|theo dõi/i.test(question)) intent = 'vitals_trend';
   }
 
+  // Medical Domain Guardrail: Kiểm tra xem câu hỏi có thuộc lĩnh vực Y tế hay không
+  const nonMedicalPattern = /(viết code|lập trình|code python|javascript|html|css|c\+\+|giải toán|phương trình|chính trị|bầu cử|chứng khoán|tiền ảo|bitcoin|bóng đá|cá cược|ca sĩ|diễn viên|phim ảnh|bài thơ|truyện cười|chơi game|thời tiết ngày mai|tử vi|bói toán)/i;
+  const isExplicitlyNonMedical = nonMedicalPattern.test(question);
+
+  const guardrailRefusalMessage = `Chào bạn, tôi là Trợ lý Sức khỏe Gia đình AI chuyên biệt về Y tế. Tôi chỉ hỗ trợ giải đáp các thắc mắc về sức khỏe, chỉ số sinh hiệu, đơn thuốc và tiêm chủng. Bạn vui lòng đặt câu hỏi liên quan đến sức khỏe để tôi có thể hỗ trợ tốt nhất nhé! 🩺`;
+
+  if (isExplicitlyNonMedical) {
+    return {
+      answer: guardrailRefusalMessage,
+      intent: 'guardrail_refused',
+      isAiGenerated: true,
+    };
+  }
+
   let replyText = '';
 
   if (getAiClient()) {
     try {
       const systemInstruction = `
-        Bạn là Trợ lý Sức khỏe Gia đình AI (Family Health Assistant).
-        Nhiệm vụ: Tư vấn y tế, phân tích xét nghiệm (ALT/AST, Cholesterol, Acid Uric), tóm tắt bệnh án và phân tích xu hướng sinh hiệu bằng tiếng Việt.
-        Quy tắc y tế bắt buộc:
-        1. Trả lời bằng tiếng Việt ân cần, rõ ràng, chia bố cục bullet points.
-        2. Tham chiếu Tri thức Y khoa RAG: "${ragTriThuc}".
-        3. Tham chiếu Hồ sơ Bệnh nhân: "${healthContext}".
-        4. Luôn kèm lời khuyên chế độ ăn uống & theo dõi cụ thể.
+        Bạn là Trợ lý Sức khỏe Gia đình AI (Family Health Assistant 4.0), chuyên gia tư vấn y tế gia đình.
+
+        QUY TẮC BẢO VỆ CHUYÊN MÔN Y TẾ (MEDICAL DOMAIN GUARDRAIL - BẮT BUỘC):
+        1. Phạm vi hỗ trợ: Bạn CHỈ ĐƯỢC PHÉP trả lời các câu hỏi liên quan đến Y TẾ, SỨC KHỎE, BỆNH HỌC, ĐƠN THUỐC, CHỈ SỐ SINH HIỆU, TIÊM CHỦNG, DINH DƯỠNG LÂM SÀNG, THÓI QUEN LÀNH MẠNH VÀ CHĂM SÓC NGƯỜI BỆNH.
+        2. Từ chối câu hỏi ngoài ngành: Nếu người dùng hỏi bất kỳ chủ đề nào KHÔNG thuộc y tế/sức khỏe (ví dụ: lập trình, viết code, giải toán, chính trị, thể thao giải trí, tài chính chứng khoán, công nghệ thông thường, văn học,...), bạn PHẢI TỪ CHỐI LỊCH SỰ theo đúng nguyên văn sau:
+        "${guardrailRefusalMessage}"
+        3. Đối với các câu hỏi y tế hợp lệ:
+        - Trả lời bằng tiếng Việt chuyên nghiệp, ân cần, rõ ràng, phân chia các đề mục bullet points khoa học.
+        - Tận dụng tri thức y khoa RAG: "${ragTriThuc}".
+        - Tham chiếu dữ liệu hồ sơ bệnh nhân: "${healthContext}".
+        - Luôn kèm lời khuyên chế độ ăn uống, theo dõi và nhắc nhở thăm khám Bác sĩ khi cần thiết.
+        - Luôn kết thúc bằng: "⚠️ Khuyến cáo: Thông tin tư vấn chỉ mang tính tham khảo y khoa, không thay thế chẩn đoán chuyên khoa của bác sĩ."
       `;
 
       const response = await callGemini(
@@ -198,7 +217,7 @@ export const generateHealthAdvice = async ({
     );
   } catch (e) {}
 
-  return { answer: replyText, intent };
+  return { answer: replyText, intent, isAiGenerated: true };
 };
 
 // OCR Vision Multimodal: Bóc tách đơn thuốc & sổ khám từ hình ảnh ra JSON
