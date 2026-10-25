@@ -21,15 +21,23 @@ import { authService } from '../../api/auth.service';
 import { insuranceService } from '../../api/insurance.service';
 import { HealthInsurance } from '../../types';
 import { Button } from '../../components/common/Button';
+import { Header } from '../../components/common/Header';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
 
+const normalizeBloodType = (bt?: string | null): string => {
+  if (!bt) return 'O+';
+  const trimmed = bt.trim().toUpperCase();
+  if (['A', 'B', 'AB', 'O'].includes(trimmed)) return `${trimmed}+`;
+  return trimmed;
+};
+
 export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
-  const { activeMember } = useFamily();
+  const { activeMember, selfMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const { isSeniorMode, toggleSeniorMode } = useSeniorMode();
   const { isDarkMode, toggleDarkMode, colors: themeColors } = useThemeMode();
@@ -92,7 +100,7 @@ export const ProfileScreen: React.FC = () => {
         }
       }
       setGender(user.gender === 'female' ? 'female' : 'male');
-      setBloodType(user.bloodType || user.blood_type || 'O');
+      setBloodType(normalizeBloodType(user.bloodType || user.blood_type));
       setHeight(user.height ? String(user.height) : '');
       setWeight(user.weight ? String(user.weight) : '');
       setAllergies(user.allergies || '');
@@ -100,16 +108,18 @@ export const ProfileScreen: React.FC = () => {
     }
   }, [user]);
 
+  const targetSelfMemberId = selfMember?.member_id || activeMember?.memberId;
+
   const fetchInsurance = React.useCallback(async () => {
-    if (activeMember?.memberId) {
+    if (targetSelfMemberId) {
       try {
-        const insData = await insuranceService.getMemberInsurance(activeMember.memberId);
+        const insData = await insuranceService.getMemberInsurance(targetSelfMemberId);
         setInsurance(insData);
       } catch (e) {
         console.warn('Lỗi tải BHYT trong ProfileScreen:', e);
       }
     }
-  }, [activeMember]);
+  }, [targetSelfMemberId]);
 
   useEffect(() => {
     fetchInsurance();
@@ -155,8 +165,8 @@ export const ProfileScreen: React.FC = () => {
         bloodType: bloodType.trim() || undefined,
         height: height ? Number(height) : undefined,
         weight: weight ? Number(weight) : undefined,
-        allergies: allergies.trim() || undefined,
-        underlyingConditions: underlyingConditions.trim() || undefined,
+        allergies: allergies.trim(),
+        underlyingConditions: underlyingConditions.trim(),
       });
 
       showSuccess('Đã cập nhật hồ sơ cá nhân thành công!');
@@ -391,11 +401,12 @@ export const ProfileScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header bar */}
-      <View style={[styles.header, shadows.soft]}>
-        <Text style={[styles.headerTitle, dynHeaderTitle]}>Hồ sơ Cá nhân & Cài đặt</Text>
-        <Text style={[styles.headerSub, dynHeaderSub]}>Quản lý thông tin sức khỏe của bạn</Text>
-      </View>
+      {/* Header bar đồng bộ có nút ? hướng dẫn sử dụng */}
+      <Header
+        title="Hồ sơ Cá nhân & Cài đặt"
+        subtitle="Quản lý thông tin sức khỏe của bạn"
+        showMemberSelector={false}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Avatar & User Summary */}
@@ -531,17 +542,17 @@ export const ProfileScreen: React.FC = () => {
 
           {/* Nhóm máu */}
           <View style={styles.inputRow}>
-            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu</Text>
-            <View style={styles.bloodRow}>
-              {['A', 'B', 'AB', 'O'].map((b) => (
+            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu (Hệ ABO & Rh)</Text>
+            <View style={[styles.bloodRow, { flexWrap: 'wrap', gap: 6 }]}>
+              {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
                 <TouchableOpacity
                   key={b}
-                  style={[styles.bloodPill, bloodType === b && styles.bloodPillActive]}
+                  style={[styles.bloodPill, { minWidth: '22%', marginBottom: 4 }, bloodType === b && styles.bloodPillActive]}
                   onPress={() => setBloodType(b)}
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
-                    Nhóm {b}
+                    {b}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -788,8 +799,8 @@ export const ProfileScreen: React.FC = () => {
         visible={showAddInsuranceModal}
         onClose={() => setShowAddInsuranceModal(false)}
         onSuccess={() => fetchInsurance()}
-        memberId={activeMember?.memberId}
-        memberName={user?.fullName || user?.full_name || activeMember?.displayName}
+        memberId={targetSelfMemberId}
+        memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
         initialInsurance={insurance}
       />
 

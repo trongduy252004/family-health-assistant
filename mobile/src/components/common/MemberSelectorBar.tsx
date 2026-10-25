@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { formatAgeAndDob } from '../../utils/datetime';
 
 interface MemberSelectorBarProps {
   onAddPress?: () => void;
@@ -60,6 +61,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;
+          const ageInfo = formatAgeAndDob(m.date_of_birth);
 
           const roleOrRel = m.role === 'owner'
             ? 'Chủ hộ'
@@ -145,7 +147,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                     ]}
                     numberOfLines={1}
                   >
-                    {roleOrRel}
+                    {roleOrRel}{ageInfo ? ` • ${ageInfo.ageText}` : ''}
                   </Text>
                 </View>
               </View>

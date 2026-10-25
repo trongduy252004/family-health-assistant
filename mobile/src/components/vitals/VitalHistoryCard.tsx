@@ -81,11 +81,17 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   }
 
   if (glucose) {
-    metricParts.push(`Đường huyết ${glucose} mg/dL (${formatGlucoseState(glucoseState)})`);
+    const gUnit = Number(glucose) < 35 ? 'mmol/L' : 'mg/dL';
+    metricParts.push(`Đường huyết ${glucose} ${gUnit} (${formatGlucoseState(glucoseState)})`);
   }
 
   if (heartRate) {
     metricParts.push(`Nhịp tim ${heartRate} bpm`);
+  }
+
+  const spo2Val = item.spo2 ?? item.spO2;
+  if (spo2Val) {
+    metricParts.push(`SpO2 ${spo2Val}%`);
   }
 
   if (item.weight) {

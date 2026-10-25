@@ -173,6 +173,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
         logDate: today,
         status: 'taken',
       });
+      await fetchRoadmaps();
       Alert.alert('Ghi nhận', `Đã điểm danh uống liều ${slot.toUpperCase()} thành công!`);
     } catch (e: any) {
       Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể ghi nhận liều uống.');
@@ -324,38 +325,51 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                             </Text>
                             {/* Dosing time slots */}
                             <View style={styles.slotRow}>
-                              {timingObj?.morning && (
-                                <TouchableOpacity
-                                  style={styles.slotChip}
-                                  onPress={() => handleLogDose(rm.id, m.id, 'morning')}
-                                >
-                                  <Text style={styles.slotChipText}>🌅 Sáng {timingObj.morning}</Text>
-                                </TouchableOpacity>
-                              )}
-                              {timingObj?.noon && (
-                                <TouchableOpacity
-                                  style={styles.slotChip}
-                                  onPress={() => handleLogDose(rm.id, m.id, 'noon')}
-                                >
-                                  <Text style={styles.slotChipText}>☀️ Trưa {timingObj.noon}</Text>
-                                </TouchableOpacity>
-                              )}
-                              {timingObj?.evening && (
-                                <TouchableOpacity
-                                  style={styles.slotChip}
-                                  onPress={() => handleLogDose(rm.id, m.id, 'evening')}
-                                >
-                                  <Text style={styles.slotChipText}>🌙 Tối {timingObj.evening}</Text>
-                                </TouchableOpacity>
-                              )}
-                              {timingObj?.bedtime && (
-                                <TouchableOpacity
-                                  style={styles.slotChip}
-                                  onPress={() => handleLogDose(rm.id, m.id, 'bedtime')}
-                                >
-                                  <Text style={styles.slotChipText}>🛌 Đi ngủ {timingObj.bedtime}</Text>
-                                </TouchableOpacity>
-                              )}
+                              {(['morning', 'noon', 'afternoon', 'evening', 'bedtime'] as const).map((slotKey) => {
+                                const slotVal = timingObj?.[slotKey];
+                                if (!slotVal) return null;
+                                const slotLabel =
+                                  slotKey === 'morning'
+                                    ? '🌅 Sáng'
+                                    : slotKey === 'noon'
+                                    ? '☀️ Trưa'
+                                    : slotKey === 'afternoon'
+                                    ? '🌤️ Chiều'
+                                    : slotKey === 'evening'
+                                    ? '🌙 Tối'
+                                    : '🛌 Đi ngủ';
+                                const timeDisplay = typeof slotVal === 'string' ? ` ${slotVal}` : '';
+                                const isTakenToday =
+                                  Array.isArray((rm as any).todayLogs) &&
+                                  (rm as any).todayLogs.some(
+                                    (l: any) =>
+                                      l.time_slot === slotKey &&
+                                      l.status === 'taken' &&
+                                      (!l.medication_id || l.medication_id === m.id)
+                                  );
+                                return (
+                                  <TouchableOpacity
+                                    key={slotKey}
+                                    style={[
+                                      styles.slotChip,
+                                      isTakenToday && {
+                                        backgroundColor: '#DCFCE7',
+                                        borderColor: '#16A34A',
+                                      },
+                                    ]}
+                                    onPress={() => handleLogDose(rm.id, m.id, slotKey)}
+                                  >
+                                    <Text
+                                      style={[
+                                        styles.slotChipText,
+                                        isTakenToday && { color: '#15803D', fontWeight: '800' },
+                                      ]}
+                                    >
+                                      {slotLabel}{timeDisplay}{isTakenToday ? ' ✓' : ''}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
                             </View>
                           </View>
                         </View>

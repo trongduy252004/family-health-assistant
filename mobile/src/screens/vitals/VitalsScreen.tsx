@@ -214,7 +214,10 @@ export const VitalsScreen: React.FC = () => {
         return {
           label,
           value: getVitalValue(v),
-          secondaryValue: undefined,
+          secondaryValue:
+            selectedVitalType === 'blood_pressure'
+              ? Number(v.diastolic_bp ?? v.diastolicBp) || undefined
+              : undefined,
           dateStr: detailedDateStr,
           measuredAt: dateStr,
           warningLevel: v.warning_level || v.warningLevel || 'normal',
@@ -244,7 +247,10 @@ export const VitalsScreen: React.FC = () => {
       points.push({
         label: `${currentDay.getDate()}/${currentDay.getMonth() + 1}`,
         value: match ? getVitalValue(match) : null,
-        secondaryValue: undefined,
+        secondaryValue:
+          match && selectedVitalType === 'blood_pressure'
+            ? Number(match.diastolic_bp ?? match.diastolicBp) || undefined
+            : undefined,
         dateStr: match
           ? `${pad(match.measured_at ? new Date(match.measured_at).getHours() : 0)}:${pad(match.measured_at ? new Date(match.measured_at).getMinutes() : 0)} - ${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`
           : `${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`,

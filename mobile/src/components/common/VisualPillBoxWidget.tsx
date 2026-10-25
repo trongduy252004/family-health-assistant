@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useFamily } from '../../context/FamilyContext';
+import { remindersService } from '../../api/reminders.service';
+import { treatmentService } from '../../api/treatment.service';
 
 export interface PillItem {
   id: string;
@@ -10,6 +13,10 @@ export interface PillItem {
   instruction: string;
   type: 'capsule' | 'tablet' | 'syrup';
   taken: boolean;
+  reminderId?: string;
+  roadmapId?: string;
+  medicationId?: string;
+  scheduledTimeStr?: string;
 }
 
 interface VisualPillBoxProps {
@@ -17,36 +24,167 @@ interface VisualPillBoxProps {
   onNavigateToReminders?: () => void;
 }
 
+const DEFAULT_SCHEDULE: Record<string, PillItem[]> = {
+  morning: [
+    { id: 'p1', name: 'Amlodipine', dosage: '5mg - 1 viên', instruction: 'Sau khi ăn sáng 30p', type: 'tablet', taken: true },
+    { id: 'p2', name: 'Metformin', dosage: '500mg - 1 viên', instruction: 'Trong bữa ăn', type: 'capsule', taken: true },
+  ],
+  noon: [
+    { id: 'p3', name: 'Vitamin C & Kẽm', dosage: '1 viên sủi', instruction: 'Sau khi ăn trưa', type: 'tablet', taken: false },
+  ],
+  afternoon: [
+    { id: 'p4', name: 'Siro Ho Bổ Phế', dosage: '10ml', instruction: 'Uống trước 17:00', type: 'syrup', taken: false },
+  ],
+  evening: [
+    { id: 'p5', name: 'Atorvastatin', dosage: '10mg - 1 viên', instruction: 'Uống trước khi đi ngủ', type: 'tablet', taken: false },
+    { id: 'p6', name: 'Omega-3 Dầu Cá', dosage: '1000mg - 1 viên', instruction: 'Sau khi ăn tối', type: 'capsule', taken: false },
+  ],
+};
+
 export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
   memberName = 'Gia đình',
   onNavigateToReminders,
 }) => {
   const { scaleFont } = useSeniorMode();
+  const { activeMember } = useFamily();
   const [activeSlot, setActiveSlot] = useState<'morning' | 'noon' | 'afternoon' | 'evening'>('morning');
+  const [pillSchedule, setPillSchedule] = useState<Record<string, PillItem[]>>(DEFAULT_SCHEDULE);
 
-  // Sample real data for 4 pill compartments
-  const [pillSchedule, setPillSchedule] = useState<Record<string, PillItem[]>>({
-    morning: [
-      { id: 'p1', name: 'Amlodipine', dosage: '5mg - 1 viên', instruction: 'Sau khi ăn sáng 30p', type: 'tablet', taken: true },
-      { id: 'p2', name: 'Metformin', dosage: '500mg - 1 viên', instruction: 'Trong bữa ăn', type: 'capsule', taken: true },
-    ],
-    noon: [
-      { id: 'p3', name: 'Vitamin C & Kẽm', dosage: '1 viên sủi', instruction: 'Sau khi ăn trưa', type: 'tablet', taken: false },
-    ],
-    afternoon: [
-      { id: 'p4', name: 'Siro Ho Bổ Phế', dosage: '10ml', instruction: 'Uống trước 17:00', type: 'syrup', taken: false },
-    ],
-    evening: [
-      { id: 'p5', name: 'Atorvastatin', dosage: '10mg - 1 viên', instruction: 'Uống trước khi đi ngủ', type: 'tablet', taken: false },
-      { id: 'p6', name: 'Omega-3 Dầu Cá', dosage: '1000mg - 1 viên', instruction: 'Sau khi ăn tối', type: 'capsule', taken: false },
-    ],
-  });
+  const loadMemberPills = useCallback(async () => {
+    if (!activeMember?.memberId) return;
+    try {
+      const [reminders, roadmaps] = await Promise.all([
+        remindersService.getMemberReminders(activeMember.memberId).catch(() => []),
+        treatmentService.getMemberRoadmaps(activeMember.memberId).catch(() => []),
+      ]);
 
-  const togglePillTaken = (slot: string, pillId: string) => {
+      const built: Record<string, PillItem[]> = {
+        morning: [],
+        noon: [],
+        afternoon: [],
+        evening: [],
+      };
+
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      // 1. Lấy từ lộ trình điều trị 4 buổi (treatment_roadmaps)
+      for (const rm of roadmaps || []) {
+        if (rm.status && rm.status !== 'active') continue;
+        const meds = rm.medications || [];
+        const todayLogs = (rm as any).todayLogs || [];
+        for (const m of meds) {
+          let timingObj: any = m.timing;
+          if (typeof timingObj === 'string') {
+            try {
+              timingObj = JSON.parse(timingObj);
+            } catch {
+              timingObj = {};
+            }
+          }
+          const instrLabel =
+            m.instructions === 'before_meal'
+              ? 'Uống trước bữa ăn 30 phút'
+              : m.instructions === 'with_meal'
+              ? 'Uống trong bữa ăn'
+              : 'Uống sau bữa ăn';
+          (['morning', 'noon', 'afternoon', 'evening'] as const).forEach((slotKey) => {
+            if (timingObj?.[slotKey]) {
+              const isTaken = todayLogs.some(
+                (l: any) =>
+                  l.time_slot === slotKey &&
+                  l.status === 'taken' &&
+                  (!l.medication_id || l.medication_id === m.id)
+              );
+              built[slotKey].push({
+                id: `rm-${rm.id}-${m.id}-${slotKey}`,
+                name: m.name,
+                dosage: m.dosage || '1 liều',
+                instruction: instrLabel,
+                type: /siro|xịt|dung dịch|gói/i.test(`${m.name} ${m.dosage}`) ? 'syrup' : 'tablet',
+                taken: isTaken,
+                roadmapId: rm.id,
+                medicationId: m.id,
+              });
+            }
+          });
+        }
+      }
+
+      // 2. Lấy từ lịch nhắc uống thuốc (reminders)
+      for (const r of reminders || []) {
+        if (r.reminder_type !== 'medication' || r.is_active === false) continue;
+        const times = Array.isArray(r.reminder_times) && r.reminder_times.length > 0 ? r.reminder_times : ['08:00'];
+        const logs = Array.isArray((r as any).recent_logs) ? (r as any).recent_logs : [];
+        const takenToday = logs.some(
+          (l: any) => l.status === 'completed' && String(l.scheduled_time || '').startsWith(todayStr)
+        );
+        for (const t of times) {
+          const hour = parseInt(String(t).slice(0, 2), 10) || 8;
+          const slotKey =
+            hour < 11 ? 'morning' : hour < 14 ? 'noon' : hour < 18 ? 'afternoon' : 'evening';
+          const cleanName = r.title.replace(/^(Nhắc uống thuốc:|Uống thuốc|Uống)\s*/i, '').trim() || r.title;
+          if (!built[slotKey].some((existing) => existing.name.toLowerCase() === cleanName.toLowerCase())) {
+            built[slotKey].push({
+              id: `rem-${r.id}-${t}`,
+              name: cleanName,
+              dosage: `Lúc ${String(t).slice(0, 5)}`,
+              instruction: (r.notes || 'Uống đúng giờ theo chỉ định').replace(/\[.*?\]/g, '').trim(),
+              type: /siro|xịt|nhỏ|gói/i.test(cleanName) ? 'syrup' : 'capsule',
+              taken: takenToday,
+              reminderId: r.id,
+              scheduledTimeStr: String(t).slice(0, 5),
+            });
+          }
+        }
+      }
+
+      const totalFound =
+        built.morning.length + built.noon.length + built.afternoon.length + built.evening.length;
+      if (totalFound > 0) {
+        setPillSchedule(built);
+      } else {
+        setPillSchedule(DEFAULT_SCHEDULE);
+      }
+    } catch {
+      setPillSchedule(DEFAULT_SCHEDULE);
+    }
+  }, [activeMember?.memberId]);
+
+  useEffect(() => {
+    loadMemberPills();
+  }, [loadMemberPills]);
+
+  const togglePillTaken = async (slot: string, pillId: string) => {
+    const targetPill = (pillSchedule[slot] || []).find((p) => p.id === pillId);
+    const nextTaken = targetPill ? !targetPill.taken : true;
+
     setPillSchedule((prev) => ({
       ...prev,
-      [slot]: prev[slot].map((p) => (p.id === pillId ? { ...p, taken: !p.taken } : p)),
+      [slot]: prev[slot].map((p) => (p.id === pillId ? { ...p, taken: nextTaken } : p)),
     }));
+
+    if (!targetPill) return;
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    try {
+      if (targetPill.roadmapId) {
+        await treatmentService.logDose({
+          roadmapId: targetPill.roadmapId,
+          medicationId: targetPill.medicationId,
+          logDate: todayStr,
+          timeSlot: slot,
+          status: nextTaken ? 'taken' : 'skipped',
+        });
+      } else if (targetPill.reminderId) {
+        await remindersService.logReminderAction(
+          targetPill.reminderId,
+          new Date().toISOString(),
+          nextTaken ? 'completed' : 'skipped'
+        );
+      }
+    } catch (e) {
+      console.warn('Lỗi đồng bộ điểm danh hộp thuốc:', e);
+    }
   };
 
   const currentPills = pillSchedule[activeSlot] || [];

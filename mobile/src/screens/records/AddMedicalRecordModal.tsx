@@ -608,8 +608,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         }
       }
 
-      // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc trong đơn
-      if (finalMedications.length > 0) {
+      // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc mới trong đơn
+      if (finalMedications.length > 0 && !editingRecord?.id) {
         for (const med of finalMedications) {
           if (med.createReminder !== false) {
             try {
@@ -642,6 +642,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 reminderTimes: formattedTimes,
                 startDate: examDateStr,
                 endDate: calculatedEndDate,
+                customDays: med.customDays,
                 enableNotification: med.enableNotification !== false,
               });
             } catch (err) {

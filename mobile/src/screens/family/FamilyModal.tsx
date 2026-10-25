@@ -18,7 +18,7 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { QRCodeModal } from '../../components/common/QRCodeModal';
 import { CameraScannerModal } from '../../components/common/CameraScannerModal';
 import { FamilyMember, UserRole } from '../../types';
-import { formatDateVN } from '../../utils/datetime';
+import { formatDateVN, formatAgeAndDob } from '../../utils/datetime';
 
 interface FamilyModalProps {
   visible: boolean;
@@ -27,13 +27,14 @@ interface FamilyModalProps {
 
 export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) => {
   const { user } = useAuth();
-  const { families, activeMember, setActiveMember, refreshFamilies } = useFamily();
+  const { families, activeMember, selfMember, currentUserRole, setActiveMember, refreshFamilies } = useFamily();
   const [tab, setTab] = useState<'select' | 'create' | 'join' | 'dependent' | 'edit'>('select');
 
   // Form states
   const [familyName, setFamilyName] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [relationship, setRelationship] = useState('');
+  const [memberDob, setMemberDob] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -77,6 +78,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     setEditingMemberId(member.member_id || member.id);
     setDisplayName(member.display_name || member.displayName || '');
     setRelationship(member.relationship || '');
+    const rawDob = member.date_of_birth || member.dateOfBirth || '';
+    setMemberDob(rawDob ? String(rawDob).slice(0, 10) : '');
     setSelectedMemberForRole(null);
     setTab('edit');
   };
@@ -92,6 +95,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         memberId: editingMemberId,
         displayName: displayName.trim(),
         relationship: relationship.trim() || 'Thành viên',
+        dateOfBirth: memberDob.trim() || undefined,
       });
       Alert.alert('Thành công', 'Đã cập nhật thông tin thành viên!');
       await refreshFamilies();
@@ -192,6 +196,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         familyId: activeMember.familyId,
         displayName: displayName.trim(),
         relationship: relationship.trim() || 'Người phụ thuộc',
+        dateOfBirth: memberDob.trim() || undefined,
       });
       Alert.alert(
         'Thành công',
@@ -201,6 +206,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       fetchRoster();
       setDisplayName('');
       setRelationship('');
+      setMemberDob('');
       setTab('select');
     } catch (e: any) {
       Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo hồ sơ phụ thuộc.');
@@ -371,6 +377,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         relationship: r.relationship,
         manager_name: r.manager_name,
         joined_at: (r as any).joined_at,
+        date_of_birth: r.date_of_birth || (r as any).dateOfBirth,
       });
     });
 
@@ -380,6 +387,11 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       .forEach((f) => {
         if (!map.has(f.member_id)) {
           map.set(f.member_id, f);
+        } else {
+          const item = map.get(f.member_id);
+          if (!item.date_of_birth && f.date_of_birth) {
+            item.date_of_birth = f.date_of_birth;
+          }
         }
       });
 
@@ -461,7 +473,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.tabBtn, tab === 'dependent' && styles.tabBtnActive]}
-              onPress={() => setTab('dependent')}
+              onPress={() => {
+                setDisplayName('');
+                setRelationship('');
+                setMemberDob('');
+                setTab('dependent');
+              }}
             >
               <Text style={[styles.tabText, tab === 'dependent' && styles.tabTextActive]}>＋ Thêm người phụ thuộc</Text>
             </TouchableOpacity>
@@ -483,7 +500,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 ) : (
                   currentFamilyMembers.map((fam) => {
                     const isSelected = activeMember?.memberId === fam.member_id;
-                    const isOwner = fam.role === 'owner' || fam.role === 'admin' || fam.display_name === 'Đào Trọng Khương' || (fam.relationship || '').includes('Chủ hộ');
+                    const isOwner = fam.role === 'owner' || fam.display_name === 'Đào Trọng Khương' || (fam.relationship || '').includes('Chủ hộ');
                     const isDeputy = !isOwner && (fam.role === 'deputy' || fam.role === 'caregiver' || (fam.relationship || '').includes('Phó chủ'));
                     const isDependent = Boolean(fam.is_dependent) || (!isOwner && !isDeputy && (fam.relationship === 'Ông (ngoại)' || fam.relationship === 'Bà (ngoại)'));
 
@@ -519,6 +536,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             familyName: fam.family_name,
                             role: fam.role,
                             relationship: fam.relationship,
+                            userId: fam.user_id,
+                            dateOfBirth: fam.date_of_birth,
                           });
                           onClose();
                         }}
@@ -573,9 +592,36 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             )}
                           </View>
 
-                          <Text style={styles.memberSub}>
-                            Mối quan hệ: <Text style={{ fontWeight: '600', color: colors.textPrimary }}>{relText}</Text>
-                          </Text>
+                          <View style={styles.memberSubRow}>
+                            <Text style={styles.memberSub}>
+                              Mối quan hệ: <Text style={{ fontWeight: '600', color: colors.textPrimary }}>{relText}</Text>
+                            </Text>
+
+                            {(() => {
+                              const ageInfo = formatAgeAndDob(fam.date_of_birth);
+                              if (ageInfo) {
+                                return (
+                                  <View style={styles.ageBadge}>
+                                    <Text style={styles.ageBadgeText}>
+                                      🎂 {ageInfo.ageText} ({ageInfo.dobFormatted})
+                                    </Text>
+                                  </View>
+                                );
+                              }
+                              return (
+                                <TouchableOpacity
+                                  onPress={(e) => {
+                                    e.stopPropagation();
+                                    startEditMember(fam);
+                                  }}
+                                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                  style={styles.addDobPill}
+                                >
+                                  <Text style={styles.addDobPillText}>+ Thêm ngày sinh</Text>
+                                </TouchableOpacity>
+                              );
+                            })()}
+                          </View>
                         </View>
 
                         {/* Nút 3 chấm tùy chọn & phân quyền thành viên */}
@@ -598,7 +644,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                 {/* Toàn quyền Chủ hộ & Rời nhóm gộp ở chân danh sách */}
                 <View style={styles.roleActionBox}>
-                  {activeMember?.role === 'owner' && (
+                  {currentUserRole === 'owner' && (
                     <View style={styles.ownerControls}>
                       <Text style={styles.controlTitle}>Toàn quyền Chủ hộ hệ thống:</Text>
                       <Button
@@ -660,6 +706,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   placeholder="VD: Chủ hộ / Vợ / Con trai / Ông nội"
                   value={relationship}
                   onChangeText={setRelationship}
+                />
+                <InputField
+                  label="Ngày sinh (YYYY-MM-DD)"
+                  placeholder="VD: 1954-08-15 hoặc 2010-09-18"
+                  value={memberDob}
+                  onChangeText={setMemberDob}
                 />
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
                   <Button title="Lưu thay đổi" onPress={handleUpdateMember} loading={loading} style={{ flex: 1 }} />
@@ -819,7 +871,89 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   value={relationship}
                   onChangeText={setRelationship}
                 />
+                <InputField
+                  label="Ngày sinh (YYYY-MM-DD)"
+                  placeholder="VD: 1954-08-15 hoặc 2012-06-01"
+                  value={memberDob}
+                  onChangeText={setMemberDob}
+                />
                 <Button title="Tạo hồ sơ phụ thuộc" onPress={handleCreateDependent} loading={loading} />
+              </View>
+            )}
+
+            {tab === 'edit' && (
+              <View style={styles.section}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm }}>
+                  <Text style={styles.sectionTitle}>Chỉnh sửa thông tin thành viên</Text>
+                  <TouchableOpacity onPress={() => setTab('select')} style={{ padding: 4 }}>
+                    <Text style={{ fontSize: 13, color: colors.primary, fontWeight: '700' }}>← Quay lại danh sách</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <InputField
+                  label="Tên hiển thị *"
+                  placeholder="VD: Bé Bông / Bố"
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                />
+
+                <View style={{ marginBottom: 8 }}>
+                  <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
+                    Chọn danh xưng quan hệ:
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt', 'Vợ', 'Chồng', 'Anh', 'Chị', 'Em'].map((rel) => (
+                      <TouchableOpacity
+                        key={rel}
+                        onPress={() => setRelationship(rel)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 6,
+                          borderRadius: 16,
+                          backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                          borderWidth: 1,
+                          borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                        }}
+                      >
+                        <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          {rel}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                <InputField
+                  label="Quan hệ với gia đình *"
+                  placeholder="VD: Con trai / Mẹ ruột"
+                  value={relationship}
+                  onChangeText={setRelationship}
+                />
+
+                <InputField
+                  label="Ngày sinh (YYYY-MM-DD) - Để hệ thống tính tuổi tự động"
+                  placeholder="VD: 1980-05-12 hoặc 2018-09-25"
+                  value={memberDob}
+                  onChangeText={setMemberDob}
+                />
+
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: spacing.sm }}>
+                  <Button
+                    title="Hủy"
+                    variant="outline"
+                    onPress={() => {
+                      setTab('select');
+                      setEditingMemberId(null);
+                    }}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Lưu thông tin"
+                    onPress={handleUpdateMember}
+                    loading={loading}
+                    style={{ flex: 2 }}
+                  />
+                </View>
               </View>
             )}
           </ScrollView>
@@ -859,7 +993,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
               <View style={styles.roleOptionsList}>
                 {/* Chỉ Chủ hộ mới có thể phân quyền cấp bậc */}
-                {activeMember?.role === 'owner' && selectedMemberForRole.role !== 'owner' && (
+                {currentUserRole === 'owner' && selectedMemberForRole.role !== 'owner' && (
                   <>
                     <TouchableOpacity
                       style={styles.roleActionBtn}
@@ -946,7 +1080,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </TouchableOpacity>
 
                 {/* Xóa thành viên (Chủ hộ, Phó chủ hộ hoặc người quản lý trực tiếp) */}
-                {(activeMember?.role === 'owner' || activeMember?.role === 'deputy' || selectedMemberForRole.managed_by === activeMember?.memberId) && selectedMemberForRole.role !== 'owner' && (
+                {(currentUserRole === 'owner' || currentUserRole === 'deputy' || selectedMemberForRole.managed_by === user?.id || selectedMemberForRole.managed_by === selfMember?.member_id) && selectedMemberForRole.role !== 'owner' && (
                   <TouchableOpacity
                     style={[styles.roleActionBtn, styles.roleActionBtnDanger]}
                     onPress={() => {
@@ -1557,5 +1691,38 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     marginBottom: spacing.md,
+  },
+  memberSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 4,
+  },
+  ageBadge: {
+    backgroundColor: '#EEF2FF',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  ageBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4338CA',
+  },
+  addDobPill: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  addDobPillText: {
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textSecondary,
   },
 });

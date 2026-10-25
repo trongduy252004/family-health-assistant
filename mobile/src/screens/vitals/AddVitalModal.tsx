@@ -137,38 +137,39 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         const dia = initialData.diastolic_bp || initialData.diastolicBp;
         const glu = initialData.blood_glucose || initialData.bloodGlucose;
         const hr = initialData.heart_rate || initialData.heartRate;
+        const sp = initialData.spo2 ?? initialData.spO2;
         const w = initialData.weight;
         const h = initialData.height;
         const t = initialData.temperature;
 
+        setSystolicBp(sys ? String(sys) : '');
+        setDiastolicBp(dia ? String(dia) : '');
+        setBloodGlucose(glu !== undefined && glu !== null ? String(glu) : '');
+        if (initialData.glucose_state || initialData.glucoseState) {
+          setGlucoseState((initialData.glucose_state || initialData.glucoseState) as GlucoseState);
+        }
+        setHeartRate(hr !== undefined && hr !== null ? String(hr) : '');
+        setSpo2(sp !== undefined && sp !== null ? String(sp) : '');
+        setWeight(w ? String(w) : '');
+        setHeight(h ? String(h) : '');
+        setTemperature(t ? String(t) : '');
+        setNotes(initialData.notes || '');
+
         if (sys || dia) {
           setVitalType('blood_pressure');
-          if (sys) setSystolicBp(String(sys));
-          if (dia) setDiastolicBp(String(dia));
         } else if (glu !== undefined && glu !== null) {
           setVitalType('blood_glucose');
-          setBloodGlucose(String(glu));
-          if (initialData.glucose_state || initialData.glucoseState) {
-            setGlucoseState((initialData.glucose_state || initialData.glucoseState) as GlucoseState);
-          }
         } else if (hr !== undefined && hr !== null) {
           setVitalType('heart_rate');
-          setHeartRate(String(hr));
-        } else if (initialData.spO2 !== undefined || initialData.spo2 !== undefined) {
+        } else if (sp !== undefined && sp !== null) {
           setVitalType('spo2');
-          setSpo2(String(initialData.spO2 || initialData.spo2));
         } else if (w) {
           setVitalType('weight');
-          setWeight(String(w));
         } else if (h) {
           setVitalType('height');
-          setHeight(String(h));
         } else if (t) {
           setVitalType('temperature');
-          setTemperature(String(t));
         }
-
-        if (initialData.notes) setNotes(initialData.notes);
 
         const mAt = initialData.measured_at || initialData.measuredAt;
         if (mAt) {
@@ -176,6 +177,15 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
           if (!isNaN(parsed.getTime())) setMeasuredAt(parsed);
         }
       } else {
+        setSystolicBp('');
+        setDiastolicBp('');
+        setBloodGlucose('');
+        setHeartRate('');
+        setSpo2('');
+        setWeight('');
+        setHeight('');
+        setTemperature('');
+        setNotes('');
         setMeasuredAt(new Date());
       }
     }

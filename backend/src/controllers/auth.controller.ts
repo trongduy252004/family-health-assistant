@@ -356,7 +356,7 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
   const height = req.body.height;
   const weight = req.body.weight;
   const allergies = req.body.allergies;
-  const underlyingConditions = req.body.underlyingConditions || req.body.underlying_conditions;
+  const underlyingConditions = req.body.underlyingConditions !== undefined ? req.body.underlyingConditions : req.body.underlying_conditions;
 
   try {
     const result = await pool.query(
@@ -379,8 +379,8 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
         bloodType || null,
         height || null,
         weight || null,
-        allergies || null,
-        underlyingConditions || null,
+        allergies !== undefined ? String(allergies) : null,
+        underlyingConditions !== undefined ? String(underlyingConditions) : null,
         userId,
       ]
     );

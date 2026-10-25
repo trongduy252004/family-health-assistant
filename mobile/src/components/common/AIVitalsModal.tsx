@@ -30,9 +30,11 @@ export const AIVitalsModal: React.FC<AIVitalsModalProps> = ({
 
   const evaluateWHO = () => {
     const results = [];
-    if (latestVitals?.systolicBp && latestVitals?.diastolicBp) {
-      const s = latestVitals.systolicBp;
-      const d = latestVitals.diastolicBp;
+    const sys = latestVitals?.systolic_bp ?? latestVitals?.systolicBp;
+    const dia = latestVitals?.diastolic_bp ?? latestVitals?.diastolicBp;
+    if (sys && dia) {
+      const s = Number(sys);
+      const d = Number(dia);
       let status = 'Bình thường';
       let color = '#10B981';
       if (s >= 140 || d >= 90) {
@@ -45,23 +47,46 @@ export const AIVitalsModal: React.FC<AIVitalsModalProps> = ({
       results.push({ name: 'Huyết áp', value: `${s}/${d} mmHg`, status, color });
     }
 
-    if (latestVitals?.bloodGlucose) {
-      const g = latestVitals.bloodGlucose;
+    const rawGlu = latestVitals?.blood_glucose ?? latestVitals?.bloodGlucose;
+    if (rawGlu) {
+      const g = Number(rawGlu);
+      const isMmol = g < 35;
+      const gMgDl = isMmol ? g * 18 : g;
       let status = 'Đạt chuẩn ADA';
       let color = '#10B981';
-      if (g >= 126) {
+      if (gMgDl >= 126) {
         status = 'Nguy cơ đái tháo đường';
         color = '#EF4444';
-      } else if (g >= 100) {
+      } else if (gMgDl >= 100) {
         status = 'Tiền đái tháo đường';
         color = '#F59E0B';
+      } else if (gMgDl < 70) {
+        status = 'Hạ đường huyết';
+        color = '#EF4444';
       }
-      results.push({ name: 'Đường huyết đói', value: `${g} mg/dL`, status, color });
+      results.push({
+        name: 'Đường huyết',
+        value: `${g} ${isMmol ? 'mmol/L' : 'mg/dL'}`,
+        status,
+        color,
+      });
+    }
+
+    const hr = latestVitals?.heart_rate ?? latestVitals?.heartRate;
+    if (hr) {
+      const hVal = Number(hr);
+      let status = 'Nhịp xoang ổn định';
+      let color = '#10B981';
+      if (hVal > 100 || hVal < 60) {
+        status = 'Nhịp tim ngoài ngưỡng nghỉ ngơi';
+        color = '#F59E0B';
+      }
+      results.push({ name: 'Nhịp tim', value: `${hVal} bpm`, status, color });
     }
 
     if (latestVitals?.weight && latestVitals?.height) {
-      const hM = latestVitals.height / 100;
-      const bmi = parseFloat((latestVitals.weight / (hM * hM)).toFixed(1));
+      const hM = Number(latestVitals.height) / 100;
+      const bmi = parseFloat((Number(latestVitals.weight) / (hM * hM)).toFixed(1));
       let status = 'Thể trạng cân đối';
       let color = '#10B981';
       if (bmi >= 25) {
@@ -74,8 +99,9 @@ export const AIVitalsModal: React.FC<AIVitalsModalProps> = ({
       results.push({ name: 'Chỉ số BMI', value: `${bmi} kg/m²`, status, color });
     }
 
-    if (latestVitals?.spO2) {
-      const sp = latestVitals.spO2;
+    const spVal = latestVitals?.spo2 ?? latestVitals?.spO2;
+    if (spVal) {
+      const sp = Number(spVal);
       let status = 'Độ bão hòa oxy tốt';
       let color = '#10B981';
       if (sp < 94) {

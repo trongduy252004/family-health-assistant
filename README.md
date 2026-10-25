@@ -23,7 +23,6 @@
 
 | Phân hệ / Vai trò | Email đăng nhập | Mật khẩu | Họ và tên | Chức năng kiểm thử chính |
 | :--- | :--- | :---: | :--- | :--- |
-| **Web Admin** | `admin@familyhealth.vn` | `123456` | Quản trị viên | Thống kê hệ thống, quản lý người dùng, tài nguyên DB |
 | **Chủ hộ (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền, cấp cứu SOS |
 | **Phó chủ (Deputy)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Tạo đơn thuốc, ghi nhận sinh hiệu, theo dõi tuân thủ |
 | **Thành viên (Member)**| `trongduysv7@gmail.com` | `Password123!` | Đào Trọng Duy (Con) | Hồ sơ cá nhân, đo sinh hiệu, tư vấn Bác sĩ AI |
@@ -103,11 +102,9 @@ Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.exam
 
 | Vai trò | Email đăng nhập | Mật khẩu | Mô tả dữ liệu |
 | :--- | :--- | :---: | :--- |
-| **Chủ hộ (Ba)** | `bo.cuong@familyhealth.vn` | `123456` | Chủ hộ Nguyễn Văn Cường, quản lý toàn bộ gia đình 3 thế hệ. |
-| **Phó chủ hộ (Mẹ)**| `me.dung@familyhealth.vn` | `123456` | Lê Thị Dung, có quyền thêm/sửa thành viên phụ thuộc và sinh hiệu. |
-| **Quản trị viên Web**| `admin@familyhealth.vn` | `123456` | Tài khoản quản trị toàn quyền trên Web Portal. |
-| **Tài khoản cá nhân**| `trongduysv7@gmail.com` | `Password123!` | Tài khoản Đào Trọng Duy đã xác thực OTP email. |
-| **Demo chung** | `demo@familyhealth.vn` | `123456` | Tài khoản thử nghiệm nhanh mọi tính năng. |
+| **Chủ hộ (Ba)** | `ba.khuong@familyhealth.vn` | `123456` | Chủ hộ Đào Trọng Khương, quản lý toàn bộ gia đình 3 thế hệ. |
+| **Phó chủ hộ (Mẹ)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm, có quyền thêm/sửa thành viên phụ thuộc và sinh hiệu. |
+| **Thành viên (Con)**| `trongduysv7@gmail.com` | `Password123!` | Tài khoản Đào Trọng Duy đã xác thực OTP email. |
 
 ---
 

@@ -158,7 +158,7 @@ export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): 
           LIMIT 1
         ) AS expense
       FROM medical_records mr
-      JOIN users u ON mr.recorded_by = u.id
+      LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
       WHERE mr.family_member_id = $1
       GROUP BY mr.id, u.full_name
@@ -214,7 +214,7 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
           LIMIT 1
         ) AS expense
       FROM medical_records mr
-      JOIN users u ON mr.recorded_by = u.id
+      LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
       WHERE mr.id = $1
       GROUP BY mr.id, u.full_name

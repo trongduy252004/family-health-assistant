@@ -25,6 +25,10 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
   }
 
   try {
+    const { temperature, tempLocation, spO2, spo2 } = req.body;
+    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
+    const cleanNotes = notes || null;
+
     // Tự động tính BMI và mức độ cảnh báo
     const bmi = calculateBMI(height, weight);
     const warningLevel = assessVitalWarningLevel({
@@ -33,13 +37,11 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
       bloodGlucose,
       glucoseState,
       heartRate,
+      temperature,
+      spO2: cleanSpo2 ?? undefined,
       height,
       weight,
     });
-
-    const { temperature, tempLocation, spO2, spo2 } = req.body;
-    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
-    const cleanNotes = notes || null;
 
     const result = await pool.query(
       `INSERT INTO vital_signs (
@@ -84,10 +86,10 @@ export const getMemberVitalSigns = async (req: AuthRequest, res: Response): Prom
     const result = await pool.query(
       `SELECT vs.*, u.full_name AS recorder_name
        FROM vital_signs vs
-       JOIN users u ON vs.recorded_by = u.id
+       LEFT JOIN users u ON vs.recorded_by = u.id
        WHERE vs.family_member_id = $1
        ORDER BY vs.measured_at DESC
-       LIMIT 50`,
+       LIMIT 100`,
       [familyMemberId]
     );
 
@@ -115,6 +117,9 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
   } = req.body;
 
   try {
+    const { spO2, spo2 } = req.body;
+    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
+
     const bmi = calculateBMI(height, weight);
     const warningLevel = assessVitalWarningLevel({
       systolicBp,
@@ -122,12 +127,11 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
       bloodGlucose,
       glucoseState,
       heartRate,
+      temperature,
+      spO2: cleanSpo2 ?? undefined,
       height,
       weight,
     });
-
-    const { spO2, spo2 } = req.body;
-    const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
 
     const result = await pool.query(
       `UPDATE vital_signs SET

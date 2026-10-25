@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { NotificationBellButton } from './NotificationBellButton';
+import { UserGuideModal } from './UserGuideModal';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -30,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { user } = useAuth();
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
+  const [showGuideModal, setShowGuideModal] = useState(false);
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
@@ -59,6 +61,14 @@ export const Header: React.FC<HeaderProps> = ({
 
         <View style={styles.rightControlsRow}>
           {rightAction ? <View style={styles.rightContainer}>{rightAction}</View> : null}
+          <TouchableOpacity
+            style={styles.helpBtn}
+            onPress={() => setShowGuideModal(true)}
+            activeOpacity={0.75}
+            accessibilityLabel="Hướng dẫn sử dụng"
+          >
+            <Text style={styles.helpBtnText}>?</Text>
+          </TouchableOpacity>
           <NotificationBellButton />
         </View>
       </View>
@@ -85,6 +95,8 @@ export const Header: React.FC<HeaderProps> = ({
           </TouchableOpacity>
         </View>
       ) : null}
+
+      <UserGuideModal visible={showGuideModal} onClose={() => setShowGuideModal(false)} />
     </View>
   );
 };
@@ -157,6 +169,22 @@ const styles = StyleSheet.create({
   },
   rightContainer: {
     marginLeft: spacing.xs,
+  },
+  helpBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primaryLight,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: 8,
+  },
+  helpBtnText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.primary,
   },
   memberRow: {
     marginTop: spacing.sm,

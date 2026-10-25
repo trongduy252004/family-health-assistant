@@ -6,6 +6,8 @@ export interface HealthAssessmentInput {
   bloodGlucose?: number;
   glucoseState?: GlucoseState;
   heartRate?: number;
+  temperature?: number;
+  spO2?: number;
   height?: number; // cm
   weight?: number; // kg
 }
@@ -32,15 +34,16 @@ export const assessVitalWarningLevel = (data: HealthAssessmentInput): WarningLev
     }
   }
 
-  // 2. Đánh giá Đường huyết (mmol/L) theo ADA
+  // 2. Đánh giá Đường huyết (hỗ trợ cả mmol/L và mg/dL) theo ADA
   if (data.bloodGlucose) {
-    const glucose = data.bloodGlucose;
+    const rawGlucose = Number(data.bloodGlucose);
+    const glucose = rawGlucose >= 35 ? rawGlucose / 18 : rawGlucose;
     if (data.glucoseState === 'fasting') {
-      if (glucose >= 7.0 || glucose < 3.9) level = 'warning';
-      if (glucose >= 11.1 || glucose < 2.8) return 'danger';
-    } else if (data.glucoseState === 'after_meal') {
-      if (glucose >= 11.1) level = 'warning';
-      if (glucose >= 16.7 || glucose < 3.0) return 'danger';
+      if (glucose >= 5.7 || glucose < 3.9) level = 'warning';
+      if (glucose >= 7.0 || glucose < 3.0) return 'danger';
+    } else {
+      if (glucose >= 7.8 || glucose < 3.9) level = 'warning';
+      if (glucose >= 11.1 || glucose < 3.0) return 'danger';
     }
   }
 

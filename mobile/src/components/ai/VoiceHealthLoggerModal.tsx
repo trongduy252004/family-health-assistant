@@ -176,9 +176,13 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
 
         showSuccess('Đã lưu chỉ số sinh hiệu vào hồ sơ thành viên thành công!');
       } else if (parsedResult.logType === 'medication_dose') {
-        showSuccess(
-          `Đã ghi nhận cữ thuốc: ${parsedResult.extractedMedication?.medicationName || 'Thuốc'} (${parsedResult.extractedMedication?.dosage || '1 liều'})`
-        );
+        const medName = parsedResult.extractedMedication?.medicationName || 'Thuốc điều trị';
+        const medDose = parsedResult.extractedMedication?.dosage || '1 liều';
+        await vitalsService.addVitalSign({
+          familyMemberId: memberId,
+          notes: `[Đã uống thuốc qua Voice AI]: ${medName} (${medDose}) - ${parsedResult.displayText || inputText}`,
+        });
+        showSuccess(`Đã lưu nhật ký uống thuốc: ${medName} (${medDose})`);
       } else {
         // Unknown or general
         await vitalsService.addVitalSign({

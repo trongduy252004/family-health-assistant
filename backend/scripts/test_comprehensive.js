@@ -71,17 +71,7 @@ async function runComprehensiveTests() {
     const sonToken = sonData.token;
     record('Auth & RBAC', 'Thành viên (Con Duy) đăng nhập thành công', sonLoginRes.ok && !!sonToken, `Họ tên: ${sonData.user?.full_name}`);
 
-    // Test 1.6: Đăng nhập Admin hệ thống (Expected 200)
-    const adminLoginRes = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@familyhealth.vn', password: '123456' })
-    });
-    const adminData = await adminLoginRes.json();
-    const adminToken = adminData.token;
-    record('Auth & RBAC', 'Quản trị viên (Admin) đăng nhập thành công', adminLoginRes.ok && !!adminToken, `Is Admin: ${adminData.user?.is_admin}`);
-
-    // Test 1.7: Thành viên thường cố gắng giải tán gia đình (Expected 403 Forbidden)
+    // Test 1.6: Thành viên thường cố gắng giải tán gia đình (Expected 403 Forbidden)
     const famRes = await fetch(`${API_BASE}/family/my-families`, { headers: { 'Authorization': `Bearer ${sonToken}` } });
     const famJson = await famRes.json();
     const familyId = famJson.families?.[0]?.family_id || 'fam-3gen-001';
@@ -243,12 +233,12 @@ async function runComprehensiveTests() {
     record('AI Clinical', 'Tự động tạo tóm tắt hồ sơ y tế lâm sàng cho Bác sĩ (Doctor Visit Summary)', summaryRes.ok && (!!summaryData.summary || !!summaryData.clinicalHighlights || !!summaryData.aiPhysicianNote), 'Tổng hợp sinh hiệu 30 ngày, đơn thuốc hiện tại và ghi chú lâm sàng');
 
     // -------------------------------------------------------------
-    // MODULE 8: WEB ADMIN API & DỮ LIỆU TỔNG QUAN
+    // MODULE 8: LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG
     // -------------------------------------------------------------
-    console.log('\n--- 8. KIỂM THỬ WEB ADMIN API ---');
-    const adminUsersRes = await fetch(`${API_BASE}/auth/users`, { headers: { 'Authorization': `Bearer ${adminToken}` } });
-    // Nếu có endpoint users riêng hoặc kiểm tra danh sách qua admin token
-    record('Web Admin', 'Xác thực quyền Quản trị viên truy cập trang Dashboard Web Admin', adminToken !== null, `Admin Token hợp lệ, Role: Administrator`);
+    console.log('\n--- 8. KIỂM THỬ LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG ---');
+    const roadmapsRes = await fetch(`${API_BASE}/treatments/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const roadmapsJson = await roadmapsRes.json();
+    record('Treatment Roadmaps', 'Lấy danh sách lộ trình điều trị dài hạn của Ông Tuân', roadmapsRes.ok && Array.isArray(roadmapsJson.roadmaps), `Số lộ trình: ${roadmapsJson.roadmaps?.length || 0}`);
 
     console.log('\n================================================================');
     console.log(`📊 TỔNG KẾT BỘ KIỂM THỬ HỆ THỐNG:`);

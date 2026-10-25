@@ -15,7 +15,6 @@ import {
   updateVaccineDiseaseInfo,
   deleteVaccineDiseaseInfo,
 } from '../controllers/vaccine.controller';
-import { requireAdmin } from '../middlewares/auth.middleware';
 
 const router = Router();
 
@@ -24,11 +23,11 @@ router.use(authenticateToken);
 router.get('/schedule/:memberId', getMemberVaccineSchedule);
 router.get('/diseases', getVaccineDiseaseInfo);
 router.get('/catalog', getVaccineScheduleCatalog);
-router.post('/catalog', requireAdmin, createVaccineScheduleCatalog);
-router.put('/catalog/:id', requireAdmin, updateVaccineScheduleCatalog);
-router.post('/diseases', requireAdmin, createVaccineDiseaseInfo);
-router.put('/diseases/:diseaseKey', requireAdmin, updateVaccineDiseaseInfo);
-router.delete('/diseases/:diseaseKey', requireAdmin, deleteVaccineDiseaseInfo);
+router.post('/catalog', createVaccineScheduleCatalog);
+router.put('/catalog/:id', updateVaccineScheduleCatalog);
+router.post('/diseases', createVaccineDiseaseInfo);
+router.put('/diseases/:diseaseKey', updateVaccineDiseaseInfo);
+router.delete('/diseases/:diseaseKey', deleteVaccineDiseaseInfo);
 router.post('/generate/:memberId', generateVaccineSchedule);
 router.put('/record/:id', recordVaccineShot);
 router.post('/custom', addCustomVaccine);

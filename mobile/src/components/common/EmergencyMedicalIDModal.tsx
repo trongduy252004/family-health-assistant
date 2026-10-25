@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,13 @@ import {
   ScrollView,
   Share,
   Platform,
+  Linking,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useFamily } from '../../context/FamilyContext';
+import { emergencyService } from '../../api/emergency.service';
+import { formatDateVN } from '../../utils/datetime';
 
 interface EmergencyMedicalIDProps {
   visible: boolean;
@@ -28,16 +32,45 @@ interface EmergencyMedicalIDProps {
 export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
   visible,
   onClose,
-  memberName = 'Đào Trọng Khương',
-  relationship = 'Chủ hộ (Bố)',
-  dateOfBirth = '12/05/1980 (46 tuổi)',
-  bloodType = 'A+',
-  allergies = 'Không có tiền sử dị ứng thuốc',
-  underlyingConditions = 'Tăng huyết áp độ 1, Rối loạn lipid máu nhẹ',
-  emergencyContactName = 'Hoàng Thanh Tâm (Vợ)',
-  emergencyContactPhone = '0903123457',
+  memberName: propName,
+  relationship: propRel,
+  dateOfBirth: propDob,
+  bloodType: propBlood,
+  allergies: propAllergies,
+  underlyingConditions: propConditions,
+  emergencyContactName: propContactName = 'Trung tâm Cấp cứu 115',
+  emergencyContactPhone: propContactPhone = '115',
 }) => {
   const { scaleFont } = useSeniorMode();
+  const { activeMember } = useFamily();
+  const [liveData, setLiveData] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (visible && activeMember?.memberId) {
+      emergencyService
+        .getEmergencyMedicalId(activeMember.memberId)
+        .then((data) => {
+          if (data) setLiveData(data);
+        })
+        .catch(() => setLiveData(null));
+    }
+  }, [visible, activeMember?.memberId]);
+
+  const memberName = liveData?.fullName || activeMember?.displayName || propName || 'Đào Trọng Khương';
+  const relationship = liveData?.relationship || activeMember?.relationship || propRel || 'Thành viên';
+  const rawDob = liveData?.dateOfBirth || activeMember?.dateOfBirth || propDob;
+  const dateOfBirth = rawDob ? formatDateVN(rawDob) : '12/05/1980';
+  const bloodType = liveData?.bloodType || propBlood || 'O+';
+  const allergies = liveData?.allergies || propAllergies || 'Không có tiền sử dị ứng thuốc';
+  const underlyingConditions =
+    liveData?.underlyingConditions || propConditions || 'Theo dõi sức khỏe định kỳ';
+  const primaryEmergencyContact = Array.isArray(liveData?.emergencyContacts) && liveData.emergencyContacts.length > 0
+    ? liveData.emergencyContacts[0]
+    : null;
+  const emergencyContactName = primaryEmergencyContact
+    ? `${primaryEmergencyContact.display_name} (${primaryEmergencyContact.relationship || 'Người nhà'})`
+    : propContactName;
+  const emergencyContactPhone = primaryEmergencyContact?.phone || propContactPhone;
 
   const handleShareMedicalPassport = async () => {
     const text = `🏥 THẺ Y TẾ CẤP CỨU (DIGITAL HEALTH PASSPORT)
@@ -122,6 +155,8 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
                   onPress={() => {
                     if (Platform.OS === 'web' && typeof window !== 'undefined') {
                       window.open(`tel:${emergencyContactPhone}`);
+                    } else {
+                      Linking.openURL(`tel:${emergencyContactPhone}`).catch(() => {});
                     }
                   }}
                 >

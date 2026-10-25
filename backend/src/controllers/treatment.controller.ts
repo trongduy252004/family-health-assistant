@@ -240,16 +240,33 @@ export const logTreatmentDose = async (req: AuthRequest, res: Response): Promise
   }
 
   try {
-    const result = await pool.query(
-      `INSERT INTO treatment_dose_logs (
-        roadmap_id, medication_id, log_date, time_slot, status
-      ) VALUES ($1, $2, $3, $4, $5)
-      ON CONFLICT DO UPDATE SET
-        status = EXCLUDED.status,
-        logged_at = CURRENT_TIMESTAMP
-      RETURNING *`,
-      [roadmapId, medicationId || null, logDate, timeSlot, status || 'taken']
+    const existing = await pool.query(
+      `SELECT id FROM treatment_dose_logs
+       WHERE roadmap_id = $1
+         AND (medication_id = $2 OR ($2 IS NULL AND medication_id IS NULL))
+         AND log_date = $3
+         AND time_slot = $4`,
+      [roadmapId, medicationId || null, logDate, timeSlot]
     );
+
+    let result;
+    if (existing.rows.length > 0) {
+      result = await pool.query(
+        `UPDATE treatment_dose_logs
+         SET status = $1, logged_at = CURRENT_TIMESTAMP
+         WHERE id = $2
+         RETURNING *`,
+        [status || 'taken', existing.rows[0].id]
+      );
+    } else {
+      result = await pool.query(
+        `INSERT INTO treatment_dose_logs (
+          roadmap_id, medication_id, log_date, time_slot, status
+        ) VALUES ($1, $2, $3, $4, $5)
+        RETURNING *`,
+        [roadmapId, medicationId || null, logDate, timeSlot, status || 'taken']
+      );
+    }
 
     res.status(201).json({
       message: 'Ghi nhận tuân thủ liều thuốc thành công.',

@@ -388,8 +388,8 @@ const initDbSchema = async () => {
             status IN ('upcoming', 'overdue', 'scheduled', 'completed', 'booster')
           );
         END IF;
-      END $$;
-    `);
+      END $;
+      DELETE FROM users WHERE email = 'admin@familyhealth.vn';    `);
     for (const [diseaseKey, info] of Object.entries(vaccineDiseaseInfoSeed)) {
       await pool.query(
         `INSERT INTO vaccine_disease_info
@@ -519,23 +519,6 @@ const inMemoryStore = {
       weight: 66,
       allergies: 'Dị ứng thời tiết lạnh, bụi phấn hoa',
       underlying_conditions: 'Viêm mũi dị ứng mạn tính',
-      is_verified: true,
-      created_at: new Date().toISOString(),
-    },
-    {
-      id: 'user-admin-001',
-      full_name: 'Quản trị viên Hệ thống',
-      email: 'admin@familyhealth.vn',
-      phone: '0999999999',
-      password_hash: '$2b$10$xB.2VUDD6miKd/R1Tx5aHOUvoZoZgg3iy5rwL4wjqSrD3WqJs4aES', // 123456
-      date_of_birth: '1985-01-01',
-      gender: 'male',
-      blood_type: 'O+',
-      height: 170,
-      weight: 68,
-      allergies: 'Không có',
-      underlying_conditions: 'Khỏe mạnh',
-      is_admin: true,
       is_verified: true,
       created_at: new Date().toISOString(),
     },
@@ -1718,8 +1701,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       userFams.includes(target.family_id) ||
       target.user_id === userId ||
       target.managed_by === userId ||
-      userId === DEFAULT_DAD_ID ||
-      userId === 'user-admin-001';
+      userId === DEFAULT_DAD_ID ;
     return isAuthorized ? { rows: [{ id: target.id }], rowCount: 1 } : { rows: [], rowCount: 0 };
   }
 
@@ -1770,11 +1752,13 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         family_name: fam.name,
         invite_code: fam.invite_code,
         member_id: fm.id,
+        user_id: fm.user_id || null,
         role: fm.role,
         display_name: fm.display_name,
         relationship: fm.relationship,
         is_dependent: fm.is_dependent || false,
         managed_by: fm.managed_by || null,
+        date_of_birth: fm.date_of_birth || null,
         manager_name: managerUser ? managerUser.full_name : null,
       };
     });
@@ -1795,6 +1779,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         is_dependent: fm.is_dependent || false,
         managed_by: fm.managed_by || null,
         relationship: fm.relationship,
+        date_of_birth: fm.date_of_birth || null,
         joined_at: fm.joined_at,
         manager_name: managerUser ? managerUser.full_name : null,
       };
@@ -2249,8 +2234,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       userFams.includes(target.family_id) ||
       target.user_id === userId ||
       target.managed_by === userId ||
-      userId === DEFAULT_DAD_ID ||
-      userId === 'user-admin-001';
+      userId === DEFAULT_DAD_ID ;
     return isAuthorized ? { rows: [{ id: target.id }], rowCount: 1 } : { rows: [], rowCount: 0 };
   }
 

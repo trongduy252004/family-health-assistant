@@ -217,6 +217,7 @@ export interface TreatmentMedication {
   timing: {
     morning?: string;
     noon?: string;
+    afternoon?: string;
     evening?: string;
     bedtime?: string;
   } | string;

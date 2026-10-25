@@ -126,15 +126,18 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         f.name AS family_name,
         f.invite_code,
         fm.id AS member_id,
+        fm.user_id,
         fm.role,
         fm.display_name,
         fm.relationship,
         fm.is_dependent,
         fm.managed_by,
+        COALESCE(fm.date_of_birth, u_self.date_of_birth) AS date_of_birth,
         COALESCE(fm_mgr.display_name, u.full_name, 'Chủ hộ') AS manager_name
       FROM family_members fm
       JOIN families f ON fm.family_id = f.id
       LEFT JOIN users u ON fm.managed_by = u.id
+      LEFT JOIN users u_self ON fm.user_id = u_self.id
       LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
       WHERE fm.family_id IN (
         SELECT family_id FROM family_members WHERE user_id = $1 OR managed_by = $1

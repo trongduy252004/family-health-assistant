@@ -42,11 +42,9 @@ Toàn bộ dữ liệu gia đình 3 thế hệ với lịch sử 12 tháng đã 
 
 | Phân hệ / Vai trò | Email đăng nhập | Mật khẩu | Họ và tên | Chức năng kiểm thử chính |
 | :--- | :--- | :---: | :--- | :--- |
-| **Web Admin** | `admin@familyhealth.vn` | `123456` | Quản trị viên Hệ thống | Quản trị người dùng, thống kê hệ thống, giám sát tài nguyên DB |
 | **Chủ hộ (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền Phó chủ, duyệt chi phí, cấp cứu SOS |
 | **Phó chủ (Deputy)** | `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Nhập sinh hiệu cho Ông/Bà/Con, tạo đơn thuốc, theo dõi tuân thủ uống thuốc |
 | **Thành viên (Member)** | `trongduysv7@gmail.com` | `Password123!` | Đào Trọng Duy (Con) | Xem hồ sơ cá nhân, đo sinh hiệu, hỏi đáp Trợ lý Bác sĩ AI |
-| **Alias tương thích cũ** | `bo.cuong@familyhealth.vn` | `123456` | Bố Cường | Đảm bảo tương thích ngược với các test script trước đây |
 
 ---
 

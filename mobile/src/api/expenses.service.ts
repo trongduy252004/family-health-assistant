@@ -78,4 +78,9 @@ export const expensesService = {
     const response = await apiClient.get<FamilyExpenseStats>(`/expenses/family-stats/${familyId}`);
     return response.data;
   },
+
+  async deleteExpense(id: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/expenses/${id}`);
+    return response.data;
+  },
 };

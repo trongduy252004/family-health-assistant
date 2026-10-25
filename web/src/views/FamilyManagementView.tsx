@@ -20,6 +20,24 @@ import {
 
 export const FamilyManagementView: React.FC = () => {
   const { family, user, refreshFamily, joinFamily } = useAuth();
+
+  const formatAge = (dobString?: string): string | null => {
+    if (!dobString) return null;
+    const d = new Date(dobString);
+    if (isNaN(d.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - d.getFullYear();
+    const m = today.getMonth() - d.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+      age--;
+    }
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const year = d.getFullYear();
+    const dobFormatted = `${day}/${month}/${year}`;
+    const ageText = age <= 0 ? 'Dưới 1 tuổi' : `${age} tuổi`;
+    return `${ageText} (${dobFormatted})`;
+  };
   const [copied, setCopied] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [joinCode, setJoinCode] = useState('');
@@ -261,9 +279,14 @@ export const FamilyManagementView: React.FC = () => {
                           </span>
                         )}
                       </div>
-                      <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                        Vai vế: <strong style={{ color: '#38bdf8' }}>{member.relationship || 'Thành viên'}</strong>
-                        {member.gender ? ` • ${member.gender}` : ''}
+                      <div style={{ fontSize: 12, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
+                        <span>Vai vế: <strong style={{ color: '#38bdf8' }}>{member.relationship || 'Thành viên'}</strong></span>
+                        {formatAge(member.date_of_birth) && (
+                          <span style={{ color: '#34d399', background: 'rgba(16, 185, 129, 0.15)', padding: '1px 7px', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
+                            🎂 {formatAge(member.date_of_birth)}
+                          </span>
+                        )}
+                        {member.gender ? <span>• {member.gender}</span> : null}
                       </div>
                     </div>
                   </div>

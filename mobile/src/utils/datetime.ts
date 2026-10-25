@@ -354,4 +354,50 @@ export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
   return true;
 };
 
+/**
+ * Tính tuổi và định dạng ngày sinh chuẩn y tế Việt Nam
+ * Hỗ trợ:
+ * - Dưới 1 tuổi: "X tháng" hoặc "Sơ sinh"
+ * - Từ 1 tuổi trở lên: "X tuổi"
+ * - Kèm ngày sinh định dạng DD/MM/YYYY
+ */
+export interface AgeAndDobInfo {
+  ageText: string;
+  dobFormatted: string;
+  displaySummary: string; // VD: "46 tuổi (12/05/1980)"
+}
+
+export const formatAgeAndDob = (dateInput?: string | Date | number | null): AgeAndDobInfo | null => {
+  if (!dateInput) return null;
+  const d = parseVietnamDate(dateInput);
+  if (!d) return null;
+
+  const today = getVietnamDate();
+  let years = today.getFullYear() - d.getFullYear();
+  const m = today.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
+    years--;
+  }
+
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  const dobFormatted = `${day}/${month}/${year}`;
+
+  let ageText = '';
+  if (years <= 0) {
+    const totalMonths = (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth());
+    ageText = totalMonths > 0 ? `${totalMonths} tháng` : 'Sơ sinh';
+  } else {
+    ageText = `${years} tuổi`;
+  }
+
+  return {
+    ageText,
+    dobFormatted,
+    displaySummary: `${ageText} (${dobFormatted})`,
+  };
+};
+
+
 

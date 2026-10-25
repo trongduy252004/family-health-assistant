@@ -184,3 +184,18 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
     res.status(500).json({ message: 'Lỗi khi tính toán chi phí gia đình.', error: (error as Error).message });
   }
 };
+
+// 5. Xóa khoản chi phí y tế
+export const deleteMedicalExpense = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { id } = req.params;
+  try {
+    const result = await pool.query('DELETE FROM medical_expenses WHERE id = $1 RETURNING id', [id]);
+    if (result.rowCount === 0) {
+      res.status(404).json({ message: 'Không tìm thấy khoản chi phí này.' });
+      return;
+    }
+    res.status(200).json({ message: 'Đã xóa khoản chi phí y tế thành công.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi xóa chi phí y tế.', error: (error as Error).message });
+  }
+};

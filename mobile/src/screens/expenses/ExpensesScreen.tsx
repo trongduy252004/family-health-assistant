@@ -216,11 +216,12 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
           <>
             {/* THẺ TỔNG QUAN CHI PHÍ (Thẻ bo góc màu xanh lá cây đậm) */}
             <View style={styles.heroDarkCard}>
-              <Text style={[styles.heroCardLabel, { fontSize: scaleFont(13) }]}>Tổng chi phí y tế</Text>
+              <Text style={[styles.heroCardLabel, { fontSize: scaleFont(13) }]}>Tổng chi phí y tế (Bao gồm BHYT)</Text>
               <Text style={[styles.heroCardNumber, { fontSize: scaleFont(28) }]}>
-                {stats?.overall?.total_out_of_pocket !== undefined && stats?.overall?.total_out_of_pocket !== null
-                  ? formatVND(Number(stats.overall.total_out_of_pocket))
-                  : '0 đ'}
+                {formatVND(
+                  Number(stats?.overall?.total_out_of_pocket || 0) +
+                    Number(stats?.overall?.total_insurance_covered || 0)
+                )}
               </Text>
               <View style={styles.heroCardSubRow}>
                 <Text style={[styles.heroCardSubText, { fontSize: scaleFont(13) }]}>
@@ -379,6 +380,72 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                 </TouchableOpacity>
               </View>
             </View>
+
+            {/* DANH SÁCH LỊCH SỬ KHOẢN CHI CHI TIẾT */}
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>
+                Lịch sử khoản chi ({memberExpenses.length})
+              </Text>
+            </View>
+
+            {memberExpenses.length > 0 ? (
+              <View style={{ marginBottom: 14, gap: 10 }}>
+                {memberExpenses.map((item) => {
+                  const dateDisp = item.expense_date ? String(item.expense_date).split('T')[0] : '';
+                  const outAmt = Number(item.total_amount ?? item.amount ?? 0);
+                  const insAmt = Number(item.insurance_covered ?? 0);
+                  return (
+                    <View
+                      key={item.id}
+                      style={{
+                        backgroundColor: '#FFFFFF',
+                        borderRadius: 14,
+                        padding: 14,
+                        borderWidth: 1,
+                        borderColor: '#E5E7EB',
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <View style={{ flex: 1, paddingRight: 10 }}>
+                        <Text style={{ fontSize: scaleFont(14), fontWeight: '700', color: '#111827' }}>
+                          {item.category || 'Chi phí khám chữa bệnh'} · {dateDisp}
+                        </Text>
+                        {item.notes ? (
+                          <Text style={{ fontSize: scaleFont(12), color: '#4B5563', marginTop: 3 }}>
+                            {item.notes}
+                          </Text>
+                        ) : null}
+                        {insAmt > 0 ? (
+                          <Text style={{ fontSize: scaleFont(11.5), color: '#059669', fontWeight: '600', marginTop: 3 }}>
+                            🛡️ BHYT chi trả: {formatVND(insAmt)}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ fontSize: scaleFont(14.5), fontWeight: '800', color: '#DC2626' }}>
+                          {formatVND(outAmt)}
+                        </Text>
+                        <TouchableOpacity
+                          style={{ marginTop: 6, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, backgroundColor: '#FEE2E2' }}
+                          onPress={async () => {
+                            try {
+                              await expensesService.deleteExpense(item.id);
+                              fetchData();
+                            } catch (e) {
+                              console.warn('Lỗi xóa chi phí:', e);
+                            }
+                          }}
+                        >
+                          <Text style={{ fontSize: 11, color: '#DC2626', fontWeight: '700' }}>Xóa</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {/* NÚT HÀNH ĐỘNG: Ghi nhận khoản chi */}
             <TouchableOpacity
