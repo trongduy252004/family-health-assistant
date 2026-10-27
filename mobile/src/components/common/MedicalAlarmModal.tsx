@@ -40,6 +40,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
   onSnooze,
 }) => {
   const [isMuted, setIsMuted] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -91,15 +92,27 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
   };
 
   const handleCompletePress = async () => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     soundManager.stopAlarm();
-    await onComplete(data);
+    try {
+      await onComplete(data);
+    } finally {
+      setIsProcessing(false);
+    }
     onClose();
   };
 
   const handleSkipPress = async () => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     soundManager.stopAlarm();
-    if (onSkip) {
-      await onSkip(data);
+    try {
+      if (onSkip) {
+        await onSkip(data);
+      }
+    } finally {
+      setIsProcessing(false);
     }
     onClose();
   };
@@ -180,23 +193,29 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
           {/* Bottom Action Controls */}
           <View style={styles.actionButtons}>
             <TouchableOpacity
-              style={styles.completeBtn}
+              style={[styles.completeBtn, isProcessing && { opacity: 0.7 }]}
               onPress={handleCompletePress}
               activeOpacity={0.8}
+              disabled={isProcessing}
             >
-              <Text style={styles.completeBtnIcon}>✓</Text>
+              <Text style={styles.completeBtnIcon}>{isProcessing ? '⏳' : '✓'}</Text>
               <Text style={styles.completeBtnText}>
-                {data.type === 'medication' ? 'Đã uống thuốc xong' : 'Xác nhận đã hoàn thành'}
+                {isProcessing
+                  ? 'Đang lưu...'
+                  : data.type === 'medication'
+                  ? 'Đã uống thuốc xong'
+                  : 'Xác nhận đã hoàn thành'}
               </Text>
             </TouchableOpacity>
 
             <View style={styles.secondaryRow}>
               <TouchableOpacity
-                style={styles.skipBtn}
+                style={[styles.skipBtn, isProcessing && { opacity: 0.7 }]}
                 onPress={handleSkipPress}
                 activeOpacity={0.7}
+                disabled={isProcessing}
               >
-                <Text style={styles.skipBtnText}>✕ Bỏ qua</Text>
+                <Text style={styles.skipBtnText}>{isProcessing ? '...' : '✕ Bỏ qua hôm nay'}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -204,7 +223,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
                 onPress={handleSnoozePress}
                 activeOpacity={0.7}
               >
-                <Text style={styles.snoozeBtnText}>⏰ Nhắc lại sau 5 phút</Text>
+                <Text style={styles.snoozeBtnText}>⏰ Nhắc lại 5 phút</Text>
               </TouchableOpacity>
             </View>
           </View>

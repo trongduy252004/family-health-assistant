@@ -621,11 +621,19 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const timeClean = (data.time || '08:00').substring(0, 5) + ':00';
       const fullScheduledTime = `${todayYMD}T${timeClean}`;
+      const shortTime = (data.time || '08:00').substring(0, 5);
+
+      // Đánh dấu alarmKey đã xử lý để không trigger lại trong ngày
+      const alarmKey = `${data.id}_${todayYMD}_${shortTime}`;
+      alarmedKeysRef.current.add(alarmKey);
+
       try {
         await remindersService.logReminderAction(data.reminderId, fullScheduledTime, status);
       } catch (e) {
         console.warn('Lỗi ghi nhận trạng thái lịch nhắc từ báo thức:', e);
       }
+
+      // Ẩn khỏi danh sách thông báo
       if (data.id) {
         dismissNotification(data.id);
       }
@@ -635,28 +643,43 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const skipAlarm = async (data: any) => {
-    if (data?.reminderId) {
-      await checkInAlarm(data, 'skipped');
-      return;
-    }
-    if (data?.id) {
-      dismissNotification(data.id);
-    }
-    setActiveAlarm(null);
-    await refreshNotifications();
+    // Bỏ qua = ghi nhận 'skipped' vào DB giống như checkInAlarm
+    await checkInAlarm(data, 'skipped');
   };
 
   const snoozeAlarm = (data: any) => {
+    // Tắt alarm ngay
     setActiveAlarm(null);
+
+    if (!data) return;
+
+    // Block auto-trigger trong vòng 6 phút để tránh báo lại ngay
+    const now = new Date();
+    const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const shortTime = (data.time || '08:00').substring(0, 5);
+    const snoozeBlockKey = `${data.id}_${todayYMD}_${shortTime}_snooze`;
+    alarmedKeysRef.current.add(snoozeBlockKey);
+    // Dùng alarmKey gốc để block auto-trigger trong 5 phút
+    const originalAlarmKey = `${data.id}_${todayYMD}_${shortTime}`;
+    alarmedKeysRef.current.add(originalAlarmKey);
+
+    // Sau 5 phút: xóa block key để auto-trigger hoạt động lại, rồi hiện alarm
     setTimeout(() => {
+      // Xóa block để alarm có thể trigger lại
+      alarmedKeysRef.current.delete(originalAlarmKey);
+      alarmedKeysRef.current.delete(snoozeBlockKey);
+
+      // Gửi system notification (nếu app đang background)
       if (data?.reminderId && data?.title) {
         sendReminderSystemNotification({
-          title: `Nhắc lại sau 5 phút: ${data.title}`,
-          body: `Đã đến giờ nhắc lại cho ${data.time || 'lịch nhắc'} - ${data.dosage || 'Vui lòng xác nhận'}`,
+          title: `⏰ Nhắc lại: ${data.title}`,
+          body: `Đã đến giờ nhắc lại (${data.time || 'lịch nhắc'}) - ${data.dosage || 'Vui lòng xác nhận'}`,
           reminderId: data.reminderId,
         });
       }
-      setActiveAlarm(data);
+
+      // Hiện alarm lại trong app
+      setActiveAlarm({ ...data, _snoozed: true });
     }, 5 * 60 * 1000);
   };
 

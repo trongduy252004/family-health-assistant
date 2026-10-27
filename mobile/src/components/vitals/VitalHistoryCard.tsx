@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { VitalSign } from '../../types';
 import { WarningBadge } from '../common/WarningBadge';
+import { SwipeableItem } from '../common/SwipeableItem';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useFamily } from '../../context/FamilyContext';
 import { colors, spacing, borderRadius } from '../../theme';
@@ -12,6 +13,8 @@ export interface VitalHistoryCardProps {
   memberName?: string;
   onOpenMenu: (vital: VitalSign) => void;
   onPressCard?: (vital: VitalSign) => void;
+  onEdit?: (vital: VitalSign) => void;
+  onDelete?: (vital: VitalSign) => void;
 }
 
 const formatMeasuredTimeAndDate = (dateStr?: string): string => {
@@ -24,6 +27,8 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   memberName,
   onOpenMenu,
   onPressCard,
+  onEdit,
+  onDelete,
 }) => {
   const { scaleFont } = useSeniorMode();
   const { activeMember } = useFamily();
@@ -114,48 +119,56 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     metricParts.length > 0 ? metricParts.join(' · ') : 'Chưa có chỉ số';
 
   return (
-    <TouchableOpacity
-      style={styles.historyCard}
-      activeOpacity={onPressCard ? 0.8 : 1}
-      onPress={() => {
-        if (onPressCard) {
-          onPressCard(item);
-        }
-      }}
+    <SwipeableItem
+      wrapperStyle={styles.swipeWrapper}
+      onViewDetail={onPressCard ? () => onPressCard(item) : undefined}
+      onEdit={onEdit ? () => onEdit(item) : undefined}
+      onDelete={onDelete ? () => onDelete(item) : undefined}
+      hideViewDetail={!onPressCard}
     >
-      <View style={styles.cardHeader}>
-        <View style={styles.headerLeftCol}>
-          <Text style={[styles.mainInfoText, { fontSize: scaleFont(13) }]}>
-            <Text style={styles.boldText}>{displayName}: </Text>
-            <Text style={styles.boldText}>{metricsSummaryText}</Text>
-          </Text>
+      <TouchableOpacity
+        style={styles.historyCard}
+        activeOpacity={onPressCard ? 0.8 : 1}
+        onPress={() => {
+          if (onPressCard) {
+            onPressCard(item);
+          }
+        }}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.headerLeftCol}>
+            <Text style={[styles.mainInfoText, { fontSize: scaleFont(13) }]}>
+              <Text style={styles.boldText}>{displayName}: </Text>
+              <Text style={styles.boldText}>{metricsSummaryText}</Text>
+            </Text>
 
-          <Text style={[styles.dateTimeSubtext, { fontSize: scaleFont(11) }]}>
-            {formatMeasuredTimeAndDate(measuredDate)}
-          </Text>
+            <Text style={[styles.dateTimeSubtext, { fontSize: scaleFont(11) }]}>
+              {formatMeasuredTimeAndDate(measuredDate)}
+            </Text>
+          </View>
+
+          <View style={styles.cardTopRight}>
+            <WarningBadge level={warningLevel} size="sm" />
+            <TouchableOpacity
+              style={styles.threeDotsBtn}
+              onPress={(e) => {
+                e?.stopPropagation?.();
+                onOpenMenu(item);
+              }}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Text style={styles.threeDotsIcon}>⋮</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <View style={styles.cardTopRight}>
-          <WarningBadge level={warningLevel} size="sm" />
-          <TouchableOpacity
-            style={styles.threeDotsBtn}
-            onPress={(e) => {
-              e?.stopPropagation?.();
-              onOpenMenu(item);
-            }}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <Text style={styles.threeDotsIcon}>⋮</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {cleanNotes ? (
-        <Text style={[styles.notesText, { fontSize: scaleFont(11) }]}>
-          📝 Ghi chú: {cleanNotes}
-        </Text>
-      ) : null}
-    </TouchableOpacity>
+        {cleanNotes ? (
+          <Text style={[styles.notesText, { fontSize: scaleFont(11) }]}>
+            📝 Ghi chú: {cleanNotes}
+          </Text>
+        ) : null}
+      </TouchableOpacity>
+    </SwipeableItem>
   );
 };
 
@@ -165,9 +178,11 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm + 2,
-    marginBottom: spacing.xs + 2,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+  },
+  swipeWrapper: {
+    marginBottom: spacing.xs + 2,
   },
   cardHeader: {
     flexDirection: 'row',

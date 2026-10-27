@@ -180,6 +180,43 @@ export const RemindersScreen: React.FC = () => {
     setShowAddModal(true);
   };
 
+  const handleViewReminderDetails = (reminder: Reminder) => {
+    const dateLabel = reminder.start_date || (reminder as any).startDate || 'Không có';
+    const times = (reminder.reminder_times || []).map((t) => formatTimeHHMM(t)).join(', ') || 'Không có';
+    const noteText = reminder.notes?.trim() || 'Không có ghi chú';
+
+    Alert.alert(
+      'Chi tiết lịch nhắc',
+      `Tiêu đề: ${reminder.title}\nLoại: ${reminder.reminder_type}\nNgày bắt đầu: ${dateLabel}\nGiờ nhắc: ${times}\nGhi chú: ${noteText}`
+    );
+  };
+
+  const handleDeleteReminder = async (reminder: Reminder) => {
+    Alert.alert(
+      'Xác nhận xóa',
+      `Bạn có chắc muốn xóa lịch nhắc "${reminder.title}"?`,
+      [
+        { text: 'Hủy', style: 'cancel' },
+        {
+          text: 'Xóa',
+          style: 'destructive',
+          onPress: async () => {
+            setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
+            try {
+              await remindersService.deleteReminder(reminder.id);
+              fetchReminders();
+              refreshNotifications();
+            } catch (e: any) {
+              console.error('Lỗi khi xóa lịch nhắc:', e);
+              Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
+              fetchReminders();
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const handleCheckIn = async (
     reminderId: string,
     scheduledTime: string,
@@ -230,18 +267,7 @@ export const RemindersScreen: React.FC = () => {
         {
           text: '🛑 Kết thúc lịch nhắc',
           style: 'destructive',
-          onPress: async () => {
-            setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
-            try {
-              await remindersService.deleteReminder(reminder.id);
-              fetchReminders();
-              refreshNotifications();
-            } catch (e: any) {
-              console.error('Lỗi khi kết thúc lịch nhắc:', e);
-              Alert.alert('Lỗi', 'Không thể kết thúc lịch nhắc.');
-              fetchReminders();
-            }
-          },
+          onPress: async () => handleDeleteReminder(reminder),
         },
       ]
     );
@@ -354,7 +380,9 @@ export const RemindersScreen: React.FC = () => {
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
         onOpenMenu={handleCardMenu}
+        onViewDetails={handleViewReminderDetails}
         onEdit={(r) => handleEditReminder(r)}
+        onDelete={handleDeleteReminder}
       />
     );
   };
@@ -374,7 +402,9 @@ export const RemindersScreen: React.FC = () => {
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
         onOpenMenu={handleCardMenu}
+        onViewDetails={handleViewReminderDetails}
         onEdit={(r) => handleEditReminder(r)}
+        onDelete={handleDeleteReminder}
       />
     );
   };

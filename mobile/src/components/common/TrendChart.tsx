@@ -138,9 +138,43 @@ export const TrendChart: React.FC<TrendChartProps> = ({
 
   const rawMinY = allYValues.length > 0 ? Math.min(...allYValues) : 0;
   const rawMaxY = allYValues.length > 0 ? Math.max(...allYValues) : 100;
-  const yMargin = Math.max((rawMaxY - rawMinY) * 0.15, 6);
-  const minY = Math.max(0, Math.floor(rawMinY - yMargin));
-  const maxY = Math.ceil(rawMaxY + yMargin);
+
+  // Ưu tiên trục OY bám theo vùng an toàn để vùng chuẩn hiển thị rõ và chiếm phần lớn biểu đồ.
+  let minY: number;
+  let maxY: number;
+
+  if (resolvedTargetRange) {
+    const safeSpan = Math.max(resolvedTargetRange.max - resolvedTargetRange.min, 1);
+    const safePad = Math.max(safeSpan * 0.08, 1);
+
+    const preferredMin = resolvedTargetRange.min - safePad;
+    const preferredMax = resolvedTargetRange.max + safePad;
+
+    minY = preferredMin;
+    maxY = preferredMax;
+
+    if (rawMinY < minY) {
+      minY = rawMinY - safePad * 0.6;
+    }
+    if (rawMaxY > maxY) {
+      maxY = rawMaxY + safePad * 0.6;
+    }
+
+    if (resolvedTargetRange.secondaryMin !== undefined) {
+      minY = Math.min(minY, resolvedTargetRange.secondaryMin - safePad * 0.3);
+    }
+    if (resolvedTargetRange.secondaryMax !== undefined) {
+      maxY = Math.max(maxY, resolvedTargetRange.secondaryMax + safePad * 0.3);
+    }
+
+    minY = Math.max(0, Math.floor(minY));
+    maxY = Math.ceil(maxY);
+  } else {
+    const yMargin = Math.max((rawMaxY - rawMinY) * 0.15, 6);
+    minY = Math.max(0, Math.floor(rawMinY - yMargin));
+    maxY = Math.ceil(rawMaxY + yMargin);
+  }
+
   const ySpan = Math.max(maxY - minY, 1);
 
   const plotWidth = Math.max(chartWidth - paddingLeft - paddingRight, 50);
@@ -217,19 +251,23 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       d.secondaryValue !== undefined && typeof d.secondaryValue === 'number' && !isNaN(d.secondaryValue)
         ? { x: getXCoord(i), y: getYCoord(d.secondaryValue) }
         : null
-    )
-    .filter(Boolean) as { x: number; y: number }[];
+    );
 
-  const primaryLineSegments = buildSegments(primaryPoints);
-  const secondaryLineSegments = buildSegments(secondaryPoints);
+  // Nối liên tục các lần đo hợp lệ gần nhất, không ngắt đoạn vì các điểm rỗng.
+  const validPrimaryPoints = primaryPoints.filter((p): p is { x: number; y: number } => p !== null);
+  const validSecondaryPoints = secondaryPoints.filter((p): p is { x: number; y: number } => p !== null);
+
+  const primaryLinePath = makeSmoothPath(validPrimaryPoints);
+  const secondaryLinePath = makeSmoothPath(validSecondaryPoints);
+  const primaryLineSegments = primaryLinePath ? [primaryLinePath] : [];
+  const secondaryLineSegments = secondaryLinePath ? [secondaryLinePath] : [];
   const movingAverageLineD = makeSmoothPath(movingAveragePoints.filter((p): p is { x: number; y: number } => p !== null));
 
   const baselineBottom = paddingTop + plotHeight;
   const primaryAreaSegments = primaryLineSegments.map((lineD) => {
-    const points = primaryPoints.filter((p): p is { x: number; y: number } => p !== null);
-    if (points.length === 0) return '';
-    const last = points[points.length - 1];
-    const first = points[0];
+    if (validPrimaryPoints.length === 0) return '';
+    const last = validPrimaryPoints[validPrimaryPoints.length - 1];
+    const first = validPrimaryPoints[0];
     return `${lineD} L ${last.x} ${baselineBottom} L ${first.x} ${baselineBottom} Z`;
   });
 
@@ -286,7 +324,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               style={[styles.modeBtn, chartMode === 'line' && styles.modeBtnActive]}
               onPress={() => setChartMode('line')}
             >
-              <Text style={[styles.modeText, chartMode === 'line' && styles.modeTextActive]}>📈 Line</Text>
+              <Text style={[styles.modeText, chartMode === 'line' && styles.modeTextActive]}>📈 Đường</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.modeBtn, chartMode === 'bar' && styles.modeBtnActive]}
@@ -371,7 +409,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 {activePoint.warningLevel === 'danger'
                   ? '🚨 Nguy cơ báo động y tế'
                   : activePoint.warningLevel === 'warning'
-                  ? '⚠️ Vượt ngưỡng an toàn'
+                  ? '⚠️ Vượt mức khuyến nghị'
                   : '✅ Trong khoảng an toàn'}
               </Text>
             </View>
@@ -438,16 +476,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                         strokeWidth="1.2"
                         strokeOpacity="0.8"
                       />
-                      <SvgText
-                        x={paddingLeft + plotWidth - 4}
-                        y={targetTop - 4}
-                        fill="#059669"
-                        fontSize="9"
-                        fontWeight="600"
-                        textAnchor="end"
-                      >
-                        Ngưỡng an toàn ({resolvedTargetRange.min}-{resolvedTargetRange.max})
-                      </SvgText>
                     </G>
                   );
                 })()}
@@ -593,15 +621,15 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                     <Path
                       d={movingAverageLineD}
                       fill="none"
-                      stroke="#0F172A"
-                      strokeWidth="2"
+                      stroke={primaryColor}
+                      strokeWidth="0.5"
                       strokeDasharray="6,4"
                       strokeOpacity="0.9"
                     />
                     <SvgText
                       x={paddingLeft + plotWidth - 4}
                       y={getYCoord(avgValue) - 6}
-                      fill="#0F172A"
+                      fill={primaryColor}
                       fontSize="9"
                       fontWeight="700"
                       textAnchor="end"
@@ -691,7 +719,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         )}
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, { backgroundColor: '#10B98133', borderColor: '#10B981' }]} />
-          <Text style={styles.legendText}>Ngưỡng an toàn WHO</Text>
+          <Text style={styles.legendText}>Vùng chuẩn WHO</Text>
         </View>
       </View>
     </View>

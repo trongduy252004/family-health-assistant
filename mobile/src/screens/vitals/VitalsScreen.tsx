@@ -412,6 +412,32 @@ export const VitalsScreen: React.FC = () => {
         setEditingVital(vital);
         setShowAddModal(true);
       }}
+      onEdit={(vital) => {
+        setEditingVital(vital);
+        setShowAddModal(true);
+      }}
+      onDelete={(vital) => {
+        Alert.alert(
+          'Xác nhận xóa',
+          'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
+          [
+            { text: 'Hủy', style: 'cancel' },
+            {
+              text: 'Xóa',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await vitalsService.deleteVitalSign(vital.id);
+                  Alert.alert('Thành công', 'Đã xóa bản ghi sinh hiệu thành công!');
+                  fetchVitals();
+                } catch (e: any) {
+                  Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa bản ghi sinh hiệu.');
+                }
+              },
+            },
+          ]
+        );
+      }}
     />
   );
 

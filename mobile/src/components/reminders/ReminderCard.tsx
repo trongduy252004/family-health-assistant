@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Reminder } from '../../types';
 import { Button } from '../common/Button';
+import { SwipeableItem } from '../common/SwipeableItem';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, spacing, borderRadius } from '../../theme';
 
@@ -14,7 +15,9 @@ interface ReminderCardProps {
   selectedDate?: Date;
   onCheckIn: (status: 'completed' | 'skipped', date?: Date) => void;
   onOpenMenu: (reminder: Reminder) => void;
+  onViewDetails?: (reminder: Reminder) => void;
   onEdit?: (reminder: Reminder) => void;
+  onDelete?: (reminder: Reminder) => void;
 }
 
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -37,7 +40,9 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   selectedDate = new Date(),
   onCheckIn,
   onOpenMenu,
+  onViewDetails,
   onEdit,
+  onDelete,
 }) => {
   const { scaleFont } = useSeniorMode();
   const times = item.reminder_times || [];
@@ -63,14 +68,6 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
         return '🛒 Mua thuốc';
       default:
         return `📌 ${item.custom_type_label || 'Khác'}`;
-    }
-  };
-
-  const handlePressCardBody = () => {
-    if (onEdit) {
-      onEdit(item);
-    } else {
-      onOpenMenu(item);
     }
   };
 
@@ -107,14 +104,50 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   };
 
   return (
-    <View
-      style={[
-        styles.cardContainer,
-        (status === 'completed' || status === 'cancelled') && styles.cardCompleted,
-        status === 'late' && styles.cardLate,
-      ]}
+    <SwipeableItem
+      wrapperStyle={styles.swipeWrapper}
+      viewLabel="Chi tiết"
+      editLabel="Sửa"
+      deleteLabel="Xóa"
+      onViewDetail={() => {
+        if (onViewDetails) {
+          onViewDetails(item);
+          return;
+        }
+        onOpenMenu(item);
+      }}
+      onEdit={() => {
+        if (onEdit) {
+          onEdit(item);
+          return;
+        }
+        onOpenMenu(item);
+      }}
+      onDelete={() => {
+        if (onDelete) {
+          onDelete(item);
+          return;
+        }
+        onOpenMenu(item);
+      }}
     >
-      <TouchableOpacity activeOpacity={0.85} onPress={handlePressCardBody}>
+      <View
+        style={[
+          styles.cardContainer,
+          (status === 'completed' || status === 'cancelled') && styles.cardCompleted,
+          status === 'late' && styles.cardLate,
+        ]}
+      >
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={() => {
+          if (onEdit) {
+            onEdit(item);
+          } else {
+            onOpenMenu(item);
+          }
+        }}
+      >
         {/* HÀNG 1: Giờ + Loại lịch nhắc & Trạng thái + Menu */}
         <View style={styles.row1}>
           <View style={styles.row1Left}>
@@ -193,7 +226,8 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
           </>
         ) : null}
       </View>
-    </View>
+      </View>
+    </SwipeableItem>
   );
 };
 
@@ -202,7 +236,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: borderRadius.md,
     padding: spacing.md,
-    marginBottom: spacing.sm,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#000000',
@@ -210,6 +243,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.05,
     shadowRadius: 2,
     elevation: 2,
+  },
+  swipeWrapper: {
+    marginBottom: spacing.sm,
   },
   cardCompleted: {
     backgroundColor: '#F8FAFC',
