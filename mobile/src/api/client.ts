@@ -4,9 +4,10 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 const TOKEN_KEY = 'user_token';
+const RAILWAY_PRODUCTION_API = 'https://family-health-assistant-production-5478.up.railway.app/api';
 
 const getBaseUrl = (): string => {
-  // 1. Ưu tiên biến môi trường public nếu được cấu hình (dùng cho Public Tunnel / Cloud Deploy)
+  // 1. Ưu tiên biến môi trường public nếu được cấu hình
   if (process.env.EXPO_PUBLIC_API_URL) {
     return process.env.EXPO_PUBLIC_API_URL;
   }
@@ -18,31 +19,12 @@ const getBaseUrl = (): string => {
     if (port === '8081' || port === '19006') {
       return `${protocol}//${hostname}:5000/api`;
     }
-    // Nếu mở qua Public Link (HTTPS tunnel / Cloud) hoặc cổng 5000/3000 có proxy -> gọi cùng origin
+    // Nếu mở qua Railway Cloud hoặc cổng 5000/3000 có proxy -> gọi cùng origin
     return `${origin}/api`;
   }
 
-  // 3. Tự động lấy IP của máy tính từ Expo Host khi chạy trên Điện thoại thật cùng Wi-Fi
-  const hostUri =
-    Constants.expoConfig?.hostUri ||
-    (Constants as any).manifest?.debuggerHost ||
-    (Constants as any).manifest2?.extra?.expoGo?.developer?.tool;
-  if (hostUri) {
-    const ip = hostUri.split(':')[0];
-    if (
-      ip &&
-      ip !== 'localhost' &&
-      ip !== '127.0.0.1' &&
-      !ip.includes('exp.direct') &&
-      !ip.includes('ngrok') &&
-      !ip.includes('trycloudflare')
-    ) {
-      return `http://${ip}:5000/api`;
-    }
-  }
-
-  // 4. Fallback LAN IP hiện tại của máy phát triển
-  return 'http://192.168.1.43:5000/api';
+  // 3. Mặc định gọi thẳng tới Railway Cloud 24/7 để điện thoại ở bất kỳ mạng nào cũng hoạt động
+  return RAILWAY_PRODUCTION_API;
 };
 
 export const apiClient = axios.create({
@@ -77,7 +59,7 @@ export const storage = {
       return;
     }
     try {
-      await SecureStore.setItemAsync(key, value);
+      await SecureStore.setItemAsync(key);
     } catch (e) {}
   },
   async deleteItem(key: string): Promise<void> {

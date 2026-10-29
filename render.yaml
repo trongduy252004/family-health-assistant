@@ -12,3 +12,4 @@ services:
         value: family_health_secret_key_2026_jwt
       - key: DATABASE_URL
         value: postgresql://postgres:XruaLPjXyGGYsShLKTEBnopxuhOCWBQ1@zephyr.proxy.rlwy.net:25287/railway
+
