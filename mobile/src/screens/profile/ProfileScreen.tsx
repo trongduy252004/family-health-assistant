@@ -22,6 +22,7 @@ import { insuranceService } from '../../api/insurance.service';
 import { HealthInsurance } from '../../types';
 import { Button } from '../../components/common/Button';
 import { Header } from '../../components/common/Header';
+import { FamilyModal } from '../family/FamilyModal';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
@@ -46,6 +47,7 @@ export const ProfileScreen: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
 
@@ -405,7 +407,8 @@ export const ProfileScreen: React.FC = () => {
       <Header
         title="Hồ sơ Cá nhân & Cài đặt"
         subtitle="Quản lý thông tin sức khỏe của bạn"
-        showMemberSelector={false}
+        showMemberSelector
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
@@ -729,6 +732,8 @@ export const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
 
       <ChangePasswordModal
         visible={showPasswordModal}

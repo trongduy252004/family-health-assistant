@@ -28,9 +28,23 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => {
+    try {
+      const saved = localStorage.getItem('family_health_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [family, setFamily] = useState<Family | null>(null);
-  const [activeMember, setActiveMemberState] = useState<FamilyMember | null>(null);
+  const [activeMember, setActiveMemberState] = useState<FamilyMember | null>(() => {
+    try {
+      const saved = localStorage.getItem('family_health_active_member');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('family_health_token'));
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
@@ -83,6 +97,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           if (prev && fam.members.some((m) => m.id === prev.id)) {
             return prev;
           }
+          const savedActive = localStorage.getItem('family_health_active_member');
+          if (savedActive) {
+            try {
+              const parsed = JSON.parse(savedActive);
+              const found = fam.members.find((m) => m.id === parsed.id);
+              if (found) return found;
+            } catch {}
+          }
           return fam.members[0] || null;
         });
       }
@@ -96,14 +118,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setIsLoading(true);
       const res = await apiClient.get('/auth/me');
       if (res.data?.user) {
-        setUser(res.data.user);
+        const raw = res.data.user;
+        const normalizedUser: User = {
+          ...raw,
+          name: raw.fullName || raw.full_name || raw.name || 'Người dùng',
+        };
+        setUser(normalizedUser);
+        localStorage.setItem('family_health_user', JSON.stringify(normalizedUser));
         await refreshFamily();
       }
-    } catch {
-      localStorage.removeItem('family_health_token');
-      setToken(null);
-      setUser(null);
-      setFamily(null);
+    } catch (err: any) {
+      if (err.response?.status === 401) {
+        localStorage.removeItem('family_health_token');
+        localStorage.removeItem('family_health_user');
+        localStorage.removeItem('family_health_active_member');
+        setToken(null);
+        setUser(null);
+        setFamily(null);
+      }
     } finally {
       setIsLoading(false);
     }

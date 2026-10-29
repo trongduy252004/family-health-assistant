@@ -14,7 +14,7 @@ interface ReminderCardProps {
   targetDate?: Date;
   selectedDate?: Date;
   onCheckIn: (status: 'completed' | 'skipped', date?: Date) => void;
-  onOpenMenu: (reminder: Reminder) => void;
+  onOpenMenu: (reminder: Reminder, targetDate?: Date) => void;
   onViewDetails?: (reminder: Reminder) => void;
   onEdit?: (reminder: Reminder) => void;
   onDelete?: (reminder: Reminder) => void;
@@ -58,6 +58,8 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
     switch (type) {
       case 'medication':
         return '💊 Uống thuốc';
+      case 'checkup':
+        return '🩺 Khám bệnh';
       case 'appointment':
         return '🏥 Tái khám';
       case 'vital_check':
@@ -134,7 +136,8 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
       <View
         style={[
           styles.cardContainer,
-          (status === 'completed' || status === 'cancelled') && styles.cardCompleted,
+          status === 'completed' && styles.cardCompleted,
+          status === 'cancelled' && styles.cardSkipped,
           status === 'late' && styles.cardLate,
         ]}
       >
@@ -206,26 +209,24 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
         ) : null}
       </TouchableOpacity>
 
-      {/* HÀNG NÚT THAO TÁC */}
-      <View style={styles.actionRow}>
-        {!isFuture && (status === 'upcoming' || status === 'late') ? (
-          <>
-            <Button
-              title="✓ Hoàn thành"
-              size="sm"
-              onPress={() => onCheckIn('completed', cardTargetDate)}
-              style={styles.checkInBtn}
-            />
-            <Button
-              title="Bỏ qua"
-              size="sm"
-              variant="outline"
-              onPress={() => onCheckIn('skipped', cardTargetDate)}
-              style={styles.skipBtn}
-            />
-          </>
-        ) : null}
-      </View>
+      {/* HÀNG NÚT THAO TÁC - Chỉ hiển thị khi cần thao tác, không chiếm khoảng trống khi đã hoàn thành/bỏ qua */}
+      {!isFuture && (status === 'upcoming' || status === 'late') ? (
+        <View style={styles.actionRow}>
+          <Button
+            title="✓ Hoàn thành"
+            size="sm"
+            onPress={() => onCheckIn('completed', cardTargetDate)}
+            style={styles.checkInBtn}
+          />
+          <Button
+            title="Bỏ qua"
+            size="sm"
+            variant="outline"
+            onPress={() => onCheckIn('skipped', cardTargetDate)}
+            style={styles.skipBtn}
+          />
+        </View>
+      ) : null}
       </View>
     </SwipeableItem>
   );
@@ -235,22 +236,26 @@ const styles = StyleSheet.create({
   cardContainer: {
     backgroundColor: '#FFFFFF',
     borderRadius: borderRadius.md,
-    padding: spacing.md,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
+    shadowOpacity: 0.04,
     shadowRadius: 2,
-    elevation: 2,
+    elevation: 1,
   },
   swipeWrapper: {
-    marginBottom: spacing.sm,
+    marginBottom: 6,
   },
   cardCompleted: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#E2E8F0',
-    opacity: 0.85,
+    backgroundColor: '#F0FDF4', // Màu xanh nhẹ
+    borderColor: '#86EFAC',
+  },
+  cardSkipped: {
+    backgroundColor: '#F1F5F9', // Màu xám nhẹ
+    borderColor: '#CBD5E1',
   },
   cardLate: {
     borderColor: '#FCA5A5',
@@ -260,19 +265,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.xs + 2,
+    marginBottom: 3,
   },
   row1Left: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 6,
     flexWrap: 'wrap',
     flex: 1,
   },
   timeBadge: {
     backgroundColor: '#EEF2FF',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: borderRadius.sm,
   },
   timeText: {
@@ -281,8 +286,8 @@ const styles = StyleSheet.create({
   },
   typeBadge: {
     backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: borderRadius.sm,
   },
   typeText: {
@@ -292,33 +297,31 @@ const styles = StyleSheet.create({
   row1Right: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    gap: 4,
   },
   row2: {
-    marginTop: 2,
-    marginBottom: 4,
+    marginTop: 1,
+    marginBottom: 2,
   },
   titleText: {
     fontWeight: '700',
     color: colors.textPrimary,
-    lineHeight: 22,
+    lineHeight: 20,
   },
   titleCompleted: {
-    textDecorationLine: 'line-through',
     color: colors.textSecondary,
   },
   row3: {
-    marginTop: 4,
-    paddingTop: 4,
+    marginTop: 2,
+    paddingTop: 2,
     borderTopWidth: 1,
     borderTopColor: '#F1F5F9',
   },
   notesText: {
     color: colors.textSecondary,
-    lineHeight: 18,
+    lineHeight: 16,
   },
   notesCompleted: {
-    textDecorationLine: 'line-through',
     color: '#94A3B8',
   },
   statusBadgeCompleted: {
@@ -363,8 +366,8 @@ const styles = StyleSheet.create({
   },
   actionRow: {
     flexDirection: 'row',
-    marginTop: spacing.md,
-    gap: spacing.sm,
+    marginTop: 8,
+    gap: 8,
   },
   checkInBtn: {
     flex: 1,

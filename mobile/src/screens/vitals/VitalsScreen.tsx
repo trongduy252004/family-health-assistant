@@ -496,7 +496,7 @@ export const VitalsScreen: React.FC = () => {
                   <View style={styles.aiEvalBannerLeft}>
                     <Text style={styles.aiEvalBannerIcon}>🤖</Text>
                     <View>
-                      <Text style={styles.aiEvalBannerTitle}>AI Đánh giá Sinh hiệu chuẩn WHO</Text>
+                      <Text style={styles.aiEvalBannerTitle}>AI Đánh giá chuẩn WHO</Text>
                       <Text style={styles.aiEvalBannerSub}>
                         Phân tích tự động nguy cơ tim mạch, chuyển hóa & BMI
                       </Text>
@@ -592,7 +592,7 @@ export const VitalsScreen: React.FC = () => {
         >
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Chọn loại chỉ số thống kê</Text>
+              <Text style={styles.modalTitle}>Chọn loại</Text>
               <TouchableOpacity onPress={() => setShowVitalTypeModal(false)}>
                 <Text style={styles.modalCloseText}>Đóng</Text>
               </TouchableOpacity>
@@ -640,7 +640,7 @@ export const VitalsScreen: React.FC = () => {
         >
           <View style={styles.modalSheet}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Lọc lịch sử đo theo ngày</Text>
+              <Text style={styles.modalTitle}>Lọc theo ngày</Text>
               <TouchableOpacity onPress={() => setShowHistoryDateModal(false)}>
                 <Text style={styles.modalCloseText}>Đóng</Text>
               </TouchableOpacity>
@@ -660,7 +660,7 @@ export const VitalsScreen: React.FC = () => {
                   }}
                 >
                   <Text style={[styles.quickChipText, historyFilterMode === 'all' && styles.quickChipTextActive]}>
-                    🌐 Tất cả ngày
+                    Tất cả
                   </Text>
                 </TouchableOpacity>
 
@@ -676,7 +676,7 @@ export const VitalsScreen: React.FC = () => {
                   }}
                 >
                   <Text style={[styles.quickChipText, historyFilterMode === 'today' && styles.quickChipTextActive]}>
-                    ⏱ Hôm nay
+                    Hôm nay
                   </Text>
                 </TouchableOpacity>
 
@@ -694,7 +694,7 @@ export const VitalsScreen: React.FC = () => {
                   }}
                 >
                   <Text style={[styles.quickChipText, historyFilterMode === 'yesterday' && styles.quickChipTextActive]}>
-                    📅 Hôm qua
+                    Hôm qua
                   </Text>
                 </TouchableOpacity>
 
@@ -709,7 +709,7 @@ export const VitalsScreen: React.FC = () => {
                   }}
                 >
                   <Text style={[styles.quickChipText, historyFilterMode === '7d' && styles.quickChipTextActive]}>
-                    🗓 7 ngày qua
+                    7 ngày qua
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -750,12 +750,12 @@ export const VitalsScreen: React.FC = () => {
         actions={[
           {
             label: 'Chỉnh sửa chỉ số',
-            icon: '✏️',
+
             onPress: handleEditVital,
           },
           {
             label: 'Xóa bản ghi này',
-            icon: '🗑️',
+
             style: 'destructive',
             onPress: handleDeleteVital,
           },

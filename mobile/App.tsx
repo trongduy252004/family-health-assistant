@@ -1,5 +1,11 @@
 import React from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
+import { enableScreens } from 'react-native-screens';
+
+if (Platform.OS === 'web') {
+  enableScreens(false);
+}
+
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
@@ -10,6 +16,7 @@ import { ThemeProvider, useThemeMode } from './src/context/ThemeContext';
 import { NotificationProvider, useNotifications } from './src/context/NotificationContext';
 import { NotificationModal } from './src/components/common/NotificationModal';
 import { MedicalAlarmModal } from './src/components/common/MedicalAlarmModal';
+import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
@@ -37,16 +44,18 @@ function AppFrame() {
         { backgroundColor: colors.background }
       ]}
     >
-      <AuthProvider>
-        <FamilyProvider>
-          <NotificationProvider>
-            <RootNavigator />
-            <NotificationModal />
-            <GlobalAlarmOverlay />
-            <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-          </NotificationProvider>
-        </FamilyProvider>
-      </AuthProvider>
+      <ErrorBoundary fallbackTitle="Đã xảy ra sự cố trong phiên làm việc">
+        <AuthProvider>
+          <FamilyProvider>
+            <NotificationProvider>
+              <RootNavigator />
+              <NotificationModal />
+              <GlobalAlarmOverlay />
+              <StatusBar style={isDarkMode ? 'light' : 'dark'} />
+            </NotificationProvider>
+          </FamilyProvider>
+        </AuthProvider>
+      </ErrorBoundary>
     </View>
   );
 }
@@ -54,15 +63,17 @@ function AppFrame() {
 export default function App() {
   return (
     <SafeAreaProvider>
-      <View style={styles.outerContainer}>
-        <ToastProvider>
-          <ThemeProvider>
-            <SeniorModeProvider>
-              <AppFrame />
-            </SeniorModeProvider>
-          </ThemeProvider>
-        </ToastProvider>
-      </View>
+      <ErrorBoundary fallbackTitle="Ứng dụng đang tự khôi phục...">
+        <View style={styles.outerContainer}>
+          <ToastProvider>
+            <ThemeProvider>
+              <SeniorModeProvider>
+                <AppFrame />
+              </SeniorModeProvider>
+            </ThemeProvider>
+          </ToastProvider>
+        </View>
+      </ErrorBoundary>
     </SafeAreaProvider>
   );
 }

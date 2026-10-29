@@ -16,7 +16,20 @@ import { HeartPulse } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const { user, isLoading } = useAuth();
-  const [currentTab, setCurrentTab] = useState<string>('dashboard');
+  const [currentTab, setCurrentTab] = useState<string>(() => {
+    try {
+      return localStorage.getItem('family_health_current_tab') || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
+
+  const handleTabChange = (tab: string) => {
+    setCurrentTab(tab);
+    try {
+      localStorage.setItem('family_health_current_tab', tab);
+    } catch {}
+  };
 
   if (isLoading) {
     return (
@@ -61,7 +74,7 @@ const MainLayout: React.FC = () => {
   const renderContent = () => {
     switch (currentTab) {
       case 'dashboard':
-        return <DashboardView onNavigate={setCurrentTab} />;
+        return <DashboardView onNavigate={handleTabChange} />;
       case 'family':
         return <FamilyManagementView />;
       case 'records':
@@ -75,15 +88,15 @@ const MainLayout: React.FC = () => {
       case 'ai':
         return <AIAssistantView />;
       case 'vaccine-diseases':
-        return user.is_admin ? <VaccineDiseaseAdminView /> : <DashboardView onNavigate={setCurrentTab} />;
+        return user.is_admin ? <VaccineDiseaseAdminView /> : <DashboardView onNavigate={handleTabChange} />;
       default:
-        return <DashboardView onNavigate={setCurrentTab} />;
+        return <DashboardView onNavigate={handleTabChange} />;
     }
   };
 
   return (
     <div className="app-container">
-      <Sidebar currentTab={currentTab} onTabChange={setCurrentTab} />
+      <Sidebar currentTab={currentTab} onTabChange={handleTabChange} />
       <div className="main-content">
         <Header currentTab={currentTab} />
         <main className="content-viewport">

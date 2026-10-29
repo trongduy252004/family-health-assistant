@@ -34,6 +34,7 @@ export interface ReminderTypeOption {
 
 const REMINDER_TYPES: ReminderTypeOption[] = [
   { key: 'medication', label: 'Uống thuốc', icon: '💊' },
+  { key: 'checkup', label: 'Khám bệnh', icon: '🩺' },
   { key: 'appointment', label: 'Tái khám', icon: '🏥' },
   { key: 'vital_check', label: 'Đo chỉ số', icon: '📊' },
   { key: 'vaccination', label: 'Tiêm phòng', icon: '💉' },
@@ -150,13 +151,38 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         let cleanNotes = initialData.notes || '';
         cleanNotes = cleanNotes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim();
         setNotes(cleanNotes);
-        setReminderType(initialData.reminder_type || 'medication');
-        setFrequencyType(initialData.frequency_type || 'daily');
+        const type = initialData.reminder_type || 'medication';
+        setReminderType(type);
+        setFrequencyType(
+          initialData.frequency_type ||
+            (type === 'checkup' || type === 'appointment' || type === 'buy_medicine' || type === 'vaccination' || type === 'other'
+              ? 'none'
+              : 'daily')
+        );
         setReminderTimes(
           initialData.reminder_times && initialData.reminder_times.length > 0
             ? initialData.reminder_times.map((t) => (t.length >= 5 ? t.substring(0, 5) : t))
             : ['08:00']
         );
+        if (initialData.start_date) {
+          setStartDate(new Date(initialData.start_date));
+        } else {
+          setStartDate(new Date());
+        }
+        if (initialData.end_date) {
+          setHasEndDate(true);
+          setEndDate(new Date(initialData.end_date));
+        } else {
+          setHasEndDate(false);
+          const defaultEnd = new Date();
+          defaultEnd.setDate(defaultEnd.getDate() + 30);
+          setEndDate(defaultEnd);
+        }
+        setEnableNotification(initialData.enable_notification !== false);
+        setCustomTypeLabel(initialData.custom_type_label || '');
+        if (initialData.custom_days) {
+          setCustomDays(initialData.custom_days);
+        }
       } else {
         setTitle('');
         setNotes('');
@@ -165,12 +191,33 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         setFrequencyType('daily');
         setReminderTimes(['08:00']);
         setStartDate(new Date());
+        setHasEndDate(false);
         const defaultEnd = new Date();
         defaultEnd.setDate(defaultEnd.getDate() + 30);
         setEndDate(defaultEnd);
+        setEnableNotification(true);
+        setCustomDays([1, 2, 3, 4, 5]);
       }
     }
   }, [visible, initialData]);
+
+  // Handler khi người dùng chọn loại nhắc nhở:
+  // Nếu chọn Khám bệnh, Tái khám, Mua thuốc, Tiêm phòng, Khác thì tần suất lặp lại mặc định ở trạng thái không lặp lại ('none')
+  const handleSelectReminderType = (typeKey: ReminderType) => {
+    setReminderType(typeKey);
+    if (
+      typeKey === 'checkup' ||
+      typeKey === 'appointment' ||
+      typeKey === 'buy_medicine' ||
+      typeKey === 'vaccination' ||
+      typeKey === 'other'
+    ) {
+      setFrequencyType('none');
+    } else if (frequencyType === 'none') {
+      setFrequencyType('daily');
+    }
+    setPickerModal(null);
+  };
 
   const formatDate = (d: Date) => {
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -678,62 +725,79 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
               <View style={styles.divider} />
 
-              {/* Lựa chọn thời gian liệu trình */}
-              <View style={styles.durationSectionBox}>
-                <Text style={styles.durationSectionTitle}>Thời gian áp dụng / Liệu trình:</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.durationPresetsScroll}>
-                  {[
-                    { label: 'Dùng liên tục', days: 0 },
-                    { label: '3 ngày', days: 3 },
-                    { label: '5 ngày', days: 5 },
-                    { label: '7 ngày', days: 7 },
-                    { label: '10 ngày', days: 10 },
-                    { label: '14 ngày', days: 14 },
-                    { label: '30 ngày', days: 30 },
-                  ].map((preset) => {
-                    const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
-                    const isSelected = preset.days === 0 ? !hasEndDate : hasEndDate && diffDays === preset.days;
-                    return (
-                      <TouchableOpacity
-                        key={preset.label}
-                        style={[styles.durationChip, isSelected && styles.durationChipActive]}
-                        onPress={() => {
-                          if (preset.days === 0) {
-                            setHasEndDate(false);
-                          } else {
-                            setHasEndDate(true);
-                            const nextEnd = new Date(startDate);
-                            nextEnd.setDate(nextEnd.getDate() + preset.days);
-                            setEndDate(nextEnd);
-                          }
-                        }}
-                      >
-                        <Text style={[styles.durationChipText, isSelected && styles.durationChipTextActive]}>
-                          {preset.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
+              {/* Switch Ngày kết thúc */}
+              <View style={styles.switchRow}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.rowLabel}>Ngày kết thúc</Text>
+                  <Text style={styles.switchSubLabel}>
+                    {hasEndDate ? 'Thiết lập ngày kết thúc cho lịch nhắc' : 'Duy trì liên tục (không có ngày kết thúc)'}
+                  </Text>
+                </View>
+                <Switch
+                  value={hasEndDate}
+                  onValueChange={(val) => {
+                    setHasEndDate(val);
+                    if (val && endDate.getTime() < startDate.getTime()) {
+                      const nextEnd = new Date(startDate);
+                      nextEnd.setDate(nextEnd.getDate() + 7);
+                      setEndDate(nextEnd);
+                    }
+                  }}
+                  trackColor={{ false: '#E9E9EA', true: '#34C759' }}
+                  thumbColor="#FFFFFF"
+                />
+              </View>
 
-                {hasEndDate ? (
+              {/* Khi bật Switch: hiện ra phần chọn ngày như cách chọn ngày bắt đầu */}
+              {hasEndDate && (
+                <>
+                  <View style={styles.divider} />
                   <TouchableOpacity
-                    style={styles.endDatePickRow}
+                    style={styles.cardRow}
                     activeOpacity={0.7}
                     onPress={() => openDatePicker('endDate')}
                   >
-                    <Text style={styles.endDatePickLabel}>Ngày kết thúc:</Text>
+                    <Text style={styles.rowLabel}>Chọn ngày kết thúc</Text>
                     <View style={styles.rowRight}>
                       <Text style={styles.rowValueHighlight}>{formatDate(endDate)}</Text>
                       <Text style={styles.chevron}>›</Text>
                     </View>
                   </TouchableOpacity>
-                ) : (
-                  <Text style={styles.continuousNotice}>
-                    ✓ Lịch nhắc sẽ duy trì hàng ngày cho đến khi bạn kết thúc thủ công.
-                  </Text>
-                )}
-              </View>
+
+                  {/* Gợi ý nhanh thời gian liệu trình */}
+                  <View style={styles.quickDurationContainer}>
+                    <Text style={styles.quickDurationTitle}>Gợi ý nhanh số ngày:</Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.durationPresetsScroll}>
+                      {[
+                        { label: '+3 ngày', days: 3 },
+                        { label: '+5 ngày', days: 5 },
+                        { label: '+7 ngày (1 tuần)', days: 7 },
+                        { label: '+10 ngày', days: 10 },
+                        { label: '+14 ngày (2 tuần)', days: 14 },
+                        { label: '+30 ngày (1 tháng)', days: 30 },
+                      ].map((preset) => {
+                        const diffDays = Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+                        const isSelected = diffDays === preset.days;
+                        return (
+                          <TouchableOpacity
+                            key={preset.label}
+                            style={[styles.durationChip, isSelected && styles.durationChipActive]}
+                            onPress={() => {
+                              const nextEnd = new Date(startDate);
+                              nextEnd.setDate(nextEnd.getDate() + preset.days);
+                              setEndDate(nextEnd);
+                            }}
+                          >
+                            <Text style={[styles.durationChipText, isSelected && styles.durationChipTextActive]}>
+                              {preset.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                </>
+              )}
             </View>
 
             {/* GROUP 4: GIỜ NHẮC TRONG NGÀY */}
@@ -920,10 +984,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                           styles.pickerOption,
                           reminderType === typeObj.key && styles.pickerOptionActive,
                         ]}
-                        onPress={() => {
-                          setReminderType(typeObj.key);
-                          setPickerModal(null);
-                        }}
+                        onPress={() => handleSelectReminderType(typeObj.key)}
                       >
                         <Text
                           style={[
@@ -1554,6 +1615,18 @@ const styles = StyleSheet.create({
     color: '#DC2626',
     fontSize: 15,
     fontWeight: '700',
+  },
+  quickDurationContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 10,
+    backgroundColor: '#FAFAFA',
+  },
+  quickDurationTitle: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#8E8E93',
+    marginBottom: 6,
   },
   durationSectionBox: {
     paddingHorizontal: 16,

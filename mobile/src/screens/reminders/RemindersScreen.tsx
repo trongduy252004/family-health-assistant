@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   Alert,
   Modal,
-  TextInput,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
@@ -44,14 +43,6 @@ const formatTimeHHMM = (timeStr?: string): string => {
   return match ? match[0] : timeStr.substring(0, 5);
 };
 
-// Helper format date to DD/MM/YYYY
-const formatDateDDMMYYYY = (date: Date): string => {
-  const d = String(date.getDate()).padStart(2, '0');
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const y = date.getFullYear();
-  return `${d}/${m}/${y}`;
-};
-
 // Extract target date from reminder notes or created_at
 const getReminderTargetDate = (item: Reminder): Date => {
   const { startDate } = getReminderDateRange(item);
@@ -76,12 +67,13 @@ const isFutureDate = (targetDate: Date): boolean => {
   return startOfTarget > startOfToday;
 };
 
-// Check if a date is within +/- 15 days of base date
-const isWithin15Days = (itemDate: Date, baseDate: Date): boolean => {
+// Check if reminder is due on baseDate or requires 1-day advance notice (Nhắc trước 1 ngày)
+const isDueOrOneDayAdvance = (itemDate: Date, baseDate: Date): boolean => {
   const startOfDayBase = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate()).getTime();
   const startOfDayItem = new Date(itemDate.getFullYear(), itemDate.getMonth(), itemDate.getDate()).getTime();
-  const diffDays = Math.abs(startOfDayItem - startOfDayBase) / (1000 * 60 * 60 * 24);
-  return diffDays <= 15;
+  const diffDays = Math.round((startOfDayItem - startOfDayBase) / (1000 * 60 * 60 * 24));
+  // Hiển thị nếu đúng ngày khám (0) hoặc trước ngày khám 1 ngày (1 - Nhắc trước 1 ngày)
+  return diffDays === 0 || diffDays === 1;
 };
 
 // Helper tính toán các chấm màu sự kiện theo loại (Uống thuốc, Khám, Tiêm, Xét nghiệm)
@@ -93,7 +85,7 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   if (hasMed) dots.push('#10B981'); // Xanh lá: Uống thuốc
 
   const hasAppt = allReminders.some(
-    (r) => r.reminder_type === 'appointment' && isReminderActiveOnDate(r, date)
+    (r) => (r.reminder_type === 'appointment' || r.reminder_type === 'checkup') && isReminderActiveOnDate(r, date)
   );
   if (hasAppt) dots.push('#F59E0B'); // Vàng hổ phách: Khám/Tái khám
 
@@ -112,6 +104,7 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
 
 export const RemindersScreen: React.FC = () => {
   const { activeMember } = useFamily();
+  const { scaleFont } = useSeniorMode();
   const { refreshNotifications } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>('daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
@@ -121,9 +114,13 @@ export const RemindersScreen: React.FC = () => {
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
-  const [dateInputString, setDateInputString] = useState('');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
+  const [menuReminderData, setMenuReminderData] = useState<{
+    reminder: Reminder;
+    targetDate: Date;
+    status: ReminderCardStatus;
+  } | null>(null);
   // Badge quá hạn trên tab Sổ Tiêm Chủng
   const [overdueVaccineCount, setOverdueVaccineCount] = useState(0);
 
@@ -240,7 +237,7 @@ export const RemindersScreen: React.FC = () => {
       await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
       Alert.alert(
         'Thành công',
-        status === 'completed' ? 'Đã ghi nhận Hoàn thành!' : 'Đã ghi nhận Đã hủy.'
+        status === 'completed' ? 'Đã ghi nhận Hoàn thành!' : 'Đã ghi nhận Bỏ qua.'
       );
       fetchReminders();
       refreshNotifications();
@@ -254,23 +251,30 @@ export const RemindersScreen: React.FC = () => {
     }
   };
 
-  const handleCardMenu = (reminder: Reminder) => {
-    Alert.alert(
-      'Tùy chọn lịch nhắc',
-      `Lịch nhắc: "${reminder.title}"`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: '✏️ Chỉnh sửa lịch nhắc',
-          onPress: () => handleEditReminder(reminder),
-        },
-        {
-          text: '🛑 Kết thúc lịch nhắc',
-          style: 'destructive',
-          onPress: async () => handleDeleteReminder(reminder),
-        },
-      ]
-    );
+  const handleCardMenu = (reminder: Reminder, targetDate?: Date, status?: ReminderCardStatus) => {
+    const dateToUse = targetDate || selectedDate;
+    const statusToUse = status || getReminderCardStatus(reminder, dateToUse);
+    setMenuReminderData({
+      reminder,
+      targetDate: dateToUse,
+      status: statusToUse,
+    });
+  };
+
+  const handleToggleNotification = async (reminder: Reminder) => {
+    const currentActive = reminder.is_active !== false;
+    const newActive = !currentActive;
+    try {
+      await remindersService.updateReminder(reminder.id, { isActive: newActive });
+      Alert.alert(
+        'Thành công',
+        newActive ? 'Đã bật thông báo cho lịch nhắc này.' : 'Đã tắt thông báo cho lịch nhắc này.'
+      );
+      fetchReminders();
+      refreshNotifications();
+    } catch (err: any) {
+      Alert.alert('Lỗi', 'Không thể thay đổi cài đặt thông báo.');
+    }
   };
 
   const getReminderCardStatus = (item: Reminder, cardTargetDate?: Date): ReminderCardStatus => {
@@ -324,43 +328,24 @@ export const RemindersScreen: React.FC = () => {
   };
 
   const openDatePicker = () => {
-    setDateInputString(formatDateDDMMYYYY(selectedDate));
     setShowDatePickerModal(true);
-  };
-
-  const applyCustomDateInput = () => {
-    const parts = dateInputString.split('/');
-    if (parts.length === 3) {
-      const d = parseInt(parts[0], 10);
-      const m = parseInt(parts[1], 10) - 1;
-      const y = parseInt(parts[2], 10);
-      if (!isNaN(d) && !isNaN(m) && !isNaN(y)) {
-        setSelectedDate(new Date(y, m, d));
-        setShowDatePickerModal(false);
-        return;
-      }
-    }
-    Alert.alert('Ngày không hợp lệ', 'Vui lòng nhập định dạng DD/MM/YYYY (ví dụ 15/09/2026)');
   };
 
   // Lọc 1: Lịch dùng thuốc & đo sinh hiệu trong ngày hôm đó (theo điều kiện lặp lại frequency_type)
   const dailyReminders = reminders.filter((r) => {
-    if (r.reminder_type === 'vaccination' || r.reminder_type === 'appointment') return false;
+    if (r.reminder_type === 'vaccination' || r.reminder_type === 'appointment' || r.reminder_type === 'checkup') return false;
     return isReminderActiveOnDate(r, selectedDate);
   });
 
-  // Lọc 2: Lịch tiêm chủng & khám bệnh trước và sau 15 ngày đã chọn
-  const vaccinationReminders = reminders.filter((r) => {
-    if (r.reminder_type !== 'vaccination' && r.reminder_type !== 'appointment') return false;
+  // Lọc 2: Lịch khám bệnh (đúng ngày hoặc nhắc trước 1 ngày)
+  const appointmentReminders = reminders.filter((r) => {
+    if (r.reminder_type !== 'vaccination' && r.reminder_type !== 'appointment' && r.reminder_type !== 'checkup') return false;
     const targetDate = getReminderTargetDate(r);
-    // One-off events belong to exactly one calendar day. The proximity window is
-    // useful for recurring reminders, but must not make a non-repeating event
-    // appear on dates before or after its scheduled date.
     if ((r.frequency_type || 'daily') === 'none') {
-      return isReminderActiveOnDate(r, selectedDate);
+      return isReminderActiveOnDate(r, selectedDate) || isDueOrOneDayAdvance(targetDate, selectedDate);
     }
     if (!isReminderActiveOnDate(r, selectedDate)) return false;
-    return isWithin15Days(targetDate, selectedDate);
+    return isDueOrOneDayAdvance(targetDate, selectedDate);
   });
 
   const formattedTodayDate = `${selectedDate.getDate()} Tháng ${selectedDate.getMonth() + 1}, ${selectedDate.getFullYear()}`;
@@ -379,7 +364,7 @@ export const RemindersScreen: React.FC = () => {
         status={cardStatus}
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
-        onOpenMenu={handleCardMenu}
+        onOpenMenu={(r, date) => handleCardMenu(r, date || selectedDate, cardStatus)}
         onViewDetails={handleViewReminderDetails}
         onEdit={(r) => handleEditReminder(r)}
         onDelete={handleDeleteReminder}
@@ -401,7 +386,7 @@ export const RemindersScreen: React.FC = () => {
         targetDate={targetDate}
         selectedDate={selectedDate}
         onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
-        onOpenMenu={handleCardMenu}
+        onOpenMenu={(r, date) => handleCardMenu(r, date || targetDate, cardStatus)}
         onViewDetails={handleViewReminderDetails}
         onEdit={(r) => handleEditReminder(r)}
         onDelete={handleDeleteReminder}
@@ -411,31 +396,26 @@ export const RemindersScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      {/* Header tiêu đề chính */}
-      <View style={styles.customHeaderContainer}>
-        <View style={styles.headerTitleGroup}>
-          <TouchableOpacity onPress={() => setShowFamilyModal(true)} style={styles.headerTitleRow}>
-            <Text style={styles.mainTitle}>Lịch nhắc</Text>
-            <Text style={styles.memberDropdownIcon}>▾</Text>
-          </TouchableOpacity>
-          <Text style={styles.subTitleText}>
-            {activeMember ? `${activeMember.displayName} · ` : ''}{formattedTodayDate}
-          </Text>
-        </View>
-
-        {activeStream === 'daily' && (
-          <TouchableOpacity
-            style={styles.addScheduleBtn}
-            onPress={() => {
-              setEditingReminder(null);
-              setShowAddModal(true);
-            }}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.addScheduleBtnText}>+ Thêm lịch</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+      <Header
+        title="Lịch nhắc"
+        subtitle={activeMember ? `${activeMember.displayName} · ${formattedTodayDate}` : formattedTodayDate}
+        showMemberSelector
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
+        rightAction={
+          activeStream === 'daily' ? (
+            <TouchableOpacity
+              style={styles.addIconBtn}
+              onPress={() => {
+                setEditingReminder(null);
+                setShowAddModal(true);
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.addIconText}>+</Text>
+            </TouchableOpacity>
+          ) : undefined
+        }
+      />
 
       {/* Member selector bar giống các trang khác */}
       <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginBottom: spacing.xs }} />
@@ -448,7 +428,7 @@ export const RemindersScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
-            ⏰ Lịch Ngày
+            Lịch Ngày
           </Text>
         </TouchableOpacity>
 
@@ -458,7 +438,7 @@ export const RemindersScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
-            💊 Lộ trình
+            Lộ trình
           </Text>
         </TouchableOpacity>
 
@@ -469,7 +449,7 @@ export const RemindersScreen: React.FC = () => {
         >
           <View style={{ position: 'relative' }}>
             <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
-              💉 Tiêm chủng
+              Tiêm chủng
             </Text>
             {overdueVaccineCount > 0 && (
               <View style={styles.vaccineOverdueBadge}>
@@ -500,142 +480,137 @@ export const RemindersScreen: React.FC = () => {
         </View>
 
       ) : (
-      <ScrollView
-        style={styles.scrollBody}
-        contentContainerStyle={styles.scrollContent}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#129477']} />
-        }
-      >
-        {loading && !refreshing ? (
-          <LoadingState message="Đang tải lịch y tế..." />
-        ) : (
-          <>
-            {/* Lịch dùng thuốc hàng ngày (Daily Schedule) */}
-            <View style={styles.sectionContainer}>
-              <View style={styles.dateHeaderRow}>
-                <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(-1)}>
-                  <Text style={styles.dateNavBtnText}>‹</Text>
-                </TouchableOpacity>
+        <ScrollView
+          style={styles.scrollBody}
+          contentContainerStyle={styles.scrollContent}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#129477']} />
+          }
+        >
+          {loading && !refreshing ? (
+            <LoadingState message="Đang tải lịch y tế..." />
+          ) : (
+            <>
+              {/* Lịch dùng thuốc hàng ngày (Daily Schedule) */}
+              <View style={styles.sectionContainer}>
+                <View style={styles.dateHeaderRow}>
+                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(-1)}>
+                    <Text style={styles.dateNavBtnText}>‹</Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity style={styles.dateCenterBtn} onPress={openDatePicker}>
-                  <Text style={styles.dateHeaderTitle}>
-                    {dayOfWeekName} · {formattedDayMonth}
-                  </Text>
-                  <Text style={styles.editDateIcon}> ✏️</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity style={styles.dateCenterBtn} onPress={openDatePicker}>
+                    <Text style={styles.dateHeaderTitle}>
+                      {dayOfWeekName} · {formattedDayMonth}
+                    </Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(1)}>
-                  <Text style={styles.dateNavBtnText}>›</Text>
-                </TouchableOpacity>
+                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(1)}>
+                    <Text style={styles.dateNavBtnText}>›</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* DẢI LỊCH TUẦN TRỰC QUAN KÈM CHẤM MÀU SỰ KIỆN (COLOR-CODED AGENDA STRIP) */}
+                <View style={styles.weekStripRow}>
+                  {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
+                    const d = new Date(selectedDate);
+                    d.setDate(d.getDate() + offset);
+                    const isSelected = offset === 0;
+                    const isToday = getDateKey(d) === getDateKey(new Date());
+                    const dayLabel = DAY_SHORT_NAMES[d.getDay()];
+                    const dayDots = getEventDotsForDate(d, reminders);
+                    return (
+                      <TouchableOpacity
+                        key={offset}
+                        style={[
+                          styles.weekStripDay,
+                          isSelected && styles.weekStripDayActive,
+                          isToday && !isSelected && styles.weekStripDayToday,
+                        ]}
+                        onPress={() => setSelectedDate(d)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.weekStripDayName, isSelected && styles.weekStripDayNameActive]}>
+                          {dayLabel}
+                        </Text>
+                        <Text style={[styles.weekStripDayNum, isSelected && styles.weekStripDayNumActive]}>
+                          {d.getDate()}
+                        </Text>
+                        <View style={styles.eventDotsContainer}>
+                          {dayDots.map((dotColor, dotIdx) => (
+                            <View
+                              key={dotIdx}
+                              style={[
+                                styles.eventDot,
+                                { backgroundColor: isSelected ? '#FFFFFF' : dotColor }
+                              ]}
+                            />
+                          ))}
+                          {dayDots.length === 0 && isToday && (
+                            <View style={[styles.weekStripDot, isSelected && styles.weekStripDotActive]} />
+                          )}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {/* Chú giải chấm màu theo loại sự kiện y khoa (Yêu cầu Giảng viên #6) */}
+                <View style={styles.legendContainer}>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                    <Text style={styles.legendText}>Thuốc</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                    <Text style={styles.legendText}>Khám</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
+                    <Text style={styles.legendText}>Tiêm</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+                    <Text style={styles.legendText}>Xét nghiệm</Text>
+                  </View>
+                </View>
+
+                {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
+                <DrugInteractionBanner
+                  medicationNames={reminders
+                    .filter((r) => r.reminder_type === 'medication')
+                    .map((r) => r.title)}
+                />
+
+                {dailyReminders.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
+                  </View>
+                ) : (
+                  dailyReminders.map(renderTimelineCard)
+                )}
+
               </View>
 
-              {/* DẢI LỊCH TUẦN TRỰC QUAN KÈM CHẤM MÀU SỰ KIỆN (COLOR-CODED AGENDA STRIP) */}
-              <View style={styles.weekStripRow}>
-                {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
-                  const d = new Date(selectedDate);
-                  d.setDate(d.getDate() + offset);
-                  const isSelected = offset === 0;
-                  const isToday = getDateKey(d) === getDateKey(new Date());
-                  const dayLabel = DAY_SHORT_NAMES[d.getDay()];
-                  const dayDots = getEventDotsForDate(d, reminders);
-                  return (
-                    <TouchableOpacity
-                      key={offset}
-                      style={[
-                        styles.weekStripDay,
-                        isSelected && styles.weekStripDayActive,
-                        isToday && !isSelected && styles.weekStripDayToday,
-                      ]}
-                      onPress={() => setSelectedDate(d)}
-                      activeOpacity={0.7}
-                    >
-                      <Text style={[styles.weekStripDayName, isSelected && styles.weekStripDayNameActive]}>
-                        {dayLabel}
-                      </Text>
-                      <Text style={[styles.weekStripDayNum, isSelected && styles.weekStripDayNumActive]}>
-                        {d.getDate()}
-                      </Text>
-                      <View style={styles.eventDotsContainer}>
-                        {dayDots.map((dotColor, dotIdx) => (
-                          <View
-                            key={dotIdx}
-                            style={[
-                              styles.eventDot,
-                              { backgroundColor: isSelected ? '#FFFFFF' : dotColor }
-                            ]}
-                          />
-                        ))}
-                        {dayDots.length === 0 && isToday && (
-                          <View style={[styles.weekStripDot, isSelected && styles.weekStripDotActive]} />
-                        )}
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
+              {/* Mục Lịch khám bệnh (Nhắc trước 1 ngày) */}
+              <View style={styles.sectionContainer}>
+                <View style={styles.sectionTitleRow}>
+                  <Text style={styles.sectionTitle}>Lịch khám bệnh</Text>
+                  <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
+                </View>
+
+                {appointmentReminders.length > 0 ? (
+                  appointmentReminders.map(renderVaccinationCard)
+                ) : (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
+                  </View>
+                )}
               </View>
 
-              {/* Chú giải chấm màu theo loại sự kiện y khoa (Yêu cầu Giảng viên #6) */}
-              <View style={styles.legendContainer}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-                  <Text style={styles.legendText}>Thuốc</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                  <Text style={styles.legendText}>Khám</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
-                  <Text style={styles.legendText}>Tiêm</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                  <Text style={styles.legendText}>Xét nghiệm</Text>
-                </View>
-              </View>
-
-              {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
-              <DrugInteractionBanner
-                medicationNames={reminders
-                  .filter((r) => r.reminder_type === 'medication')
-                  .map((r) => r.title)}
-              />
-
-              {dailyReminders.length === 0 ? (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
-                </View>
-              ) : (
-                dailyReminders.map(renderTimelineCard)
-              )}
-
-            </View>
-
-            {/* Mục lịch tiêm chủng & tái khám (+/- 15 ngày) */}
-            <View style={styles.sectionContainer}>
-              <View style={styles.sectionTitleRow}>
-                <Text style={styles.sectionTitle}>Lịch tiêm chủng & tái khám</Text>
-                <Text style={styles.sectionSubBadge}>±15 ngày</Text>
-              </View>
-
-              {vaccinationReminders.length > 0 ? (
-                vaccinationReminders.map(renderVaccinationCard)
-              ) : (
-                <View style={styles.emptyCard}>
-                  <Text style={styles.emptyCardText}>Không có lịch tiêm chủng hoặc tái khám nào sắp tới.</Text>
-                </View>
-              )}
-            </View>
-
-            {/* Chân trang (Footer) */}
-            <View style={styles.footerNotificationCard}>
-              <Text style={styles.footerBellIcon}>🔔</Text>
-              <Text style={styles.footerNotificationText}>Nhắc trước 1 ngày</Text>
-            </View>
-          </>
-        )}
-      </ScrollView>
+              {/* Chân trang (Footer) */}
+            </>
+          )}
+        </ScrollView>
       )}
 
       {/* Modal chọn lịch ma trận chuẩn y tế (Visual Calendar Matrix) */}
@@ -713,6 +688,208 @@ export const RemindersScreen: React.FC = () => {
         }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      {/* MODAL 3 CHẤM: CÁC CHỨC NĂNG CẬP NHẬT TRẠNG THÁI & LỊCH NHẮC */}
+      <Modal
+        visible={!!menuReminderData}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuReminderData(null)}
+      >
+        <TouchableOpacity
+          style={styles.actionMenuOverlay}
+          activeOpacity={1}
+          onPress={() => setMenuReminderData(null)}
+        >
+          <View style={styles.actionMenuCard} onStartShouldSetResponder={() => true}>
+            {/* Header thông tin lịch nhắc */}
+            <View style={styles.actionMenuHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.actionMenuTitle, { fontSize: scaleFont(16) }]} numberOfLines={2}>
+                  {menuReminderData?.reminder.title}
+                </Text>
+                <Text style={[styles.actionMenuSubtitle, { fontSize: scaleFont(13) }]}>
+                  ⏰ {formatTimeHHMM(menuReminderData?.reminder.reminder_times?.[0])}
+                  {menuReminderData?.reminder.notes
+                    ? ` · ${menuReminderData.reminder.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()}`
+                    : ''}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setMenuReminderData(null)}
+                style={styles.actionMenuCloseBtn}
+              >
+                <Text style={styles.actionMenuCloseText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Trạng thái hiện tại */}
+            <View style={styles.actionMenuStatusRow}>
+              <Text style={[styles.actionMenuStatusLabel, { fontSize: scaleFont(13) }]}>Trạng thái hiện tại:</Text>
+              {menuReminderData?.status === 'completed' && (
+                <View style={styles.badgeCompleted}>
+                  <Text style={styles.badgeCompletedText}>✓ Đã hoàn thành</Text>
+                </View>
+              )}
+              {menuReminderData?.status === 'cancelled' && (
+                <View style={styles.badgeSkipped}>
+                  <Text style={styles.badgeSkippedText}>✕ Đã bỏ qua</Text>
+                </View>
+              )}
+              {menuReminderData?.status === 'upcoming' && (
+                <View style={styles.badgeUpcoming}>
+                  <Text style={styles.badgeUpcomingText}>⏰ Sắp tới</Text>
+                </View>
+              )}
+              {menuReminderData?.status === 'late' && (
+                <View style={styles.badgeLate}>
+                  <Text style={styles.badgeLateText}>⚠️ Trễ</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.actionMenuDivider} />
+
+            {/* 4 Nút chức năng theo yêu cầu */}
+            <View style={styles.actionMenuButtons}>
+              {/* 1. Hoàn thành */}
+              <TouchableOpacity
+                style={[
+                  styles.menuActionItem,
+                  styles.menuActionItemComplete,
+                  menuReminderData?.status === 'completed' && styles.menuActionItemActive,
+                ]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  const tDate = menuReminderData.targetDate;
+                  const time = item.reminder_times?.[0] || '08:00:00';
+                  setMenuReminderData(null);
+                  handleCheckIn(item.id, time, 'completed', tDate);
+                }}
+              >
+                <View style={[styles.menuActionIconCircle, { backgroundColor: '#DCFCE7' }]}>
+                  <Text style={[styles.menuActionIcon, { color: '#16A34A' }]}>✓</Text>
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#15803D', fontSize: scaleFont(15) }]}>
+                    Hoàn thành
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    {menuReminderData?.status === 'completed'
+                      ? 'Đã ghi nhận hoàn thành (Nhấn để cập nhật lại)'
+                      : 'Đánh dấu đã thực hiện xong lịch nhắc này'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* 2. Bỏ qua */}
+              <TouchableOpacity
+                style={[
+                  styles.menuActionItem,
+                  styles.menuActionItemSkip,
+                  menuReminderData?.status === 'cancelled' && styles.menuActionItemActive,
+                ]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  const tDate = menuReminderData.targetDate;
+                  const time = item.reminder_times?.[0] || '08:00:00';
+                  setMenuReminderData(null);
+                  handleCheckIn(item.id, time, 'skipped', tDate);
+                }}
+              >
+                <View style={[styles.menuActionIconCircle, { backgroundColor: '#F1F5F9' }]}>
+                  <Text style={[styles.menuActionIcon, { color: '#64748B' }]}>✕</Text>
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#334155', fontSize: scaleFont(15) }]}>
+                    Bỏ qua
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    {menuReminderData?.status === 'cancelled'
+                      ? 'Đã ghi nhận bỏ qua (Nhấn để cập nhật lại)'
+                      : 'Bỏ qua không thực hiện lần nhắc này'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* 3. Tắt / Bật thông báo */}
+              <TouchableOpacity
+                style={[styles.menuActionItem, styles.menuActionItemNotif]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  setMenuReminderData(null);
+                  handleToggleNotification(item);
+                }}
+              >
+                <View
+                  style={[
+                    styles.menuActionIconCircle,
+                    {
+                      backgroundColor:
+                        menuReminderData?.reminder.is_active !== false ? '#FEF3C7' : '#EFF6FF',
+                    },
+                  ]}
+                >
+                  <Text style={styles.menuActionIcon}>
+                    {menuReminderData?.reminder.is_active !== false ? '🔕' : '🔔'}
+                  </Text>
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#B45309', fontSize: scaleFont(15) }]}>
+                    {menuReminderData?.reminder.is_active !== false
+                      ? 'Tắt thông báo'
+                      : 'Bật thông báo'}
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    {menuReminderData?.reminder.is_active !== false
+                      ? 'Tạm dừng chuông báo và thông báo đẩy'
+                      : 'Kích hoạt lại thông báo nhắc nhở'}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* 4. Chỉnh sửa */}
+              <TouchableOpacity
+                style={[styles.menuActionItem, styles.menuActionItemEdit]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  setMenuReminderData(null);
+                  handleEditReminder(item);
+                }}
+              >
+                <View style={[styles.menuActionIconCircle, { backgroundColor: '#E0F2FE' }]}>
+                  <Text style={[styles.menuActionIcon, { color: '#0284C7' }]}>✏️</Text>
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#0369A1', fontSize: scaleFont(15) }]}>
+                    Chỉnh sửa
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    Đổi giờ nhắc, ngày uống thuốc hoặc ghi chú
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* Nút đóng */}
+            <TouchableOpacity
+              style={styles.actionMenuCancelBtn}
+              onPress={() => setMenuReminderData(null)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.actionMenuCancelText, { fontSize: scaleFont(15) }]}>Đóng</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 };
@@ -722,17 +899,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  // HEADER STYLES
-  customHeaderContainer: {
-    flexDirection: 'row',
+  addIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: 54,
-    paddingBottom: spacing.md,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
+    justifyContent: 'center',
+  },
+  addIconText: {
+    color: colors.textInverted,
+    fontSize: 22,
+    fontWeight: '600',
+    lineHeight: 24,
   },
   streamTabBar: {
     flexDirection: 'row',
@@ -790,43 +969,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: 8,
   },
-  headerTitleGroup: {
-    flex: 1,
-  },
-  headerTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  mainTitle: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.5,
-  },
-  memberDropdownIcon: {
-    fontSize: 16,
-    color: '#64748B',
-    marginLeft: 6,
-  },
-  subTitleText: {
-    fontSize: 13,
-    color: '#94A3B8',
-    marginTop: 2,
-    fontWeight: '500',
-  },
-  addScheduleBtn: {
-    backgroundColor: '#E8F5E9',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#C8E6C9',
-  },
-  addScheduleBtnText: {
-    color: '#15803D',
-    fontSize: 14,
-    fontWeight: '700',
-  },
   // BODY & SCROLL
   scrollBody: {
     flex: 1,
@@ -878,10 +1020,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
-  editDateIcon: {
-    fontSize: 14,
-    color: '#15803D',
-  },
   // TIMELINE CARDS
   emptyCard: {
     backgroundColor: '#FFFFFF',
@@ -918,28 +1056,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
 
-  // FOOTER NOTIFICATION CARD
-  footerNotificationCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#FFF3E0',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderColor: '#FFE0B2',
-    marginTop: 8,
-  },
-  footerBellIcon: {
-    fontSize: 16,
-    marginRight: 8,
-  },
-  footerNotificationText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#E65100',
-  },
+
   // DATE PICKER MODAL STYLES
   modalOverlay: {
     flex: 1,
@@ -970,18 +1087,6 @@ const styles = StyleSheet.create({
     color: '#64748B',
     marginBottom: 14,
   },
-  dateInput: {
-    height: 46,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-    marginBottom: 14,
-  },
   quickDateRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1001,18 +1106,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#15803D',
-  },
-  modalActionRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-  },
-  modalCancelBtn: {
-    marginRight: 8,
-    width: 80,
-  },
-  modalApplyBtn: {
-    width: 100,
-    backgroundColor: '#129477',
   },
   modalCalendarHeader: {
     flexDirection: 'row',
@@ -1128,6 +1221,177 @@ const styles = StyleSheet.create({
   legendText: {
     fontSize: 11,
     fontWeight: '600',
+    color: '#475569',
+  },
+  // ACTION MENU MODAL (NÚT 3 CHẤM)
+  actionMenuOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.md,
+  },
+  actionMenuCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  actionMenuHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  actionMenuTitle: {
+    fontWeight: '700',
+    color: colors.textPrimary,
+    lineHeight: 22,
+  },
+  actionMenuSubtitle: {
+    color: colors.textSecondary,
+    marginTop: 4,
+  },
+  actionMenuCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionMenuCloseText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  actionMenuStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    gap: 8,
+  },
+  actionMenuStatusLabel: {
+    color: colors.textSecondary,
+    fontWeight: '500',
+  },
+  badgeCompleted: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeCompletedText: {
+    color: '#16A34A',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  badgeSkipped: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeSkippedText: {
+    color: '#64748B',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  badgeUpcoming: {
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeUpcomingText: {
+    color: '#2563EB',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  badgeLate: {
+    backgroundColor: '#FEF2F2',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  badgeLateText: {
+    color: '#DC2626',
+    fontWeight: '700',
+    fontSize: 12,
+  },
+  actionMenuDivider: {
+    height: 1,
+    backgroundColor: '#E2E8F0',
+    marginVertical: 14,
+  },
+  actionMenuButtons: {
+    gap: 10,
+  },
+  menuActionItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  menuActionItemActive: {
+    borderWidth: 2,
+  },
+  menuActionItemComplete: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
+  },
+  menuActionItemSkip: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+  },
+  menuActionItemNotif: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  menuActionItemEdit: {
+    backgroundColor: '#F0F9FF',
+    borderColor: '#BAE6FD',
+  },
+  menuActionIconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuActionIcon: {
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  menuActionTextCol: {
+    flex: 1,
+  },
+  menuActionTitle: {
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  menuActionDesc: {
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  actionMenuCancelBtn: {
+    marginTop: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionMenuCancelText: {
+    fontWeight: '700',
     color: '#475569',
   },
 });

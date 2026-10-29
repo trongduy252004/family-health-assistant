@@ -91,13 +91,24 @@ export interface Reminder {
   id: string;
   user_id: string;
   title: string;
-  reminder_type: 'medication' | 'appointment' | 'vaccine' | 'vitals_check' | 'other';
+  reminder_type: 'medication' | 'appointment' | 'vaccine' | 'vitals_check' | 'other' | string;
   reminder_time: string; // HH:mm
+  reminder_times?: string[];
+  frequency_type?: string;
   days_of_week?: string[];
   dosage?: string;
   notes?: string;
   status: 'PENDING' | 'TAKEN' | 'SKIPPED';
   is_active: boolean;
+  start_date?: string;
+  end_date?: string;
+  recent_logs?: Array<{
+    id?: string;
+    reminder_id?: string;
+    scheduled_time?: string;
+    status: 'completed' | 'skipped' | string;
+    action_time?: string;
+  }>;
 }
 
 export interface Expense {

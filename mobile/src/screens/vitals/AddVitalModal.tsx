@@ -104,10 +104,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     'member' | 'vitalType' | 'glucose' | 'tempLocation' | 'date' | 'time' | null
   >(null);
 
-  // Calendar matrix state
-  const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
-  const [calYear, setCalYear] = useState(new Date().getFullYear());
-
   // Wheel time picker state
   const [tempHour, setTempHour] = useState('08');
   const [tempMinute, setTempMinute] = useState('00');
@@ -192,6 +188,13 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   }, [initialData, visible]);
 
   // Formatters
+  const formatDateISO = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   const formatDateOnly = (d: Date) => {
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
@@ -203,8 +206,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   };
 
   const openDatePicker = () => {
-    setCalMonth(measuredAt.getMonth() + 1);
-    setCalYear(measuredAt.getFullYear());
     setPickerType('date');
   };
 
@@ -251,6 +252,12 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
     if (vitalType === 'spo2' && !spo2) {
       Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nồng độ Oxy (SpO2).');
+      return;
+    }
+
+    const now = new Date();
+    if (measuredAt.getTime() > now.getTime()) {
+      Alert.alert('Thời gian không hợp lệ', 'Không thể ghi nhận chỉ số sinh hiệu vào ngày hoặc giờ trong tương lai.');
       return;
     }
 
@@ -316,99 +323,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     setPickerType(null);
   };
 
-  // Visual Calendar Matrix Generator (Same as AddReminderModal)
-  const renderCalendarMatrix = () => {
-    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
-    const totalDays = new Date(calYear, calMonth, 0).getDate();
-
-    const cells: (number | null)[] = [];
-    for (let i = 0; i < firstDay; i++) {
-      cells.push(null);
-    }
-    for (let d = 1; d <= totalDays; d++) {
-      cells.push(d);
-    }
-
-    const handlePrevMonth = () => {
-      if (calMonth === 1) {
-        setCalMonth(12);
-        setCalYear(calYear - 1);
-      } else {
-        setCalMonth(calMonth - 1);
-      }
-    };
-
-    const handleNextMonth = () => {
-      if (calMonth === 12) {
-        setCalMonth(1);
-        setCalYear(calYear + 1);
-      } else {
-        setCalMonth(calMonth + 1);
-      }
-    };
-
-    const handleSelectDay = (dayNum: number) => {
-      const selected = new Date(
-        calYear,
-        calMonth - 1,
-        dayNum,
-        measuredAt.getHours(),
-        measuredAt.getMinutes()
-      );
-      setMeasuredAt(selected);
-      setPickerType(null);
-    };
-
-    return (
-      <View style={styles.calendarContainer}>
-        <View style={styles.calHeaderNav}>
-          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.calHeaderTitle}>
-            Tháng {calMonth}, {calYear}
-          </Text>
-          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.calWeekDaysRow}>
-          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
-            <Text key={idx} style={styles.calWeekDayText}>
-              {w}
-            </Text>
-          ))}
-        </View>
-
-        <View style={styles.calGrid}>
-          {cells.map((dayNum, idx) => {
-            if (dayNum === null) {
-              return <View key={idx} style={styles.calCellEmpty} />;
-            }
-
-            const isSelected =
-              measuredAt.getDate() === dayNum &&
-              measuredAt.getMonth() + 1 === calMonth &&
-              measuredAt.getFullYear() === calYear;
-
-            return (
-              <TouchableOpacity
-                key={idx}
-                style={[styles.calCell, isSelected && styles.calCellSelected]}
-                onPress={() => handleSelectDay(dayNum)}
-              >
-                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
-                  {dayNum}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-    );
-  };
-
   // iPhone Alarm Wheel Scroll Time Picker (Same as AddReminderModal)
   const ITEM_HEIGHT = 44;
   const hoursArray = Array.from({ length: 24 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
@@ -430,6 +344,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     const handleConfirm = () => {
       const newDate = new Date(measuredAt);
       newDate.setHours(parseInt(tempHour, 10), parseInt(tempMinute, 10), 0, 0);
+      const now = new Date();
+      if (newDate.getTime() > now.getTime()) {
+        Alert.alert('Giờ không hợp lệ', 'Không thể chọn thời gian trong tương lai.');
+        return;
+      }
       setMeasuredAt(newDate);
       setPickerType(null);
     };
@@ -1065,10 +984,20 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
                   {pickerType === 'date' && (
                     <CalendarPicker
-                      value={`${measuredAt.getFullYear()}-${String(measuredAt.getMonth() + 1).padStart(2, '0')}-${String(measuredAt.getDate()).padStart(2, '0')}`}
+                      value={formatDateISO(measuredAt)}
+                      maxDate={formatDateISO(new Date())}
                       onDateChange={(dateStr) => {
+                        const todayStr = formatDateISO(new Date());
+                        if (dateStr > todayStr) {
+                          Alert.alert('Ngày không hợp lệ', 'Không thể chọn ngày trong tương lai.');
+                          return;
+                        }
                         const parts = dateStr.split('-').map(Number);
                         const updated = new Date(parts[0], parts[1] - 1, parts[2], measuredAt.getHours(), measuredAt.getMinutes());
+                        const now = new Date();
+                        if (updated.getTime() > now.getTime()) {
+                          updated.setHours(now.getHours(), now.getMinutes(), 0, 0);
+                        }
                         setMeasuredAt(updated);
                         setPickerType(null);
                       }}
@@ -1303,74 +1232,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#129477',
-  },
-  // Calendar Matrix Styles
-  calendarContainer: {
-    paddingVertical: 8,
-  },
-  calHeaderNav: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 8,
-    paddingBottom: 12,
-  },
-  calHeaderTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  calNavArrow: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-  },
-  calNavArrowText: {
-    fontSize: 22,
-    fontWeight: '600',
-    color: '#129477',
-  },
-  calWeekDaysRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingBottom: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E2E8F0',
-    marginBottom: 8,
-  },
-  calWeekDayText: {
-    width: 36,
-    textAlign: 'center',
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#94A3B8',
-  },
-  calGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-  },
-  calCellEmpty: {
-    width: `${100 / 7}%`,
-    height: 40,
-  },
-  calCell: {
-    width: `${100 / 7}%`,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 20,
-  },
-  calCellSelected: {
-    backgroundColor: '#129477',
-  },
-  calCellText: {
-    fontSize: 15,
-    fontWeight: '500',
-    color: '#0F172A',
-  },
-  calCellTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
   },
   // Wheel Time Picker Styles
   alarmWheelContainer: {

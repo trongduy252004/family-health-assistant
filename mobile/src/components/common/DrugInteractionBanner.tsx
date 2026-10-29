@@ -50,15 +50,7 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
     };
   }, [medicationNames]);
 
-  if (loading) {
-    return (
-      <View style={styles.loadingBox}>
-        <ActivityIndicator size="small" color="#2563EB" />
-        <Text style={styles.loadingText}>Đang quét tương tác thuốc tự động (Medisafe Engine)...</Text>
-      </View>
-    );
-  }
-
+  // Quét tương tác thuốc chạy ngầm (silent background check), chỉ hiển thị khi phát hiện cảnh báo nguy hiểm
   if (!result || !result.hasInteraction) {
     return null;
   }

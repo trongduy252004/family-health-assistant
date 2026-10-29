@@ -24,6 +24,11 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
     return;
   }
 
+  if (measuredAt && new Date(measuredAt).getTime() > Date.now()) {
+    res.status(400).json({ message: 'Không thể ghi nhận chỉ số sinh hiệu vào thời gian trong tương lai.' });
+    return;
+  }
+
   try {
     const { temperature, tempLocation, spO2, spo2 } = req.body;
     const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
@@ -117,6 +122,11 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
   } = req.body;
 
   try {
+    if (measuredAt && new Date(measuredAt).getTime() > Date.now()) {
+      res.status(400).json({ message: 'Không thể cập nhật chỉ số sinh hiệu vào thời gian trong tương lai.' });
+      return;
+    }
+
     const { spO2, spo2 } = req.body;
     const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
 

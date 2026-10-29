@@ -1,11 +1,11 @@
 import React from 'react';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createUniversalStackNavigator } from './createUniversalStackNavigator';
 import { AuthStackParamList } from '../types';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { RegisterScreen } from '../screens/auth/RegisterScreen';
 import { ForgotPasswordScreen } from '../screens/auth/ForgotPasswordScreen';
 
-const Stack = createNativeStackNavigator<AuthStackParamList>();
+const Stack = createUniversalStackNavigator<AuthStackParamList>();
 
 export const AuthNavigator = () => {
   return (

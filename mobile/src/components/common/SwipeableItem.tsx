@@ -14,6 +14,9 @@ const SWIPE_THRESHOLD = 60;
 
 export interface SwipeableItemProps {
   children: React.ReactNode;
+  mode?: 'actions' | 'complete';
+  onComplete?: () => void;
+  completeLabel?: string;
   onViewDetail?: () => void;
   onEdit?: () => void;
   onDelete?: () => void;
@@ -27,6 +30,9 @@ export interface SwipeableItemProps {
 
 export const SwipeableItem: React.FC<SwipeableItemProps> = ({
   children,
+  mode = 'actions',
+  onComplete,
+  completeLabel = 'Hoàn thành',
   onViewDetail,
   onEdit,
   onDelete,
@@ -41,8 +47,9 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
   const currentXRef = useRef(0);
   const [isOpen, setIsOpen] = useState(false);
 
+  const isCompleteMode = mode === 'complete';
   const numButtons = hideViewDetail ? 2 : 3;
-  const totalWidth = numButtons * 64;
+  const totalWidth = isCompleteMode ? 96 : numButtons * 64;
 
   const openActions = useCallback(() => {
     Animated.spring(translateX, {
@@ -68,6 +75,11 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
     setIsOpen(false);
   }, [translateX]);
 
+  const handleComplete = useCallback(() => {
+    closeActions();
+    onComplete?.();
+  }, [closeActions, onComplete]);
+
   const panResponder = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, gestureState) => {
@@ -78,12 +90,19 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
         translateX.setValue(0);
       },
       onPanResponderMove: (_, gestureState) => {
-        const clamped = Math.max(-totalWidth - 10, Math.min(0, gestureState.dx));
+        const clamped = Math.max(-totalWidth - 25, Math.min(0, gestureState.dx));
         translateX.setValue(clamped);
       },
       onPanResponderRelease: (_, gestureState) => {
         translateX.flattenOffset();
         const { dx, vx } = gestureState;
+
+        // Nếu ở chế độ vuốt để hoàn thành và vuốt kéo sâu sang trái (> 110px hoặc quẹt dứt khoát)
+        if (isCompleteMode && (dx < -110 || (dx < -SWIPE_THRESHOLD && vx < -0.8))) {
+          handleComplete();
+          return;
+        }
+
         if (!isOpenRef.current) {
           if (dx < -SWIPE_THRESHOLD || vx < -0.5) {
             openActions();
@@ -128,32 +147,45 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
     <View style={[styles.wrapper, wrapperStyle]}>
       {/* Nền nút hành động */}
       <View style={[styles.actionsBackground, { width: totalWidth }]}>
-        {!hideViewDetail && (
+        {isCompleteMode ? (
           <TouchableOpacity
-            style={[styles.actionBtn, styles.actionBtnView]}
-            onPress={handleViewDetail}
+            style={[styles.actionBtn, styles.actionBtnComplete, { width: totalWidth }]}
+            onPress={handleComplete}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionBtnIcon}>👁</Text>
-            <Text style={styles.actionBtnLabel}>{viewLabel}</Text>
+            <Text style={styles.actionBtnIcon}>✓</Text>
+            <Text style={styles.actionBtnLabel}>{completeLabel}</Text>
           </TouchableOpacity>
+        ) : (
+          <>
+            {!hideViewDetail && (
+              <TouchableOpacity
+                style={[styles.actionBtn, styles.actionBtnView]}
+                onPress={handleViewDetail}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.actionBtnIcon}>👁</Text>
+                <Text style={styles.actionBtnLabel}>{viewLabel}</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.actionBtnEdit]}
+              onPress={handleEdit}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionBtnIcon}>✏️</Text>
+              <Text style={styles.actionBtnLabel}>{editLabel}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.actionBtnDelete]}
+              onPress={handleDelete}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionBtnIcon}>🗑</Text>
+              <Text style={styles.actionBtnLabel}>{deleteLabel}</Text>
+            </TouchableOpacity>
+          </>
         )}
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.actionBtnEdit]}
-          onPress={handleEdit}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.actionBtnIcon}>✏️</Text>
-          <Text style={styles.actionBtnLabel}>{editLabel}</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.actionBtn, styles.actionBtnDelete]}
-          onPress={handleDelete}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.actionBtnIcon}>🗑</Text>
-          <Text style={styles.actionBtnLabel}>{deleteLabel}</Text>
-        </TouchableOpacity>
       </View>
 
       {/* Nội dung item (có thể vuốt) */}
@@ -198,6 +230,9 @@ const styles = StyleSheet.create({
   },
   actionBtnView: {
     backgroundColor: '#3B82F6',
+  },
+  actionBtnComplete: {
+    backgroundColor: '#10B981',
   },
   actionBtnEdit: {
     backgroundColor: '#F59E0B',

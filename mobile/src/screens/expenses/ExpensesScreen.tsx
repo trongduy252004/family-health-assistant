@@ -8,10 +8,10 @@ import {
   TouchableOpacity,
   Modal,
   Image,
-  Platform,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
+import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AddExpenseModal } from './AddExpenseModal';
 import { AddInsuranceModal } from './AddInsuranceModal';
 import { AIFinanceModal } from '../../components/common/AIFinanceModal';
@@ -21,6 +21,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { expensesService } from '../../api/expenses.service';
 import { insuranceService } from '../../api/insurance.service';
 import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types';
+import { colors, spacing } from '../../theme';
 
 const EXPENSE_CATEGORY_FILTER_OPTIONS: { id: string; label: string; icon: string; color: string }[] = [
   { id: 'Tất cả', label: 'Tất cả loại chi phí', icon: '📊', color: '#10B981' },
@@ -175,34 +176,25 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
 
   return (
     <View style={styles.container}>
-      {/* Top Bar Header */}
-      <View style={styles.topHeader}>
-        <View style={[styles.headerLeftGroup, onClose ? { flexDirection: 'row', alignItems: 'center' } : null]}>
-          {onClose && (
-            <TouchableOpacity
-              style={{ marginRight: 12, paddingVertical: 4, paddingRight: 4 }}
-              onPress={onClose}
-              activeOpacity={0.7}
-            >
-              <Text style={{ fontSize: 22, color: '#111827', fontWeight: '600' }}>←</Text>
-            </TouchableOpacity>
-          )}
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.pageTitle, { fontSize: scaleFont(22) }]}>Chi phí & bảo hiểm</Text>
-            <Text style={[styles.pageSubtitle, { fontSize: scaleFont(13) }]}>
-              {activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
-            </Text>
-          </View>
-        </View>
+      <Header
+        title="Chi phí & bảo hiểm"
+        subtitle={activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
+        showBack={!!onClose}
+        onBackPress={onClose}
+        showMemberSelector
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
+        rightAction={
+          <TouchableOpacity
+            style={styles.addIconBtn}
+            onPress={() => setShowAddExpenseModal(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.addIconText}>+</Text>
+          </TouchableOpacity>
+        }
+      />
 
-        <TouchableOpacity
-          style={styles.addHeaderBtn}
-          onPress={() => setShowAddExpenseModal(true)}
-          activeOpacity={0.7}
-        >
-          <Text style={[styles.addHeaderBtnText, { fontSize: scaleFont(14) }]}>+ Thêm</Text>
-        </TouchableOpacity>
-      </View>
+      <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs }} />
 
       <ScrollView
         style={styles.body}
@@ -664,45 +656,19 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F8FAFC',
   },
-  topHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 50 : 20,
-    paddingBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  headerLeftGroup: {
-    flex: 1,
-  },
-  pageTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#111827',
-  },
-  pageSubtitle: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: '#9CA3AF',
-    marginTop: 2,
-  },
-  addHeaderBtn: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 20,
+  addIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addHeaderBtnText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#059669',
+  addIconText: {
+    color: colors.textInverted,
+    fontSize: 22,
+    fontWeight: '600',
+    lineHeight: 24,
   },
   body: {
     flex: 1,

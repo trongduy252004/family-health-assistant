@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createUniversalStackNavigator } from './createUniversalStackNavigator';
 import { RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { AuthNavigator } from './AuthNavigator';
@@ -17,7 +17,7 @@ export function navigate(name: string, params?: any) {
   }
 }
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Stack = createUniversalStackNavigator<RootStackParamList>();
 
 export const RootNavigator = () => {
   const { isAuthenticated, isLoading, needsProfileSetup } = useAuth();

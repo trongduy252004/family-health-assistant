@@ -388,7 +388,7 @@ const initDbSchema = async () => {
             status IN ('upcoming', 'overdue', 'scheduled', 'completed', 'booster')
           );
         END IF;
-      END $;
+      END $$;
       DELETE FROM users WHERE email = 'admin@familyhealth.vn';    `);
     for (const [diseaseKey, info] of Object.entries(vaccineDiseaseInfoSeed)) {
       await pool.query(

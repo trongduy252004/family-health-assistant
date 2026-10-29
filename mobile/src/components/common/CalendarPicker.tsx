@@ -57,6 +57,8 @@ const parseDateISO = (str?: string): Date => {
 export const CalendarPicker: React.FC<CalendarPickerProps> = ({
   value,
   onDateChange,
+  minDate,
+  maxDate,
   style,
   locale = 'vi',
 }) => {
@@ -74,6 +76,26 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   const monthScrollRef = useRef<ScrollView>(null);
   const yearScrollRef = useRef<ScrollView>(null);
+
+  const maxDateObj = maxDate ? parseDateISO(maxDate) : null;
+  const minDateObj = minDate ? parseDateISO(minDate) : null;
+
+  const isNextMonthDisabled = maxDateObj
+    ? viewYear > maxDateObj.getFullYear() ||
+      (viewYear === maxDateObj.getFullYear() && viewMonth >= maxDateObj.getMonth())
+    : false;
+
+  const isPrevMonthDisabled = minDateObj
+    ? viewYear < minDateObj.getFullYear() ||
+      (viewYear === minDateObj.getFullYear() && viewMonth <= minDateObj.getMonth())
+    : false;
+
+  const isDateDisabled = (year: number, month: number, day: number): boolean => {
+    const cellISO = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (maxDate && cellISO > maxDate) return true;
+    if (minDate && cellISO < minDate) return true;
+    return false;
+  };
 
   // Sync state if value prop changes
   useEffect(() => {
@@ -107,6 +129,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   // Navigate to previous month
   const handlePrevMonth = () => {
+    if (isPrevMonthDisabled) return;
     if (viewMonth === 0) {
       setViewMonth(11);
       setViewYear((y) => y - 1);
@@ -117,6 +140,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   // Navigate to next month
   const handleNextMonth = () => {
+    if (isNextMonthDisabled) return;
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
@@ -127,6 +151,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   // Select a specific day
   const handleSelectDate = (year: number, month: number, day: number) => {
+    if (isDateDisabled(year, month, day)) return;
     const newDate = new Date(year, month, day);
     setSelectedDateObj(newDate);
     setViewYear(year);
@@ -136,6 +161,18 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
     if (onDateChange) {
       onDateChange(formatted);
     }
+  };
+
+  const handleWheelConfirm = () => {
+    if (maxDateObj) {
+      if (viewYear > maxDateObj.getFullYear()) {
+        setViewYear(maxDateObj.getFullYear());
+        setViewMonth(maxDateObj.getMonth());
+      } else if (viewYear === maxDateObj.getFullYear() && viewMonth > maxDateObj.getMonth()) {
+        setViewMonth(maxDateObj.getMonth());
+      }
+    }
+    setShowWheelModal(false);
   };
 
   // Wheel scroll handlers
@@ -205,39 +242,36 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
 
   return (
     <View style={[styles.cardContainer, style]}>
-      {/* Header bar with Month (Left) and Year (Right) */}
+      {/* Header bar: Mũi tên trái | Nút hợp nhất [Tháng & Năm ▾] | Mũi tên phải */}
       <View style={styles.headerRow}>
-        {/* Left: Month selector + Arrow nav */}
-        <View style={styles.monthNavGroup}>
-          <TouchableOpacity onPress={handlePrevMonth} style={styles.navArrowBtn} activeOpacity={0.6}>
-            <Text style={styles.navArrowText}>‹</Text>
-          </TouchableOpacity>
+        <TouchableOpacity
+          onPress={handlePrevMonth}
+          style={[styles.navArrowBtn, isPrevMonthDisabled && styles.navArrowBtnDisabled]}
+          disabled={isPrevMonthDisabled}
+          activeOpacity={0.6}
+        >
+          <Text style={[styles.navArrowText, isPrevMonthDisabled && styles.navArrowTextDisabled]}>‹</Text>
+        </TouchableOpacity>
 
-          <TouchableOpacity
-            style={styles.dropdownBtn}
-            onPress={() => setShowWheelModal(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.headerMonthText}>{currentMonthLabel}</Text>
-            <Text style={styles.dropdownIcon}>▾</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          style={styles.dropdownBtnCombined}
+          onPress={() => setShowWheelModal(true)}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.headerCombinedText}>
+            {currentMonthLabel}, {viewYear}
+          </Text>
+          <Text style={styles.dropdownIcon}>▾</Text>
+        </TouchableOpacity>
 
-        {/* Right: Year selector + Arrow nav */}
-        <View style={styles.yearNavGroup}>
-          <TouchableOpacity
-            style={styles.dropdownBtn}
-            onPress={() => setShowWheelModal(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.headerYearText}>{viewYear}</Text>
-            <Text style={styles.dropdownIcon}>▾</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={handleNextMonth} style={styles.navArrowBtn} activeOpacity={0.6}>
-            <Text style={styles.navArrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
+        <TouchableOpacity
+          onPress={handleNextMonth}
+          style={[styles.navArrowBtn, isNextMonthDisabled && styles.navArrowBtnDisabled]}
+          disabled={isNextMonthDisabled}
+          activeOpacity={0.6}
+        >
+          <Text style={[styles.navArrowText, isNextMonthDisabled && styles.navArrowTextDisabled]}>›</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Weekday Row: SU, MO, TU, WE, TH, FR, SA */}
@@ -256,18 +290,21 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
             selectedDateObj.getFullYear() === item.year &&
             selectedDateObj.getMonth() === item.month &&
             selectedDateObj.getDate() === item.day;
+          const disabled = isDateDisabled(item.year, item.month, item.day);
 
           return (
             <TouchableOpacity
               key={index}
-              style={styles.dayCell}
-              onPress={() => handleSelectDate(item.year, item.month, item.day)}
-              activeOpacity={0.8}
+              style={[styles.dayCell, disabled && styles.dayCellDisabled]}
+              onPress={() => !disabled && handleSelectDate(item.year, item.month, item.day)}
+              disabled={disabled}
+              activeOpacity={disabled ? 1 : 0.8}
             >
               <View
                 style={[
                   styles.dayNumberContainer,
                   isSelected && styles.selectedDayCircle,
+                  disabled && styles.disabledDayCircle,
                 ]}
               >
                 <Text
@@ -275,6 +312,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
                     styles.dayText,
                     !item.isCurrentMonth && styles.otherMonthDayText,
                     isSelected && styles.selectedDayText,
+                    disabled && styles.disabledDayText,
                   ]}
                 >
                   {item.day}
@@ -300,7 +338,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
           <TouchableOpacity activeOpacity={1} style={styles.wheelModalCard}>
             <View style={styles.wheelModalHeader}>
               <Text style={styles.wheelModalTitle}>Chọn Tháng & Năm</Text>
-              <TouchableOpacity onPress={() => setShowWheelModal(false)}>
+              <TouchableOpacity onPress={handleWheelConfirm}>
                 <Text style={styles.wheelConfirmText}>Xác nhận</Text>
               </TouchableOpacity>
             </View>
@@ -416,29 +454,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 16,
   },
-  monthNavGroup: {
+  dropdownBtnCombined: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  yearNavGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dropdownBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: '#F3F4F6',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginHorizontal: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
   },
-  headerMonthText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  headerYearText: {
+  headerCombinedText: {
     fontSize: 15,
     fontWeight: '700',
     color: '#111827',
@@ -452,10 +477,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
+  navArrowBtnDisabled: {
+    opacity: 0.25,
+  },
   navArrowText: {
     fontSize: 22,
     fontWeight: '300',
     color: '#10B981',
+  },
+  navArrowTextDisabled: {
+    color: '#9CA3AF',
   },
   weekdayRow: {
     flexDirection: 'row',
@@ -505,6 +536,15 @@ const styles = StyleSheet.create({
   selectedDayText: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+  dayCellDisabled: {
+    opacity: 0.35,
+  },
+  disabledDayCircle: {
+    backgroundColor: 'transparent',
+  },
+  disabledDayText: {
+    color: '#9CA3AF',
   },
 
   // Wheel Modal Styles (Đơn giản như cuộn chọn giờ iPhone)
