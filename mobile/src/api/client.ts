@@ -1,28 +1,48 @@
 import axios, { InternalAxiosRequestConfig, AxiosResponse, AxiosError } from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
-
 import Constants from 'expo-constants';
 
 const TOKEN_KEY = 'user_token';
 
 const getBaseUrl = (): string => {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location && window.location.hostname) {
-      return `http://${window.location.hostname}:5000/api`;
-    }
-    return 'http://localhost:5000/api';
+  // 1. Ưu tiên biến môi trường public nếu được cấu hình (dùng cho Public Tunnel / Cloud Deploy)
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
   }
-  // Tự động lấy IP của máy tính từ Expo Host để kết nối với Backend khi chạy trên Điện thoại thật
-  const hostUri = Constants.expoConfig?.hostUri || (Constants as any).manifest?.debuggerHost || (Constants as any).manifest2?.extra?.expoGo?.developer?.tool;
+
+  // 2. Khi chạy trên trình duyệt Web (Mobile Web hoặc Public Link cho Giảng viên)
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const { protocol, hostname, port, origin } = window.location;
+    // Nếu đang mở qua cổng dev của Expo (8081 / 19006) trên mạng nội bộ
+    if (port === '8081' || port === '19006') {
+      return `${protocol}//${hostname}:5000/api`;
+    }
+    // Nếu mở qua Public Link (HTTPS tunnel / Cloud) hoặc cổng 5000/3000 có proxy -> gọi cùng origin
+    return `${origin}/api`;
+  }
+
+  // 3. Tự động lấy IP của máy tính từ Expo Host khi chạy trên Điện thoại thật cùng Wi-Fi
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest?.debuggerHost ||
+    (Constants as any).manifest2?.extra?.expoGo?.developer?.tool;
   if (hostUri) {
     const ip = hostUri.split(':')[0];
-    if (ip && ip !== 'localhost' && ip !== '127.0.0.1' && !ip.includes('exp.direct') && !ip.includes('ngrok')) {
+    if (
+      ip &&
+      ip !== 'localhost' &&
+      ip !== '127.0.0.1' &&
+      !ip.includes('exp.direct') &&
+      !ip.includes('ngrok') &&
+      !ip.includes('trycloudflare')
+    ) {
       return `http://${ip}:5000/api`;
     }
   }
-  // Fallback LAN IP của máy tính phát triển để điện thoại thật luôn gọi đúng Backend
-  return 'http://10.10.62.8:5000/api';
+
+  // 4. Fallback LAN IP hiện tại của máy phát triển
+  return 'http://192.168.1.43:5000/api';
 };
 
 export const apiClient = axios.create({

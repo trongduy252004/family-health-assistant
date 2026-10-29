@@ -6,16 +6,12 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Alert,
   Modal,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
-import { HealthCard } from '../../components/common/HealthCard';
-import { Button } from '../../components/common/Button';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
-import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { ActionMenuModal } from '../../components/common/ActionMenuModal';
 import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { FamilyModal } from '../family/FamilyModal';
@@ -26,26 +22,19 @@ import { useFamily } from '../../context/FamilyContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService } from '../../api/vitals.service';
-import { VitalSign } from '../../types';
+import { VitalSign, MainTabParamList, UpcomingVaccineItem, Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import { MainTabParamList } from '../../types';
 import { useSeniorMode } from '../../context/SeniorModeContext';
-import { FamilyHealthScoreCard } from '../../components/common/FamilyHealthScoreCard';
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
 import { SOSModal } from '../../components/common/SOSModal';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { DoctorReportModal } from '../../components/common/DoctorReportModal';
-import { ProactiveBriefingCard } from '../../components/ai/ProactiveBriefingCard';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
-import { SmartDynamicGreetingCard } from '../../components/common/SmartDynamicGreetingCard';
-import { FamilyHealthRingsCard } from '../../components/common/FamilyHealthRingsCard';
-import { VisualPillBoxWidget } from '../../components/common/VisualPillBoxWidget';
 import { EmergencyMedicalIDModal } from '../../components/common/EmergencyMedicalIDModal';
 import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
-import { UpcomingVaccineItem, Reminder } from '../../types';
 import { isReminderActiveOnDate } from '../../utils/datetime';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
@@ -53,8 +42,8 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
   const { activeMember, refreshFamilies } = useFamily();
-  const { showWarning, showSuccess, showError } = useToast();
-  const { isSeniorMode, scaleFont } = useSeniorMode();
+  const { showSuccess, showError } = useToast();
+  const { scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -66,7 +55,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showActionsModal, setShowActionsModal] = useState(false);
   const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
 
-  // Big Update Modals
+  // Tiện ích chuyên sâu (Mở theo nhu cầu, không bày tràn lan trên trang chủ)
   const [showSymptomModal, setShowSymptomModal] = useState(false);
   const [showSOSModal, setShowSOSModal] = useState(false);
   const [showDoctorReportModal, setShowDoctorReportModal] = useState(false);
@@ -74,9 +63,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
   const [showMedicalIDModal, setShowMedicalIDModal] = useState(false);
 
-  // Widget tiêm chủng sắp đến hạn
   const [upcomingVaccines, setUpcomingVaccines] = useState<UpcomingVaccineItem[]>([]);
-  // Danh sách lịch nhắc để tính toán tỷ lệ tuân thủ uống thuốc thực tế
   const [memberReminders, setMemberReminders] = useState<Reminder[]>([]);
 
   const fetchLatestVitals = useCallback(async () => {
@@ -113,13 +100,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, [fetchLatestVitals, fetchMemberReminders])
   );
 
-  // Lấy mũi tiêm sắp đến của trẻ trong gia đình (cho widget)
   useEffect(() => {
     const fetchUpcomingVaccines = async () => {
       if (!activeMember?.familyId) return;
       try {
         const items = await vaccineService.getUpcomingForFamily(activeMember.familyId);
-        // Chỉ hiển thị mũi của thành viên phụ thuộc (is_dependent = true)
         setUpcomingVaccines(items.filter((v) => v.is_dependent));
       } catch {
         setUpcomingVaccines([]);
@@ -136,19 +121,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       fetchMemberReminders(),
     ]);
     setRefreshing(false);
-  };
-
-  const formatGlucoseState = (state?: string) => {
-    if (!state) return undefined;
-    switch (state) {
-      case 'fasting': return 'Trạng thái: Lúc đói';
-      case 'before_meal': return 'Trạng thái: Trước ăn';
-      case 'after_meal': return 'Trạng thái: Sau ăn';
-      case 'before_sleep': return 'Trạng thái: Trước khi ngủ';
-      case 'random': return 'Trạng thái: Bất kỳ';
-      case 'other': return 'Trạng thái: Khác';
-      default: return `Trạng thái: ${state}`;
-    }
   };
 
   const latestBP = vitals.find((v) => {
@@ -171,47 +143,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     return temp != null && Number(temp) > 0;
   });
 
-  const latestWeight = vitals.find((v) => {
-    const w = v.weight;
-    return w != null && Number(w) > 0;
-  });
-
-  const latestSpO2 = vitals.find((v) => {
-    const sp = v.spo2 ?? v.spO2;
-    return sp != null && Number(sp) > 0;
-  });
-
-  const latestHeight = vitals.find((v) => {
-    const h = v.height;
-    return h != null && Number(h) > 0;
-  });
-
-  const latestCustom = vitals.find((v) => {
-    const c = v.custom_vital_name || (v as any).customVitalName;
-    return !!c;
-  });
-
-  const hasAnyVital = Boolean(
-    latestBP || latestGlucose || latestHeartRate || latestTemp || latestWeight || latestSpO2 || latestHeight || latestCustom
-  );
-
-  const compositeLatestVital: VitalSign | null = vitals.length > 0 ? {
-    id: vitals[0].id,
-    warningLevel: vitals[0].warning_level || vitals[0].warningLevel || 'normal',
-    systolic_bp: latestBP?.systolic_bp ?? latestBP?.systolicBp,
-    diastolic_bp: latestBP?.diastolic_bp ?? latestBP?.diastolicBp,
-    blood_glucose: latestGlucose?.blood_glucose ?? latestGlucose?.bloodGlucose,
-    glucose_state: latestGlucose?.glucose_state ?? latestGlucose?.glucoseState,
-    heart_rate: latestHeartRate?.heart_rate ?? latestHeartRate?.heartRate,
-    temperature: latestTemp?.temperature,
-    weight: latestWeight?.weight,
-    height: latestHeight?.height,
-    bmi: latestWeight?.bmi ?? vitals[0].bmi,
-    spo2: latestSpO2?.spo2 ?? latestSpO2?.spO2,
-    custom_vital_name: latestCustom?.custom_vital_name ?? (latestCustom as any)?.customVitalName,
-    custom_vital_value: latestCustom?.custom_vital_value ?? (latestCustom as any)?.customVitalValue,
-    measured_at: vitals[0].measured_at || vitals[0].measuredAt,
-  } : null;
+  const latestVitalWarning = vitals[0]?.warning_level || vitals[0]?.warningLevel || 'normal';
 
   const handleOpenVitalMenu = (vital: VitalSign) => {
     setSelectedVitalForActions(vital);
@@ -246,17 +178,32 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     );
   };
 
-  // 1. Tính tỷ lệ tuân thủ uống thuốc từ dữ liệu hoàn thành lịch nhắc uống thuốc
+  // Lịch nhắc hoạt động trong ngày hôm nay của thành viên đang chọn
+  const todayReminders = useMemo(() => {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return memberReminders
+      .filter((r) => r.is_active !== false && isReminderActiveOnDate(r, now))
+      .map((r) => {
+        const times = (r.reminder_times || []).map((t) => (t.length >= 5 ? t.substring(0, 5) : t));
+        const isCompletedToday = (r.recent_logs || []).some((log) => {
+          const logTime = log.scheduled_time || log.action_time || '';
+          return log.status === 'completed' && logTime.includes(todayStr);
+        });
+        return {
+          ...r,
+          formattedTimes: times.join(', ') || '08:00',
+          isCompletedToday,
+        };
+      });
+  }, [memberReminders]);
+
+  // Tính tỷ lệ tuân thủ uống thuốc thực tế
   const adherenceScore = useMemo(() => {
-    // Lọc các lịch nhắc loại uống thuốc ('medication') đang hoạt động của thành viên
     const medReminders = memberReminders.filter(
       (r) => r.reminder_type === 'medication' && r.is_active !== false
     );
-
-    // Nếu thành viên không có lịch nhắc uống thuốc nào, mặc định 100% (không có thuốc nợ/bỏ lỡ)
-    if (medReminders.length === 0) {
-      return 100;
-    }
+    if (medReminders.length === 0) return 100;
 
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -268,13 +215,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     for (const rem of medReminders) {
       if (!isReminderActiveOnDate(rem, now)) continue;
       const times = rem.reminder_times || [];
-
       for (const timeStr of times) {
         const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
-        if (shortTime <= nowHHmm) {
-          totalDueToday++;
-        }
-
+        if (shortTime <= nowHHmm) totalDueToday++;
         const isCompleted = (rem.recent_logs || []).some((log) => {
           if (log.status !== 'completed') return false;
           const logTime = log.scheduled_time || log.action_time || '';
@@ -283,51 +226,34 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))
           );
         });
-
-        if (isCompleted) {
-          totalCompletedToday++;
-        }
+        if (isCompleted) totalCompletedToday++;
       }
     }
 
-    // Nếu trong ngày hôm nay đã có cữ thuốc đến hạn uống
     if (totalDueToday > 0) {
-      const todayRate = Math.round((totalCompletedToday / totalDueToday) * 100);
-      return Math.min(100, Math.max(0, todayRate));
+      return Math.min(100, Math.max(0, Math.round((totalCompletedToday / totalDueToday) * 100)));
     }
+    if (totalCompletedToday > 0) return 100;
 
-    // Nếu người dùng đã uống sớm cữ thuốc hôm nay
-    if (totalCompletedToday > 0) {
-      return 100;
-    }
-
-    // Nếu chưa tới cữ uống đầu tiên trong ngày (sáng sớm trước giờ uống):
-    // Đọc tỷ lệ hoàn thành từ lịch sử 7 ngày gần nhất
     let pastTotal = 0;
     let pastCompleted = 0;
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-
     for (const rem of medReminders) {
       for (const log of rem.recent_logs || []) {
         const logDate = new Date(log.action_time || log.scheduled_time || '');
         if (isNaN(logDate.getTime()) || logDate < sevenDaysAgo) continue;
         pastTotal++;
-        if (log.status === 'completed') {
-          pastCompleted++;
-        }
+        if (log.status === 'completed') pastCompleted++;
       }
     }
-
     if (pastTotal > 0) {
       return Math.min(100, Math.max(0, Math.round((pastCompleted / pastTotal) * 100)));
     }
-
     return 100;
   }, [memberReminders]);
 
-  // 2. Tính điểm độ ổn định sinh hiệu
   const vitalsScore = useMemo(() => {
-    if (vitals.length === 0) return 75;
+    if (vitals.length === 0) return 80;
     let normalCount = 0;
     let checkedCount = 0;
     if (latestBP) {
@@ -355,7 +281,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     return Math.round((normalCount / checkedCount) * 25 + 75);
   }, [vitals, latestBP, latestGlucose, latestHeartRate, latestTemp]);
 
-  // 3. Tính điểm tiêm chủng & khám định kỳ
   const vaccineScore = useMemo(() => {
     if (upcomingVaccines.length === 0) return 100;
     const now = new Date();
@@ -363,23 +288,31 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     return overdue ? 75 : 95;
   }, [upcomingVaccines]);
 
-  // 4. Điểm tổng hợp sức khỏe & Xếp hạng
   const overallScore = useMemo(() => {
-    return Math.round(vitalsScore * 0.35 + adherenceScore * 0.45 + vaccineScore * 0.2);
+    return Math.round(vitalsScore * 0.4 + adherenceScore * 0.4 + vaccineScore * 0.2);
   }, [vitalsScore, adherenceScore, vaccineScore]);
 
   const healthGrade = useMemo(() => {
-    if (overallScore >= 85) return 'Xuất sắc';
-    if (overallScore >= 70) return 'Tốt';
-    if (overallScore >= 50) return 'Cần chú ý';
-    return 'Nguy cơ';
+    if (overallScore >= 85) return { label: 'Rất tốt', color: '#059669', bg: '#DCFCE7' };
+    if (overallScore >= 70) return { label: 'Ổn định', color: '#0284C7', bg: '#E0F2FE' };
+    return { label: 'Cần theo dõi', color: '#D97706', bg: '#FEF3C7' };
   }, [overallScore]);
+
+  const bpText = latestBP
+    ? `${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`
+    : '--/--';
+  const hrOrGluText = latestHeartRate
+    ? `${latestHeartRate.heart_rate ?? latestHeartRate.heartRate} bpm`
+    : latestGlucose
+    ? `${latestGlucose.blood_glucose ?? latestGlucose.bloodGlucose} mmol/L`
+    : '--';
+  const completedTodayCount = todayReminders.filter((r) => r.isCompletedToday).length;
 
   return (
     <View style={styles.container}>
       <Header
         title="Family Health"
-        subtitle="Tổng quan sức khỏe gia đình"
+        subtitle="Chăm sóc sức khỏe gia đình"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />
@@ -387,176 +320,260 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+        showsVerticalScrollIndicator={false}
       >
-        {/* LỜI CHÀO ĐỘNG & THAO TÁC KHẨN CẤP THẾ HỆ 4.0 */}
-        <SmartDynamicGreetingCard
-          userName={user?.full_name || activeMember?.displayName || 'Bạn'}
-          activeMemberName={activeMember?.displayName}
-          onOpenVoiceAI={() => setShowVoiceLoggerModal(true)}
-          onOpenQuickVitals={() => {
-            setEditingVital(null);
-            setShowAddVitalModal(true);
-          }}
-          onOpenSOS={() => setShowSOSModal(true)}
-          onOpenMedicalID={() => setShowMedicalIDModal(true)}
-        />
-
-        {/* Thanh chọn nhanh thành viên gia đình */}
+        {/* 1. Thanh chọn thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
 
-        {/* 3 VÒNG TRÒN SINH LỰC APPLE HEALTH (VITALITY RINGS 4.0) */}
-        <FamilyHealthRingsCard
-          vitalsScore={vitalsScore}
-          adherenceScore={adherenceScore}
-          vaccineScore={vaccineScore}
-          overallScore={overallScore}
-          grade={healthGrade}
-          onPressDetails={() => setShowDoctorVisitSummaryModal(true)}
-        />
+        {/* 2. Thẻ Tổng quan Sức khỏe Thành viên (Gọn gàng, tập trung thông tin cốt lõi) */}
+        <View style={styles.overviewCard}>
+          <View style={styles.overviewTopRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.memberLabel, { fontSize: scaleFont(12) }]}>
+                Hồ sơ đang theo dõi
+              </Text>
+              <Text style={[styles.memberName, { fontSize: scaleFont(18) }]} numberOfLines={1}>
+                {activeMember?.displayName || user?.full_name || 'Thành viên'}
+              </Text>
+            </View>
 
-        {/* HỘP THUỐC ĐIỆN TỬ THỊ GIÁC (VISUAL PILL-BOX WIDGET) */}
-        <VisualPillBoxWidget
-          memberName={activeMember?.displayName || 'Gia đình'}
-          onNavigateToReminders={() => navigation.navigate('RemindersTab')}
-        />
+            <View style={styles.overviewBadges}>
+              <TouchableOpacity
+                style={[styles.scoreBadge, { backgroundColor: healthGrade.bg }]}
+                onPress={() => setShowDoctorVisitSummaryModal(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.scoreValue, { color: healthGrade.color }]}>
+                  {overallScore}đ • {healthGrade.label}
+                </Text>
+              </TouchableOpacity>
 
-        {/* BÁO CÁO & DỰ BÁO SỨC KHỎE AI TỰ ĐỘNG (AUTONOMOUS BRIEFING BANNER) */}
-        <ProactiveBriefingCard
-          memberId={activeMember?.memberId}
-          memberName={activeMember?.displayName}
-          onOpenVoiceLogger={() => setShowVoiceLoggerModal(true)}
-          onOpenDoctorSummary={() => setShowDoctorVisitSummaryModal(true)}
-        />
+              <TouchableOpacity
+                style={styles.medicalIdBtn}
+                onPress={() => setShowMedicalIDModal(true)}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.medicalIdBtnText}>🪪 Thẻ Y Tế</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
 
-        {/* ĐIỂM SỨC KHỎE GIA ĐÌNH (APPLE HEALTH INDEX WIDGET) */}
-        <FamilyHealthScoreCard
-          familyId={activeMember?.familyId}
-          onPressDetails={() => setShowDoctorVisitSummaryModal(true)}
-        />
+          {/* 3 chỉ số cốt lõi trên 1 hàng */}
+          <View style={styles.metricsRow}>
+            <TouchableOpacity
+              style={styles.metricBox}
+              onPress={() => navigation.navigate('VitalsTab')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.metricLabel}>Huyết áp</Text>
+              <Text style={[styles.metricValue, { fontSize: scaleFont(15) }]}>{bpText}</Text>
+              <Text style={styles.metricUnit}>mmHg</Text>
+            </TouchableOpacity>
 
-        {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
-        <AIAssistantBubble
-          memberName={activeMember?.displayName || 'Thành viên'}
-          latestVital={compositeLatestVital}
-          onNavigateToChat={() => navigation.navigate('AITab')}
-          onRecordVital={() => {
-            setEditingVital(null);
-            setShowAddVitalModal(true);
-          }}
-        />
+            <View style={styles.metricDivider} />
 
-        {/* Lối tắt hành động nhanh */}
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Hành động nhanh</Text>
+            <TouchableOpacity
+              style={styles.metricBox}
+              onPress={() => navigation.navigate('VitalsTab')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.metricLabel}>{latestHeartRate ? 'Nhịp tim' : 'Đường huyết'}</Text>
+              <Text style={[styles.metricValue, { fontSize: scaleFont(15) }]}>{hrOrGluText}</Text>
+              <Text style={styles.metricUnit}>Gần nhất</Text>
+            </TouchableOpacity>
+
+            <View style={styles.metricDivider} />
+
+            <TouchableOpacity
+              style={styles.metricBox}
+              onPress={() => navigation.navigate('RemindersTab')}
+              activeOpacity={0.75}
+            >
+              <Text style={styles.metricLabel}>Lịch hôm nay</Text>
+              <Text style={[styles.metricValue, { fontSize: scaleFont(15), color: '#0D9488' }]}>
+                {todayReminders.length > 0 ? `${completedTodayCount}/${todayReminders.length}` : '0'}
+              </Text>
+              <Text style={styles.metricUnit}>Đã hoàn thành</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Chỉ hiện cảnh báo gọn khi chỉ số gần nhất có dấu hiệu bất thường */}
+          {(latestVitalWarning === 'danger' || latestVitalWarning === 'warning') && (
+            <TouchableOpacity
+              style={[
+                styles.alertBanner,
+                latestVitalWarning === 'danger' ? styles.alertBannerDanger : styles.alertBannerWarning,
+              ]}
+              onPress={() => navigation.navigate('AITab')}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.alertIcon}>
+                {latestVitalWarning === 'danger' ? '🚨' : '⚠️'}
+              </Text>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.alertText,
+                    latestVitalWarning === 'danger' ? { color: '#991B1B' } : { color: '#92400E' },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {latestVitalWarning === 'danger'
+                    ? 'Chỉ số sinh hiệu gần nhất vượt ngưỡng an toàn. Chạm để hỏi Bác sĩ AI ngay.'
+                    : 'Chỉ số sinh hiệu gần nhất cần lưu ý theo dõi. Chạm để xem tư vấn từ Bác sĩ AI.'}
+                </Text>
+              </View>
+              <Text style={styles.alertArrow}>›</Text>
+            </TouchableOpacity>
+          )}
         </View>
-        <View style={styles.actionGrid}>
-          {/* Ghi nhận AI Bằng Giọng nói / Tự nhiên */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowVoiceLoggerModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#EEF2FF' }]}>
-              <Text style={styles.actionSymbol}>🎙️</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Nhập bằng AI</Text>
-          </TouchableOpacity>
 
-          {/* Sàng lọc triệu chứng Ada Health */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowSymptomModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#FEE2E2' }]}>
-              <Text style={styles.actionSymbol}>🩺</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
-          </TouchableOpacity>
-
-          {/* Bản tóm tắt cho Bác sĩ */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowDoctorVisitSummaryModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#E0F2FE' }]}>
-              <Text style={styles.actionSymbol}>📄</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Tóm tắt BS</Text>
-          </TouchableOpacity>
-
-          {/* Ghi nhận & Thống kê chi phí y tế */}
-          <TouchableOpacity style={styles.actionItem} onPress={() => setShowExpensesModal(true)}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#DCFCE7' }]}>
-              <Text style={styles.actionSymbol}>💳</Text>
-            </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Chi phí</Text>
-          </TouchableOpacity>
-
+        {/* 3. Lối tắt Thao tác nhanh (1 hàng 4 nút gọn gàng, không trùng lặp) */}
+        <View style={styles.quickActionsRow}>
           <TouchableOpacity
-            style={styles.actionItem}
+            style={styles.quickActionBtn}
             onPress={() => {
               setEditingVital(null);
               setShowAddVitalModal(true);
             }}
+            activeOpacity={0.8}
           >
-            <View style={[styles.actionIconCircle, { backgroundColor: colors.primaryLight }]}>
-              <Text style={styles.actionSymbol}>🩸</Text>
+            <View style={[styles.quickActionIcon, { backgroundColor: '#DCFCE7' }]}>
+              <Text style={styles.quickActionEmoji}>🩸</Text>
             </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.actionItem} onPress={() => navigation.navigate('RemindersTab')}>
-            <View style={[styles.actionIconCircle, { backgroundColor: '#FEF3C7' }]}>
-              <Text style={styles.actionSymbol}>⏰</Text>
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => setShowVoiceLoggerModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#EEF2FF' }]}>
+              <Text style={styles.quickActionEmoji}>🎙️</Text>
             </View>
-            <Text style={[styles.actionLabel, { fontSize: scaleFont(11) }]}>Lịch nhắc</Text>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Nhập giọng nói</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => setShowSymptomModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#FEE2E2' }]}>
+              <Text style={styles.quickActionEmoji}>🩺</Text>
+            </View>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => setShowExpensesModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#E0F2FE' }]}>
+              <Text style={styles.quickActionEmoji}>💳</Text>
+            </View>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Chi phí & BHYT</Text>
           </TouchableOpacity>
         </View>
 
+        {/* 4. Lịch nhắc y tế trong ngày của thành viên (Dữ liệu thật) */}
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { fontSize: scaleFont(15) }]}>
+            Lịch nhắc hôm nay ({todayReminders.length})
+          </Text>
+          <TouchableOpacity onPress={() => navigation.navigate('RemindersTab')}>
+            <Text style={[styles.linkText, { fontSize: scaleFont(12) }]}>Quản lý lịch ›</Text>
+          </TouchableOpacity>
+        </View>
 
-        {/* WIDGET TIÊM CHỦNG SẬP ĐẾN HẠN (chỉ hiển khi có mũi sắp đến trong 30 ngày) */}
+        {todayReminders.length === 0 ? (
+          <TouchableOpacity
+            style={styles.emptyReminderCard}
+            onPress={() => navigation.navigate('RemindersTab')}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.emptyReminderIcon}>⏰</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.emptyReminderTitle}>Chưa có lịch nhắc nào trong hôm nay</Text>
+              <Text style={styles.emptyReminderSub}>Chạm để thêm lịch uống thuốc hoặc tái khám</Text>
+            </View>
+            <Text style={styles.linkText}>+ Thêm</Text>
+          </TouchableOpacity>
+        ) : (
+          <View style={styles.todayReminderList}>
+            {todayReminders.slice(0, 3).map((rem) => {
+              const typeIcon =
+                rem.reminder_type === 'medication'
+                  ? '💊'
+                  : rem.reminder_type === 'appointment' || rem.reminder_type === 'checkup'
+                  ? '🏥'
+                  : rem.reminder_type === 'vital_check'
+                  ? '📊'
+                  : '📌';
+              return (
+                <TouchableOpacity
+                  key={rem.id}
+                  style={styles.todayReminderItem}
+                  onPress={() => navigation.navigate('RemindersTab')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.todayReminderEmoji}>{typeIcon}</Text>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.todayReminderTitle} numberOfLines={1}>
+                      {rem.title}
+                    </Text>
+                    <Text style={styles.todayReminderTime}>
+                      🕒 {rem.formattedTimes} {rem.notes ? `• ${rem.notes}` : ''}
+                    </Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.todayReminderBadge,
+                      rem.isCompletedToday
+                        ? { backgroundColor: '#DCFCE7' }
+                        : { backgroundColor: '#FEF3C7' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.todayReminderBadgeText,
+                        rem.isCompletedToday ? { color: '#15803D' } : { color: '#B45309' },
+                      ]}
+                    >
+                      {rem.isCompletedToday ? '✓ Đã xong' : 'Đến lịch'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        )}
+
+        {/* 5. Thông báo gọn nếu có mũi tiêm sắp đến hạn */}
         {upcomingVaccines.length > 0 && (
           <TouchableOpacity
-            style={styles.vaccineWidget}
+            style={styles.vaccineCompactCard}
             onPress={() => navigation.navigate('RemindersTab')}
             activeOpacity={0.85}
           >
-            <View style={styles.vaccineWidgetHeader}>
-              <Text style={styles.vaccineWidgetIcon}>💉</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.vaccineWidgetTitle}>Các mũi cần tiêm trong thời gian tới</Text>
-                <Text style={styles.vaccineWidgetSub}>
-                  {upcomingVaccines.length} mũi tiêm theo dõi theo độ tuổi
-                </Text>
-              </View>
-              <Text style={styles.vaccineWidgetArrow}>›</Text>
+            <Text style={{ fontSize: 20 }}>💉</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.vaccineCompactTitle}>
+                Có {upcomingVaccines.length} mũi tiêm chủng sắp đến lịch
+              </Text>
+              <Text style={styles.vaccineCompactSub} numberOfLines={1}>
+                Gần nhất: {upcomingVaccines[0].vaccine_name} ({upcomingVaccines[0].member_name})
+              </Text>
             </View>
-            {upcomingVaccines.slice(0, 2).map((v) => {
-              const displayDate = v.scheduled_date
-                ? (v.scheduled_date.includes('T') ? v.scheduled_date.split('T')[0].split('-').reverse().join('/') : v.scheduled_date.split('-').reverse().join('/'))
-                : 'Theo hẹn';
-              return (
-                <View key={v.id} style={[
-                  styles.vaccineWidgetRow,
-                  v.status === 'overdue' && styles.vaccineWidgetRowOverdue,
-                ]}>
-                  <View style={styles.vaccineWidgetRowLeft}>
-                    <Text style={styles.vaccineWidgetRowName} numberOfLines={1}>{v.vaccine_name}</Text>
-                    <Text style={styles.vaccineWidgetRowMember}>🛡️ {v.member_name}</Text>
-                  </View>
-                  <View style={[
-                    styles.vaccineWidgetRowBadge,
-                    v.status === 'overdue' && styles.vaccineWidgetRowBadgeOverdue,
-                  ]}>
-                    <Text style={[
-                      styles.vaccineWidgetRowBadgeText,
-                      v.status === 'overdue' && styles.vaccineWidgetRowBadgeTextOverdue,
-                    ]}>
-                      {v.status === 'overdue' ? 'Cần tiêm sớm' : displayDate}
-                    </Text>
-                  </View>
-                </View>
-              );
-            })}
-            {upcomingVaccines.length > 2 && (
-              <Text style={styles.vaccineWidgetMore}>+{upcomingVaccines.length - 2} mũi khác → Xem sổ tiêm chủng</Text>
-            )}
+            <Text style={styles.linkText}>Xem sổ ›</Text>
           </TouchableOpacity>
         )}
 
-        {/* Tóm tắt Sinh hiệu Mới nhất */}
+        {/* 6. Sinh hiệu ghi nhận gần nhất (Tối đa 2 bản ghi để trang chủ gọn thoáng) */}
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { fontSize: scaleFont(16) }]}>Sinh hiệu ghi nhận gần nhất</Text>
+          <Text style={[styles.sectionTitle, { fontSize: scaleFont(15) }]}>Sinh hiệu gần nhất</Text>
           <TouchableOpacity onPress={() => navigation.navigate('VitalsTab')}>
             <Text style={[styles.linkText, { fontSize: scaleFont(12) }]}>Xem tất cả ›</Text>
           </TouchableOpacity>
@@ -567,7 +584,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         ) : vitals.length === 0 ? (
           <EmptyState
             title="Chưa có dữ liệu sinh hiệu"
-            description="Hãy ghi nhận các chỉ số như Huyết áp, Đường huyết, Nhịp tim để AI theo dõi sức khỏe."
+            description="Hãy ghi nhận Huyết áp, Đường huyết, Nhịp tim để theo dõi sức khỏe."
             actionTitle="+ Nhập chỉ số ngay"
             onAction={() => {
               setEditingVital(null);
@@ -575,8 +592,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             }}
           />
         ) : (
-          <View style={{ marginTop: spacing.xs }}>
-            {vitals.slice(0, 3).map((item) => (
+          <View style={{ marginTop: 2 }}>
+            {vitals.slice(0, 2).map((item) => (
               <VitalHistoryCard
                 key={item.id}
                 item={item}
@@ -641,11 +658,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         ]}
       />
 
-      {/* BIG UPDATE MODALS */}
       <SymptomCheckerModal
         visible={showSymptomModal}
         onClose={() => setShowSymptomModal(false)}
-        onOpenChatWithIntent={(q) => navigation.navigate('AITab')}
+        onOpenChatWithIntent={() => navigation.navigate('AITab')}
       />
 
       <SOSModal
@@ -663,7 +679,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         memberName={activeMember?.displayName}
       />
 
-      {/* AI AUTOMATION BIG UPDATE MODALS */}
       <VoiceHealthLoggerModal
         visible={showVoiceLoggerModal}
         onClose={() => setShowVoiceLoggerModal(false)}
@@ -681,20 +696,19 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         memberName={activeMember?.displayName}
       />
 
-      {/* THẺ HỘ CHIẾU Y TẾ KHẨN CẤP (EMERGENCY MEDICAL ID 4.0) */}
       <EmergencyMedicalIDModal
         visible={showMedicalIDModal}
         onClose={() => setShowMedicalIDModal(false)}
         memberName={activeMember?.displayName || user?.full_name || 'Chủ hộ'}
         relationship={activeMember?.relationship || activeMember?.role || 'Chủ tài khoản'}
-        bloodType="O+"
-        allergies="Không có tiền sử dị ứng thuốc nghiêm trọng"
-        underlyingConditions="Theo dõi huyết áp định kỳ"
+        bloodType={user?.blood_type || 'O+'}
+        allergies={user?.allergies || 'Không có tiền sử dị ứng thuốc nghiêm trọng'}
+        underlyingConditions={user?.underlying_conditions || 'Theo dõi sức khỏe định kỳ'}
         emergencyContactName="Trung tâm Cấp cứu 115"
         emergencyContactPhone="115"
       />
 
-      {/* Floating SOS Quick Button (Life360) */}
+      {/* Nút SOS Khẩn cấp */}
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => setShowSOSModal(true)}
@@ -707,7 +721,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   );
 };
 
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -715,180 +728,281 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.md,
+    paddingBottom: 90,
   },
-  sectionHeader: {
+  overviewCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    ...shadows.soft,
+  },
+  overviewTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: spacing.sm,
+    marginBottom: 14,
+    gap: 8,
   },
-  sectionTitle: {
-    ...typography.h3,
+  memberLabel: {
+    color: colors.textSecondary,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  memberName: {
     color: colors.textPrimary,
+    fontWeight: '800',
   },
-  linkText: {
-    ...typography.caption,
-    color: colors.primary,
+  overviewBadges: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
+  scoreBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 20,
+  },
+  scoreValue: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  medicalIdBtn: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  medicalIdBtnText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  metricsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  metricBox: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  metricDivider: {
+    width: 1,
+    height: 32,
+    backgroundColor: '#E2E8F0',
+  },
+  metricLabel: {
+    fontSize: 11,
+    color: '#64748B',
+    marginBottom: 2,
     fontWeight: '600',
   },
-  actionGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: spacing.sm,
-    marginBottom: spacing.md,
+  metricValue: {
+    fontWeight: '800',
+    color: '#0F172A',
   },
-  actionItem: {
-    width: '31%',
+  metricUnit: {
+    fontSize: 10,
+    color: '#94A3B8',
+    marginTop: 1,
+  },
+  alertBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    gap: 8,
+  },
+  alertBannerDanger: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  alertBannerWarning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+  },
+  alertIcon: {
+    fontSize: 18,
+  },
+  alertText: {
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 17,
+  },
+  alertArrow: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+    gap: 8,
+  },
+  quickActionBtn: {
+    flex: 1,
     backgroundColor: colors.surface,
-    borderRadius: borderRadius.md,
-    padding: spacing.sm,
+    borderRadius: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 6,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
     ...shadows.soft,
   },
-  actionIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  quickActionIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xs,
+    marginBottom: 6,
   },
-  actionSymbol: {
-    fontSize: 20,
+  quickActionEmoji: {
+    fontSize: 18,
   },
-  actionLabel: {
-    ...typography.caption,
+  quickActionLabel: {
     color: colors.textPrimary,
-    fontSize: 11,
+    fontWeight: '600',
     textAlign: 'center',
   },
-  vitalsSummaryGrid: {
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
-
+  sectionTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    fontWeight: '700',
+  },
+  linkText: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  emptyReminderCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 12,
+  },
+  emptyReminderIcon: {
+    fontSize: 24,
+  },
+  emptyReminderTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  emptyReminderSub: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  todayReminderList: {
+    marginBottom: spacing.md,
+    gap: 8,
+  },
+  todayReminderItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  todayReminderEmoji: {
+    fontSize: 20,
+  },
+  todayReminderTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  todayReminderTime: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  todayReminderBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  todayReminderBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  vaccineCompactCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDFA',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    gap: 10,
+  },
+  vaccineCompactTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
+  vaccineCompactSub: {
+    fontSize: 11,
+    color: '#115E59',
+    marginTop: 1,
+  },
   floatingSosBtn: {
     position: 'absolute',
     bottom: 24,
     right: 20,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: '#DC2626',
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#DC2626',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
     elevation: 8,
-    borderWidth: 3,
+    borderWidth: 2.5,
     borderColor: '#FFFFFF',
     zIndex: 999,
   },
   floatingSosIcon: {
-    fontSize: 18,
+    fontSize: 16,
   },
   floatingSosText: {
     color: '#FFFFFF',
     fontWeight: '900',
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 10,
+    letterSpacing: 0.8,
     marginTop: -2,
   },
-
-  // Vaccine upcoming widget
-  vaccineWidget: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: spacing.md,
-    borderWidth: 1.5,
-    borderColor: '#0D9488',
-    shadowColor: '#0D9488',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 3,
-  },
-  vaccineWidgetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-    gap: 10,
-  },
-  vaccineWidgetIcon: {
-    fontSize: 26,
-  },
-  vaccineWidgetTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  vaccineWidgetSub: {
-    fontSize: 11,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  vaccineWidgetArrow: {
-    fontSize: 22,
-    color: '#0D9488',
-    fontWeight: '700',
-  },
-  vaccineWidgetRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F0FDF4',
-    borderRadius: 10,
-    padding: 9,
-    marginBottom: 6,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
-  },
-  vaccineWidgetRowOverdue: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  vaccineWidgetRowLeft: {
-    flex: 1,
-    marginRight: 8,
-  },
-  vaccineWidgetRowName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  vaccineWidgetRowMember: {
-    fontSize: 10,
-    color: '#64748B',
-    marginTop: 1,
-  },
-  vaccineWidgetRowBadge: {
-    backgroundColor: '#DCFCE7',
-    borderRadius: 6,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-  },
-  vaccineWidgetRowBadgeOverdue: {
-    backgroundColor: '#FEE2E2',
-  },
-  vaccineWidgetRowBadgeText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#15803D',
-  },
-  vaccineWidgetRowBadgeTextOverdue: {
-    color: '#B91C1C',
-  },
-  vaccineWidgetMore: {
-    fontSize: 11,
-    color: '#0D9488',
-    fontWeight: '600',
-    textAlign: 'center',
-    marginTop: 4,
-  },
 });
-

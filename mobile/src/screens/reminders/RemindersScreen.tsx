@@ -614,7 +614,7 @@ export const RemindersScreen: React.FC = () => {
       {/* Member selector bar giống các trang khác */}
       <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginBottom: spacing.xs }} />
 
-      {/* 3 PHÂN HỆ Y TẾ ĐỘC LẬP (SEPARATE STREAMS) */}
+      {/* 2 PHÂN HỆ Y TẾ RÕ RÀNG: LỊCH NHẮC Y TẾ & SỔ TIÊM CHỦNG */}
       <View style={styles.streamTabBar}>
         <TouchableOpacity
           style={[styles.streamTabBtn, activeStream === 'daily' && styles.streamTabBtnActive]}
@@ -623,31 +623,12 @@ export const RemindersScreen: React.FC = () => {
         >
           <View style={styles.streamTabContent}>
             <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
-              Lịch Ngày
+              📅 Lịch Nhắc Y Tế
             </Text>
             {uncompletedDailyCount > 0 && (
               <View style={styles.streamBadge}>
                 <Text style={styles.streamBadgeText}>
                   {uncompletedDailyCount > 99 ? '99+' : uncompletedDailyCount}
-                </Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.streamTabBtn, activeStream === 'treatment' && styles.streamTabBtnActive]}
-          onPress={() => setActiveStream('treatment')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.streamTabContent}>
-            <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
-              Lộ trình
-            </Text>
-            {uncompletedTreatmentCount > 0 && (
-              <View style={styles.streamBadge}>
-                <Text style={styles.streamBadgeText}>
-                  {uncompletedTreatmentCount > 99 ? '99+' : uncompletedTreatmentCount}
                 </Text>
               </View>
             )}
@@ -661,7 +642,7 @@ export const RemindersScreen: React.FC = () => {
         >
           <View style={styles.streamTabContent}>
             <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
-              Tiêm chủng
+              💉 Sổ Tiêm Chủng
             </Text>
             {uncompletedVaccineCount > 0 && (
               <View style={styles.streamBadge}>

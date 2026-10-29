@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: family-health-assistant
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        value: family_health_secret_key_2026_jwt
+      - key: DATABASE_URL
+        value: postgresql://postgres:XruaLPjXyGGYsShLKTEBnopxuhOCWBQ1@zephyr.proxy.rlwy.net:25287/railway

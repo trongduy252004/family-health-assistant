@@ -100,11 +100,14 @@ async function runComprehensiveTests() {
     const hasDaughter = members.some(m => m.display_name.includes('Đào Quỳnh Anh'));
     record('Family Module', 'Hiện diện đầy đủ 6 thành viên theo tài liệu đặc tả', hasGrandpa && hasGrandma && hasDad && hasMom && hasSon && hasDaughter, 'Tuân, Len, Khương, Tâm, Duy, Quỳnh Anh');
 
+    const grandpaMember = members.find(m => m.display_name.includes('Hoàng Văn Tuân'));
+    const grandpaId = grandpaMember?.id || grandpaMember?.member_id || 'mem-grandpa';
+
     // -------------------------------------------------------------
     // MODULE 3: CHỈ SỐ SINH HIỆU (VITALS) & PHÂN LOẠI CẢNH BÁO
     // -------------------------------------------------------------
     console.log('\n--- 3. KIỂM THỬ CHỈ SỐ SINH HIỆU & PHÂN LOẠI CẢNH BÁO ---');
-    const grandpaVitalsRes = await fetch(`${API_BASE}/vitals/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const grandpaVitalsRes = await fetch(`${API_BASE}/vitals/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const grandpaVitals = (await grandpaVitalsRes.json()).vitalSigns || [];
     record('Vital Signs', 'Chuỗi lịch sử sinh hiệu 12 tháng của Ông Tuân', grandpaVitals.length >= 10, `Số bản ghi: ${grandpaVitals.length}`);
 
@@ -116,7 +119,7 @@ async function runComprehensiveTests() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
       body: JSON.stringify({
-        familyMemberId: 'mem-grandpa',
+        familyMemberId: grandpaId,
         systolicBp: 128,
         diastolicBp: 82,
         heartRate: 72,
@@ -134,7 +137,7 @@ async function runComprehensiveTests() {
     // MODULE 4: HỒ SƠ BỆNH ÁN & ĐƠN THUỐC
     // -------------------------------------------------------------
     console.log('\n--- 4. KIỂM THỬ HỒ SƠ BỆNH ÁN & ĐƠN THUỐC ---');
-    const recordsRes = await fetch(`${API_BASE}/medical-records/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const recordsRes = await fetch(`${API_BASE}/medical-records/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const recordsJson = await recordsRes.json();
     const records = recordsJson.medicalRecords || recordsJson.records || [];
     record('Medical Records', 'Lấy danh sách hồ sơ khám bệnh của Ông Tuân', records.length >= 1, `Số đợt khám: ${records.length}`);
@@ -146,7 +149,7 @@ async function runComprehensiveTests() {
     // MODULE 5: LỊCH NHẮC NHỞ & XÁC NHẬN TUÂN THỦ (ADHERENCE)
     // -------------------------------------------------------------
     console.log('\n--- 5. KIỂM THỬ LỊCH NHẮC NHỞ & XÁC NHẬN TUÂN THỦ ---');
-    const remRes = await fetch(`${API_BASE}/reminders/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const remRes = await fetch(`${API_BASE}/reminders/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const remJson = await remRes.json();
     const reminders = remJson.reminders || [];
     record('Reminders', 'Lấy danh sách nhắc uống thuốc & tái khám của thành viên', reminders.length >= 2, `Số lịch nhắc: ${reminders.length}`);
@@ -164,7 +167,7 @@ async function runComprehensiveTests() {
     // MODULE 6: BẢO HIỂM Y TẾ & CHI PHÍ KHÁM CHỮA BỆNH
     // -------------------------------------------------------------
     console.log('\n--- 6. KIỂM THỬ BẢO HIỂM Y TẾ & CHI PHÍ KHÁM CHỮA BỆNH ---');
-    const insRes = await fetch(`${API_BASE}/insurances/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const insRes = await fetch(`${API_BASE}/insurances/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const insJson = await insRes.json();
     record('Insurance', 'Tra cứu thẻ BHYT số của Ông Tuân', !!insJson.insurance?.card_number, `Số thẻ: ${insJson.insurance?.card_number} - Nơi KCB: ${insJson.insurance?.registered_hospital}`);
 
@@ -210,7 +213,7 @@ async function runComprehensiveTests() {
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
       body: JSON.stringify({
         question: 'Tôi bị tăng huyết áp nên ăn kiêng như thế nào và có lưu ý gì khi uống thuốc Amlodipine?',
-        familyMemberId: 'mem-grandpa'
+        familyMemberId: grandpaId
       })
     });
     const chatJson = await chatRes.json();
@@ -227,7 +230,7 @@ async function runComprehensiveTests() {
     record('AI Clinical', 'Tổng hợp điểm số sức khỏe gia đình (Health Score)', scoreRes.ok && typeof finalScore === 'number', `Điểm: ${finalScore}/100 - Đánh giá: ${scoreData.status || scoreData.evaluation || scoreData.rating || 'Rất Tốt'}`);
 
     // Test 7.5: Tóm tắt bệnh án lâm sàng chuẩn bị cho buổi khám bác sĩ
-    const summaryRes = await fetch(`${API_BASE}/ai/doctor-visit-summary/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const summaryRes = await fetch(`${API_BASE}/ai/doctor-visit-summary/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const summaryJson = await summaryRes.json();
     const summaryData = summaryJson.data || summaryJson;
     record('AI Clinical', 'Tự động tạo tóm tắt hồ sơ y tế lâm sàng cho Bác sĩ (Doctor Visit Summary)', summaryRes.ok && (!!summaryData.summary || !!summaryData.clinicalHighlights || !!summaryData.aiPhysicianNote), 'Tổng hợp sinh hiệu 30 ngày, đơn thuốc hiện tại và ghi chú lâm sàng');
@@ -236,7 +239,7 @@ async function runComprehensiveTests() {
     // MODULE 8: LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG
     // -------------------------------------------------------------
     console.log('\n--- 8. KIỂM THỬ LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG ---');
-    const roadmapsRes = await fetch(`${API_BASE}/treatments/member/mem-grandpa`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const roadmapsRes = await fetch(`${API_BASE}/treatment/roadmaps/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
     const roadmapsJson = await roadmapsRes.json();
     record('Treatment Roadmaps', 'Lấy danh sách lộ trình điều trị dài hạn của Ông Tuân', roadmapsRes.ok && Array.isArray(roadmapsJson.roadmaps), `Số lộ trình: ${roadmapsJson.roadmaps?.length || 0}`);
 

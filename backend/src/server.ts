@@ -1,7 +1,9 @@
 import dotenv from 'dotenv';
 dotenv.config({ override: true });
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
 import { pool } from './config/db';
 import authRoutes from './routes/auth.routes';
 import familyRoutes from './routes/family.routes';
@@ -39,7 +41,6 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/emergency', emergencyRoutes);
 app.use('/api/reports', reportRoutes);
 
-
 app.get('/api/health', async (req: Request, res: Response) => {
   try {
     const dbRes = await pool.query('SELECT NOW() as db_time, current_database() as db_name');
@@ -57,6 +58,46 @@ app.get('/api/health', async (req: Request, res: Response) => {
     });
   }
 });
+
+// Phục vụ trực tiếp bản build Mobile App (Expo Web) và Web Portal (Hỗ trợ cả Cloud 24/7 & Local)
+const resolveStaticDir = (candidates: string[]): string | null => {
+  for (const candidate of candidates) {
+    if (fs.existsSync( path.join(candidate, 'index.html') )) {
+      return candidate;
+    }
+  }
+  return null;
+};
+
+const mobileDistPath = resolveStaticDir([
+  path.resolve(__dirname, '../../mobile/dist'),
+  path.resolve(__dirname, '../public/mobile'),
+  path.resolve(process.cwd(), 'public/mobile'),
+]);
+
+const webDistPath = resolveStaticDir([
+  path.resolve(__dirname, '../../web/dist'),
+  path.resolve(__dirname, '../public/portal'),
+  path.resolve(process.cwd(), 'public/portal'),
+]);
+
+if (webDistPath) {
+  app.use('/assets', express.static(path.join(webDistPath, 'assets')));
+  app.use('/portal', express.static(webDistPath));
+  app.use('/portal', (_req: Request, res: Response) => {
+    res.sendFile(path.join(webDistPath, 'index.html'));
+  });
+}
+
+if (mobileDistPath) {
+  app.use(express.static(mobileDistPath));
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/portal')) {
+      return next();
+    }
+    res.sendFile(path.join(mobileDistPath, 'index.html'));
+  });
+}
 
 app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`[Family Health Backend] Express server running at http://0.0.0.0:${PORT}`);

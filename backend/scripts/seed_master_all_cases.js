@@ -95,17 +95,23 @@ async function seedMaster() {
     const momId = userMap['me.tam@familyhealth.vn'];
     const sonId = userMap['trongduysv7@gmail.com'];
 
-    // 0. XÓA TÀI KHOẢN ADMIN KHÔNG CẦN THIẾT (Đúng mô hình 3 Actor)
-    const adminRow = (await client.query("SELECT id FROM users WHERE email = 'admin@familyhealth.vn'")).rows[0];
-    if (adminRow) {
-      await client.query('UPDATE families SET created_by = $1 WHERE created_by = $2', [dadId, adminRow.id]);
-      await client.query('UPDATE vital_signs SET recorded_by = $1 WHERE recorded_by = $2', [dadId, adminRow.id]);
-      await client.query('UPDATE medical_records SET recorded_by = $1 WHERE recorded_by = $2', [dadId, adminRow.id]);
-      await client.query('UPDATE reminders SET created_by = $1 WHERE created_by = $2', [dadId, adminRow.id]);
-      await client.query('UPDATE treatment_roadmaps SET created_by = $1 WHERE created_by = $2', [dadId, adminRow.id]);
-      await client.query('DELETE FROM users WHERE id = $1', [adminRow.id]);
+    // 0. XÓA CÁC TÀI KHOẢN DUMMY / CŨ KHÔNG CẦN THIẾT (Giữ bộ dữ liệu thật chuẩn mực)
+    const oldDummyEmails = ['admin@familyhealth.vn', 'demo@familyhealth.vn', 'bo.cuong@familyhealth.vn', 'me.dung@familyhealth.vn'];
+    for (const dummyEmail of oldDummyEmails) {
+      const dummyRow = (await client.query('SELECT id FROM users WHERE email = $1', [dummyEmail])).rows[0];
+      if (dummyRow) {
+        await client.query('UPDATE families SET created_by = $1 WHERE created_by = $2', [dadId, dummyRow.id]);
+        await client.query('UPDATE vital_signs SET recorded_by = $1 WHERE recorded_by = $2', [dadId, dummyRow.id]);
+        await client.query('UPDATE medical_records SET recorded_by = $1 WHERE recorded_by = $2', [dadId, dummyRow.id]);
+        await client.query('UPDATE reminders SET created_by = $1 WHERE created_by = $2', [dadId, dummyRow.id]);
+        await client.query('UPDATE treatment_roadmaps SET created_by = $1 WHERE created_by = $2', [dadId, dummyRow.id]);
+        await client.query('DELETE FROM family_members WHERE user_id = $1', [dummyRow.id]);
+        await client.query('DELETE FROM users WHERE id = $1', [dummyRow.id]);
+      }
     }
-    console.log('🧹 Đã loại bỏ tài khoản admin@familyhealth.vn (chỉ giữ 3 Actor chuẩn).');
+    await client.query("DELETE FROM family_members WHERE display_name = 'Quản trị viên Hệ thống'");
+    await client.query("DELETE FROM families WHERE id NOT IN (SELECT DISTINCT family_id FROM family_members WHERE family_id IS NOT NULL) AND invite_code != 'FH8888'");
+    console.log('🧹 Đã dọn dẹp các tài khoản dummy thừa, chỉ giữ dữ liệu thực tế chuẩn.');
 
     // 2. KHÔNG GIAN GIA ĐÌNH (FAMILIES)
     console.log('2. Đồng bộ không gian gia đình 3 thế hệ...');
@@ -777,13 +783,19 @@ async function seedMaster() {
       { mem: daughterMemId, user: dadId, type: 'appointment', title: 'Đo chức năng hô hấp định kỳ BV Nhi Đồng 2', note: 'Tái khám chuyên khoa Hô hấp nhi', times: ['14:00'] },
     ];
 
+    const defaultStartDate = new Date(now.getTime() - 15 * 86400000).toISOString().slice(0, 10);
+    const defaultEndDate = new Date(now.getTime() + 30 * 86400000).toISOString().slice(0, 10);
+    const todayDateStr = now.toISOString().slice(0, 10);
+
     for (const r of remindersList) {
+      const startD = r.type === 'appointment' || r.type === 'vaccination' ? todayDateStr : defaultStartDate;
+      const endD = r.type === 'appointment' || r.type === 'vaccination' ? defaultEndDate : defaultEndDate;
       const insRem = (
         await client.query(
-          `INSERT INTO reminders (family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times, is_active)
-           VALUES ($1, $2, $3, $4, $5, 'daily', $6::time[], TRUE)
+          `INSERT INTO reminders (family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times, start_date, end_date, is_active)
+           VALUES ($1, $2, $3, $4, $5, 'daily', $6::time[], $7, $8, TRUE)
            RETURNING id;`,
-          [r.mem, r.user, r.type, r.title, r.note, r.times]
+          [r.mem, r.user, r.type, r.title, r.note, r.times, startD, endD]
         )
       ).rows[0];
 

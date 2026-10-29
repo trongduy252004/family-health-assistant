@@ -48,29 +48,29 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'home',
     icon: '🏠',
     badge: 'Tab 1',
-    title: '2. Trang chủ & Tiện ích Khẩn cấp 4.0',
-    summary: 'Trung tâm điều khiển sức khỏe hằng ngày, nhập liệu giọng nói và cấp cứu SOS.',
+    title: '2. Trang chủ Tinh gọn & Tiện ích Khẩn cấp',
+    summary: 'Tổng quan sức khỏe trực quan, lịch nhắc trong ngày và cấp cứu SOS.',
     color: '#059669',
     bgColor: '#D1FAE5',
     steps: [
       {
-        title: '3 Vòng tròn Sinh lực & Điểm Sức khỏe Gia đình',
-        desc: 'Tự động chấm điểm sức khỏe trên thang 100 dựa trên độ ổn định sinh hiệu (40đ), tỷ lệ tuân thủ uống thuốc (40đ) và khám/tiêm định kỳ (20đ). Ấn vào thẻ để xem Tóm tắt tái khám cho Bác sĩ.',
+        title: 'Thẻ Tổng quan Sức khỏe Thành viên',
+        desc: 'Hiển thị tóm tắt Điểm sức khỏe (thang 100), Huyết áp mới nhất, Nhịp tim/Đường huyết và tiến độ hoàn thành lịch nhắc hôm nay. Ấn vào điểm số để mở Tóm tắt lâm sàng cho Bác sĩ.',
       },
       {
-        title: 'Nhập sinh hiệu bằng Giọng nói (Voice AI)',
-        desc: 'Ấn nút "🎙️ Giọng nói AI" ở đầu Trang chủ, đọc tự nhiên như: "Huyết áp ông ngoại sáng nay 135 trên 85, nhịp tim 74, đường huyết 5.6" -> AI tự động bóc tách thành từng chỉ số và lưu vào sổ.',
+        title: '4 Thao tác nhanh thiết yếu',
+        desc: 'Gồm: 🩸 Đo sinh hiệu, 🎙️ Nhập giọng nói AI, 🩺 Khám bệnh AI (sàng lọc triệu chứng), và 💳 Chi phí & BHYT.',
       },
       {
-        title: 'Hộp thuốc trực quan (Visual Pill-Box)',
-        desc: 'Hiển thị các cữ thuốc trong ngày (Sáng, Trưa, Chiều, Tối) của thành viên đang chọn. Ấn "Uống ngay" để xác nhận đã uống thuốc.',
+        title: 'Lịch nhắc hôm nay & Sinh hiệu gần nhất',
+        desc: 'Theo dõi nhanh các cữ uống thuốc, lịch tái khám trong ngày và 2 lần đo sinh hiệu mới nhất của thành viên đang chọn.',
       },
       {
         title: 'Cấp cứu SOS & Thẻ Y tế Khẩn cấp (Medical ID)',
-        desc: 'Khi có sự cố, ấn nút "🆘 SOS" để gửi cảnh báo kèm tọa độ GPS và gọi nhanh 115. Ấn "🪪 Thẻ Y Tế" để mở thông tin nhóm máu, dị ứng, bệnh nền phục vụ cấp cứu.',
+        desc: 'Khi có sự cố, ấn nút "🚨 SOS" để gửi cảnh báo kèm tọa độ GPS và gọi nhanh 115. Ấn "🪪 Thẻ Y Tế" để mở thông tin nhóm máu, dị ứng, bệnh nền phục vụ cấp cứu.',
       },
     ],
-    tips: 'Mẹo: Cuối Trang chủ có mục "Sàng lọc triệu chứng AI" giúp phân loại mức độ nguy hiểm (Cấp cứu / Khám chuyên khoa / Tự chăm sóc) chỉ sau vài giây.',
+    tips: 'Mẹo: Nếu chỉ số sinh hiệu gần nhất vượt ngưỡng an toàn, Trang chủ sẽ tự động hiển thị cảnh báo để bạn hỏi Bác sĩ AI ngay.',
   },
   {
     id: 'vitals',
@@ -100,7 +100,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'records',
     icon: '📋',
     badge: 'Tab 3',
-    title: '4. Hồ sơ Bệnh án, Lộ trình Điều trị, Vắc-xin & Chi phí',
+    title: '4. Hồ sơ Bệnh án, Đơn thuốc, Vắc-xin & Chi phí',
     summary: 'Số hóa bệnh án bằng OCR, kiểm tra tương tác thuốc, sổ tiêm chủng và BHYT.',
     color: '#7C3AED',
     bgColor: '#EDE9FE',
@@ -110,20 +110,16 @@ export const GUIDE_SECTIONS: GuideSection[] = [
         desc: 'Tại mục "Bệnh án", ấn "+ Thêm hồ sơ" -> chọn "📷 Quét AI OCR" để chụp giấy khám bệnh/đơn thuốc. AI tự bóc tách nơi khám, chẩn đoán, danh sách thuốc và tự động kiểm tra Tương tác thuốc nguy hiểm.',
       },
       {
-        title: 'Lộ trình Điều trị 4 buổi',
-        desc: 'Chuyển sang tab con "💊 Lộ trình" để quản lý phác đồ điều trị dài ngày theo 4 buổi (Sáng, Trưa, Chiều, Tối) và chấm tuân thủ từng liều thuốc.',
+        title: 'Đơn thuốc điều trị & Tự động tạo lịch nhắc',
+        desc: 'Khi thêm thuốc vào bệnh án (chọn giờ uống, ngày bắt đầu và số ngày uống theo đơn), hệ thống tự động tạo lịch nhắc uống thuốc sang mục Lịch Nhắc Y Tế.',
       },
       {
         title: 'Sổ Tiêm chủng (67 mũi chuẩn Bộ Y tế)',
-        desc: 'Chuyển sang tab con "💉 Tiêm chủng" để xem phác đồ vắc-xin theo độ tuổi của từng thành viên, tra cứu thông tin bệnh học và đánh dấu mũi Đã tiêm / Sắp tới / Quá hạn.',
+        desc: 'Tại mục Lịch nhắc -> chọn tab "💉 Sổ Tiêm Chủng" để xem phác đồ vắc-xin theo độ tuổi của từng thành viên, tra cứu thông tin bệnh học và đánh dấu mũi Đã tiêm / Sắp tới / Quá hạn.',
       },
       {
         title: 'Chi phí Y tế & Thẻ BHYT số',
-        desc: 'Chuyển sang tab con "💰 Chi phí & BHYT" để lưu thông tin & ảnh thẻ BHYT, ghi nhận hóa đơn viện phí (tiền khám, xét nghiệm, thuốc, BHYT chi trả) và xem biểu đồ thống kê 12 tháng.',
-      },
-      {
-        title: 'Xuất Báo cáo QR cho Bác sĩ',
-        desc: 'Ấn nút "📄 Xuất Báo Cáo Bác Sĩ (QR)" để tạo bản tổng hợp lâm sàng 30 ngày kèm mã QR cho bác sĩ quét khi đi tái khám.',
+        desc: 'Mở mục "💳 Chi phí & BHYT" để lưu thông tin & ảnh thẻ BHYT, ghi nhận hóa đơn viện phí (tiền khám, xét nghiệm, thuốc, BHYT chi trả) và xem biểu đồ thống kê 12 tháng.',
       },
     ],
   },
@@ -131,26 +127,26 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     id: 'reminders',
     icon: '⏰',
     badge: 'Tab 4',
-    title: '5. Lịch Y tế Chấm màu & Báo thức Nhắc thuốc',
+    title: '5. Lịch Nhắc Y Tế & Sổ Tiêm Chủng',
     summary: 'Ma trận lịch trực quan 4 màu sự kiện và chuông báo thức y khoa thông minh.',
     color: '#D97706',
     bgColor: '#FEF3C7',
     steps: [
       {
         title: 'Ý nghĩa 4 chấm màu trên Lịch y tế',
-        desc: '🟢 Chấm Xanh lá: Lịch uống thuốc hằng ngày.\n🟡 Chấm Vàng: Lịch khám / Tái khám định kỳ.\n🟣 Chấm Tím: Lịch tiêm chủng vắc-xin.\n🔴 Chấm Đỏ: Lịch xét nghiệm / Đo sinh hiệu.',
+        desc: '🟢 Chấm Xanh lá: Lịch uống thuốc hằng ngày / theo đơn.\n🟡 Chấm Vàng: Lịch khám / Tái khám định kỳ.\n🟣 Chấm Tím: Lịch tiêm chủng vắc-xin.\n🔴 Chấm Đỏ: Lịch xét nghiệm / Đo sinh hiệu.',
       },
       {
-        title: 'Tạo lịch nhắc & Lặp lại linh hoạt',
-        desc: 'Ấn "+ Thêm nhắc nhở" -> chọn loại nhắc nhở, khung giờ (có thể thêm nhiều cữ trong ngày) và tần suất lặp (Hằng ngày, Hàng tuần, Tùy chọn thứ).',
+        title: 'Tạo lịch nhắc & Lộ trình uống thuốc theo đợt',
+        desc: 'Ấn "+" -> chọn loại nhắc nhở (Uống thuốc, Khám bệnh, Đo chỉ số), khung giờ uống, tần suất lặp và Ngày bắt đầu - Ngày kết thúc (dành cho đợt điều trị có thời hạn).',
       },
       {
         title: 'Xác nhận Tuân thủ & Báo thức Y tế',
-        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế và gửi thông báo ra màn hình chính. Bạn có thể ấn "✅ Đã uống / Hoàn thành", "⏰ Báo lại sau 10 phút" hoặc "Bỏ qua". Tỷ lệ tuân thủ sẽ được tính vào Điểm sức khỏe gia đình.',
+        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế và gửi thông báo. Bạn có thể ấn "✅ Đã uống / Hoàn thành" hoặc "Bỏ qua". Tỷ lệ tuân thủ được tính trực tiếp vào Điểm sức khỏe.',
       },
       {
         title: 'Vuốt để Hoàn thành nhanh',
-        desc: 'Trên danh sách nhắc nhở hàng ngày, vuốt từ phải sang hết bên trái để đánh dấu hoàn thành nhanh chóng.',
+        desc: 'Trên danh sách nhắc nhở hàng ngày, vuốt thẻ từ phải sang trái để đánh dấu hoàn thành nhanh chóng.',
       },
     ],
   },
@@ -202,4 +198,3 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     ],
   },
 ];
-

@@ -6,9 +6,12 @@ import { buildVaccineScheduleCatalogSeed } from '../data/vaccineScheduleTemplate
 
 dotenv.config();
 
-export const pool = process.env.DATABASE_URL
+const DEFAULT_CLOUD_DB_URL = 'postgresql://postgres:XruaLPjXyGGYsShLKTEBnopxuhOCWBQ1@zephyr.proxy.rlwy.net:25287/railway';
+const activeDbUrl = process.env.DATABASE_URL || (!process.env.DB_HOST ? DEFAULT_CLOUD_DB_URL : undefined);
+
+export const pool = activeDbUrl
   ? new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: activeDbUrl,
       ssl: { rejectUnauthorized: false },
       max: 10,
       idleTimeoutMillis: 30000,
