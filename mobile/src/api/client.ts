@@ -14,10 +14,10 @@ const getBaseUrl = (): string => {
 
   // 2. Khi chạy trên trình duyệt Web (Mobile Web hoặc Public Link cho Giảng viên)
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
-    const { protocol, hostname, port, origin } = window.location;
-    // Nếu đang mở qua cổng dev của Expo (8081 / 19006) trên mạng nội bộ
+    const { port, origin } = window.location;
+    // Nếu đang mở qua cổng dev của Expo (8081 / 19006) -> gọi thẳng tới Railway Cloud 24/7 để không cần bật backend local
     if (port === '8081' || port === '19006') {
-      return `${protocol}//${hostname}:5000/api`;
+      return RAILWAY_PRODUCTION_API;
     }
     // Nếu mở qua Railway Cloud hoặc cổng 5000/3000 có proxy -> gọi cùng origin
     return `${origin}/api`;
