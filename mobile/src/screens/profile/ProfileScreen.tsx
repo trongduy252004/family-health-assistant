@@ -26,6 +26,7 @@ import { FamilyModal } from '../family/FamilyModal';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { BMIGaugeChart } from '../../components/profile/BMIGaugeChart';
 import { navigate } from '../../navigation/RootNavigator';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
@@ -426,18 +427,8 @@ export const ProfileScreen: React.FC = () => {
           <Text style={[styles.userName, dynUserName]}>{fullName || 'Người dùng'}</Text>
           <Text style={[styles.userEmail, dynUserEmail]}>{user?.email || user?.phone || 'Chưa cập nhật tài khoản'}</Text>
 
-          {calculatedBmi ? (
-            <View style={styles.bmiBadge}>
-              <Text style={styles.bmiBadgeText}>
-                BMI: {calculatedBmi} kg/m² •{' '}
-                {Number(calculatedBmi) < 18.5
-                  ? 'Gầy'
-                  : Number(calculatedBmi) < 24.9
-                    ? 'Bình thường'
-                    : 'Tiền béo phì'}
-              </Text>
-            </View>
-          ) : null}
+          {/* Biểu đồ nửa hình tròn kim chỉ chuyển màu đỏ->cam->vàng->xanh với chỉ số BMI ở dưới */}
+          <BMIGaugeChart bmi={calculatedBmi} height={height} weight={weight} />
         </View>
 
         {/* SECTION 1: THÔNG TIN CÁ NHÂN */}

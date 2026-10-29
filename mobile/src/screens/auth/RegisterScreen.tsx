@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
   TouchableOpacity,
   Modal,
+  TextInput,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
@@ -37,6 +38,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [previewOtp, setPreviewOtp] = useState('');
   const [countdown, setCountdown] = useState(60);
+  const otpInputRef = useRef<TextInput>(null);
+  const [isOtpFocused, setIsOtpFocused] = useState(false);
 
   useEffect(() => {
     let timer: any;
@@ -47,6 +50,17 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
     return () => clearInterval(timer);
   }, [showOtpModal, countdown]);
+
+  useEffect(() => {
+    if (showOtpModal) {
+      const timer = setTimeout(() => {
+        otpInputRef.current?.focus();
+      }, 200);
+      return () => clearTimeout(timer);
+    } else {
+      setIsOtpFocused(false);
+    }
+  }, [showOtpModal]);
 
   const handleRegister = async () => {
     if (!fullName.trim()) {
@@ -220,11 +234,17 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               </View>
             ) : null}
 
-            {/* 6 Individual Digit Cells matching Figma: xac-thuc-otp */}
-            <View style={styles.otpBoxesRow}>
+            {/* 6 Ô nhập mã OTP trực tiếp (nhập thẳng vào 6 ô) */}
+            <TouchableOpacity
+              activeOpacity={1}
+              onPress={() => otpInputRef.current?.focus()}
+              style={styles.otpBoxesRow}
+            >
               {[0, 1, 2, 3, 4, 5].map((index) => {
                 const digit = otpCode[index] || '';
-                const isFocused = otpCode.length === index;
+                const isFocused =
+                  isOtpFocused &&
+                  (otpCode.length === index || (otpCode.length === 6 && index === 5));
                 return (
                   <View
                     key={index}
@@ -235,26 +255,33 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
                     ]}
                   >
                     <Text style={styles.otpDigitText}>{digit}</Text>
+                    {isFocused && !digit && <View style={styles.cursorBlink} />}
                   </View>
                 );
               })}
-            </View>
 
-            <InputField
-              label="Nhập mã OTP 6 chữ số"
-              placeholder="Nhập 6 số..."
-              value={otpCode}
-              onChangeText={(val) => {
-                const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
-                setOtpCode(cleaned);
-                if (cleaned.length === 6) {
-                  handleVerifyOtp(cleaned);
-                }
-              }}
-              keyboardType="number-pad"
-              maxLength={6}
-              autoFocus
-            />
+              {/* TextInput ẩn bắt phím số & auto-fill khi gõ thẳng vào 6 ô */}
+              <TextInput
+                ref={otpInputRef}
+                value={otpCode}
+                onChangeText={(val) => {
+                  const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
+                  setOtpCode(cleaned);
+                  if (cleaned.length === 6) {
+                    handleVerifyOtp(cleaned);
+                  }
+                }}
+                onFocus={() => setIsOtpFocused(true)}
+                onBlur={() => setIsOtpFocused(false)}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="sms-otp"
+                maxLength={6}
+                style={styles.hiddenOtpInput}
+              />
+            </TouchableOpacity>
+
+            <Text style={styles.otpHintText}>Chạm vào các ô trên để nhập hoặc dán mã OTP 6 số</Text>
 
             <View style={styles.resendRow}>
               <TouchableOpacity
@@ -380,10 +407,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginVertical: spacing.md,
+    position: 'relative',
   },
   otpBoxCell: {
-    width: 44,
-    height: 50,
+    width: 45,
+    height: 52,
     borderRadius: borderRadius.md,
     borderWidth: 1.5,
     borderColor: colors.border,
@@ -393,15 +421,44 @@ const styles = StyleSheet.create({
   },
   otpBoxCellFilled: {
     borderColor: colors.primary,
-    backgroundColor: colors.primaryLight,
+    backgroundColor: '#E8F5E9',
   },
   otpBoxCellFocused: {
-    borderColor: colors.primaryDark,
+    borderColor: colors.primary,
     borderWidth: 2,
+    backgroundColor: '#FFFFFF',
+    shadowColor: colors.primary,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
   },
   otpDigitText: {
     ...typography.h2,
     color: colors.primaryDark,
+    fontWeight: '700',
+  },
+  cursorBlink: {
+    position: 'absolute',
+    width: 2,
+    height: 22,
+    backgroundColor: colors.primary,
+    borderRadius: 1,
+  },
+  hiddenOtpInput: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.01,
+    color: 'transparent',
+  },
+  otpHintText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.xs,
   },
   modalActions: {
     flexDirection: 'row',
