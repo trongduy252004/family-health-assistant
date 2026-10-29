@@ -5,6 +5,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   ScrollView,
   Alert,
 } from 'react-native';
@@ -89,52 +90,58 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>Cập nhật Thẻ BHYT</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.container}>
+            <View style={styles.header}>
+              <Text style={styles.headerTitle}>Cập nhật Thẻ BHYT</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.targetMemberText}>
+              Thành viên: <Text style={styles.memberNameBold}>{targetMemberName}</Text>
+            </Text>
+
+            <ScrollView style={styles.content}>
+              <InputField
+                label="Mã số thẻ BHYT *"
+                placeholder="VD: HS4010120015678"
+                value={cardNumber}
+                onChangeText={setCardNumber}
+                autoCapitalize="characters"
+              />
+
+              <InputField
+                label="Cơ sở KCB ban đầu *"
+                placeholder="VD: Bệnh viện Quận 1"
+                value={registeredHospital}
+                onChangeText={setRegisteredHospital}
+              />
+
+              <InputField
+                label="Hạn sử dụng (YYYY-MM-DD) *"
+                placeholder="VD: 2027-12-31"
+                value={expiryDate}
+                onChangeText={setExpiryDate}
+              />
+
+              <Button
+                title="Lưu thẻ BHYT"
+                onPress={handleSubmit}
+                loading={loading}
+                style={styles.submitBtn}
+              />
+            </ScrollView>
           </View>
-
-          <Text style={styles.targetMemberText}>
-            Thành viên: <Text style={styles.memberNameBold}>{targetMemberName}</Text>
-          </Text>
-
-          <ScrollView style={styles.content}>
-            <InputField
-              label="Mã số thẻ BHYT *"
-              placeholder="VD: HS4010120015678"
-              value={cardNumber}
-              onChangeText={setCardNumber}
-              autoCapitalize="characters"
-            />
-
-            <InputField
-              label="Cơ sở KCB ban đầu *"
-              placeholder="VD: Bệnh viện Quận 1"
-              value={registeredHospital}
-              onChangeText={setRegisteredHospital}
-            />
-
-            <InputField
-              label="Hạn sử dụng (YYYY-MM-DD) *"
-              placeholder="VD: 2027-12-31"
-              value={expiryDate}
-              onChangeText={setExpiryDate}
-            />
-
-            <Button
-              title="Lưu thẻ BHYT"
-              onPress={handleSubmit}
-              loading={loading}
-              style={styles.submitBtn}
-            />
-          </ScrollView>
-        </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

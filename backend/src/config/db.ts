@@ -88,7 +88,6 @@ const initDbSchema = async () => {
         glucose_state VARCHAR(20),
         heart_rate INT,
         temperature NUMERIC(4,1),
-        temp_location VARCHAR(50),
         height NUMERIC(5,2),
         weight NUMERIC(5,2),
         bmi NUMERIC(4,2),
@@ -185,6 +184,8 @@ const initDbSchema = async () => {
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS category VARCHAR(100) DEFAULT 'Khám bệnh';
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS notes TEXT;
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS receipt_url TEXT;
+      ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+      ALTER TABLE vital_signs DROP COLUMN IF EXISTS temp_location;
 
       ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
       ALTER TABLE medical_records ALTER COLUMN record_type TYPE VARCHAR(100);
@@ -311,6 +312,8 @@ const initDbSchema = async () => {
       WHERE target_age_group IS DISTINCT FROM 'Tùy chỉnh' AND vaccine_name IS DISTINCT FROM disease_prevented;
 
       ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS spo2 INT;
+      ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS custom_vital_name VARCHAR(150);
+      ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS custom_vital_value VARCHAR(100);
       ALTER TABLE family_members ALTER COLUMN role TYPE VARCHAR(50);
       ALTER TABLE family_members ALTER COLUMN relationship TYPE VARCHAR(50);
 
@@ -1828,35 +1831,39 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       glucose_state: params[5],
       heart_rate: params[6],
       temperature: params[7],
-      temp_location: params[8],
-      height: params[9],
-      weight: params[10],
-      bmi: params[11],
+      height: params[8],
+      weight: params[9],
+      bmi: params[10],
+      spo2: params[11],
       warning_level: params[12] || 'normal',
       notes: params[13],
       measured_at: params[14] || new Date().toISOString(),
+      custom_vital_name: params[15] || null,
+      custom_vital_value: params[16] || null,
     };
     inMemoryStore.vitalSigns.push(newVital);
     return { rows: [newVital], rowCount: 1 };
   }
 
   if (sql.includes('UPDATE vital_signs')) {
-    const id = params[13] || params[params.length - 1];
+    const id = params[params.length - 1];
     const item = inMemoryStore.vitalSigns.find((v) => v.id === id);
     if (item) {
-      if (params[0] !== null && params[0] !== undefined) item.systolic_bp = params[0];
-      if (params[1] !== null && params[1] !== undefined) item.diastolic_bp = params[1];
-      if (params[2] !== null && params[2] !== undefined) item.blood_glucose = params[2];
-      if (params[3] !== null && params[3] !== undefined) item.glucose_state = params[3];
-      if (params[4] !== null && params[4] !== undefined) item.heart_rate = params[4];
-      if (params[5] !== null && params[5] !== undefined) item.temperature = params[5];
-      if (params[6] !== null && params[6] !== undefined) item.temp_location = params[6];
-      if (params[7] !== null && params[7] !== undefined) item.height = params[7];
-      if (params[8] !== null && params[8] !== undefined) item.weight = params[8];
-      if (params[9] !== null && params[9] !== undefined) item.bmi = params[9];
-      if (params[10] !== null && params[10] !== undefined) item.warning_level = params[10];
-      if (params[11] !== null && params[11] !== undefined) item.notes = params[11];
-      if (params[12] !== null && params[12] !== undefined) item.measured_at = params[12];
+      item.systolic_bp = params[0] !== undefined ? params[0] : item.systolic_bp;
+      item.diastolic_bp = params[1] !== undefined ? params[1] : item.diastolic_bp;
+      item.blood_glucose = params[2] !== undefined ? params[2] : item.blood_glucose;
+      item.glucose_state = params[3] !== undefined ? params[3] : item.glucose_state;
+      item.heart_rate = params[4] !== undefined ? params[4] : item.heart_rate;
+      item.temperature = params[5] !== undefined ? params[5] : item.temperature;
+      item.height = params[6] !== undefined ? params[6] : item.height;
+      item.weight = params[7] !== undefined ? params[7] : item.weight;
+      item.bmi = params[8] !== undefined ? params[8] : item.bmi;
+      item.spo2 = params[9] !== undefined ? params[9] : item.spo2;
+      item.warning_level = params[10] || 'normal';
+      item.notes = params[11] !== undefined ? params[11] : item.notes;
+      if (params[12]) item.measured_at = params[12];
+      item.custom_vital_name = params[13] !== undefined ? params[13] : item.custom_vital_name;
+      item.custom_vital_value = params[14] !== undefined ? params[14] : item.custom_vital_value;
       return { rows: [item], rowCount: 1 };
     }
     return { rows: [], rowCount: 0 };
@@ -1898,16 +1905,27 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('UPDATE medical_records')) {
-    const id = params[7] || params[params.length - 1];
+    const id = params[params.length - 1];
     const record = inMemoryStore.medicalRecords.find((r) => r.id === id);
     if (record) {
-      if (params[0] !== null && params[0] !== undefined) record.medical_facility = params[0];
-      if (params[1] !== null && params[1] !== undefined) record.record_type = params[1];
-      if (params[2] !== null && params[2] !== undefined) record.reason_for_visit = params[2];
-      if (params[3] !== undefined) record.preliminary_diagnosis = params[3];
-      if (params[4] !== undefined) record.doctor_conclusion = params[4];
-      if (params[5] !== undefined) record.document_image_url = params[5];
-      if (params[6] !== null && params[6] !== undefined) record.examination_date = params[6];
+      if (params.length >= 10) {
+        if (params[0] !== null && params[0] !== undefined) record.family_member_id = params[0];
+        if (params[1] !== null && params[1] !== undefined) record.medical_facility = params[1];
+        if (params[2] !== null && params[2] !== undefined) record.record_type = params[2];
+        if (params[3] !== null && params[3] !== undefined) record.reason_for_visit = params[3];
+        if (params[4] !== undefined) record.preliminary_diagnosis = params[4];
+        if (params[5] !== undefined) record.doctor_conclusion = params[5];
+        if (params[6]) record.document_image_url = params[7];
+        if (params[8] !== null && params[8] !== undefined) record.examination_date = params[8];
+      } else {
+        if (params[0] !== null && params[0] !== undefined) record.medical_facility = params[0];
+        if (params[1] !== null && params[1] !== undefined) record.record_type = params[1];
+        if (params[2] !== null && params[2] !== undefined) record.reason_for_visit = params[2];
+        if (params[3] !== undefined) record.preliminary_diagnosis = params[3];
+        if (params[4] !== undefined) record.doctor_conclusion = params[4];
+        if (params[5] !== undefined) record.document_image_url = params[5];
+        if (params[6] !== null && params[6] !== undefined) record.examination_date = params[6];
+      }
       return { rows: [record], rowCount: 1 };
     }
     return { rows: [], rowCount: 0 };
@@ -1926,6 +1944,19 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const prevLen = inMemoryStore.prescriptions.length;
     inMemoryStore.prescriptions = inMemoryStore.prescriptions.filter((p) => p.medical_record_id !== recordId);
     return { rows: [], rowCount: prevLen - inMemoryStore.prescriptions.length };
+  }
+
+  if (sql.includes('DELETE FROM medical_expenses')) {
+    if (sql.includes('medical_record_id = $1') || sql.includes('medical_record_id =')) {
+      const recId = params[0];
+      const prevLen = inMemoryStore.medicalExpenses.length;
+      inMemoryStore.medicalExpenses = inMemoryStore.medicalExpenses.filter((e) => e.medical_record_id !== recId);
+      return { rows: [], rowCount: prevLen - inMemoryStore.medicalExpenses.length };
+    }
+    const id = params[0];
+    const prevLen = inMemoryStore.medicalExpenses.length;
+    inMemoryStore.medicalExpenses = inMemoryStore.medicalExpenses.filter((e) => e.id !== id);
+    return { rows: [{ id }], rowCount: prevLen - inMemoryStore.medicalExpenses.length };
   }
 
   if (sql.includes('INSERT INTO medical_expenses')) {
@@ -2084,13 +2115,21 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         ...p,
         medications: inMemoryStore.medications.filter((m) => m.prescription_id === p.id),
       }));
-      const exp = inMemoryStore.medicalExpenses.find((e) => e.medical_record_id === r.id);
+      const allExps = inMemoryStore.medicalExpenses.filter((e) => e.medical_record_id === r.id);
+      const exp = allExps.length > 0 ? allExps[0] : null;
       return {
         ...r,
         recorder_name: 'Bác sĩ / Người giám hộ',
         prescriptions: pres,
         expense: exp || null,
+        expenses: allExps,
       };
+    });
+    // Sắp xếp hồ sơ mới nhất lên đầu theo examination_date hoặc created_at
+    result.sort((a, b) => {
+      const timeA = new Date(a.examination_date || a.created_at || 0).getTime();
+      const timeB = new Date(b.examination_date || b.created_at || 0).getTime();
+      return timeB - timeA;
     });
     return { rows: result, rowCount: result.length };
   }

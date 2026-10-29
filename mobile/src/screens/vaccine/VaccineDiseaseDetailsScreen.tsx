@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   View,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -252,27 +253,33 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
       </ScrollView>
 
       <Modal visible={showCalendar} transparent animationType="slide" onRequestClose={() => setShowCalendar(false)}>
-        <View style={styles.calendarOverlay}>
-          <View style={styles.calendarCard}>
-            <View style={styles.calendarHeader}>
-              <Text style={styles.calendarTitle}>Chọn ngày tiêm</Text>
-              <TouchableOpacity onPress={() => setShowCalendar(false)}><Text style={styles.closeText}>✕</Text></TouchableOpacity>
+        <TouchableOpacity
+          style={styles.calendarOverlay}
+          activeOpacity={1}
+          onPress={() => setShowCalendar(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.calendarCard}>
+              <View style={styles.calendarHeader}>
+                <Text style={styles.calendarTitle}>Chọn ngày tiêm</Text>
+                <TouchableOpacity onPress={() => setShowCalendar(false)}><Text style={styles.closeText}>✕</Text></TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={administeredDate || getDateKey(new Date())}
+                maxDate={getDateKey(new Date())}
+                locale="vi"
+                onDateChange={(date) => {
+                  if (date > getDateKey(new Date())) {
+                    Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                    return;
+                  }
+                  setAdministeredDate(date);
+                  setShowCalendar(false);
+                }}
+              />
             </View>
-            <CalendarPicker
-              value={administeredDate || getDateKey(new Date())}
-              maxDate={getDateKey(new Date())}
-              locale="vi"
-              onDateChange={(date) => {
-                if (date > getDateKey(new Date())) {
-                  Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                  return;
-                }
-                setAdministeredDate(date);
-                setShowCalendar(false);
-              }}
-            />
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
     </View>
   );

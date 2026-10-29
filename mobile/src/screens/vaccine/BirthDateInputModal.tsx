@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   TextInput,
   Alert,
   ActivityIndicator,
@@ -93,13 +94,19 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade">
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.overlay}
       >
-        <View style={styles.card}>
-          {/* Header */}
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={onCancel}
+        />
+        <TouchableWithoutFeedback>
+          <View style={styles.card}>
+            {/* Header */}
           <View style={styles.iconWrap}>
             <Text style={styles.icon}>👶</Text>
           </View>
@@ -186,6 +193,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
             </TouchableOpacity>
           </View>
         </View>
+        </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
     </Modal>
   );

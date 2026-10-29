@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   TextInput,
   Modal,
   Alert,
@@ -398,15 +399,20 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
       )}
 
       {/* Modal Add Roadmap */}
-      <Modal visible={showAddModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>+ Tạo Lộ Trình Điều Trị Mới</Text>
-              <TouchableOpacity onPress={() => setShowAddModal(false)}>
-                <Text style={styles.modalClose}>✕</Text>
-              </TouchableOpacity>
-            </View>
+      <Modal visible={showAddModal} transparent animationType="slide" onRequestClose={() => setShowAddModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowAddModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>+ Tạo Lộ Trình Điều Trị Mới</Text>
+                <TouchableOpacity onPress={() => setShowAddModal(false)}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
 
             <ScrollView style={styles.modalScroll}>
               <Text style={styles.fieldLabel}>Tên lộ trình điều trị / Bệnh lý (*)</Text>
@@ -621,34 +627,41 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       {/* Modal chọn ngày bằng CalendarPicker */}
-      <Modal visible={pickerTarget !== null} transparent animationType="fade">
-        <View style={styles.dateModalOverlay}>
-          <View style={styles.dateModalContent}>
-            <View style={styles.dateModalHeader}>
-              <Text style={styles.dateModalTitle}>
-                {pickerTarget === 'start' ? '📅 Chọn ngày bắt đầu lộ trình' : '📅 Chọn ngày kết thúc lộ trình'}
-              </Text>
-              <TouchableOpacity onPress={() => setPickerTarget(null)}>
-                <Text style={styles.modalClose}>✕</Text>
-              </TouchableOpacity>
+      <Modal visible={pickerTarget !== null} transparent animationType="fade" onRequestClose={() => setPickerTarget(null)}>
+        <TouchableOpacity
+          style={styles.dateModalOverlay}
+          activeOpacity={1}
+          onPress={() => setPickerTarget(null)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.dateModalContent}>
+              <View style={styles.dateModalHeader}>
+                <Text style={styles.dateModalTitle}>
+                  {pickerTarget === 'start' ? '📅 Chọn ngày bắt đầu lộ trình' : '📅 Chọn ngày kết thúc lộ trình'}
+                </Text>
+                <TouchableOpacity onPress={() => setPickerTarget(null)}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={pickerTarget === 'start' ? startDate : endDate}
+                onDateChange={(newDate) => {
+                  if (pickerTarget === 'start') {
+                    setStartDate(newDate);
+                  } else {
+                    setEndDate(newDate);
+                  }
+                  setPickerTarget(null);
+                }}
+              />
             </View>
-            <CalendarPicker
-              value={pickerTarget === 'start' ? startDate : endDate}
-              onDateChange={(newDate) => {
-                if (pickerTarget === 'start') {
-                  setStartDate(newDate);
-                } else {
-                  setEndDate(newDate);
-                }
-                setPickerTarget(null);
-              }}
-            />
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
     </View>
   );

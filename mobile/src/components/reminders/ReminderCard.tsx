@@ -5,6 +5,7 @@ import { Button } from '../common/Button';
 import { SwipeableItem } from '../common/SwipeableItem';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, spacing, borderRadius } from '../../theme';
+import { getReminderDateRange } from '../../utils/datetime';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
@@ -24,6 +25,25 @@ const formatTimeHHMM = (timeStr?: string): string => {
   if (!timeStr) return '08:00';
   const match = timeStr.match(/\d{2}:\d{2}/);
   return match ? match[0] : timeStr.substring(0, 5);
+};
+
+const formatReminderDateVN = (dateInput?: string | Date): string => {
+  if (!dateInput) return '';
+  let d: Date;
+  if (dateInput instanceof Date) {
+    d = dateInput;
+  } else {
+    const clean = dateInput.split('T')[0];
+    const parts = clean.split('-').map(Number);
+    if (parts.length === 3) {
+      d = new Date(parts[0], parts[1] - 1, parts[2]);
+    } else {
+      d = new Date(dateInput);
+    }
+  }
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 
 const isFutureDate = (date: Date): boolean => {
@@ -50,26 +70,26 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   const cardTargetDate = targetDate || selectedDate;
   const isFuture = isFutureDate(cardTargetDate);
 
+  const isCheckupOrAppointment = item.reminder_type === 'checkup' || item.reminder_type === 'appointment';
+  const { startDate: parsedStartDate } = getReminderDateRange(item);
+  const rawDate = item.start_date || parsedStartDate || targetDate || cardTargetDate;
+  const displayDateStr = formatReminderDateVN(rawDate);
+
   const cleanNotes = item.notes
     ? item.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()
     : '';
 
-  const getReminderTypeLabel = (type: string) => {
+  const getReminderTypeInfo = (type: string) => {
     switch (type) {
       case 'medication':
-        return '💊 Uống thuốc';
+        return { label: '💊 Uống thuốc', color: '#059669', bg: '#ECFDF5' };
       case 'checkup':
-        return '🩺 Khám bệnh';
       case 'appointment':
-        return '🏥 Tái khám';
+        return { label: '🩺 Khám bệnh', color: '#D97706', bg: '#FEF3C7' };
       case 'vital_check':
-        return '📊 Đo sinh hiệu';
-      case 'vaccination':
-        return '💉 Tiêm chủng';
-      case 'buy_medicine':
-        return '🛒 Mua thuốc';
+        return { label: '📊 Đo chỉ số', color: '#DC2626', bg: '#FEE2E2' };
       default:
-        return `📌 ${item.custom_type_label || 'Khác'}`;
+        return { label: `📌 ${item.custom_type_label || 'Khác'}`, color: '#7E22CE', bg: '#F3E8FF' };
     }
   };
 
@@ -108,29 +128,11 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   return (
     <SwipeableItem
       wrapperStyle={styles.swipeWrapper}
-      viewLabel="Chi tiết"
-      editLabel="Sửa"
-      deleteLabel="Xóa"
-      onViewDetail={() => {
-        if (onViewDetails) {
-          onViewDetails(item);
-          return;
-        }
-        onOpenMenu(item);
-      }}
-      onEdit={() => {
-        if (onEdit) {
-          onEdit(item);
-          return;
-        }
-        onOpenMenu(item);
-      }}
-      onDelete={() => {
-        if (onDelete) {
-          onDelete(item);
-          return;
-        }
-        onOpenMenu(item);
+      mode="complete"
+      disabled={isFuture || status === 'completed'}
+      completeLabel="Hoàn thành"
+      onComplete={() => {
+        onCheckIn('completed', cardTargetDate);
       }}
     >
       <View
@@ -159,9 +161,19 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
                 ⏰ {timeDisplay}
               </Text>
             </View>
-            <View style={styles.typeBadge}>
-              <Text style={[styles.typeText, { fontSize: scaleFont(12) }]}>
-                {getReminderTypeLabel(item.reminder_type)}
+
+            {/* Nếu là lịch nhắc khám bệnh: Hiển thị thêm Badge ngày tháng */}
+            {isCheckupOrAppointment && displayDateStr ? (
+              <View style={styles.dateBadge}>
+                <Text style={[styles.dateBadgeText, { fontSize: scaleFont(12) }]}>
+                  📅 {displayDateStr}
+                </Text>
+              </View>
+            ) : null}
+
+            <View style={[styles.typeBadge, { backgroundColor: getReminderTypeInfo(item.reminder_type).bg }]}>
+              <Text style={[styles.typeText, { color: getReminderTypeInfo(item.reminder_type).color, fontSize: scaleFont(12) }]}>
+                {getReminderTypeInfo(item.reminder_type).label}
               </Text>
             </View>
           </View>
@@ -191,6 +203,15 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
             {item.title}
           </Text>
         </View>
+
+        {/* HÀNG BỔ SUNG CHO LỊCH KHÁM BỆNH: Dòng ngày khám rõ ràng */}
+        {isCheckupOrAppointment && displayDateStr ? (
+          <View style={styles.appointmentDateBox}>
+            <Text style={[styles.appointmentDateText, { fontSize: scaleFont(12.5) }]}>
+              🗓️ Ngày khám: <Text style={styles.appointmentDateBold}>{displayDateStr}</Text>
+            </Text>
+          </View>
+        ) : null}
 
         {/* HÀNG 3: Chú thích */}
         {cleanNotes ? (
@@ -284,6 +305,18 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#4F46E5',
   },
+  dateBadge: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: borderRadius.sm,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  dateBadgeText: {
+    fontWeight: '700',
+    color: '#D97706',
+  },
   typeBadge: {
     backgroundColor: '#F1F5F9',
     paddingHorizontal: 6,
@@ -302,6 +335,25 @@ const styles = StyleSheet.create({
   row2: {
     marginTop: 1,
     marginBottom: 2,
+  },
+  appointmentDateBox: {
+    marginTop: 3,
+    marginBottom: 3,
+    backgroundColor: '#FFFBEB',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
+    borderWidth: 1,
+    borderColor: '#FEF3C7',
+  },
+  appointmentDateText: {
+    color: '#92400E',
+    fontWeight: '500',
+  },
+  appointmentDateBold: {
+    fontWeight: '700',
+    color: '#B45309',
   },
   titleText: {
     fontWeight: '700',

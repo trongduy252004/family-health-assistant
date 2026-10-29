@@ -24,14 +24,25 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
     return;
   }
 
-  if (measuredAt && new Date(measuredAt).getTime() > Date.now()) {
+  // Cho phép dung sai 5 phút tránh lệch mili-giây giữa server và client
+  if (measuredAt && new Date(measuredAt).getTime() > Date.now() + 5 * 60 * 1000) {
     res.status(400).json({ message: 'Không thể ghi nhận chỉ số sinh hiệu vào thời gian trong tương lai.' });
     return;
   }
 
   try {
-    const { temperature, tempLocation, spO2, spo2 } = req.body;
+    const {
+      temperature,
+      spO2,
+      spo2,
+      customVitalName,
+      custom_vital_name,
+      customVitalValue,
+      custom_vital_value,
+    } = req.body;
     const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
+    const cleanCustomName = customVitalName || custom_vital_name || null;
+    const cleanCustomVal = customVitalValue || custom_vital_value || null;
     const cleanNotes = notes || null;
 
     // Tự động tính BMI và mức độ cảnh báo
@@ -51,8 +62,9 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
     const result = await pool.query(
       `INSERT INTO vital_signs (
         family_member_id, recorded_by, systolic_bp, diastolic_bp, blood_glucose,
-        glucose_state, heart_rate, temperature, temp_location, height, weight, bmi, spo2, warning_level, notes, measured_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, COALESCE($16, CURRENT_TIMESTAMP))
+        glucose_state, heart_rate, temperature, height, weight, bmi, spo2, warning_level, notes, measured_at,
+        custom_vital_name, custom_vital_value
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, COALESCE($15, CURRENT_TIMESTAMP), $16, $17)
       RETURNING *`,
       [
         familyMemberId,
@@ -63,7 +75,6 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
         glucoseState || null,
         heartRate || null,
         temperature || null,
-        tempLocation || null,
         height || null,
         weight || null,
         bmi || null,
@@ -71,6 +82,8 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
         warningLevel,
         cleanNotes,
         measuredAt || null,
+        cleanCustomName,
+        cleanCustomVal,
       ]
     );
 
@@ -108,74 +121,132 @@ export const getMemberVitalSigns = async (req: AuthRequest, res: Response): Prom
 export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const {
+    vitalType,
     systolicBp,
     diastolicBp,
     bloodGlucose,
     glucoseState,
     heartRate,
     temperature,
-    tempLocation,
     height,
     weight,
+    customVitalName,
+    custom_vital_name,
+    customVitalValue,
+    custom_vital_value,
     notes,
     measuredAt,
   } = req.body;
 
   try {
-    if (measuredAt && new Date(measuredAt).getTime() > Date.now()) {
+    // Cho phép dung sai 5 phút tránh lệch mili-giây
+    if (measuredAt && new Date(measuredAt).getTime() > Date.now() + 5 * 60 * 1000) {
       res.status(400).json({ message: 'Không thể cập nhật chỉ số sinh hiệu vào thời gian trong tương lai.' });
       return;
     }
 
     const { spO2, spo2 } = req.body;
     const cleanSpo2 = spO2 !== undefined ? spO2 : (spo2 !== undefined ? spo2 : null);
+    const cleanCustomName = customVitalName || custom_vital_name || null;
+    const cleanCustomVal = customVitalValue || custom_vital_value || null;
 
-    const bmi = calculateBMI(height, weight);
+    let targetSystolic = systolicBp || null;
+    let targetDiastolic = diastolicBp || null;
+    let targetGlucose = bloodGlucose || null;
+    let targetGlucoseState = glucoseState || null;
+    let targetHeartRate = heartRate || null;
+    let targetTemperature = temperature || null;
+    let targetHeight = height || null;
+    let targetWeight = weight || null;
+    let targetSpo2 = cleanSpo2;
+    let targetCustomName = cleanCustomName;
+    let targetCustomVal = cleanCustomVal;
+
+    // Nếu client gửi rõ loại chỉ số đang chỉnh sửa, đặt lại các trường khác để tránh xung đột dữ liệu cũ
+    if (vitalType) {
+      if (vitalType === 'blood_pressure') {
+        targetGlucose = null; targetGlucoseState = null; targetHeartRate = heartRate || null;
+        targetTemperature = null; targetSpo2 = null;
+        targetHeight = null; targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'heart_rate') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetTemperature = null; targetSpo2 = null;
+        targetHeight = null; targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'blood_glucose') {
+        targetSystolic = null; targetDiastolic = null; targetHeartRate = null;
+        targetTemperature = null; targetSpo2 = null;
+        targetHeight = null; targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'spo2') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetHeartRate = null; targetTemperature = null;
+        targetHeight = null; targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'temperature') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetHeartRate = null; targetSpo2 = null;
+        targetHeight = null; targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'weight') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetHeartRate = null; targetTemperature = null; targetSpo2 = null;
+        targetHeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'height') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetHeartRate = null; targetTemperature = null; targetSpo2 = null;
+        targetWeight = null; targetCustomName = null; targetCustomVal = null;
+      } else if (vitalType === 'other') {
+        targetSystolic = null; targetDiastolic = null; targetGlucose = null; targetGlucoseState = null;
+        targetHeartRate = null; targetTemperature = null; targetSpo2 = null;
+        targetHeight = null; targetWeight = null;
+      }
+    }
+
+    const bmi = calculateBMI(targetHeight, targetWeight);
     const warningLevel = assessVitalWarningLevel({
-      systolicBp,
-      diastolicBp,
-      bloodGlucose,
-      glucoseState,
-      heartRate,
-      temperature,
-      spO2: cleanSpo2 ?? undefined,
-      height,
-      weight,
+      systolicBp: targetSystolic ?? undefined,
+      diastolicBp: targetDiastolic ?? undefined,
+      bloodGlucose: targetGlucose ?? undefined,
+      glucoseState: targetGlucoseState ?? undefined,
+      heartRate: targetHeartRate ?? undefined,
+      temperature: targetTemperature ?? undefined,
+      spO2: targetSpo2 ?? undefined,
+      height: targetHeight ?? undefined,
+      weight: targetWeight ?? undefined,
     });
 
     const result = await pool.query(
       `UPDATE vital_signs SET
-        systolic_bp = COALESCE($1, systolic_bp),
-        diastolic_bp = COALESCE($2, diastolic_bp),
-        blood_glucose = COALESCE($3, blood_glucose),
-        glucose_state = COALESCE($4, glucose_state),
-        heart_rate = COALESCE($5, heart_rate),
-        temperature = COALESCE($6, temperature),
-        temp_location = COALESCE($7, temp_location),
-        height = COALESCE($8, height),
-        weight = COALESCE($9, weight),
-        bmi = COALESCE($10, bmi),
-        spo2 = COALESCE($11, spo2),
-        warning_level = $12,
-        notes = COALESCE($13, notes),
-        measured_at = COALESCE($14, measured_at)
-       WHERE id = $15
+        systolic_bp = $1,
+        diastolic_bp = $2,
+        blood_glucose = $3,
+        glucose_state = $4,
+        heart_rate = $5,
+        temperature = $6,
+        height = $7,
+        weight = $8,
+        bmi = $9,
+        spo2 = $10,
+        warning_level = $11,
+        notes = $12,
+        measured_at = COALESCE($13, measured_at),
+        custom_vital_name = $14,
+        custom_vital_value = $15
+       WHERE id = $16
        RETURNING *`,
       [
-        systolicBp || null,
-        diastolicBp || null,
-        bloodGlucose || null,
-        glucoseState || null,
-        heartRate || null,
-        temperature || null,
-        tempLocation || null,
-        height || null,
-        weight || null,
+        targetSystolic,
+        targetDiastolic,
+        targetGlucose,
+        targetGlucoseState,
+        targetHeartRate,
+        targetTemperature,
+        targetHeight,
+        targetWeight,
         bmi || null,
-        cleanSpo2,
+        targetSpo2,
         warningLevel,
         notes || null,
         measuredAt || null,
+        targetCustomName,
+        targetCustomVal,
         id,
       ]
     );

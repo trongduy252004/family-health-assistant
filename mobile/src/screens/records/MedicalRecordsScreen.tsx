@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,8 @@ import {
   Modal,
   ScrollView,
   Image,
+  ActivityIndicator,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
@@ -53,18 +55,29 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [selectedRecordType, setSelectedRecordType] = useState<'all' | RecordType>('all');
   const [showFilterModal, setShowFilterModal] = useState(false);
 
+  // Phân trang danh sách bệnh án: hiển thị 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  // Reset về 10 khi đổi thành viên, tìm kiếm hoặc bộ lọc loại hồ sơ
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [activeMember?.memberId, searchQuery, selectedRecordType]);
+
   const fetchRecords = useCallback(async () => {
     if (!activeMember?.memberId) return;
     setLoading(true);
     try {
       const data = await recordsService.getMemberRecords(activeMember.memberId);
-      setRecords(data);
-    } catch (e) {
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (e: any) {
       console.warn('Lỗi lấy danh sách hồ sơ khám:', e);
+      showError(e?.response?.data?.message || 'Không thể tải danh sách hồ sơ khám.');
     } finally {
       setLoading(false);
     }
-  }, [activeMember]);
+  }, [activeMember, showError]);
 
   useEffect(() => {
     fetchRecords();
@@ -72,6 +85,7 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   const onRefresh = async () => {
     setRefreshing(true);
+    setVisibleCount(PAGE_SIZE);
     await fetchRecords();
     setRefreshing(false);
   };
@@ -323,42 +337,58 @@ export const MedicalRecordsScreen: React.FC = () => {
 
           {/* Phần Chi phí khám & dịch vụ */}
           {(() => {
-            const exp = item.expense || (item as any).medical_expense;
-            const consultationFee = Number(exp?.consultation_fee || exp?.consultationFee || 0);
-            const labFee = Number(exp?.lab_test_fee || exp?.labTestFee || 0);
-            const medFee = Number(exp?.medicine_fee || exp?.medicineFee || 0);
-            const insuranceCovered = Number(exp?.insurance_covered || exp?.insuranceCovered || 0);
-            const totalFee = Number(exp?.total_amount || exp?.totalAmount || (consultationFee + labFee + medFee - insuranceCovered));
+            const expList = item.expenses && item.expenses.length > 0
+              ? item.expenses
+              : (item.expense ? [item.expense] : []);
+            if (expList.length === 0) return null;
 
-            const hasExpense = exp && (totalFee > 0 || consultationFee > 0 || labFee > 0 || medFee > 0);
+            let calculatedTotal = 0;
+            let totalInsurance = 0;
+            expList.forEach((e: any) => {
+              const amt = Number(e.total_amount ?? e.amount ?? 0);
+              const cFee = Number(e.consultation_fee ?? 0);
+              const lFee = Number(e.lab_test_fee ?? 0);
+              const mFee = Number(e.medicine_fee ?? 0);
+              const ins = Number(e.insurance_covered ?? 0);
+              totalInsurance += ins;
+              calculatedTotal += amt > 0 ? amt : (cFee + lFee + mFee);
+            });
 
-            if (!hasExpense) return null;
+            if (calculatedTotal <= 0 && totalInsurance <= 0) return null;
 
             return (
               <View style={styles.expenseCardSection}>
                 <View style={styles.expenseHeaderRow}>
-                  <Text style={styles.expenseTitleText}>💵 Chi phí khám & dịch vụ:</Text>
+                  <Text style={styles.expenseTitleText}>💵 Chi phí viện phí & dịch vụ:</Text>
                   <Text style={styles.expenseTotalText}>
-                    {totalFee > 0 ? `${totalFee.toLocaleString('vi-VN')} VNĐ` : 'Miễn phí'}
+                    {calculatedTotal > 0 ? `${calculatedTotal.toLocaleString('vi-VN')} VNĐ` : 'Miễn phí'}
                   </Text>
                 </View>
-                
+
                 <View style={styles.expenseBreakdownList}>
-                  {consultationFee > 0 ? (
-                    <Text style={styles.expenseItemText}>• Tiền khám: {consultationFee.toLocaleString('vi-VN')} VNĐ</Text>
-                  ) : null}
-                  {labFee > 0 ? (
-                    <Text style={styles.expenseItemText}>• Xét nghiệm: {labFee.toLocaleString('vi-VN')} VNĐ</Text>
-                  ) : null}
-                  {medFee > 0 ? (
-                    <Text style={styles.expenseItemText}>• Tiền thuốc: {medFee.toLocaleString('vi-VN')} VNĐ</Text>
-                  ) : null}
-                  {insuranceCovered > 0 ? (
-                    <Text style={styles.expenseInsuranceText}>🛡️ BHYT chi trả: -{insuranceCovered.toLocaleString('vi-VN')} VNĐ</Text>
-                  ) : null}
-                  {exp?.notes ? (
-                    <Text style={styles.expenseNotesText}>📌 Ghi chú: {exp.notes}</Text>
-                  ) : null}
+                  {expList.map((e: any, idx: number) => {
+                    const eAmt = Number(e.total_amount ?? e.amount ?? 0);
+                    const eCat = e.category || 'Chi phí y tế';
+                    const eIns = Number(e.insurance_covered ?? 0);
+                    return (
+                      <View key={idx} style={{ marginBottom: 4 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Text style={styles.expenseItemText}>• {eCat}:</Text>
+                          <Text style={[styles.expenseItemText, { fontWeight: '700', color: '#111827' }]}>
+                            {eAmt > 0 ? `${eAmt.toLocaleString('vi-VN')} VNĐ` : '0 VNĐ'}
+                          </Text>
+                        </View>
+                        {eIns > 0 ? (
+                          <Text style={styles.expenseInsuranceText}>
+                            🛡️ BHYT chi trả: -{eIns.toLocaleString('vi-VN')} VNĐ
+                          </Text>
+                        ) : null}
+                        {e.notes ? (
+                          <Text style={styles.expenseNotesText}>📌 Ghi chú: {e.notes}</Text>
+                        ) : null}
+                      </View>
+                    );
+                  })}
                 </View>
               </View>
             );
@@ -366,6 +396,56 @@ export const MedicalRecordsScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
     );
+  };
+
+  // Danh sách hiển thị phân trang 10 cái đầu tiên
+  const displayedRecords = useMemo(() => {
+    return filteredRecords.slice(0, visibleCount);
+  }, [filteredRecords, visibleCount]);
+
+  const handleLoadMore = () => {
+    if (loadingMore) return;
+    if (visibleCount < filteredRecords.length) {
+      setLoadingMore(true);
+      setTimeout(() => {
+        setVisibleCount((prev) => prev + PAGE_SIZE);
+        setLoadingMore(false);
+      }, 250);
+    }
+  };
+
+  const renderListFooter = () => {
+    if (loadingMore) {
+      return (
+        <View style={styles.loadMoreContainer}>
+          <ActivityIndicator size="small" color="#129477" />
+          <Text style={styles.loadMoreText}>Đang tải tiếp 10 hồ sơ...</Text>
+        </View>
+      );
+    }
+    if (filteredRecords.length > PAGE_SIZE && visibleCount < filteredRecords.length) {
+      return (
+        <TouchableOpacity
+          style={styles.loadMoreBtn}
+          onPress={handleLoadMore}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.loadMoreBtnText}>
+            Vuốt hoặc chạm để tải tiếp 10 hồ sơ ({filteredRecords.length - visibleCount} còn lại)
+          </Text>
+        </TouchableOpacity>
+      );
+    }
+    if (filteredRecords.length > PAGE_SIZE && visibleCount >= filteredRecords.length) {
+      return (
+        <View style={styles.endOfListContainer}>
+          <Text style={styles.endOfListText}>
+            ✓ Đã hiển thị đầy đủ {filteredRecords.length} hồ sơ bệnh án
+          </Text>
+        </View>
+      );
+    }
+    return null;
   };
 
   return (
@@ -476,11 +556,14 @@ export const MedicalRecordsScreen: React.FC = () => {
           />
         ) : (
           <FlatList
-            data={filteredRecords}
+            data={displayedRecords}
             keyExtractor={(item) => item.id}
             renderItem={renderTimelineItem}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
+            onEndReached={handleLoadMore}
+            onEndReachedThreshold={0.3}
+            ListFooterComponent={renderListFooter}
           />
         )}
       </View>
@@ -512,66 +595,74 @@ export const MedicalRecordsScreen: React.FC = () => {
       {/* Action Menu Modal (3 dots options: Sửa / Xóa) */}
       <Modal visible={showActionModal} transparent animationType="fade" onRequestClose={() => setShowActionModal(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowActionModal(false)}>
-          <View style={styles.actionModalCard}>
-            <Text style={styles.actionModalTitle}>Tùy chọn hồ sơ khám</Text>
+          <TouchableWithoutFeedback>
+            <View style={styles.actionModalCard}>
+              <Text style={styles.actionModalTitle}>Tùy chọn hồ sơ khám</Text>
 
-            <TouchableOpacity
-              style={styles.actionModalRow}
-              onPress={() => {
-                setEditingRecord(selectedRecordForAction);
-                setShowActionModal(false);
-                setShowAddModal(true);
-              }}
-            >
-              <Text style={styles.actionModalIcon}>✏️</Text>
-              <Text style={styles.actionModalText}>Chỉnh sửa hồ sơ khám</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionModalRow}
+                onPress={() => {
+                  setEditingRecord(selectedRecordForAction);
+                  setShowActionModal(false);
+                  setShowAddModal(true);
+                }}
+              >
+                <Text style={styles.actionModalIcon}>✏️</Text>
+                <Text style={styles.actionModalText}>Chỉnh sửa hồ sơ khám</Text>
+              </TouchableOpacity>
 
-            <View style={styles.actionHairline} />
+              <View style={styles.actionHairline} />
 
-            <TouchableOpacity
-              style={styles.actionModalRow}
-              onPress={() => {
-                setShowActionModal(false);
-                setShowDeleteConfirmModal(true);
-              }}
-            >
-              <Text style={styles.actionModalIcon}>🗑️</Text>
-              <Text style={[styles.actionModalText, { color: colors.error }]}>Xóa hồ sơ khám</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.actionModalRow}
+                onPress={() => {
+                  setShowActionModal(false);
+                  setShowDeleteConfirmModal(true);
+                }}
+              >
+                <Text style={styles.actionModalIcon}>🗑️</Text>
+                <Text style={[styles.actionModalText, { color: colors.error }]}>Xóa hồ sơ khám</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity style={styles.actionCancelBtn} onPress={() => setShowActionModal(false)}>
-              <Text style={styles.actionCancelText}>Hủy</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity style={styles.actionCancelBtn} onPress={() => setShowActionModal(false)}>
+                <Text style={styles.actionCancelText}>Hủy</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
 
       {/* Confirmation Modal for Delete Record */}
       <Modal visible={showDeleteConfirmModal} transparent animationType="fade" onRequestClose={() => setShowDeleteConfirmModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.deleteConfirmCard, shadows.medium]}>
-            <Text style={styles.deleteIcon}>🗑️</Text>
-            <Text style={styles.deleteTitle}>Xóa hồ sơ khám bệnh</Text>
-            <Text style={styles.deleteSub}>
-              Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medical_facility || selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
-            </Text>
-            <View style={styles.deleteActions}>
-              <Button
-                title="Hủy"
-                variant="outline"
-                onPress={() => setShowDeleteConfirmModal(false)}
-                style={{ flex: 1, marginRight: spacing.xs }}
-              />
-              <Button
-                title="Xóa hồ sơ"
-                loading={deleting}
-                onPress={handleDeleteRecord}
-                style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
-              />
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDeleteConfirmModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.deleteConfirmCard, shadows.medium]}>
+              <Text style={styles.deleteIcon}>🗑️</Text>
+              <Text style={styles.deleteTitle}>Xóa hồ sơ khám bệnh</Text>
+              <Text style={styles.deleteSub}>
+                Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medical_facility || selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
+              </Text>
+              <View style={styles.deleteActions}>
+                <Button
+                  title="Hủy"
+                  variant="outline"
+                  onPress={() => setShowDeleteConfirmModal(false)}
+                  style={{ flex: 1, marginRight: spacing.xs }}
+                />
+                <Button
+                  title="Xóa hồ sơ"
+                  loading={deleting}
+                  onPress={handleDeleteRecord}
+                  style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
+                />
+              </View>
             </View>
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       {/* Filter Modal by Record Type */}
@@ -581,7 +672,8 @@ export const MedicalRecordsScreen: React.FC = () => {
           activeOpacity={1}
           onPress={() => setShowFilterModal(false)}
         >
-          <View style={styles.filterModalCard}>
+          <TouchableWithoutFeedback>
+            <View style={styles.filterModalCard}>
             <Text style={styles.filterModalTitle}>Lọc theo loại khám</Text>
 
             <TouchableOpacity
@@ -675,28 +767,35 @@ export const MedicalRecordsScreen: React.FC = () => {
               <Text style={styles.closeFilterBtnText}>Đóng</Text>
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
-      </Modal>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
+    </Modal>
 
-      {/* Modal xem ảnh bệnh án đầy đủ */}
-      <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
-        <View style={styles.imageViewerOverlay}>
-          <TouchableOpacity
-            style={styles.imageViewerCloseBtn}
-            onPress={() => setPreviewImageUri(null)}
-            hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
-          >
-            <Text style={styles.imageViewerCloseText}>✕ Đóng</Text>
-          </TouchableOpacity>
-          {previewImageUri ? (
+    {/* Modal xem ảnh bệnh án đầy đủ */}
+    <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
+      <TouchableOpacity
+        style={styles.imageViewerOverlay}
+        activeOpacity={1}
+        onPress={() => setPreviewImageUri(null)}
+      >
+        <TouchableOpacity
+          style={styles.imageViewerCloseBtn}
+          onPress={() => setPreviewImageUri(null)}
+          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+        >
+          <Text style={styles.imageViewerCloseText}>✕ Đóng</Text>
+        </TouchableOpacity>
+        {previewImageUri ? (
+          <TouchableWithoutFeedback>
             <Image
               source={{ uri: previewImageUri }}
               style={styles.imageViewerFull}
               resizeMode="contain"
             />
-          ) : null}
-        </View>
-      </Modal>
+          </TouchableWithoutFeedback>
+        ) : null}
+      </TouchableOpacity>
+    </Modal>
     </View>
   );
 };
@@ -1193,5 +1292,43 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '80%',
     borderRadius: borderRadius.md,
+  },
+  loadMoreContainer: {
+    paddingVertical: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  loadMoreText: {
+    fontSize: 13,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  loadMoreBtn: {
+    paddingVertical: 12,
+    marginVertical: 12,
+    marginHorizontal: 16,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  loadMoreBtnText: {
+    fontSize: 13,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  endOfListContainer: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  endOfListText: {
+    fontSize: 12,
+    color: '#94A3B8',
+    fontWeight: '500',
   },
 });

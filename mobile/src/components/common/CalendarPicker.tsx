@@ -80,6 +80,16 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
   const maxDateObj = maxDate ? parseDateISO(maxDate) : null;
   const minDateObj = minDate ? parseDateISO(minDate) : null;
 
+  const yearsList = React.useMemo(() => {
+    const endY = maxDateObj ? maxDateObj.getFullYear() : 2035;
+    const startY = minDateObj ? minDateObj.getFullYear() : 1930;
+    const arr: number[] = [];
+    for (let y = startY; y <= endY; y++) {
+      arr.push(y);
+    }
+    return arr;
+  }, [maxDateObj, minDateObj]);
+
   const isNextMonthDisabled = maxDateObj
     ? viewYear > maxDateObj.getFullYear() ||
       (viewYear === maxDateObj.getFullYear() && viewMonth >= maxDateObj.getMonth())
@@ -116,7 +126,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
           animated: false,
         });
 
-        const yearIndex = YEARS_ARRAY.indexOf(viewYear);
+        const yearIndex = yearsList.indexOf(viewYear);
         if (yearIndex !== -1) {
           yearScrollRef.current?.scrollTo({
             y: yearIndex * ITEM_HEIGHT,
@@ -125,7 +135,7 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
         }
       }, 50);
     }
-  }, [showWheelModal, viewMonth, viewYear]);
+  }, [showWheelModal, viewMonth, viewYear, yearsList]);
 
   // Navigate to previous month
   const handlePrevMonth = () => {
@@ -179,13 +189,25 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
   const handleMonthScrollEnd = (e: any) => {
     const y = e.nativeEvent.contentOffset.y;
     const idx = Math.min(11, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+    if (maxDateObj && viewYear === maxDateObj.getFullYear() && idx > maxDateObj.getMonth()) {
+      setViewMonth(maxDateObj.getMonth());
+      monthScrollRef.current?.scrollTo({
+        y: maxDateObj.getMonth() * ITEM_HEIGHT,
+        animated: true,
+      });
+      return;
+    }
     setViewMonth(idx);
   };
 
   const handleYearScrollEnd = (e: any) => {
     const y = e.nativeEvent.contentOffset.y;
-    const idx = Math.min(YEARS_ARRAY.length - 1, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-    setViewYear(YEARS_ARRAY[idx]);
+    const idx = Math.min(yearsList.length - 1, Math.max(0, Math.round(y / ITEM_HEIGHT)));
+    const chosenYear = yearsList[idx];
+    setViewYear(chosenYear);
+    if (maxDateObj && chosenYear === maxDateObj.getFullYear() && viewMonth > maxDateObj.getMonth()) {
+      setViewMonth(maxDateObj.getMonth());
+    }
   };
 
   // Calculate grid days
@@ -361,28 +383,35 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
                     paddingVertical: ITEM_HEIGHT * 2,
                   }}
                 >
-                  {monthNames.map((mName, idx) => (
-                    <TouchableOpacity
-                      key={idx}
-                      style={styles.wheelItem}
-                      onPress={() => {
-                        setViewMonth(idx);
-                        monthScrollRef.current?.scrollTo({
-                          y: idx * ITEM_HEIGHT,
-                          animated: true,
-                        });
-                      }}
-                    >
-                      <Text
-                        style={[
-                          styles.wheelItemText,
-                          viewMonth === idx && styles.wheelItemTextSelected,
-                        ]}
+                  {monthNames.map((mName, idx) => {
+                    const isMonthDisabled = !!(maxDateObj && viewYear === maxDateObj.getFullYear() && idx > maxDateObj.getMonth()) ||
+                      !!(minDateObj && viewYear === minDateObj.getFullYear() && idx < minDateObj.getMonth());
+                    return (
+                      <TouchableOpacity
+                        key={idx}
+                        style={[styles.wheelItem, isMonthDisabled && { opacity: 0.25 }]}
+                        disabled={isMonthDisabled}
+                        onPress={() => {
+                          if (isMonthDisabled) return;
+                          setViewMonth(idx);
+                          monthScrollRef.current?.scrollTo({
+                            y: idx * ITEM_HEIGHT,
+                            animated: true,
+                          });
+                        }}
                       >
-                        {mName}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                        <Text
+                          style={[
+                            styles.wheelItemText,
+                            viewMonth === idx && styles.wheelItemTextSelected,
+                            isMonthDisabled && { color: '#CBD5E1' },
+                          ]}
+                        >
+                          {mName}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </ScrollView>
               </View>
 
@@ -403,12 +432,15 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
                     paddingVertical: ITEM_HEIGHT * 2,
                   }}
                 >
-                  {YEARS_ARRAY.map((yr, idx) => (
+                  {yearsList.map((yr, idx) => (
                     <TouchableOpacity
                       key={yr}
                       style={styles.wheelItem}
                       onPress={() => {
                         setViewYear(yr);
+                        if (maxDateObj && yr === maxDateObj.getFullYear() && viewMonth > maxDateObj.getMonth()) {
+                          setViewMonth(maxDateObj.getMonth());
+                        }
                         yearScrollRef.current?.scrollTo({
                           y: idx * ITEM_HEIGHT,
                           animated: true,

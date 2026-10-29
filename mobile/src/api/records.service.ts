@@ -15,6 +15,12 @@ export interface CreateMedicalRecordPayload {
     prescriptionName?: string;
     medications: MedicationItem[];
   };
+  expenses?: Array<{
+    category: string;
+    amount: number;
+    notes?: string;
+    receiptUrl?: string;
+  }>;
 }
 
 export const recordsService = {

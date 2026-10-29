@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -7,6 +7,9 @@ import {
   TouchableOpacity,
   ScrollView,
   TouchableWithoutFeedback,
+  ActivityIndicator,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
 } from 'react-native';
 import { useNotifications, NotificationCategory, AppNotification } from '../../context/NotificationContext';
 import { navigate } from '../../navigation/RootNavigator';
@@ -24,15 +27,47 @@ export const NotificationModal: React.FC = () => {
     markAllAsRead,
     completeReminderNotif,
     dismissNotification,
-    snoozeAlarm,
   } = useNotifications();
 
   if (!showModal) return null;
+
+  // Phân trang danh sách thông báo: 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
+  const PAGE_SIZE = 10;
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   const filteredNotifications = notifications.filter((n) => {
     if (activeCategory === 'all') return true;
     return n.category === activeCategory;
   });
+
+  // Reset về 10 khi mở modal hoặc đổi danh mục
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [showModal, activeCategory]);
+
+  const displayedNotifications = useMemo(() => {
+    return filteredNotifications.slice(0, visibleCount);
+  }, [filteredNotifications, visibleCount]);
+
+  const handleLoadMore = () => {
+    if (loadingMore) return;
+    if (visibleCount < filteredNotifications.length) {
+      setLoadingMore(true);
+      setTimeout(() => {
+        setVisibleCount((prev) => prev + PAGE_SIZE);
+        setLoadingMore(false);
+      }, 250);
+    }
+  };
+
+  const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+    const isCloseToBottom = layoutMeasurement.height + contentOffset.y >= contentSize.height - 40;
+    if (isCloseToBottom) {
+      handleLoadMore();
+    }
+  };
 
   const handleNotificationPress = (item: AppNotification) => {
     markAsRead(item.id);
@@ -113,44 +148,49 @@ export const NotificationModal: React.FC = () => {
             </View>
 
             {/* List Content */}
-            <ScrollView style={styles.scrollBody} contentContainerStyle={styles.scrollContent}>
+            <ScrollView
+              style={styles.scrollBody}
+              contentContainerStyle={styles.scrollContent}
+              onScroll={handleScroll}
+              scrollEventThrottle={16}
+            >
               {filteredNotifications.length === 0 ? (
                 <View style={styles.emptyContainer}>
                   <Text style={styles.emptyTitle}>Không có thông báo nào</Text>
                   <Text style={styles.emptySub}>Các lịch nhắc chưa xác nhận, lịch khám và thông báo mới sẽ xuất hiện ở đây.</Text>
                 </View>
               ) : (
-                filteredNotifications.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.notifCard, !item.isRead && styles.notifCardUnread]}
-                    onPress={() => handleNotificationPress(item)}
-                    activeOpacity={0.8}
-                  >
-                    {!item.isRead ? <View style={styles.unreadDot} /> : null}
+                <>
+                  {displayedNotifications.map((item) => (
+                    <TouchableOpacity
+                      key={item.id}
+                      style={[styles.notifCard, !item.isRead && styles.notifCardUnread]}
+                      onPress={() => handleNotificationPress(item)}
+                      activeOpacity={0.8}
+                    >
+                      {!item.isRead ? <View style={styles.unreadDot} /> : null}
 
-                    {/* Avatar Circle ở góc trái */}
-                    <View style={[styles.avatarCircle, { backgroundColor: getAvatarBgColor(item.category) }]}>
-                      <Text style={styles.avatarInitial}>
-                        {item.memberName ? item.memberName.trim().charAt(0).toUpperCase() : 'G'}
-                      </Text>
-                    </View>
-
-                    <View style={styles.notifMainContent}>
-                      <View style={styles.notifTopRow}>
-                        <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
-                          {item.title}
+                      {/* Avatar Circle ở góc trái */}
+                      <View style={[styles.avatarCircle, { backgroundColor: getAvatarBgColor(item.category) }]}>
+                        <Text style={styles.avatarInitial}>
+                          {item.memberName ? item.memberName.trim().charAt(0).toUpperCase() : 'G'}
                         </Text>
-                        <Text style={styles.timeLabel}>{item.timeLabel}</Text>
                       </View>
 
-                      <Text style={styles.notifDesc} numberOfLines={2}>
-                        {item.description}
-                      </Text>
+                      <View style={styles.notifMainContent}>
+                        <View style={styles.notifTopRow}>
+                          <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          <Text style={styles.timeLabel}>{item.timeLabel}</Text>
+                        </View>
 
-                      <View style={styles.notifActionsRow}>
-                        {item.type === 'reminder_due' && item.data?.reminderId ? (
-                          <>
+                        <Text style={styles.notifDesc} numberOfLines={2}>
+                          {item.description}
+                        </Text>
+
+                        <View style={styles.notifActionsRow}>
+                          {item.type === 'reminder_due' && item.data?.reminderId ? (
                             <TouchableOpacity
                               style={styles.completeNotifBtn}
                               onPress={() => {
@@ -159,43 +199,52 @@ export const NotificationModal: React.FC = () => {
                             >
                               <Text style={styles.completeNotifBtnText}>✓ Hoàn thành</Text>
                             </TouchableOpacity>
+                          ) : null}
 
-                            <TouchableOpacity
-                              style={[styles.completeNotifBtn, { backgroundColor: '#F59E0B' }]}
-                              onPress={() => {
-                                closeModal();
-                                snoozeAlarm({
-                                  id: item.id,
-                                  reminderId: item.data.reminderId,
-                                  title: item.title,
-                                  time: item.data.scheduledTime || '08:00',
-                                  type: 'medication',
-                                  dosage: item.description,
-                                  memberName: item.memberName,
-                                });
-                              }}
-                            >
-                              <Text style={styles.completeNotifBtnText}>⏰ Nhắc lại sau 5 phút</Text>
-                            </TouchableOpacity>
-                          </>
-                        ) : null}
-
-                        <TouchableOpacity
-                          style={styles.dismissNotifBtn}
-                          onPress={() => {
-                            if (item.type === 'reminder_due' && item.data?.reminderId) {
-                              completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime, 'skipped');
-                              return;
-                            }
-                            dismissNotification(item.id);
-                          }}
-                        >
-                          <Text style={styles.dismissNotifBtnText}>✕ Bỏ qua</Text>
-                        </TouchableOpacity>
+                          <TouchableOpacity
+                            style={styles.dismissNotifBtn}
+                            onPress={() => {
+                              if (item.type === 'reminder_due' && item.data?.reminderId) {
+                                completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime, 'skipped');
+                                return;
+                              }
+                              dismissNotification(item.id);
+                            }}
+                          >
+                            <Text style={styles.dismissNotifBtnText}>✕ Bỏ qua</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
+                    </TouchableOpacity>
+                  ))}
+
+                  {loadingMore ? (
+                    <View style={styles.loadMoreContainer}>
+                      <ActivityIndicator size="small" color={colors.primary} />
+                      <Text style={styles.loadMoreText}>Đang tải thêm 10 thông báo...</Text>
                     </View>
-                  </TouchableOpacity>
-                ))
+                  ) : null}
+
+                  {filteredNotifications.length > PAGE_SIZE && visibleCount < filteredNotifications.length ? (
+                    <TouchableOpacity
+                      style={styles.loadMoreBtn}
+                      onPress={handleLoadMore}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.loadMoreBtnText}>
+                        Vuốt hoặc chạm để tải tiếp 10 thông báo ({filteredNotifications.length - visibleCount} còn lại)
+                      </Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {filteredNotifications.length > PAGE_SIZE && visibleCount >= filteredNotifications.length ? (
+                    <View style={styles.endOfListContainer}>
+                      <Text style={styles.endOfListText}>
+                        ✓ Đã hiển thị tất cả {filteredNotifications.length} thông báo
+                      </Text>
+                    </View>
+                  ) : null}
+                </>
               )}
             </ScrollView>
           </View>
@@ -422,5 +471,42 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontSize: 11,
     fontWeight: '600',
+  },
+  loadMoreContainer: {
+    paddingVertical: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  loadMoreText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '500',
+  },
+  loadMoreBtn: {
+    paddingVertical: 10,
+    marginVertical: 10,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  loadMoreBtnText: {
+    fontSize: 12,
+    color: colors.primaryDark,
+    fontWeight: '600',
+  },
+  endOfListContainer: {
+    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  endOfListText: {
+    fontSize: 11,
+    color: '#94A3B8',
+    fontWeight: '500',
   },
 });

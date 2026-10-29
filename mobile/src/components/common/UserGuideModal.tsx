@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   ScrollView,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -163,7 +164,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'Xác nhận Tuân thủ & Báo thức Y tế',
-        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế. Bạn có thể ấn "✅ Đã uống / Hoàn thành", "⏰ Nhắc lại sau 5 phút" hoặc "Bỏ qua". Tỷ lệ tuân thủ sẽ được tính vào Điểm sức khỏe gia đình.',
+        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế và gửi thông báo ra màn hình chính. Bạn có thể ấn "✅ Đã uống / Hoàn thành", "⏰ Báo lại sau 10 phút" hoặc "Bỏ qua". Tỷ lệ tuân thủ sẽ được tính vào Điểm sức khỏe gia đình.',
       },
     ],
   },
@@ -223,9 +224,14 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.sheet}>
-          {/* Header */}
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.sheet}>
+            {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <View style={styles.helpIconCircle}>
@@ -370,7 +376,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

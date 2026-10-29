@@ -223,7 +223,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
                 onPress={handleSnoozePress}
                 activeOpacity={0.7}
               >
-                <Text style={styles.snoozeBtnText}>⏰ Nhắc lại 5 phút</Text>
+                <Text style={styles.snoozeBtnText}>⏰ Báo lại sau 10 phút</Text>
               </TouchableOpacity>
             </View>
           </View>

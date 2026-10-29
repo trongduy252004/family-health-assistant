@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   Modal,
   Image,
 } from 'react-native';
@@ -54,9 +55,14 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showAIFinanceModal, setShowAIFinanceModal] = useState(false);
 
-  // Dropdown filter state
-  const [selectedMemberFilter, setSelectedMemberFilter] = useState('Tất cả');
-  const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('Tất cả');
+  // Trạng thái Biểu đồ chi phí
+  const [chartMemberId, setChartMemberId] = useState<string>('all');
+  const [chartStatType, setChartStatType] = useState<'total' | 'category'>('total');
+  const [chartSelectedCategory, setChartSelectedCategory] = useState<string>('Tất cả');
+  const [chartTimeMode, setChartTimeMode] = useState<'year' | 'month'>('year');
+  const [chartYear, setChartYear] = useState<number>(new Date().getFullYear());
+  const [chartMonth, setChartMonth] = useState<number>(new Date().getMonth());
+  const [showTimePickerModal, setShowTimePickerModal] = useState<boolean>(false);
 
   const fetchData = useCallback(async () => {
     if (!activeMember?.familyId) return;
@@ -94,85 +100,237 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
     return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
   };
 
-  // Dynamic 12 months bar chart data calculated from real user expenses
+  // Helper lấy icon và màu cho loại chi phí
+  const getCategoryMeta = (catName: string) => {
+    const found = EXPENSE_CATEGORY_FILTER_OPTIONS.find(
+      (c) => c.id.toLowerCase() === catName.toLowerCase() || c.label.toLowerCase() === catName.toLowerCase()
+    );
+    if (found && found.id !== 'Tất cả') {
+      return { icon: found.icon, color: found.color };
+    }
+    if (catName.includes('Khám')) return { icon: '🩺', color: '#EF4444' };
+    if (catName.includes('Thuốc')) return { icon: '💊', color: '#3B82F6' };
+    if (catName.includes('Xét nghiệm')) return { icon: '🧪', color: '#F59E0B' };
+    if (catName.includes('viện') || catName.includes('Viện')) return { icon: '🏥', color: '#8B5CF6' };
+    if (catName.includes('tiêm') || catName.includes('Tiêm')) return { icon: '💉', color: '#EC4899' };
+    if (catName.includes('thiết bị') || catName.includes('Thiết bị')) return { icon: '🩻', color: '#06B6D4' };
+    if (catName.includes('bảo hiểm') || catName.includes('Bảo hiểm')) return { icon: '🛡️', color: '#10B981' };
+    return { icon: '📋', color: '#6B7280' };
+  };
+
+  const currentYear = new Date().getFullYear();
   const currentMonthIdx = new Date().getMonth();
+
+  // Tên thành viên đang được chọn ở biểu đồ
+  const chartMemberName = useMemo(() => {
+    if (chartMemberId === 'all') return 'Toàn gia đình';
+    const m = stats?.memberBreakdown?.find((item) => item.member_id === chartMemberId);
+    return m?.display_name || 'Thành viên';
+  }, [chartMemberId, stats?.memberBreakdown]);
+
+  // Toàn bộ dữ liệu chi phí gia đình hoặc thành viên hiện tại
+  const familyExpensesList: MedicalExpense[] = useMemo(() => {
+    if (stats?.allExpenses && stats.allExpenses.length > 0) {
+      return stats.allExpenses;
+    }
+    return memberExpenses;
+  }, [stats?.allExpenses, memberExpenses]);
+
+  // Lọc chi phí theo thành viên được chọn
+  const chartFilteredExpenses = useMemo(() => {
+    if (chartMemberId === 'all') return familyExpensesList;
+    return familyExpensesList.filter(
+      (e) => e.family_member_id === chartMemberId || (e as any).familyMemberId === chartMemberId
+    );
+  }, [familyExpensesList, chartMemberId]);
+
+  // Lọc chi phí trong khoảng thời gian đã chọn (năm / tháng)
+  const chartExpensesInPeriod = useMemo(() => {
+    return chartFilteredExpenses.filter((exp) => {
+      const raw = exp.expense_date;
+      if (!raw) return false;
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return false;
+      if (d.getFullYear() !== chartYear) return false;
+      if (chartTimeMode === 'month' && d.getMonth() !== chartMonth) return false;
+      return true;
+    });
+  }, [chartFilteredExpenses, chartYear, chartMonth, chartTimeMode]);
+
+  // Tổng hợp dữ liệu biểu đồ 12 tháng (khi chartTimeMode === 'year')
   const monthLabels = ['Th 1', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7', 'Th 8', 'Th 9', 'Th 10', 'Th 11', 'Th 12'];
-  const monthlySums = Array(12).fill(0);
-  const monthlyCategoryTotals: Record<number, { consultation: number; medicine: number; lab: number }> = {};
+  const yearChartData = useMemo(() => {
+    const monthlySums = Array(12).fill(0);
+    const categoryTotals: Record<number, Record<string, number>> = {};
+    for (let i = 0; i < 12; i++) categoryTotals[i] = {};
 
-  for (let i = 0; i < 12; i++) {
-    monthlyCategoryTotals[i] = { consultation: 0, medicine: 0, lab: 0 };
-  }
+    chartFilteredExpenses.forEach((exp) => {
+      const raw = exp.expense_date;
+      if (!raw) return;
+      const d = new Date(raw);
+      if (isNaN(d.getTime()) || d.getFullYear() !== chartYear) return;
+      const m = d.getMonth();
+      const cat = exp.category || 'Khác';
+      const tot = Number(exp.total_amount ?? exp.amount ?? 0);
 
-  memberExpenses.forEach((exp) => {
-    const rawDate = exp.expense_date;
-    if (rawDate) {
-      const d = new Date(rawDate);
-      if (!isNaN(d.getTime())) {
-        const m = d.getMonth();
-        const consultation = Number(exp.consultation_fee || 0);
-        const medicine = Number(exp.medicine_fee || 0);
-        const lab = Number(exp.lab_test_fee || 0);
-        const total = Number(exp.total_amount || exp.amount || 0);
-        const expCat = exp.category;
+      categoryTotals[m][cat] = (categoryTotals[m][cat] || 0) + tot;
 
-        monthlyCategoryTotals[m].consultation += consultation;
-        monthlyCategoryTotals[m].medicine += medicine;
-        monthlyCategoryTotals[m].lab += lab;
-
-        if (selectedCategoryFilter === 'Tất cả') {
-          monthlySums[m] += total > 0 ? total : (consultation + medicine + lab);
-        } else if (selectedCategoryFilter === 'Khám bệnh' || selectedCategoryFilter === 'Khám') {
-          if (expCat === 'Khám bệnh' || expCat === 'Khám') {
-            monthlySums[m] += total > 0 ? total : consultation;
-          } else if (!expCat && consultation > 0) {
-            monthlySums[m] += consultation;
-          }
-        } else if (selectedCategoryFilter === 'Mua thuốc' || selectedCategoryFilter === 'Thuốc') {
-          if (expCat === 'Mua thuốc' || expCat === 'Thuốc') {
-            monthlySums[m] += total > 0 ? total : medicine;
-          } else if (!expCat && medicine > 0) {
-            monthlySums[m] += medicine;
-          }
-        } else if (selectedCategoryFilter === 'Xét nghiệm') {
-          if (expCat === 'Xét nghiệm') {
-            monthlySums[m] += total > 0 ? total : lab;
-          } else if (!expCat && lab > 0) {
-            monthlySums[m] += lab;
-          }
-        } else {
-          if (expCat === selectedCategoryFilter) {
-            monthlySums[m] += total;
-          }
+      if (chartStatType === 'total') {
+        monthlySums[m] += tot;
+      } else {
+        if (chartSelectedCategory === 'Tất cả' || chartSelectedCategory === cat) {
+          monthlySums[m] += tot;
         }
       }
-    }
-  });
+    });
 
-  const maxMonthSum = Math.max(...monthlySums, 0);
+    const maxSum = Math.max(...monthlySums, 0);
 
-  const monthsList = monthLabels.map((label, idx) => {
-    const sum = monthlySums[idx];
-    const height = maxMonthSum > 0 && sum > 0 ? Math.round((sum / maxMonthSum) * 100) : 0;
+    const bars = monthLabels.map((label, idx) => {
+      const sum = monthlySums[idx];
+      const height = maxSum > 0 && sum > 0 ? Math.round((sum / maxSum) * 100) : 0;
+      let color = '#10B981';
 
-    let color = '#10B981';
-    if (selectedCategoryFilter !== 'Tất cả') {
-      const matchCat = EXPENSE_CATEGORY_FILTER_OPTIONS.find((c) => c.id === selectedCategoryFilter);
-      if (matchCat) color = matchCat.color;
-    } else {
-      const cat = monthlyCategoryTotals[idx];
-      if (cat.consultation > cat.medicine && cat.consultation > cat.lab) color = '#EF4444';
-      else if (cat.medicine > cat.consultation && cat.medicine > cat.lab) color = '#3B82F6';
-      else if (cat.lab > cat.consultation && cat.lab > cat.medicine) color = '#F59E0B';
-    }
+      if (chartStatType === 'category') {
+        if (chartSelectedCategory !== 'Tất cả') {
+          color = getCategoryMeta(chartSelectedCategory).color;
+        } else {
+          // Lấy loại chi phí chiếm nhiều nhất tháng đó
+          const cats = categoryTotals[idx];
+          let maxCat = '';
+          let maxVal = 0;
+          Object.entries(cats).forEach(([c, val]) => {
+            if (val > maxVal) {
+              maxVal = val;
+              maxCat = c;
+            }
+          });
+          if (maxCat) color = getCategoryMeta(maxCat).color;
+        }
+      }
 
+      return {
+        label,
+        height,
+        amount: sum,
+        color,
+        highlighted: chartYear === currentYear && idx === currentMonthIdx,
+      };
+    });
+
+    return { bars, totalSum: monthlySums.reduce((a, b) => a + b, 0) };
+  }, [chartFilteredExpenses, chartYear, chartStatType, chartSelectedCategory, currentYear, currentMonthIdx]);
+
+  // Tổng hợp dữ liệu biểu đồ theo tuần (khi chartTimeMode === 'month')
+  const weekLabels = ['Tuần 1', 'Tuần 2', 'Tuần 3', 'Tuần 4', 'Tuần 5'];
+  const monthChartData = useMemo(() => {
+    const weeklySums = [0, 0, 0, 0, 0];
+    const categoryTotals: Record<number, Record<string, number>> = { 0: {}, 1: {}, 2: {}, 3: {}, 4: {} };
+
+    chartFilteredExpenses.forEach((exp) => {
+      const raw = exp.expense_date;
+      if (!raw) return;
+      const d = new Date(raw);
+      if (isNaN(d.getTime()) || d.getFullYear() !== chartYear || d.getMonth() !== chartMonth) return;
+      const day = d.getDate();
+      let w = 0;
+      if (day <= 7) w = 0;
+      else if (day <= 14) w = 1;
+      else if (day <= 21) w = 2;
+      else if (day <= 28) w = 3;
+      else w = 4;
+
+      const cat = exp.category || 'Khác';
+      const tot = Number(exp.total_amount ?? exp.amount ?? 0);
+
+      categoryTotals[w][cat] = (categoryTotals[w][cat] || 0) + tot;
+
+      if (chartStatType === 'total') {
+        weeklySums[w] += tot;
+      } else {
+        if (chartSelectedCategory === 'Tất cả' || chartSelectedCategory === cat) {
+          weeklySums[w] += tot;
+        }
+      }
+    });
+
+    const maxSum = Math.max(...weeklySums, 0);
+
+    const bars = weekLabels.map((label, idx) => {
+      const sum = weeklySums[idx];
+      const height = maxSum > 0 && sum > 0 ? Math.round((sum / maxSum) * 100) : 0;
+      let color = '#10B981';
+
+      if (chartStatType === 'category') {
+        if (chartSelectedCategory !== 'Tất cả') {
+          color = getCategoryMeta(chartSelectedCategory).color;
+        } else {
+          const cats = categoryTotals[idx];
+          let maxCat = '';
+          let maxVal = 0;
+          Object.entries(cats).forEach(([c, val]) => {
+            if (val > maxVal) {
+              maxVal = val;
+              maxCat = c;
+            }
+          });
+          if (maxCat) color = getCategoryMeta(maxCat).color;
+        }
+      }
+
+      return {
+        label,
+        height,
+        amount: sum,
+        color,
+        highlighted: false,
+      };
+    });
+
+    return { bars, totalSum: weeklySums.reduce((a, b) => a + b, 0) };
+  }, [chartFilteredExpenses, chartYear, chartMonth, chartStatType, chartSelectedCategory]);
+
+  const activeChartBars = chartTimeMode === 'year' ? yearChartData.bars : monthChartData.bars;
+
+  // Thống kê phân bổ theo loại chi phí trong khoảng thời gian đã chọn
+  const periodCategoryBreakdown = useMemo(() => {
+    const map: Record<string, { count: number; total: number; insurance: number }> = {};
+    chartExpensesInPeriod.forEach((exp) => {
+      const cat = exp.category || 'Khác';
+      const tot = Number(exp.total_amount ?? exp.amount ?? 0);
+      const ins = Number(exp.insurance_covered || 0);
+      if (!map[cat]) {
+        map[cat] = { count: 0, total: 0, insurance: 0 };
+      }
+      map[cat].count += 1;
+      map[cat].total += tot;
+      map[cat].insurance += ins;
+    });
+
+    return Object.entries(map)
+      .map(([category, data]) => ({
+        category,
+        count: data.count,
+        total: data.total,
+        insurance_covered: data.insurance,
+      }))
+      .sort((a, b) => b.total - a.total);
+  }, [chartExpensesInPeriod]);
+
+  // Thống kê tổng quan trong khoảng thời gian đã chọn
+  const periodTotals = useMemo(() => {
+    let outOfPocket = 0;
+    let insuranceCovered = 0;
+    chartExpensesInPeriod.forEach((exp) => {
+      outOfPocket += Number(exp.total_amount ?? exp.amount ?? 0);
+      insuranceCovered += Number(exp.insurance_covered || 0);
+    });
     return {
-      label,
-      height,
-      color,
-      highlighted: idx === currentMonthIdx,
+      total: outOfPocket + insuranceCovered,
+      outOfPocket,
+      insuranceCovered,
     };
-  });
+  }, [chartExpensesInPeriod]);
 
   return (
     <View style={styles.container}>
@@ -249,76 +407,282 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
               <Text style={styles.aiFinanceBannerArrow}>Khám phá ›</Text>
             </TouchableOpacity>
 
-            {/* PHẦN CHI PHÍ THEO THÁNG (Thẻ trắng bo góc chứa biểu đồ) */}
+            {/* PHẦN BIỂU ĐỒ CHI PHÍ */}
             <View style={styles.chartCard}>
-              <Text style={styles.sectionTitle}>Chi phí theo tháng</Text>
-
-              {/* Hai menu thả xuống (dropdown) màu xám nhạt */}
-              <View style={styles.filterDropdownRow}>
-                <TouchableOpacity style={styles.filterDropdownChip} onPress={() => setShowFamilyModal(true)}>
-                  <Text style={styles.filterDropdownText}>
-                    Thành viên: {activeMember?.displayName || 'Tất cả'}
+              {/* Header: Tiêu đề bên trái & Nút chọn thời gian (Tháng / Năm) nằm ngay góc trên bên phải */}
+              <View style={styles.chartHeaderRow}>
+                <View style={styles.chartHeaderLeft}>
+                  <Text style={styles.sectionTitle}>Biểu đồ chi phí</Text>
+                  <Text style={styles.chartHeaderSubtitle}>
+                    {chartTimeMode === 'year'
+                      ? `Năm ${chartYear}`
+                      : `Tháng ${chartMonth + 1}/${chartYear}`}
+                    {' · '}
+                    {chartMemberName}
                   </Text>
-                  <Text style={styles.filterDropdownArrow}>▾</Text>
-                </TouchableOpacity>
+                </View>
 
+                {/* Nút chọn thời gian nằm ngay góc trên bên phải */}
                 <TouchableOpacity
-                  style={styles.filterDropdownChip}
-                  onPress={() => setShowCategoryModal(true)}
+                  style={styles.timeSelectorTopRightBtn}
+                  onPress={() => setShowTimePickerModal(true)}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.filterDropdownText}>Loại chi phí: {selectedCategoryFilter}</Text>
-                  <Text style={styles.filterDropdownArrow}>▾</Text>
+                  <Text style={styles.timeSelectorTopRightIcon}>📅</Text>
+                  <Text style={styles.timeSelectorTopRightText}>
+                    {chartTimeMode === 'year' ? `Năm ${chartYear}` : `Th ${chartMonth + 1}/${chartYear}`}
+                  </Text>
+                  <Text style={styles.timeSelectorTopRightArrow}>▾</Text>
                 </TouchableOpacity>
               </View>
 
-              {/* Biểu đồ cột (12 tháng Th 1 -> Th 12) */}
+              {/* 1. Thanh chọn từng thành viên */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.chartMemberPillsScroll}
+                contentContainerStyle={styles.chartMemberPillsContent}
+              >
+                <TouchableOpacity
+                  style={[
+                    styles.chartMemberPill,
+                    chartMemberId === 'all' && styles.chartMemberPillActive,
+                  ]}
+                  onPress={() => setChartMemberId('all')}
+                  activeOpacity={0.7}
+                >
+                  <Text
+                    style={[
+                      styles.chartMemberPillText,
+                      chartMemberId === 'all' && styles.chartMemberPillTextActive,
+                    ]}
+                  >
+                    👨‍👩‍👧‍👦 Toàn gia đình
+                  </Text>
+                </TouchableOpacity>
+
+                {stats?.memberBreakdown?.map((m) => {
+                  const isSelected = chartMemberId === m.member_id;
+                  return (
+                    <TouchableOpacity
+                      key={m.member_id}
+                      style={[styles.chartMemberPill, isSelected && styles.chartMemberPillActive]}
+                      onPress={() => setChartMemberId(m.member_id)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.chartMemberPillText,
+                          isSelected && styles.chartMemberPillTextActive,
+                        ]}
+                      >
+                        👤 {m.display_name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+
+              {/* 2. Chuyển chế độ: Theo tổng chi phí | Theo loại chi phí */}
+              <View style={styles.chartViewModeRow}>
+                <TouchableOpacity
+                  style={[
+                    styles.chartViewModeTab,
+                    chartStatType === 'total' && styles.chartViewModeTabActive,
+                  ]}
+                  onPress={() => setChartStatType('total')}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.chartViewModeTabText,
+                      chartStatType === 'total' && styles.chartViewModeTabTextActive,
+                    ]}
+                  >
+                    💰 Theo tổng chi phí
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.chartViewModeTab,
+                    chartStatType === 'category' && styles.chartViewModeTabActive,
+                  ]}
+                  onPress={() => setChartStatType('category')}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.chartViewModeTabText,
+                      chartStatType === 'category' && styles.chartViewModeTabTextActive,
+                    ]}
+                  >
+                    🏷️ Theo loại chi phí
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Nếu chọn Theo loại chi phí: Thanh chọn danh mục chi phí */}
+              {chartStatType === 'category' && (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.categoryPillsScroll}
+                  contentContainerStyle={styles.categoryPillsContent}
+                >
+                  {EXPENSE_CATEGORY_FILTER_OPTIONS.map((cat) => {
+                    const isSelected = chartSelectedCategory === cat.id;
+                    return (
+                      <TouchableOpacity
+                        key={cat.id}
+                        style={[
+                          styles.categoryPill,
+                          isSelected && { backgroundColor: `${cat.color}20`, borderColor: cat.color },
+                        ]}
+                        onPress={() => setChartSelectedCategory(cat.id)}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.categoryPillIcon}>{cat.icon}</Text>
+                        <Text
+                          style={[
+                            styles.categoryPillText,
+                            isSelected && { color: cat.color, fontWeight: '700' },
+                          ]}
+                        >
+                          {cat.id}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+
+              {/* 3. Khung hiển thị Biểu đồ cột */}
               <View style={styles.barChartContainer}>
                 <View style={styles.barsRow}>
-                  {monthsList.map((m, idx) => (
+                  {activeChartBars.map((b, idx) => (
                     <View key={idx} style={styles.barColumnGroup}>
                       <View style={styles.barTrack}>
                         <View
                           style={[
                             styles.barFill,
                             {
-                              height: `${m.height}%`,
-                              backgroundColor: m.color,
+                              height: `${b.height}%`,
+                              backgroundColor: b.color,
                             },
-                            m.highlighted && styles.barHighlighted,
+                            b.highlighted && styles.barHighlighted,
                           ]}
                         />
                       </View>
-                      <Text style={[styles.barMonthText, m.highlighted && styles.barMonthHighlight]}>
-                        {m.label}
+                      <Text style={[styles.barMonthText, b.highlighted && styles.barMonthHighlight]}>
+                        {b.label}
                       </Text>
                     </View>
                   ))}
                 </View>
 
-                {/* Chú thích biểu đồ (Legend) */}
-                <View style={styles.chartLegendRow}>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                    <Text style={styles.legendText}>Khám bệnh</Text>
+                {/* Chú thích biểu đồ khi xem Theo loại chi phí và chọn Tất cả */}
+                {chartStatType === 'category' && chartSelectedCategory === 'Tất cả' && (
+                  <View style={styles.chartLegendRow}>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
+                      <Text style={styles.legendText}>Khám bệnh</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
+                      <Text style={styles.legendText}>Mua thuốc</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
+                      <Text style={styles.legendText}>Xét nghiệm</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
+                      <Text style={styles.legendText}>Khác</Text>
+                    </View>
                   </View>
+                )}
+              </View>
 
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#3B82F6' }]} />
-                    <Text style={styles.legendText}>Mua thuốc</Text>
+              {/* 4. Tóm tắt số liệu bên dưới biểu đồ */}
+              {chartStatType === 'total' ? (
+                <View style={styles.chartMetricGrid3}>
+                  <View style={[styles.chartMetricBox, { backgroundColor: '#F0FDF4' }]}>
+                    <Text style={[styles.chartMetricLabel, { color: '#166534' }]}>Tổng phát sinh</Text>
+                    <Text style={[styles.chartMetricValue, { color: '#15803D' }]}>
+                      {formatVND(periodTotals.total)}
+                    </Text>
                   </View>
-
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                    <Text style={styles.legendText}>Xét nghiệm</Text>
+                  <View style={[styles.chartMetricBox, { backgroundColor: '#EFF6FF' }]}>
+                    <Text style={[styles.chartMetricLabel, { color: '#1E40AF' }]}>BHYT chi trả</Text>
+                    <Text style={[styles.chartMetricValue, { color: '#2563EB' }]}>
+                      {formatVND(periodTotals.insuranceCovered)}
+                    </Text>
                   </View>
-
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-                    <Text style={styles.legendText}>Tổng</Text>
+                  <View style={[styles.chartMetricBox, { backgroundColor: '#FEF2F2' }]}>
+                    <Text style={[styles.chartMetricLabel, { color: '#991B1B' }]}>Gia đình chi</Text>
+                    <Text style={[styles.chartMetricValue, { color: '#DC2626' }]}>
+                      {formatVND(periodTotals.outOfPocket)}
+                    </Text>
                   </View>
                 </View>
-              </View>
+              ) : (
+                <View style={styles.chartCategoryListContainer}>
+                  <Text style={styles.chartCategoryListTitle}>
+                    Phân bổ loại chi phí ({chartTimeMode === 'year' ? `Năm ${chartYear}` : `Tháng ${chartMonth + 1}/${chartYear}`})
+                  </Text>
+                  {periodCategoryBreakdown.length === 0 ? (
+                    <Text style={styles.emptyStatText}>
+                      Không có chi phí trong khoảng thời gian này.
+                    </Text>
+                  ) : (
+                    periodCategoryBreakdown.map((cat, idx) => {
+                      const meta = getCategoryMeta(cat.category);
+                      const cTotal = cat.total + cat.insurance_covered;
+                      const pct = periodTotals.total > 0 ? Math.round((cTotal / periodTotals.total) * 100) : 0;
+                      return (
+                        <View key={idx} style={styles.categoryStatItem}>
+                          <View style={styles.categoryStatTopRow}>
+                            <View style={styles.categoryStatTitleGroup}>
+                              <View style={[styles.categoryIconBadge, { backgroundColor: `${meta.color}18` }]}>
+                                <Text style={styles.categoryIconEmoji}>{meta.icon}</Text>
+                              </View>
+                              <View>
+                                <Text style={styles.categoryTitleText}>{cat.category}</Text>
+                                <Text style={styles.categoryCountText}>{cat.count} lần ghi nhận</Text>
+                              </View>
+                            </View>
+                            <View style={{ alignItems: 'flex-end' }}>
+                              <Text style={[styles.categoryTotalText, { color: meta.color }]}>
+                                {formatVND(cTotal)}
+                              </Text>
+                              <Text style={styles.categorySubText}>Tự trả: {formatVND(cat.total)}</Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.statProgressBarTrack}>
+                            <View
+                              style={[
+                                styles.statProgressBarFill,
+                                { width: `${Math.min(pct, 100)}%`, backgroundColor: meta.color },
+                              ]}
+                            />
+                          </View>
+
+                          <View style={styles.categoryBottomSubRow}>
+                            <Text style={styles.categoryPctLabel}>{pct}% tổng chi phí</Text>
+                            {Number(cat.insurance_covered || 0) > 0 ? (
+                              <Text style={styles.categoryInsuranceLabel}>
+                                🛡️ BHYT: {formatVND(Number(cat.insurance_covered))}
+                              </Text>
+                            ) : null}
+                          </View>
+                        </View>
+                      );
+                    })
+                  )}
+                </View>
+              )}
             </View>
 
             {/* PHẦN THÔNG TIN BẢO HIỂM (BHYT / Bảo hiểm) */}
@@ -414,6 +778,15 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                             🛡️ BHYT chi trả: {formatVND(insAmt)}
                           </Text>
                         ) : null}
+                        {item.medical_record_id || (item as any).medicalRecordId ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+                            <View style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#C7D2FE' }}>
+                              <Text style={{ fontSize: 10.5, color: '#4F46E5', fontWeight: '600' }}>
+                                📋 Đồng bộ với hồ sơ bệnh án
+                              </Text>
+                            </View>
+                          </View>
+                        ) : null}
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={{ fontSize: scaleFont(14.5), fontWeight: '800', color: '#DC2626' }}>
@@ -489,24 +862,26 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
           activeOpacity={1}
           onPress={() => setShowInsuranceImageModal(false)}
         >
-          <View style={styles.imageModalCard}>
-            <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
-            {insurance?.card_image_url ? (
-              <Image
-                source={{ uri: insurance.card_image_url }}
-                style={styles.fullCardImage}
-                resizeMode="contain"
-              />
-            ) : (
-              <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
-            )}
-            <TouchableOpacity
-              style={styles.closeImageModalBtn}
-              onPress={() => setShowInsuranceImageModal(false)}
-            >
-              <Text style={styles.closeImageModalText}>Đóng</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableWithoutFeedback>
+            <View style={styles.imageModalCard}>
+              <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
+              {insurance?.card_image_url ? (
+                <Image
+                  source={{ uri: insurance.card_image_url }}
+                  style={styles.fullCardImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
+              )}
+              <TouchableOpacity
+                style={styles.closeImageModalBtn}
+                onPress={() => setShowInsuranceImageModal(false)}
+              >
+                <Text style={styles.closeImageModalText}>Đóng</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
 
@@ -522,30 +897,195 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
           activeOpacity={1}
           onPress={() => setShowCategoryModal(false)}
         >
-          <View style={styles.categoryModalCard}>
-            <Text style={styles.categoryModalTitle}>Chọn loại chi phí</Text>
-            <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
-              {EXPENSE_CATEGORY_FILTER_OPTIONS.map((cat) => {
-                const isSelected = selectedCategoryFilter === cat.id;
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[styles.categoryOptionItem, isSelected && styles.categoryOptionItemActive]}
-                    onPress={() => {
-                      setSelectedCategoryFilter(cat.id);
-                      setShowCategoryModal(false);
-                    }}
+          <TouchableWithoutFeedback>
+            <View style={styles.categoryModalCard}>
+              <Text style={styles.categoryModalTitle}>Chọn loại chi phí</Text>
+              <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+                {EXPENSE_CATEGORY_FILTER_OPTIONS.map((cat) => {
+                  const isSelected = chartSelectedCategory === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={[styles.categoryOptionItem, isSelected && styles.categoryOptionItemActive]}
+                      onPress={() => {
+                        setChartSelectedCategory(cat.id);
+                        setShowCategoryModal(false);
+                      }}
+                    >
+                      <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
+                      <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
+                        {cat.label}
+                      </Text>
+                      {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Modal Chọn Thời Gian (Tháng / Năm) */}
+      <Modal
+        visible={showTimePickerModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTimePickerModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.timeModalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowTimePickerModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.timeModalCard}>
+              <View style={styles.timeModalHeader}>
+                <Text style={styles.timeModalTitle}>Chọn thời gian thống kê</Text>
+                <TouchableOpacity onPress={() => setShowTimePickerModal(false)} style={styles.timeModalCloseTouch}>
+                  <Text style={styles.timeModalCloseBtn}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Chuyển chế độ: Theo Năm / Theo Tháng */}
+              <View style={styles.timeModeTabs}>
+                <TouchableOpacity
+                  style={[
+                    styles.timeModeTab,
+                    chartTimeMode === 'year' && styles.timeModeTabActive,
+                  ]}
+                  onPress={() => setChartTimeMode('year')}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.timeModeTabText,
+                      chartTimeMode === 'year' && styles.timeModeTabTextActive,
+                    ]}
                   >
-                    <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
-                    <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
-                      {cat.label}
-                    </Text>
-                    {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
+                    📅 Theo Năm
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.timeModeTab,
+                    chartTimeMode === 'month' && styles.timeModeTabActive,
+                  ]}
+                  onPress={() => setChartTimeMode('month')}
+                  activeOpacity={0.8}
+                >
+                  <Text
+                    style={[
+                      styles.timeModeTabText,
+                      chartTimeMode === 'month' && styles.timeModeTabTextActive,
+                    ]}
+                  >
+                    📆 Theo Tháng
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Bộ điều khiển Năm */}
+              <View style={styles.yearStepperRow}>
+                <TouchableOpacity
+                  style={styles.stepperArrowBtn}
+                  onPress={() => setChartYear((prev) => prev - 1)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.stepperArrowText}>◀</Text>
+                </TouchableOpacity>
+                <Text style={styles.stepperYearText}>Năm {chartYear}</Text>
+                <TouchableOpacity
+                  style={styles.stepperArrowBtn}
+                  onPress={() => setChartYear((prev) => prev + 1)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.stepperArrowText}>▶</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Nếu chọn Theo Tháng: Hiện bảng lưới 12 tháng */}
+              {chartTimeMode === 'month' ? (
+                <View style={styles.monthsGrid}>
+                  {Array.from({ length: 12 }, (_, i) => {
+                    const isSelected = chartMonth === i;
+                    const isCurrent = chartYear === currentYear && i === currentMonthIdx;
+                    return (
+                      <TouchableOpacity
+                        key={i}
+                        style={[
+                          styles.monthGridItem,
+                          isSelected && styles.monthGridItemActive,
+                          isCurrent && !isSelected && styles.monthGridItemCurrent,
+                        ]}
+                        onPress={() => setChartMonth(i)}
+                        activeOpacity={0.7}
+                      >
+                        <Text
+                          style={[
+                            styles.monthGridItemText,
+                            isSelected && styles.monthGridItemTextActive,
+                            isCurrent && !isSelected && styles.monthGridItemTextCurrent,
+                          ]}
+                        >
+                          Th {i + 1}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : (
+                /* Nếu chọn Theo Năm: Các nút năm nhanh */
+                <View style={styles.quickYearsRow}>
+                  {[2024, 2025, 2026, 2027].map((yr) => (
+                    <TouchableOpacity
+                      key={yr}
+                      style={[
+                        styles.quickYearChip,
+                        chartYear === yr && styles.quickYearChipActive,
+                      ]}
+                      onPress={() => setChartYear(yr)}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.quickYearChipText,
+                          chartYear === yr && styles.quickYearChipTextActive,
+                        ]}
+                      >
+                        {yr}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+
+              {/* Nút tác vụ nhanh */}
+              <View style={styles.timeModalActions}>
+                <TouchableOpacity
+                  style={styles.quickResetBtn}
+                  onPress={() => {
+                    setChartYear(currentYear);
+                    setChartMonth(currentMonthIdx);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.quickResetBtnText}>
+                    Hôm nay ({currentMonthIdx + 1}/{currentYear})
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.confirmTimeBtn}
+                  onPress={() => setShowTimePickerModal(false)}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.confirmTimeBtnText}>Xác nhận</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
 
@@ -561,6 +1101,438 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
 };
 
 const styles = StyleSheet.create({
+  chartHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  chartHeaderLeft: {
+    flex: 1,
+    marginRight: 8,
+  },
+  chartHeaderSubtitle: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
+    fontWeight: '500',
+  },
+  timeSelectorTopRightBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+  },
+  timeSelectorTopRightIcon: {
+    fontSize: 13,
+    marginRight: 4,
+  },
+  timeSelectorTopRightText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#065F46',
+  },
+  timeSelectorTopRightArrow: {
+    fontSize: 11,
+    color: '#059669',
+    marginLeft: 3,
+  },
+  chartMemberPillsScroll: {
+    marginBottom: 12,
+  },
+  chartMemberPillsContent: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chartMemberPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#F3F4F6',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  chartMemberPillActive: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#10B981',
+  },
+  chartMemberPillText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  chartMemberPillTextActive: {
+    color: '#059669',
+    fontWeight: '700',
+  },
+  chartViewModeRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 12,
+  },
+  chartViewModeTab: {
+    flex: 1,
+    paddingVertical: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  chartViewModeTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  chartViewModeTabText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  chartViewModeTabTextActive: {
+    color: '#059669',
+    fontWeight: '700',
+  },
+  categoryPillsScroll: {
+    marginBottom: 12,
+  },
+  categoryPillsContent: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  categoryPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  categoryPillIcon: {
+    fontSize: 13,
+    marginRight: 4,
+  },
+  categoryPillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  chartMetricGrid3: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 14,
+  },
+  chartMetricBox: {
+    flex: 1,
+    borderRadius: 10,
+    padding: 10,
+    alignItems: 'center',
+  },
+  chartMetricLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    marginBottom: 3,
+    textAlign: 'center',
+  },
+  chartMetricValue: {
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  chartCategoryListContainer: {
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    paddingTop: 12,
+  },
+  chartCategoryListTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#374151',
+    marginBottom: 10,
+  },
+  categoryStatItem: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 8,
+  },
+  categoryStatTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  categoryStatTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  categoryIconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  categoryIconEmoji: {
+    fontSize: 18,
+  },
+  categoryTitleText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  categoryCountText: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  categoryTotalText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  categorySubText: {
+    fontSize: 11,
+    color: '#6B7280',
+    marginTop: 1,
+  },
+  categoryBottomSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  categoryPctLabel: {
+    fontSize: 11,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  categoryInsuranceLabel: {
+    fontSize: 11,
+    color: '#059669',
+    fontWeight: '600',
+  },
+  statProgressBarTrack: {
+    height: 6,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 3,
+    overflow: 'hidden',
+    marginTop: 2,
+  },
+  statProgressBarFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
+  emptyStatText: {
+    textAlign: 'center',
+    fontSize: 13,
+    color: '#6B7280',
+    paddingVertical: 14,
+  },
+  timeModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  timeModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 20,
+  },
+  timeModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  timeModalTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  timeModalCloseTouch: {
+    padding: 4,
+  },
+  timeModalCloseBtn: {
+    fontSize: 18,
+    color: '#9CA3AF',
+    fontWeight: '700',
+  },
+  timeModeTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 10,
+    padding: 3,
+    marginBottom: 14,
+  },
+  timeModeTab: {
+    flex: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+  },
+  timeModeTabActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.08,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  timeModeTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#6B7280',
+  },
+  timeModeTabTextActive: {
+    color: '#059669',
+    fontWeight: '700',
+  },
+  yearStepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  stepperArrowBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  stepperArrowText: {
+    fontSize: 13,
+    color: '#374151',
+    fontWeight: '700',
+  },
+  stepperYearText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  monthsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  monthGridItem: {
+    width: '22.5%',
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  monthGridItemActive: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  monthGridItemCurrent: {
+    borderColor: '#10B981',
+    backgroundColor: '#ECFDF5',
+  },
+  monthGridItemText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  monthGridItemTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  monthGridItemTextCurrent: {
+    color: '#059669',
+    fontWeight: '700',
+  },
+  quickYearsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 16,
+  },
+  quickYearChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  quickYearChipActive: {
+    backgroundColor: '#059669',
+    borderColor: '#059669',
+  },
+  quickYearChipText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#374151',
+  },
+  quickYearChipTextActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  timeModalActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  quickResetBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+  },
+  quickResetBtnText: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: '#4B5563',
+  },
+  confirmTimeBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 10,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+  },
+  confirmTimeBtnText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
   aiFinanceBanner: {
     flexDirection: 'row',
     alignItems: 'center',

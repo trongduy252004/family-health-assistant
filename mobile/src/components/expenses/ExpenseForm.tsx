@@ -4,6 +4,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   TextInput,
   ScrollView,
   Image,
@@ -353,34 +354,36 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           activeOpacity={1}
           onPress={() => setShowCategoryModal(false)}
         >
-          <View style={styles.categoryModalCard}>
-            <Text style={styles.modalCardTitle}>Chọn loại chi phí</Text>
-            <ScrollView style={{ maxHeight: 320 }}>
-              {EXPENSE_CATEGORIES.map((item) => (
-                <TouchableOpacity
-                  key={item}
-                  style={[
-                    styles.categoryOptionItem,
-                    category === item && styles.categoryOptionActive,
-                  ]}
-                  onPress={() => {
-                    setCategory(item);
-                    setShowCategoryModal(false);
-                  }}
-                >
-                  <Text
+          <TouchableWithoutFeedback>
+            <View style={styles.categoryModalCard}>
+              <Text style={styles.modalCardTitle}>Chọn loại chi phí</Text>
+              <ScrollView style={{ maxHeight: 320 }}>
+                {EXPENSE_CATEGORIES.map((item) => (
+                  <TouchableOpacity
+                    key={item}
                     style={[
-                      styles.categoryOptionText,
-                      category === item && styles.categoryOptionTextActive,
+                      styles.categoryOptionItem,
+                      category === item && styles.categoryOptionActive,
                     ]}
+                    onPress={() => {
+                      setCategory(item);
+                      setShowCategoryModal(false);
+                    }}
                   >
-                    {item}
-                  </Text>
-                  {category === item && <Text style={styles.checkmarkIcon}>✓</Text>}
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </View>
+                    <Text
+                      style={[
+                        styles.categoryOptionText,
+                        category === item && styles.categoryOptionTextActive,
+                      ]}
+                    >
+                      {item}
+                    </Text>
+                    {category === item && <Text style={styles.checkmarkIcon}>✓</Text>}
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
 
@@ -396,17 +399,19 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           activeOpacity={1}
           onPress={() => setShowDatePickerModal(false)}
         >
-          <View style={styles.datePickerModalCard}>
-            <CalendarPicker
-              value={expenseDate}
-              locale="vi"
-              onDateChange={(selectedDateStr) => {
-                setExpenseDate(selectedDateStr);
-                setDateError('');
-                setShowDatePickerModal(false);
-              }}
-            />
-          </View>
+          <TouchableWithoutFeedback>
+            <View style={styles.datePickerModalCard}>
+              <CalendarPicker
+                value={expenseDate}
+                locale="vi"
+                onDateChange={(selectedDateStr) => {
+                  setExpenseDate(selectedDateStr);
+                  setDateError('');
+                  setShowDatePickerModal(false);
+                }}
+              />
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
 
@@ -422,26 +427,28 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           activeOpacity={1}
           onPress={() => setShowUploadModal(false)}
         >
-          <View style={styles.uploadModalCard}>
-            <Text style={styles.modalCardTitle}>Đính kèm hóa đơn y tế</Text>
+          <TouchableWithoutFeedback>
+            <View style={styles.uploadModalCard}>
+              <Text style={styles.modalCardTitle}>Đính kèm hóa đơn y tế</Text>
 
-            <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickCamera}>
-              <Text style={styles.uploadOptionIcon}>📸</Text>
-              <Text style={styles.uploadOptionText}>Chụp ảnh bằng máy ảnh</Text>
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickCamera}>
+                <Text style={styles.uploadOptionIcon}>📸</Text>
+                <Text style={styles.uploadOptionText}>Chụp ảnh bằng máy ảnh</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickLibrary}>
-              <Text style={styles.uploadOptionIcon}>🖼️</Text>
-              <Text style={styles.uploadOptionText}>Chọn ảnh từ thư viện</Text>
-            </TouchableOpacity>
+              <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickLibrary}>
+                <Text style={styles.uploadOptionIcon}>🖼️</Text>
+                <Text style={styles.uploadOptionText}>Chọn ảnh từ thư viện</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.cancelUploadBtn}
-              onPress={() => setShowUploadModal(false)}
-            >
-              <Text style={styles.cancelUploadText}>Hủy</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity
+                style={styles.cancelUploadBtn}
+                onPress={() => setShowUploadModal(false)}
+              >
+                <Text style={styles.cancelUploadText}>Hủy</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
     </KeyboardAvoidingView>

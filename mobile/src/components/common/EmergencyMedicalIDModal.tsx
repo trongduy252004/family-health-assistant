@@ -9,6 +9,7 @@ import {
   Share,
   Platform,
   Linking,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -96,8 +97,13 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.container}>
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -187,8 +193,9 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

@@ -5,6 +5,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from '../../components/common/Button';
@@ -55,47 +56,53 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visibl
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modalContent}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Đổi mật khẩu</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContent}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Đổi mật khẩu</Text>
+              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+
+            <InputField
+              label="Mật khẩu hiện tại *"
+              placeholder="Nhập mật khẩu đang dùng"
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              isPassword
+            />
+
+            <InputField
+              label="Mật khẩu mới *"
+              placeholder="Tối thiểu 8 ký tự"
+              value={newPassword}
+              onChangeText={setNewPassword}
+              isPassword
+            />
+
+            <InputField
+              label="Xác nhận mật khẩu mới *"
+              placeholder="Nhập lại mật khẩu mới"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              isPassword
+            />
+
+            <Button
+              title="Cập nhật mật khẩu"
+              onPress={handleSubmit}
+              loading={loading}
+              style={{ marginTop: spacing.md }}
+            />
           </View>
-
-          <InputField
-            label="Mật khẩu hiện tại *"
-            placeholder="Nhập mật khẩu đang dùng"
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            isPassword
-          />
-
-          <InputField
-            label="Mật khẩu mới *"
-            placeholder="Tối thiểu 8 ký tự"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            isPassword
-          />
-
-          <InputField
-            label="Xác nhận mật khẩu mới *"
-            placeholder="Nhập lại mật khẩu mới"
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            isPassword
-          />
-
-          <Button
-            title="Cập nhật mật khẩu"
-            onPress={handleSubmit}
-            loading={loading}
-            style={{ marginTop: spacing.md }}
-          />
-        </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

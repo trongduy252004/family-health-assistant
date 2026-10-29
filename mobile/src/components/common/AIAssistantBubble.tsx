@@ -7,6 +7,7 @@ import {
   Modal,
   ScrollView,
   Animated,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -226,8 +227,13 @@ export const AIAssistantBubble: React.FC<AIAssistantBubbleProps> = ({
         transparent
         onRequestClose={() => setShowDetailModal(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, shadows.medium]}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDetailModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.modalContent, shadows.medium]}>
             <View style={styles.modalHeader}>
               <View style={styles.modalTitleRow}>
                 <Text style={styles.modalDoctorEmoji}>🩺</Text>
@@ -300,8 +306,9 @@ export const AIAssistantBubble: React.FC<AIAssistantBubbleProps> = ({
               </View>
             </ScrollView>
           </View>
-        </View>
-      </Modal>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
+    </Modal>
     </>
   );
 };

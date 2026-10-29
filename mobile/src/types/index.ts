@@ -3,7 +3,6 @@ export const STANDARD_RELATIONSHIPS: StandardRelationship[] = ['Ông', 'Bà', 'B
 
 export type UserRole = 'owner' | 'caregiver' | 'deputy' | 'monitored_member' | 'member';
 export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
-export type TempLocation = 'mouth' | 'axillary' | 'ear' | 'forehead' | 'other';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
 export type RecordType = 'new_exam' | 're_exam' | 'periodic_exam' | 'vaccination' | 'lab_test';
 export type ReminderType = 'medication' | 'appointment' | 'checkup' | 'vital_check' | 'vaccination' | 'buy_medicine' | 'other';
@@ -91,12 +90,15 @@ export interface VitalSign {
   heartRate?: number;
   heart_rate?: number;
   temperature?: number;
-  tempLocation?: TempLocation | string;
   height?: number;
   weight?: number;
   bmi?: number;
   spO2?: number;
   spo2?: number;
+  customVitalName?: string;
+  custom_vital_name?: string;
+  customVitalValue?: string;
+  custom_vital_value?: string;
   warningLevel: WarningLevel;
   warning_level?: WarningLevel;
   notes?: string;
@@ -139,6 +141,8 @@ export interface Prescription {
 
 export interface MedicalRecordExpense {
   id?: string;
+  category?: string;
+  amount?: number;
   consultation_fee?: number;
   consultationFee?: number;
   lab_test_fee?: number;
@@ -151,6 +155,7 @@ export interface MedicalRecordExpense {
   totalAmount?: number;
   notes?: string;
   receipt_url?: string;
+  expense_date?: string;
 }
 
 export interface MedicalRecord {
@@ -178,6 +183,7 @@ export interface MedicalRecord {
   examination_date?: string;
   prescriptions?: Prescription[];
   expense?: MedicalRecordExpense;
+  expenses?: MedicalExpense[];
   created_at?: string;
 }
 
@@ -330,6 +336,21 @@ export interface ExpenseSummary {
   total_out_of_pocket: number;
 }
 
+export interface MemberExpenseCategoryItem {
+  category: string;
+  total: number;
+  count: number;
+  insurance_covered?: number;
+}
+
+export interface MemberExpenseBreakdownItem {
+  member_id: string;
+  display_name: string;
+  member_total: number;
+  member_insurance?: number;
+  categories?: MemberExpenseCategoryItem[];
+}
+
 export interface FamilyExpenseStats {
   overall: {
     total_consultation: number;
@@ -338,11 +359,9 @@ export interface FamilyExpenseStats {
     total_insurance_covered: number;
     total_out_of_pocket: number;
   };
-  memberBreakdown: {
-    member_id: string;
-    display_name: string;
-    member_total: number;
-  }[];
+  memberBreakdown: MemberExpenseBreakdownItem[];
+  categoryBreakdown?: MemberExpenseCategoryItem[];
+  allExpenses?: MedicalExpense[];
 }
 
 export interface OCRResultData {
@@ -374,6 +393,7 @@ export type RootStackParamList = {
   ProfileSetup: undefined;
   Main: undefined;
   VaccineDiseaseDetails: { memberId: string; memberName: string; diseaseName: string; canEdit: boolean };
+  UserGuide: undefined;
 };
 
 export type AuthStackParamList = {

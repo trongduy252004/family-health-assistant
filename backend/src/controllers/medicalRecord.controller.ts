@@ -17,6 +17,7 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     documentImages,
     examinationDate,
     prescription, // { prescriptionName?: string, medications?: MedicationItem[] }
+    expenses, // [{ category, amount, notes, receiptUrl }]
   } = req.body;
 
   const docImg = documentImages && Array.isArray(documentImages) && documentImages.length > 0
@@ -29,6 +30,15 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     res.status(400).json({
       message: 'Vui lòng điền đủ các trường bắt buộc: thành viên, nơi khám, loại khám, lý do khám và ngày khám.',
     });
+    return;
+  }
+
+  const examDate = new Date(examinationDate);
+  const maxAllowedDate = new Date();
+  maxAllowedDate.setDate(maxAllowedDate.getDate() + 1);
+  maxAllowedDate.setHours(23, 59, 59, 999);
+  if (examDate > maxAllowedDate) {
+    res.status(400).json({ message: 'Ngày khám bệnh không thể là ngày trong tương lai.' });
     return;
   }
 
@@ -94,6 +104,47 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
       }
     }
 
+    // 3. Nếu có gửi kèm chi phí y tế / viện phí, đồng bộ lưu bảng medical_expenses
+    const createdExpenses: any[] = [];
+    if (expenses && Array.isArray(expenses) && expenses.length > 0) {
+      for (const exp of expenses) {
+        const amt = Number(exp.amount ?? exp.total_amount ?? 0);
+        if (amt > 0) {
+          const cat = exp.category || 'Khám bệnh';
+          let cFee = Number(exp.consultationFee ?? exp.consultation_fee ?? 0);
+          let lFee = Number(exp.labTestFee ?? exp.lab_test_fee ?? 0);
+          let mFee = Number(exp.medicineFee ?? exp.medicine_fee ?? 0);
+          if (cat === 'Khám bệnh' && cFee === 0) cFee = amt;
+          else if (cat === 'Mua thuốc' && mFee === 0) mFee = amt;
+          else if (cat === 'Xét nghiệm' && lFee === 0) lFee = amt;
+
+          const expRes = await client.query(
+            `INSERT INTO medical_expenses (
+              family_member_id, medical_record_id, category,
+              consultation_fee, lab_test_fee, medicine_fee,
+              insurance_covered, total_amount, expense_date,
+              notes, receipt_url
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            RETURNING *`,
+            [
+              familyMemberId,
+              newRecord.id,
+              cat,
+              cFee,
+              lFee,
+              mFee,
+              Number(exp.insuranceCovered ?? exp.insurance_covered ?? 0),
+              amt,
+              examinationDate,
+              exp.notes || `Chi phí từ hồ sơ khám bệnh tại ${medicalFacility}`,
+              exp.receiptUrl || exp.receipt_url || null,
+            ]
+          );
+          createdExpenses.push(expRes.rows[0]);
+        }
+      }
+    }
+
     await client.query('COMMIT');
 
     res.status(201).json({
@@ -106,6 +157,8 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
               medications: createdMedications,
             }
           : null,
+        expenses: createdExpenses,
+        expense: createdExpenses.length > 0 ? createdExpenses[0] : null,
       },
     });
   } catch (error) {
@@ -145,18 +198,45 @@ export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): 
         (
           SELECT json_build_object(
             'id', me.id,
+            'category', me.category,
+            'amount', me.total_amount,
             'consultation_fee', me.consultation_fee,
             'lab_test_fee', me.lab_test_fee,
             'medicine_fee', me.medicine_fee,
             'insurance_covered', me.insurance_covered,
             'total_amount', me.total_amount,
             'notes', me.notes,
-            'receipt_url', me.receipt_url
+            'receipt_url', me.receipt_url,
+            'expense_date', me.expense_date
           )
           FROM medical_expenses me
           WHERE me.medical_record_id = mr.id
+          ORDER BY me.expense_date DESC, me.id ASC
           LIMIT 1
-        ) AS expense
+        ) AS expense,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', me.id,
+                'category', me.category,
+                'amount', me.total_amount,
+                'total_amount', me.total_amount,
+                'consultation_fee', me.consultation_fee,
+                'lab_test_fee', me.lab_test_fee,
+                'medicine_fee', me.medicine_fee,
+                'insurance_covered', me.insurance_covered,
+                'notes', me.notes,
+                'receipt_url', me.receipt_url,
+                'expense_date', me.expense_date
+              )
+              ORDER BY me.expense_date DESC, me.id ASC
+            )
+            FROM medical_expenses me
+            WHERE me.medical_record_id = mr.id
+          ),
+          '[]'::json
+        ) AS expenses
       FROM medical_records mr
       LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
@@ -201,18 +281,45 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
         (
           SELECT json_build_object(
             'id', me.id,
+            'category', me.category,
+            'amount', me.total_amount,
             'consultation_fee', me.consultation_fee,
             'lab_test_fee', me.lab_test_fee,
             'medicine_fee', me.medicine_fee,
             'insurance_covered', me.insurance_covered,
             'total_amount', me.total_amount,
             'notes', me.notes,
-            'receipt_url', me.receipt_url
+            'receipt_url', me.receipt_url,
+            'expense_date', me.expense_date
           )
           FROM medical_expenses me
           WHERE me.medical_record_id = mr.id
+          ORDER BY me.expense_date DESC, me.id ASC
           LIMIT 1
-        ) AS expense
+        ) AS expense,
+        COALESCE(
+          (
+            SELECT json_agg(
+              json_build_object(
+                'id', me.id,
+                'category', me.category,
+                'amount', me.total_amount,
+                'total_amount', me.total_amount,
+                'consultation_fee', me.consultation_fee,
+                'lab_test_fee', me.lab_test_fee,
+                'medicine_fee', me.medicine_fee,
+                'insurance_covered', me.insurance_covered,
+                'notes', me.notes,
+                'receipt_url', me.receipt_url,
+                'expense_date', me.expense_date
+              )
+              ORDER BY me.expense_date DESC, me.id ASC
+            )
+            FROM medical_expenses me
+            WHERE me.medical_record_id = mr.id
+          ),
+          '[]'::json
+        ) AS expenses
       FROM medical_records mr
       LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
@@ -240,6 +347,7 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
 export const updateMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
   const {
+    familyMemberId,
     medicalFacility,
     recordType,
     reasonForVisit,
@@ -249,13 +357,29 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
     documentImages,
     examinationDate,
     prescription,
+    expenses,
   } = req.body;
 
-  const docImg = documentImages && Array.isArray(documentImages) && documentImages.length > 0
-    ? JSON.stringify(documentImages)
-    : documentImageUrl
-      ? (typeof documentImageUrl === 'string' && documentImageUrl.startsWith('[') ? documentImageUrl : JSON.stringify([documentImageUrl]))
-      : null;
+  const hasImagesField = (documentImages !== undefined) || (documentImageUrl !== undefined);
+  let docImg: string | null = null;
+  if (documentImages && Array.isArray(documentImages)) {
+    docImg = documentImages.length > 0 ? JSON.stringify(documentImages) : null;
+  } else if (documentImageUrl) {
+    docImg = typeof documentImageUrl === 'string' && documentImageUrl.startsWith('[')
+      ? documentImageUrl
+      : JSON.stringify([documentImageUrl]);
+  }
+
+  if (examinationDate) {
+    const examDate = new Date(examinationDate);
+    const maxAllowedDate = new Date();
+    maxAllowedDate.setDate(maxAllowedDate.getDate() + 1);
+    maxAllowedDate.setHours(23, 59, 59, 999);
+    if (examDate > maxAllowedDate) {
+      res.status(400).json({ message: 'Ngày khám bệnh không thể là ngày trong tương lai.' });
+      return;
+    }
+  }
 
   const client = await pool.connect();
 
@@ -264,22 +388,25 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
 
     const updateResult = await client.query(
       `UPDATE medical_records
-       SET medical_facility = COALESCE($1, medical_facility),
-           record_type = COALESCE($2, record_type),
-           reason_for_visit = COALESCE($3, reason_for_visit),
-           preliminary_diagnosis = $4,
-           doctor_conclusion = $5,
-           document_image_url = COALESCE($6, document_image_url),
-           examination_date = COALESCE($7, examination_date),
+       SET family_member_id = COALESCE($1, family_member_id),
+           medical_facility = COALESCE($2, medical_facility),
+           record_type = COALESCE($3, record_type),
+           reason_for_visit = COALESCE($4, reason_for_visit),
+           preliminary_diagnosis = $5,
+           doctor_conclusion = $6,
+           document_image_url = CASE WHEN $7::boolean THEN $8 ELSE document_image_url END,
+           examination_date = COALESCE($9, examination_date),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $8
+       WHERE id = $10
        RETURNING *`,
       [
+        familyMemberId || null,
         medicalFacility || null,
         recordType || null,
         reasonForVisit || null,
-        preliminaryDiagnosis || null,
-        doctorConclusion || null,
+        preliminaryDiagnosis !== undefined ? preliminaryDiagnosis : null,
+        doctorConclusion !== undefined ? doctorConclusion : null,
+        hasImagesField,
         docImg,
         examinationDate || null,
         id,
@@ -310,7 +437,16 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
         );
         const createdPrescription = presResult.rows[0];
 
-        for (const med of prescription.medications as MedicationItem[]) {
+        for (const med of prescription.medications as any[]) {
+          const medStartDate = med.startDate || med.start_date || examinationDate || new Date().toISOString().slice(0, 10);
+          const medEndDate = med.endDate || med.end_date || null;
+          const medTiming = typeof med.timing === 'string'
+            ? med.timing
+            : JSON.stringify(med.timing || { morning: true, noon: false, evening: true });
+          const medInstructions = med.instructions || 'after_meal';
+          const medFrequency = med.frequency || 'Hàng ngày';
+          const medDosage = med.dosage || 'Theo chỉ định';
+
           await client.query(
             `INSERT INTO medications (
               prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date
@@ -318,12 +454,55 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
             [
               createdPrescription.id,
               med.name,
-              med.dosage,
-              med.frequency,
-              typeof med.timing === 'string' ? med.timing : JSON.stringify(med.timing || []),
-              med.instructions,
-              med.startDate,
-              med.endDate || null,
+              medDosage,
+              medFrequency,
+              medTiming,
+              medInstructions,
+              medStartDate,
+              medEndDate,
+            ]
+          );
+        }
+      }
+    }
+
+    if (expenses !== undefined && Array.isArray(expenses)) {
+      await client.query('DELETE FROM medical_expenses WHERE medical_record_id = $1', [id]);
+
+      const targetMemberId = familyMemberId || updatedRecord.family_member_id;
+      const targetDate = examinationDate || updatedRecord.examination_date;
+      const targetFacility = medicalFacility || updatedRecord.medical_facility || 'Cơ sở y tế';
+
+      for (const exp of expenses) {
+        const amt = Number(exp.amount ?? exp.total_amount ?? 0);
+        if (amt > 0) {
+          const cat = exp.category || 'Khám bệnh';
+          let cFee = Number(exp.consultationFee ?? exp.consultation_fee ?? 0);
+          let lFee = Number(exp.labTestFee ?? exp.lab_test_fee ?? 0);
+          let mFee = Number(exp.medicineFee ?? exp.medicine_fee ?? 0);
+          if (cat === 'Khám bệnh' && cFee === 0) cFee = amt;
+          else if (cat === 'Mua thuốc' && mFee === 0) mFee = amt;
+          else if (cat === 'Xét nghiệm' && lFee === 0) lFee = amt;
+
+          await client.query(
+            `INSERT INTO medical_expenses (
+              family_member_id, medical_record_id, category,
+              consultation_fee, lab_test_fee, medicine_fee,
+              insurance_covered, total_amount, expense_date,
+              notes, receipt_url
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+            [
+              targetMemberId,
+              id,
+              cat,
+              cFee,
+              lFee,
+              mFee,
+              Number(exp.insuranceCovered ?? exp.insurance_covered ?? 0),
+              amt,
+              targetDate,
+              exp.notes || `Chi phí từ hồ sơ khám bệnh tại ${targetFacility}`,
+              exp.receiptUrl || exp.receipt_url || null,
             ]
           );
         }
@@ -354,6 +533,11 @@ export const deleteMedicalRecord = async (req: AuthRequest, res: Response): Prom
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    await client.query(
+      'DELETE FROM medical_expenses WHERE medical_record_id = $1',
+      [id]
+    );
 
     await client.query(
       'DELETE FROM medications WHERE prescription_id IN (SELECT id FROM prescriptions WHERE medical_record_id = $1)',

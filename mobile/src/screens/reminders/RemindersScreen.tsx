@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   Alert,
   Modal,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
@@ -21,6 +22,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { remindersService } from '../../api/reminders.service';
+import { treatmentService } from '../../api/treatment.service';
 import { Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
@@ -29,6 +31,7 @@ import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
 import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
 import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { confirmDialog } from '../../utils/confirmDialog';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 export type StreamModule = 'daily' | 'treatment' | 'vaccine';
@@ -41,6 +44,26 @@ const formatTimeHHMM = (timeStr?: string): string => {
   if (!timeStr) return '08:00';
   const match = timeStr.match(/\d{2}:\d{2}/);
   return match ? match[0] : timeStr.substring(0, 5);
+};
+
+// Helper format date to DD/MM/YYYY
+const formatDateVN = (dateInput?: string | Date): string => {
+  if (!dateInput) return '';
+  let d: Date;
+  if (dateInput instanceof Date) {
+    d = dateInput;
+  } else {
+    const clean = dateInput.split('T')[0];
+    const parts = clean.split('-').map(Number);
+    if (parts.length === 3) {
+      d = new Date(parts[0], parts[1] - 1, parts[2]);
+    } else {
+      d = new Date(dateInput);
+    }
+  }
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
 
 // Extract target date from reminder notes or created_at
@@ -76,7 +99,7 @@ const isDueOrOneDayAdvance = (itemDate: Date, baseDate: Date): boolean => {
   return diffDays === 0 || diffDays === 1;
 };
 
-// Helper tính toán các chấm màu sự kiện theo loại (Uống thuốc, Khám, Tiêm, Xét nghiệm)
+// Helper tính toán các chấm màu sự kiện theo 4 loại: Uống thuốc, Khám bệnh, Đo chỉ số, Khác
 const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => {
   const dots: string[] = [];
   const hasMed = allReminders.some(
@@ -87,17 +110,17 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   const hasAppt = allReminders.some(
     (r) => (r.reminder_type === 'appointment' || r.reminder_type === 'checkup') && isReminderActiveOnDate(r, date)
   );
-  if (hasAppt) dots.push('#F59E0B'); // Vàng hổ phách: Khám/Tái khám
+  if (hasAppt) dots.push('#F59E0B'); // Vàng: Khám bệnh
 
-  const hasVac = allReminders.some(
-    (r) => r.reminder_type === 'vaccination' && isReminderActiveOnDate(r, date)
-  );
-  if (hasVac) dots.push('#8B5CF6'); // Tím: Tiêm chủng
-
-  const hasLab = allReminders.some(
+  const hasVital = allReminders.some(
     (r) => (r.reminder_type === 'vital_check' || (r.title && r.title.toLowerCase().includes('xét nghiệm'))) && isReminderActiveOnDate(r, date)
   );
-  if (hasLab) dots.push('#EF4444'); // Đỏ: Xét nghiệm / Đo sinh hiệu
+  if (hasVital) dots.push('#EF4444'); // Đỏ: Đo chỉ số
+
+  const hasOther = allReminders.some(
+    (r) => (r.reminder_type === 'other' || r.reminder_type === 'buy_medicine' || r.reminder_type === 'vaccination') && isReminderActiveOnDate(r, date)
+  );
+  if (hasOther) dots.push('#8B5CF6'); // Tím: Khác
 
   return dots;
 };
@@ -121,8 +144,9 @@ export const RemindersScreen: React.FC = () => {
     targetDate: Date;
     status: ReminderCardStatus;
   } | null>(null);
-  // Badge quá hạn trên tab Sổ Tiêm Chủng
-  const [overdueVaccineCount, setOverdueVaccineCount] = useState(0);
+  // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
+  const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
+  const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
 
   const fetchReminders = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -137,38 +161,97 @@ export const RemindersScreen: React.FC = () => {
     }
   }, [activeMember]);
 
+  // Đếm số liều thuốc trong ngày chưa xác nhận hoàn thành của Lộ trình
+  const fetchTreatmentCount = useCallback(async () => {
+    if (!activeMember?.memberId) {
+      setUncompletedTreatmentCount(0);
+      return;
+    }
+    try {
+      const roadmaps = await treatmentService.getMemberRoadmaps(activeMember.memberId);
+      const dateKey = getDateKey(selectedDate);
+      let count = 0;
+
+      (roadmaps || []).forEach((rm: any) => {
+        const start = rm.start_date || rm.startDate;
+        const end = rm.end_date || rm.endDate;
+        if (start && dateKey < getDateKey(new Date(start))) return;
+        if (end && dateKey > getDateKey(new Date(end))) return;
+        if (rm.status === 'completed' || rm.status === 'cancelled') return;
+
+        const meds = rm.medications || [];
+        const logs = rm.todayLogs || rm.doseLogs || [];
+
+        meds.forEach((m: any) => {
+          const timing = m.timing || {};
+          const slots = Object.keys(timing).filter((k) => Boolean(timing[k]));
+          slots.forEach((slotKey) => {
+            const isTaken = Array.isArray(logs) && logs.some((l: any) => {
+              const logDate = l.log_date || l.logDate;
+              const isMatchDate = !logDate || getDateKey(new Date(logDate)) === dateKey;
+              return isMatchDate && l.time_slot === slotKey && l.status === 'taken' && (!l.medication_id || l.medication_id === m.id);
+            });
+            if (!isTaken) {
+              count += 1;
+            }
+          });
+        });
+      });
+
+      setUncompletedTreatmentCount(count);
+    } catch {
+      setUncompletedTreatmentCount(0);
+    }
+  }, [activeMember?.memberId, selectedDate]);
+
+  // Đếm số mũi tiêm chưa xác nhận hoàn thành của Tiêm chủng (quá hạn hoặc đến hạn vào ngày này)
+  const fetchVaccineCount = useCallback(async () => {
+    if (!activeMember?.memberId) {
+      setUncompletedVaccineCount(0);
+      return;
+    }
+    try {
+      const response = await vaccineService.getMemberSchedule(activeMember.memberId);
+      const dateKey = getDateKey(selectedDate);
+      const vaccines = response.vaccines || [];
+      const count = vaccines.filter((v: any) => {
+        if (v.status === 'completed') return false;
+        if (v.status === 'overdue') return true;
+        const dueStr = v.dueDate || v.due_date;
+        if (dueStr && getDateKey(new Date(dueStr)) === dateKey) return true;
+        return false;
+      }).length;
+      setUncompletedVaccineCount(count);
+    } catch {
+      setUncompletedVaccineCount(0);
+    }
+  }, [activeMember?.memberId, selectedDate]);
+
   useEffect(() => {
     fetchReminders();
   }, [fetchReminders]);
 
-  // Lấy số mũi quá hạn cho badge khi active member thay đổi
   useEffect(() => {
-    const fetchOverdueCount = async () => {
-      if (!activeMember?.memberId) {
-        setOverdueVaccineCount(0);
-        return;
-      }
-      try {
-        const response = await vaccineService.getMemberSchedule(activeMember.memberId);
-        const count = (response.vaccines || []).filter((v: any) => v.status === 'overdue').length;
-        setOverdueVaccineCount(count);
-      } catch {
-        setOverdueVaccineCount(0);
-      }
-    };
-    fetchOverdueCount();
-  }, [activeMember]);
+    fetchTreatmentCount();
+    fetchVaccineCount();
+  }, [fetchTreatmentCount, fetchVaccineCount]);
 
   useFocusEffect(
     useCallback(() => {
       fetchReminders();
-    }, [fetchReminders])
+      fetchTreatmentCount();
+      fetchVaccineCount();
+    }, [fetchReminders, fetchTreatmentCount, fetchVaccineCount])
   );
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await fetchReminders();
-    await refreshNotifications();
+    await Promise.all([
+      fetchReminders(),
+      fetchTreatmentCount(),
+      fetchVaccineCount(),
+      refreshNotifications(),
+    ]);
     setRefreshing(false);
   };
 
@@ -188,30 +271,108 @@ export const RemindersScreen: React.FC = () => {
     );
   };
 
-  const handleDeleteReminder = async (reminder: Reminder) => {
-    Alert.alert(
+  const handleDeleteReminder = (reminder: Reminder) => {
+    confirmDialog(
       'Xác nhận xóa',
       `Bạn có chắc muốn xóa lịch nhắc "${reminder.title}"?`,
-      [
-        { text: 'Hủy', style: 'cancel' },
-        {
-          text: 'Xóa',
-          style: 'destructive',
-          onPress: async () => {
-            setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
-            try {
-              await remindersService.deleteReminder(reminder.id);
-              fetchReminders();
-              refreshNotifications();
-            } catch (e: any) {
-              console.error('Lỗi khi xóa lịch nhắc:', e);
-              Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
-              fetchReminders();
-            }
-          },
-        },
-      ]
+      async () => {
+        setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
+        try {
+          await remindersService.deleteReminder(reminder.id);
+          refreshNotifications();
+        } catch (e: any) {
+          console.error('Lỗi khi xóa lịch nhắc:', e);
+          Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
+          fetchReminders();
+        }
+      },
+      'Xóa'
     );
+  };
+
+  const handleEndReminderFromMenu = (reminder: Reminder) => {
+    const todayKey = getDateKey(new Date());
+    confirmDialog(
+      'Xác nhận kết thúc lịch nhắc',
+      `Bạn có muốn kết thúc lịch nhắc "${reminder.title}" từ hôm nay?\n\nLịch nhắc sẽ dừng ở ngày hiện tại và không xuất hiện ở các ngày trong tương lai. Lịch sử nhắc trong quá khứ vẫn được lưu giữ đầy đủ.`,
+      async () => {
+        // Cập nhật endDate thành ngày hiện tại trong state cục bộ (giữ nguyên hôm nay và quá khứ, ẩn tương lai)
+        setReminders((prev) =>
+          prev.map((r) => {
+            if (r.id !== reminder.id) return r;
+            return {
+              ...r,
+              end_date: todayKey,
+              endDate: todayKey,
+            };
+          })
+        );
+        try {
+          await remindersService.updateReminder(reminder.id, {
+            endDate: todayKey,
+          });
+          refreshNotifications();
+        } catch (e: any) {
+          console.error('Lỗi khi kết thúc lịch nhắc:', e);
+          Alert.alert('Lỗi', 'Không thể kết thúc lịch nhắc.');
+          fetchReminders();
+        }
+      },
+      '🛑 Kết thúc lịch nhắc',
+      'Hủy'
+    );
+  };
+
+  const executeCheckIn = async (
+    reminderId: string,
+    scheduledTime: string,
+    status: 'completed' | 'skipped',
+    dateToUse: Date
+  ) => {
+    const dateKey = getDateKey(dateToUse);
+    const timeClean = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime;
+    const fullScheduledTime = `${dateKey}T${timeClean}`;
+
+    const localKey = `${reminderId}_${dateKey}`;
+    // 1. Cập nhật ngay localStatuses để realtime thay đổi màu thẻ và số badge mà không refresh trang
+    setLocalStatuses((prev) => ({ ...prev, [localKey]: status }));
+
+    // 2. Cập nhật ngầm danh sách reminders để lưu log vào recent_logs
+    setReminders((prev) =>
+      prev.map((r) => {
+        if (r.id !== reminderId) return r;
+        const newLog = {
+          id: `local_${Date.now()}`,
+          reminder_id: reminderId,
+          scheduled_time: fullScheduledTime,
+          action_time: new Date().toISOString(),
+          status,
+        };
+        const oldLogs = r.recent_logs || [];
+        const filteredLogs = oldLogs.filter((log) => {
+          const d = log.scheduled_time || log.action_time;
+          return !d || getDateKey(new Date(d)) !== dateKey;
+        });
+        return {
+          ...r,
+          recent_logs: [newLog, ...filteredLogs],
+        };
+      })
+    );
+
+    // 3. Gọi API ngầm mà KHÔNG gọi fetchReminders() (tránh hiện màn hình loading/refresh trang)
+    try {
+      await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
+      refreshNotifications();
+    } catch (e: any) {
+      console.warn('Lỗi ghi nhận trạng thái nhắc nhở:', e);
+      Alert.alert('Lỗi', 'Không thể ghi nhận trạng thái nhắc nhở.');
+      setLocalStatuses((prev) => {
+        const next = { ...prev };
+        delete next[localKey];
+        return next;
+      });
+    }
   };
 
   const handleCheckIn = async (
@@ -226,29 +387,46 @@ export const RemindersScreen: React.FC = () => {
       return;
     }
 
-    const dateKey = getDateKey(dateToUse);
-    const timeClean = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime;
-    const fullScheduledTime = `${dateKey}T${timeClean}`;
+    // Kiểm tra cảnh báo nếu uống thuốc sớm quá 2 tiếng so với lịch hẹn
+    if (status === 'completed') {
+      const reminderItem = reminders.find((r) => r.id === reminderId);
+      const isMedication = reminderItem ? (reminderItem.reminder_type === 'medication' || !reminderItem.reminder_type) : true;
+      const isToday = getDateKey(dateToUse) === getDateKey(new Date());
 
-    const localKey = `${reminderId}_${dateKey}`;
-    setLocalStatuses((prev) => ({ ...prev, [localKey]: status }));
+      if (isMedication && isToday) {
+        const timeToParse = scheduledTime || reminderItem?.reminder_times?.[0] || '08:00';
+        const parts = timeToParse.split(':');
+        const schedH = parseInt(parts[0], 10);
+        const schedM = parseInt(parts[1] || '0', 10);
 
-    try {
-      await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
-      Alert.alert(
-        'Thành công',
-        status === 'completed' ? 'Đã ghi nhận Hoàn thành!' : 'Đã ghi nhận Bỏ qua.'
-      );
-      fetchReminders();
-      refreshNotifications();
-    } catch (e: any) {
-      Alert.alert('Lỗi', 'Không thể ghi nhận trạng thái nhắc nhở.');
-      setLocalStatuses((prev) => {
-        const next = { ...prev };
-        delete next[localKey];
-        return next;
-      });
+        if (!isNaN(schedH)) {
+          const now = new Date();
+          const targetDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), schedH, schedM, 0);
+          const diffMinutes = Math.round((targetDateTime.getTime() - now.getTime()) / (1000 * 60));
+
+          // Nếu sớm hơn 2 tiếng (120 phút)
+          if (diffMinutes > 120) {
+            const hoursEarly = Math.floor(diffMinutes / 60);
+            const minsEarly = diffMinutes % 60;
+            const earlyString = minsEarly > 0 ? `${hoursEarly} tiếng ${minsEarly} phút` : `${hoursEarly} tiếng`;
+            const formattedSchedTime = `${String(schedH).padStart(2, '0')}:${String(schedM).padStart(2, '0')}`;
+
+            confirmDialog(
+              '⚠️ Cảnh báo uống thuốc sớm',
+              `Thời gian hiện tại đang sớm hơn ${earlyString} so với lịch nhắc uống thuốc (${formattedSchedTime}).\n\nBạn có chắc chắn muốn xác nhận hoàn thành uống thuốc lúc này không?`,
+              () => {
+                executeCheckIn(reminderId, scheduledTime, status, dateToUse);
+              },
+              'Xác nhận hoàn thành',
+              'Hủy'
+            );
+            return;
+          }
+        }
+      }
     }
+
+    executeCheckIn(reminderId, scheduledTime, status, dateToUse);
   };
 
   const handleCardMenu = (reminder: Reminder, targetDate?: Date, status?: ReminderCardStatus) => {
@@ -348,6 +526,22 @@ export const RemindersScreen: React.FC = () => {
     return isDueOrOneDayAdvance(targetDate, selectedDate);
   });
 
+  // Đếm số lượng lịch trong ngày hôm đó chưa xác nhận hoàn thành (Lịch ngày)
+  const uncompletedDailyCount = useMemo(() => {
+    const uncompletedDaily = dailyReminders.filter((r) => {
+      const status = getReminderCardStatus(r, selectedDate);
+      return status !== 'completed';
+    }).length;
+
+    const uncompletedAppointment = appointmentReminders.filter((r) => {
+      const targetDate = getReminderTargetDate(r);
+      const status = getReminderCardStatus(r, targetDate);
+      return status !== 'completed';
+    }).length;
+
+    return uncompletedDaily + uncompletedAppointment;
+  }, [dailyReminders, appointmentReminders, localStatuses, selectedDate]);
+
   const formattedTodayDate = `${selectedDate.getDate()} Tháng ${selectedDate.getMonth() + 1}, ${selectedDate.getFullYear()}`;
   const dayOfWeekName = DAY_NAMES[selectedDate.getDay()];
   const formattedDayMonth = `${String(selectedDate.getDate()).padStart(2, '0')}/${String(selectedDate.getMonth() + 1).padStart(2, '0')}`;
@@ -427,9 +621,18 @@ export const RemindersScreen: React.FC = () => {
           onPress={() => setActiveStream('daily')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
-            Lịch Ngày
-          </Text>
+          <View style={styles.streamTabContent}>
+            <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
+              Lịch Ngày
+            </Text>
+            {uncompletedDailyCount > 0 && (
+              <View style={styles.streamBadge}>
+                <Text style={styles.streamBadgeText}>
+                  {uncompletedDailyCount > 99 ? '99+' : uncompletedDailyCount}
+                </Text>
+              </View>
+            )}
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -437,9 +640,18 @@ export const RemindersScreen: React.FC = () => {
           onPress={() => setActiveStream('treatment')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
-            Lộ trình
-          </Text>
+          <View style={styles.streamTabContent}>
+            <Text style={[styles.streamTabText, activeStream === 'treatment' && styles.streamTabTextActive]}>
+              Lộ trình
+            </Text>
+            {uncompletedTreatmentCount > 0 && (
+              <View style={styles.streamBadge}>
+                <Text style={styles.streamBadgeText}>
+                  {uncompletedTreatmentCount > 99 ? '99+' : uncompletedTreatmentCount}
+                </Text>
+              </View>
+            )}
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -447,14 +659,14 @@ export const RemindersScreen: React.FC = () => {
           onPress={() => setActiveStream('vaccine')}
           activeOpacity={0.8}
         >
-          <View style={{ position: 'relative' }}>
+          <View style={styles.streamTabContent}>
             <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
               Tiêm chủng
             </Text>
-            {overdueVaccineCount > 0 && (
-              <View style={styles.vaccineOverdueBadge}>
-                <Text style={styles.vaccineOverdueBadgeText}>
-                  {overdueVaccineCount > 9 ? '9+' : overdueVaccineCount}
+            {uncompletedVaccineCount > 0 && (
+              <View style={styles.streamBadge}>
+                <Text style={styles.streamBadgeText}>
+                  {uncompletedVaccineCount > 99 ? '99+' : uncompletedVaccineCount}
                 </Text>
               </View>
             )}
@@ -554,7 +766,7 @@ export const RemindersScreen: React.FC = () => {
                   })}
                 </View>
 
-                {/* Chú giải chấm màu theo loại sự kiện y khoa (Yêu cầu Giảng viên #6) */}
+                {/* Chú giải chấm màu theo 4 loại sự kiện y tế */}
                 <View style={styles.legendContainer}>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
@@ -562,15 +774,15 @@ export const RemindersScreen: React.FC = () => {
                   </View>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                    <Text style={styles.legendText}>Khám</Text>
-                  </View>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
-                    <Text style={styles.legendText}>Tiêm</Text>
+                    <Text style={styles.legendText}>Khám bệnh</Text>
                   </View>
                   <View style={styles.legendItem}>
                     <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                    <Text style={styles.legendText}>Xét nghiệm</Text>
+                    <Text style={styles.legendText}>Đo chỉ số</Text>
+                  </View>
+                  <View style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
+                    <Text style={styles.legendText}>Khác</Text>
                   </View>
                 </View>
 
@@ -614,65 +826,71 @@ export const RemindersScreen: React.FC = () => {
       )}
 
       {/* Modal chọn lịch ma trận chuẩn y tế (Visual Calendar Matrix) */}
-      <Modal visible={showDatePickerModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContentCard}>
-            <View style={styles.modalCalendarHeader}>
-              <View>
-                <Text style={styles.modalHeaderTitle}>📅 Ma Trận Lịch Y Tế</Text>
-                <Text style={styles.modalHeaderSub}>Chọn ngày xem chi tiết lịch thuốc & khám bệnh</Text>
+      <Modal visible={showDatePickerModal} transparent animationType="slide" onRequestClose={() => setShowDatePickerModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDatePickerModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.modalContentCard}>
+              <View style={styles.modalCalendarHeader}>
+                <View>
+                  <Text style={styles.modalHeaderTitle}>📅 Ma Trận Lịch Y Tế</Text>
+                  <Text style={styles.modalHeaderSub}>Chọn ngày xem chi tiết lịch thuốc & khám bệnh</Text>
+                </View>
+                <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={styles.modalCloseBtn}>
+                  <Text style={styles.modalCloseBtnText}>✕</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={styles.modalCloseBtn}>
-                <Text style={styles.modalCloseBtnText}>✕</Text>
-              </TouchableOpacity>
-            </View>
 
-            <CalendarPicker
-              value={getDateKey(selectedDate)}
-              onDateChange={(dateStr) => {
-                const parts = dateStr.split('-');
-                if (parts.length === 3) {
-                  setSelectedDate(new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
-                }
-                setShowDatePickerModal(false);
-              }}
-            />
+              <CalendarPicker
+                value={getDateKey(selectedDate)}
+                onDateChange={(dateStr) => {
+                  const parts = dateStr.split('-');
+                  if (parts.length === 3) {
+                    setSelectedDate(new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)));
+                  }
+                  setShowDatePickerModal(false);
+                }}
+              />
 
-            <View style={styles.quickDateRow}>
-              <TouchableOpacity
-                style={styles.quickDateChip}
-                onPress={() => {
-                  setSelectedDate(new Date());
-                  setShowDatePickerModal(false);
-                }}
-              >
-                <Text style={styles.quickDateChipText}>Hôm nay</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.quickDateChip}
-                onPress={() => {
-                  const tom = new Date();
-                  tom.setDate(tom.getDate() + 1);
-                  setSelectedDate(tom);
-                  setShowDatePickerModal(false);
-                }}
-              >
-                <Text style={styles.quickDateChipText}>Ngày mai</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.quickDateChip}
-                onPress={() => {
-                  const yes = new Date();
-                  yes.setDate(yes.getDate() - 1);
-                  setSelectedDate(yes);
-                  setShowDatePickerModal(false);
-                }}
-              >
-                <Text style={styles.quickDateChipText}>Hôm qua</Text>
-              </TouchableOpacity>
+              <View style={styles.quickDateRow}>
+                <TouchableOpacity
+                  style={styles.quickDateChip}
+                  onPress={() => {
+                    setSelectedDate(new Date());
+                    setShowDatePickerModal(false);
+                  }}
+                >
+                  <Text style={styles.quickDateChipText}>Hôm nay</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.quickDateChip}
+                  onPress={() => {
+                    const tom = new Date();
+                    tom.setDate(tom.getDate() + 1);
+                    setSelectedDate(tom);
+                    setShowDatePickerModal(false);
+                  }}
+                >
+                  <Text style={styles.quickDateChipText}>Ngày mai</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.quickDateChip}
+                  onPress={() => {
+                    const yes = new Date();
+                    yes.setDate(yes.getDate() - 1);
+                    setSelectedDate(yes);
+                    setShowDatePickerModal(false);
+                  }}
+                >
+                  <Text style={styles.quickDateChipText}>Hôm qua</Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       <AddReminderModal
@@ -710,6 +928,9 @@ export const RemindersScreen: React.FC = () => {
                 </Text>
                 <Text style={[styles.actionMenuSubtitle, { fontSize: scaleFont(13) }]}>
                   ⏰ {formatTimeHHMM(menuReminderData?.reminder.reminder_times?.[0])}
+                  {(menuReminderData?.reminder.reminder_type === 'checkup' || menuReminderData?.reminder.reminder_type === 'appointment')
+                    ? ` · 🗓️ ${formatDateVN(menuReminderData.reminder.start_date || getReminderDateRange(menuReminderData.reminder).startDate || menuReminderData.targetDate)}`
+                    : ''}
                   {menuReminderData?.reminder.notes
                     ? ` · ${menuReminderData.reminder.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()}`
                     : ''}
@@ -877,6 +1098,30 @@ export const RemindersScreen: React.FC = () => {
                   </Text>
                 </View>
               </TouchableOpacity>
+
+              {/* 5. Kết thúc lịch nhắc */}
+              <TouchableOpacity
+                style={[styles.menuActionItem, styles.menuActionItemEnd]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  setMenuReminderData(null);
+                  handleEndReminderFromMenu(item);
+                }}
+              >
+                <View style={[styles.menuActionIconCircle, { backgroundColor: '#FEE2E2' }]}>
+                  <Text style={styles.menuActionIcon}>🛑</Text>
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#DC2626', fontSize: scaleFont(15) }]}>
+                    Kết thúc nhắc
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    Dừng lịch nhắc ngay lập tức, các ngày sau sẽ không còn nhắc
+                  </Text>
+                </View>
+              </TouchableOpacity>
             </View>
 
             {/* Nút đóng */}
@@ -947,22 +1192,36 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  vaccineOverdueBadge: {
+  streamTabContent: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  streamBadge: {
     position: 'absolute',
-    top: -6,
-    right: -10,
+    top: -8,
+    right: -16,
     backgroundColor: '#EF4444',
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
+    borderRadius: 9,
+    minWidth: 17,
+    height: 17,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.15,
+    shadowRadius: 2,
+    elevation: 3,
   },
-  vaccineOverdueBadgeText: {
+  streamBadgeText: {
     fontSize: 9,
     fontWeight: '800',
     color: '#FFFFFF',
+    lineHeight: 11,
+    textAlign: 'center',
   },
   streamContentWrapper: {
     flex: 1,
@@ -1359,6 +1618,10 @@ const styles = StyleSheet.create({
   menuActionItemEdit: {
     backgroundColor: '#F0F9FF',
     borderColor: '#BAE6FD',
+  },
+  menuActionItemEnd: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
   },
   menuActionIconCircle: {
     width: 38,

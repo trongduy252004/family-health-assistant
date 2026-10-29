@@ -143,13 +143,29 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
       });
+    } else if (families && families.length > 0) {
+      setSelectedMember({
+        memberId: families[0].member_id,
+        displayName: families[0].display_name,
+      });
     }
-  }, [activeMember, visible]);
+  }, [activeMember, families, visible]);
 
   // Reset & Tự động điền dữ liệu khi có initialData hoặc editingRecord
   useEffect(() => {
     if (visible) {
       if (editingRecord) {
+        const targetMemberId = editingRecord.family_member_id || editingRecord.familyMemberId;
+        if (targetMemberId && families.length > 0) {
+          const found = families.find((f) => f.member_id === targetMemberId);
+          if (found) {
+            setSelectedMember({
+              memberId: found.member_id,
+              displayName: found.display_name,
+            });
+          }
+        }
+
         setMedicalFacility(editingRecord.medical_facility || editingRecord.medicalFacility || '');
         setRecordType((editingRecord.record_type || editingRecord.recordType || 'new_exam') as RecordType);
         setReasonForVisit(editingRecord.reason_for_visit || editingRecord.reasonForVisit || '');
@@ -157,9 +173,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setDoctorConclusion(editingRecord.doctor_conclusion || editingRecord.doctorConclusion || '');
 
         const examDate = editingRecord.examination_date || editingRecord.examinationDate;
+        let examDateStr = formatDateISO(new Date());
         if (examDate) {
           const parsed = new Date(examDate);
-          if (!isNaN(parsed.getTime())) setExamDateObj(parsed);
+          if (!isNaN(parsed.getTime())) {
+            setExamDateObj(parsed);
+            examDateStr = formatDateISO(parsed);
+          }
         }
 
         const rawDocs = editingRecord.document_images || editingRecord.documentImages || editingRecord.document_image_url || editingRecord.documentImageUrl;
@@ -167,9 +187,50 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setAttachments(documentImgs);
 
         if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
-          setMedications(editingRecord.prescriptions[0].medications);
+          const rawMeds = editingRecord.prescriptions[0].medications;
+          const normalizedMeds: MedicationItem[] = rawMeds.map((m: any) => ({
+            ...m,
+            name: m.name || '',
+            dosage: m.dosage || '',
+            frequency: m.frequency || 'Hàng ngày',
+            timing: m.timing || { morning: true, noon: false, evening: true },
+            instructions: m.instructions || 'after_meal',
+            startDate: m.startDate || m.start_date || examDateStr,
+            endDate: m.endDate || m.end_date,
+          }));
+          setMedications(normalizedMeds);
         } else {
           setMedications([]);
+        }
+
+        // Nạp danh sách viện phí / chi phí y tế đã đính kèm hồ sơ
+        if (editingRecord.expenses && editingRecord.expenses.length > 0) {
+          const loadedExpenses: MedicalExpenseInputItem[] = editingRecord.expenses.map((e: any) => ({
+            id: String(e.id || Date.now() + Math.random()),
+            category: e.category || 'Khám bệnh',
+            amount: Number(e.total_amount ?? e.amount ?? 0),
+            notes: e.notes || undefined,
+            receiptUrl: e.receipt_url || e.receiptUrl || undefined,
+          }));
+          setExpensesList(loadedExpenses);
+        } else if (editingRecord.expense) {
+          const e = editingRecord.expense;
+          const amt = Number(e.total_amount ?? e.totalAmount ?? e.amount ?? 0);
+          if (amt > 0) {
+            setExpensesList([
+              {
+                id: String(e.id || Date.now() + Math.random()),
+                category: e.category || 'Khám bệnh',
+                amount: amt,
+                notes: e.notes || undefined,
+                receiptUrl: e.receipt_url || undefined,
+              },
+            ]);
+          } else {
+            setExpensesList([]);
+          }
+        } else {
+          setExpensesList([]);
         }
       } else if (initialData) {
         if (initialData.medicalFacility) setMedicalFacility(initialData.medicalFacility);
@@ -191,6 +252,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setDoctorConclusion('');
         setMedications([]);
         setAttachments([]);
+        setExpensesList([]);
+        setExpAmount('');
+        setExpNotes('');
+        setExpReceiptUrl('');
         setExamDateObj(new Date());
       }
     }
@@ -530,6 +595,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       return;
     }
 
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    if (examDateObj > today) {
+      toast.showWarning('Ngày khám bệnh không thể là ngày trong tương lai.');
+      return;
+    }
+
     setLoading(true);
     try {
       const examDateStr = formatDateISO(examDateObj);
@@ -559,6 +631,20 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         });
       }
 
+      // Tự động gộp khoản chi phí viện phí đang nhập dở vào danh sách nếu có
+      const finalExpenses = [...expensesList];
+      const rawExpVal = expAmount.replace(/[^\d]/g, '');
+      const parsedExpAmt = Number(rawExpVal);
+      if (rawExpVal && !isNaN(parsedExpAmt) && parsedExpAmt > 0) {
+        finalExpenses.push({
+          id: String(Date.now() + Math.random()),
+          category: expCategory || 'Khám bệnh',
+          amount: parsedExpAmt,
+          notes: expNotes.trim() || undefined,
+          receiptUrl: expReceiptUrl || undefined,
+        });
+      }
+
       const payload = {
         familyMemberId: selectedMember.memberId,
         medicalFacility: medicalFacility.trim(),
@@ -567,14 +653,28 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         preliminaryDiagnosis: preliminaryDiagnosis.trim() || undefined,
         doctorConclusion: doctorConclusion.trim() || undefined,
         examinationDate: examDateStr,
-        documentImageUrl: attachments.length > 0 ? JSON.stringify(attachments) : undefined,
-        documentImages: attachments.length > 0 ? attachments : undefined,
+        documentImageUrl: attachments.length > 0 ? JSON.stringify(attachments) : '',
+        documentImages: attachments,
         prescription: finalMedications.length > 0
           ? {
             prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
-            medications: finalMedications,
+            medications: finalMedications.map((m: any) => ({
+              name: m.name,
+              dosage: m.dosage || '',
+              frequency: m.frequency || 'Hàng ngày',
+              timing: m.timing || { morning: true, noon: false, evening: true },
+              instructions: m.instructions || 'after_meal',
+              startDate: m.startDate || m.start_date || examDateStr,
+              endDate: m.endDate || m.end_date || null,
+            })),
           }
           : undefined,
+        expenses: finalExpenses.map((exp) => ({
+          category: exp.category,
+          amount: exp.amount,
+          notes: exp.notes,
+          receiptUrl: exp.receiptUrl,
+        })),
       };
 
       let createdRecordId: string;
@@ -582,30 +682,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       if (editingRecord) {
         await recordsService.updateMedicalRecord(editingRecord.id, payload);
         createdRecordId = editingRecord.id;
-        toast.showSuccess('Đã cập nhật hồ sơ khám bệnh thành công!');
+        toast.showSuccess('Đã cập nhật hồ sơ khám bệnh và chi phí viện phí thành công!');
       } else {
         const res = await recordsService.createMedicalRecord(payload);
         createdRecordId = res.medicalRecord.id;
-        toast.showSuccess('Đã lưu hồ sơ khám bệnh thành công!');
-      }
-
-      // Lưu tất cả các khoản chi phí y tế nhập kèm
-      if (expensesList.length > 0) {
-        for (const exp of expensesList) {
-          try {
-            await expensesService.createExpense({
-              familyMemberId: selectedMember.memberId,
-              medicalRecordId: createdRecordId,
-              category: exp.category,
-              amount: exp.amount,
-              expenseDate: examDateStr,
-              notes: exp.notes,
-              receiptUrl: exp.receiptUrl,
-            });
-          } catch (err) {
-            console.warn('Lỗi tự động ghi nhận chi phí y tế:', err);
-          }
-        }
+        toast.showSuccess('Đã lưu hồ sơ khám bệnh và chi phí viện phí thành công!');
       }
 
       // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc mới trong đơn
@@ -672,7 +753,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       onSuccess();
       onClose();
     } catch (e: any) {
-      toast.showError(e?.response?.data?.message || 'Không thể tạo hồ sơ khám bệnh.');
+      toast.showError(e?.response?.data?.message || (editingRecord ? 'Không thể cập nhật hồ sơ khám bệnh.' : 'Không thể tạo hồ sơ khám bệnh.'));
     } finally {
       setLoading(false);
     }
@@ -1582,9 +1663,17 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   {pickerModal === 'examDate' && (
                     <CalendarPicker
                       value={`${examDateObj.getFullYear()}-${String(examDateObj.getMonth() + 1).padStart(2, '0')}-${String(examDateObj.getDate()).padStart(2, '0')}`}
+                      maxDate={formatDateISO(new Date())}
                       onDateChange={(dateStr) => {
                         const parts = dateStr.split('-').map(Number);
-                        setExamDateObj(new Date(parts[0], parts[1] - 1, parts[2]));
+                        const selectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                        const today = new Date();
+                        today.setHours(23, 59, 59, 999);
+                        if (selectedDate > today) {
+                          toast.showWarning('Ngày khám bệnh không thể là ngày trong tương lai.');
+                          return;
+                        }
+                        setExamDateObj(selectedDate);
                         setPickerModal(null);
                       }}
                     />

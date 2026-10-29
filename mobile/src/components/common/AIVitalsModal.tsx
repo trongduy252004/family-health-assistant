@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { VitalSign, FamilyMember } from '../../types';
@@ -139,8 +140,13 @@ export const AIVitalsModal: React.FC<AIVitalsModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modalContent}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContent}>
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <Text style={styles.headerIcon}>🤖</Text>
@@ -214,8 +220,9 @@ export const AIVitalsModal: React.FC<AIVitalsModalProps> = ({
             </View>
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

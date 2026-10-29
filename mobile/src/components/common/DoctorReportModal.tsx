@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Share,
   Platform,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { reportService } from '../../api/report.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -140,8 +141,13 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
           {/* Header */}
           <View style={styles.header}>
             <View>
@@ -272,8 +278,9 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

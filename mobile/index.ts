@@ -12,4 +12,18 @@ if (Platform.OS === 'web') {
       event.preventDefault();
     });
 
-    window.addEventListener('error', (event) => 
+    window.addEventListener('error', (event) => {
+      // Suppress browser extension injection errors like "reading 'Bare'"
+      if (event.message && (event.message.includes('Bare') || event.message.includes('chrome-extension'))) {
+        event.preventDefault();
+      }
+    });
+  }
+}
+
+import App from './App';
+
+// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
+// It also ensures that whether you load the app in Expo Go or in a native build,
+// the environment is set up appropriately
+registerRootComponent(App);

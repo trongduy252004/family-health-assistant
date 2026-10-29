@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Share,
   Alert,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { aiAutomationService, DoctorVisitSummaryData } from '../../api/aiAutomation.service';
 import { useToast } from '../../context/ToastContext';
@@ -104,8 +105,13 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
             <View>
@@ -237,8 +243,9 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
             </ScrollView>
           )}
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

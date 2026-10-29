@@ -5,6 +5,7 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   ScrollView,
   ActivityIndicator,
   Alert,
@@ -124,21 +125,30 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modalContent}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Quét tài liệu y tế bằng AI (OCR)</Text>
-            <TouchableOpacity
-              onPress={() => {
-                setPreviewImage(null);
-                setScanResult(null);
-                onClose();
-              }}
-              style={styles.closeBtn}
-            >
-              <Text style={styles.closeText}>✕</Text>
-            </TouchableOpacity>
-          </View>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={() => {
+          setPreviewImage(null);
+          setScanResult(null);
+          onClose();
+        }}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContent}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Quét tài liệu y tế bằng AI (OCR)</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setPreviewImage(null);
+                  setScanResult(null);
+                  onClose();
+                }}
+                style={styles.closeBtn}
+              >
+                <Text style={styles.closeText}>✕</Text>
+              </TouchableOpacity>
+            </View>
 
           <Text style={styles.description}>
             Chụp trực tiếp bằng Camera hoặc tải ảnh từ Thư viện. AI Multimodal sẽ tự động phân tích và trích xuất dữ liệu chuẩn hóa.
@@ -265,7 +275,8 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
             </ScrollView>
           )}
         </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

@@ -74,6 +74,8 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
         return 'Trước ngủ';
       case 'random':
         return 'Bất kỳ';
+      case 'other':
+        return 'Khác';
       default:
         return stateStr;
     }
@@ -115,6 +117,12 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     metricParts.push(`BMI ${item.bmi} kg/m²`);
   }
 
+  const customName = item.custom_vital_name || (item as any).customVitalName;
+  const customValue = item.custom_vital_value || (item as any).customVitalValue;
+  if (customName) {
+    metricParts.push(`${customName}: ${customValue || 'Đã ghi nhận'}`);
+  }
+
   const metricsSummaryText =
     metricParts.length > 0 ? metricParts.join(' · ') : 'Chưa có chỉ số';
 
@@ -144,6 +152,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
 
             <Text style={[styles.dateTimeSubtext, { fontSize: scaleFont(11) }]}>
               {formatMeasuredTimeAndDate(measuredDate)}
+              {item.recorder_name ? ` • Ghi nhận: ${item.recorder_name}` : ''}
             </Text>
           </View>
 

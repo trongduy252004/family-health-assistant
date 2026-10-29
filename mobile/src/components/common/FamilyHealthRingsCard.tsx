@@ -29,6 +29,51 @@ export const FamilyHealthRingsCard: React.FC<FamilyHealthRingsProps> = ({
     return '#EF4444';                         // Đỏ
   }, [overallScore]);
 
+  const outerBorderColors = useMemo(() => {
+    if (vitalsScore >= 90) return { borderColor: '#F43F5E' };
+    if (vitalsScore >= 60) return { borderColor: '#FEE2E2', borderTopColor: '#F43F5E', borderRightColor: '#F43F5E', borderBottomColor: '#F43F5E' };
+    if (vitalsScore > 0) return { borderColor: '#FEE2E2', borderTopColor: '#F43F5E', borderRightColor: '#F43F5E' };
+    return { borderColor: '#FEE2E2' };
+  }, [vitalsScore]);
+
+  const middleBorderColors = useMemo(() => {
+    if (adherenceScore >= 95) return { borderColor: '#10B981' };
+    if (adherenceScore >= 70) {
+      return {
+        borderColor: '#D1FAE5',
+        borderTopColor: '#10B981',
+        borderRightColor: '#10B981',
+        borderBottomColor: '#10B981',
+      };
+    }
+    if (adherenceScore >= 40) {
+      return {
+        borderColor: '#D1FAE5',
+        borderTopColor: '#10B981',
+        borderRightColor: '#10B981',
+      };
+    }
+    if (adherenceScore > 0) {
+      return {
+        borderColor: '#D1FAE5',
+        borderTopColor: '#10B981',
+      };
+    }
+    return {
+      borderColor: '#D1FAE5',
+      borderTopColor: '#D1FAE5',
+      borderRightColor: '#D1FAE5',
+      borderBottomColor: '#D1FAE5',
+    };
+  }, [adherenceScore]);
+
+  const innerBorderColors = useMemo(() => {
+    if (vaccineScore >= 90) return { borderColor: '#6366F1' };
+    if (vaccineScore >= 60) return { borderColor: '#E0E7FF', borderTopColor: '#6366F1', borderLeftColor: '#6366F1', borderRightColor: '#6366F1' };
+    if (vaccineScore > 0) return { borderColor: '#E0E7FF', borderTopColor: '#6366F1', borderLeftColor: '#6366F1' };
+    return { borderColor: '#E0E7FF' };
+  }, [vaccineScore]);
+
   return (
     <TouchableOpacity
       style={styles.card}
@@ -49,11 +94,11 @@ export const FamilyHealthRingsCard: React.FC<FamilyHealthRingsProps> = ({
         {/* Ring Center Gauge */}
         <View style={styles.ringsVisualContainer}>
           {/* Vòng ngoài: Sinh hiệu (Đỏ San hô #F43F5E) */}
-          <View style={[styles.ringTrack, styles.ringOuter]}>
+          <View style={[styles.ringTrack, styles.ringOuter, outerBorderColors]}>
             {/* Vòng giữa: Tuân thủ uống thuốc (Xanh ngọc #10B981) */}
-            <View style={[styles.ringTrack, styles.ringMiddle]}>
+            <View style={[styles.ringTrack, styles.ringMiddle, middleBorderColors]}>
               {/* Vòng trong: Tiêm chủng & Y tế (Xanh tím #6366F1) */}
-              <View style={[styles.ringTrack, styles.ringInner]}>
+              <View style={[styles.ringTrack, styles.ringInner, innerBorderColors]}>
                 <View style={styles.ringCenter}>
                   <Text style={[styles.scoreNumber, { color: gradeColor }]}>{overallScore}</Text>
                   <Text style={styles.scoreUnit}>/100</Text>
@@ -113,7 +158,12 @@ export const FamilyHealthRingsCard: React.FC<FamilyHealthRingsProps> = ({
       {/* Footer Info */}
       <View style={styles.footerRow}>
         <Text style={styles.footerText}>
-          💡 <Text style={styles.footerBold}>Nhận định AI:</Text> Các chỉ số sinh hiệu và lịch uống thuốc của gia đình đang duy trì ở mức tối ưu chuẩn WHO.
+          💡 <Text style={styles.footerBold}>Nhận định AI:</Text>{' '}
+          {adherenceScore >= 80
+            ? 'Tuân thủ uống thuốc xuất sắc! Các chỉ số sinh hiệu và lịch uống thuốc đang duy trì ở mức tối ưu.'
+            : adherenceScore >= 50
+            ? 'Cần chú ý uống đúng giờ các cữ thuốc còn lại trong ngày để đảm bảo hiệu quả điều trị.'
+            : 'Đang có cữ thuốc bị trễ hoặc chưa xác nhận. Vui lòng kiểm tra và tuân thủ lịch uống thuốc.'}
         </Text>
         <Text style={styles.arrowText}>➔</Text>
       </View>

@@ -1,19 +1,23 @@
 import { apiClient } from './client';
-import { VitalSign, GlucoseState, TempLocation } from '../types';
+import { VitalSign, GlucoseState } from '../types';
 
 export interface AddVitalSignPayload {
   familyMemberId: string;
+  vitalType?: string;
   systolicBp?: number;
   diastolicBp?: number;
   bloodGlucose?: number;
   glucoseState?: GlucoseState | string;
   temperature?: number;
-  tempLocation?: TempLocation | string;
   heartRate?: number;
   spO2?: number;
   spo2?: number;
   height?: number;
   weight?: number;
+  customVitalName?: string;
+  custom_vital_name?: string;
+  customVitalValue?: string;
+  custom_vital_value?: string;
   notes?: string;
   measuredAt?: string;
 }

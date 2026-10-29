@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   ScrollView,
   ActivityIndicator,
   Linking,
@@ -87,14 +88,19 @@ export const SOSModal: React.FC<SOSModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={resetModal}>
-      <View style={styles.overlay}>
-        <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={[styles.headerTitle, { fontSize: scaleFont(18) }]}>
-                Cứu Hộ Y Tế Khẩn Cấp (SOS)
-              </Text>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={resetModal}
+      >
+        <TouchableWithoutFeedback>
+          <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
+            {/* Header */}
+            <View style={styles.header}>
+              <View>
+                <Text style={[styles.headerTitle, { fontSize: scaleFont(18) }]}>
+                  Cứu Hộ Y Tế Khẩn Cấp (SOS)
+                </Text>
               <Text style={[styles.headerSubtitle, { fontSize: scaleFont(12) }]}>
                 Chuẩn Life360 • Định vị GPS & Thẻ Y tế Cấp cứu
               </Text>
@@ -247,7 +253,8 @@ export const SOSModal: React.FC<SOSModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

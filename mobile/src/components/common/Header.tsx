@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { NotificationBellButton } from './NotificationBellButton';
-import { UserGuideModal } from './UserGuideModal';
+import { navigate } from '../../navigation/RootNavigator';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -63,7 +63,7 @@ export const Header: React.FC<HeaderProps> = ({
           {rightAction ? <View style={styles.rightContainer}>{rightAction}</View> : null}
           <TouchableOpacity
             style={styles.helpBtn}
-            onPress={() => setShowGuideModal(true)}
+            onPress={() => navigate('UserGuide')}
             activeOpacity={0.75}
             accessibilityLabel="Hướng dẫn sử dụng"
           >
@@ -95,8 +95,6 @@ export const Header: React.FC<HeaderProps> = ({
           </TouchableOpacity>
         </View>
       ) : null}
-
-      <UserGuideModal visible={showGuideModal} onClose={() => setShowGuideModal(false)} />
     </View>
   );
 };

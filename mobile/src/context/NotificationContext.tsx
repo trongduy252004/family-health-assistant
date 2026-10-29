@@ -8,7 +8,12 @@ import { vaccineService } from '../api/vaccine.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
 import { formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
-import { sendReminderSystemNotification } from '../utils/notifications';
+import {
+  sendReminderSystemNotification,
+  requestLocalNotificationPermission,
+  subscribeNotificationClick,
+  syncMemberRemindersToSystem,
+} from '../utils/notifications';
 
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
@@ -83,7 +88,32 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     };
     loadStoredNotificationState();
+    requestLocalNotificationPermission();
   }, []);
+
+  // Lắng nghe khi người dùng bấm vào thông báo hệ thống trên màn hình chính
+  useEffect(() => {
+    const unsubscribe = subscribeNotificationClick((data: any) => {
+      if (data?.reminderId) {
+        const found = memberReminders.find((r) => r.id === data.reminderId);
+        if (found) {
+          const isMed = found.reminder_type === 'medication';
+          setActiveAlarm({
+            id: `rem_${found.id}`,
+            reminderId: found.id,
+            title: found.title,
+            time: found.reminder_times?.[0] || '08:00',
+            type: found.reminder_type || 'medication',
+            dosage: found.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
+            memberName: activeMember?.displayName || 'Thành viên',
+          });
+        }
+      }
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [memberReminders, activeMember]);
 
   const refreshNotifications = useCallback(async () => {
     if (!activeMember?.memberId) {
@@ -116,6 +146,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
       const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
       setMemberReminders(reminderList);
+      syncMemberRemindersToSystem(reminderList, activeMember.displayName || 'Thành viên');
       reminderList.forEach((rem: Reminder) => {
         if (rem.is_active === false) return;
 
@@ -523,12 +554,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           });
           if (isDoneToday) continue;
 
-          // Tự động kích hoạt nếu đúng phút hiện tại hoặc vừa đến hạn trong vòng 2 phút qua
-          if (diffMin >= 0 && diffMin <= 2) {
+          // Tự động kích hoạt nếu đúng phút hiện tại hoặc vừa đến hạn trong vòng 10 phút qua
+          if (diffMin >= 0 && diffMin <= 10) {
             alarmedKeysRef.current.add(alarmKey);
 
             const isMed = rem.reminder_type === 'medication';
-            setActiveAlarm({
+            const alarmPayload = {
               id: notifId,
               reminderId: rem.id,
               title: rem.title,
@@ -536,6 +567,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               type: rem.reminder_type || 'medication',
               dosage: rem.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
               memberName: activeMember?.displayName || 'Thành viên',
+            };
+
+            // 1. Kích hoạt thông báo thẳng ra màn hình như báo thức
+            setActiveAlarm(alarmPayload);
+
+            // 2. Gửi thông báo hệ thống ra màn hình chính của thiết bị
+            sendReminderSystemNotification({
+              title: `⏰ [Báo thức y tế] ${rem.title}`,
+              body: `Đã đến giờ ${shortTime}: ${alarmPayload.dosage}`,
+              reminderId: rem.id,
             });
             break;
           }
@@ -653,34 +694,34 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     if (!data) return;
 
-    // Block auto-trigger trong vòng 6 phút để tránh báo lại ngay
+    // Block auto-trigger trong vòng 11 phút để tránh báo lại ngay
     const now = new Date();
     const todayYMD = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const shortTime = (data.time || '08:00').substring(0, 5);
     const snoozeBlockKey = `${data.id}_${todayYMD}_${shortTime}_snooze`;
     alarmedKeysRef.current.add(snoozeBlockKey);
-    // Dùng alarmKey gốc để block auto-trigger trong 5 phút
+    // Dùng alarmKey gốc để block auto-trigger trong 10 phút
     const originalAlarmKey = `${data.id}_${todayYMD}_${shortTime}`;
     alarmedKeysRef.current.add(originalAlarmKey);
 
-    // Sau 5 phút: xóa block key để auto-trigger hoạt động lại, rồi hiện alarm
+    // Sau 10 phút: xóa block key để auto-trigger hoạt động lại, rồi hiện alarm
     setTimeout(() => {
       // Xóa block để alarm có thể trigger lại
       alarmedKeysRef.current.delete(originalAlarmKey);
       alarmedKeysRef.current.delete(snoozeBlockKey);
 
-      // Gửi system notification (nếu app đang background)
+      // Gửi system notification ra màn hình chính (nếu app đang ở màn hình chính/khoá)
       if (data?.reminderId && data?.title) {
         sendReminderSystemNotification({
-          title: `⏰ Nhắc lại: ${data.title}`,
-          body: `Đã đến giờ nhắc lại (${data.time || 'lịch nhắc'}) - ${data.dosage || 'Vui lòng xác nhận'}`,
+          title: `⏰ [Báo lại sau 10 phút] ${data.title}`,
+          body: `Đã đến giờ nhắc lại sau 10 phút (${data.time || 'lịch nhắc'}) - ${data.dosage || 'Vui lòng xác nhận'}`,
           reminderId: data.reminderId,
         });
       }
 
-      // Hiện alarm lại trong app
+      // Hiện thông báo thẳng ra màn hình như báo thức
       setActiveAlarm({ ...data, _snoozed: true });
-    }, 5 * 60 * 1000);
+    }, 10 * 60 * 1000);
   };
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;

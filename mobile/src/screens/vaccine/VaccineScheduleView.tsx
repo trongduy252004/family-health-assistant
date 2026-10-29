@@ -6,6 +6,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   TextInput,
   Modal,
   Alert,
@@ -701,15 +702,20 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       </ScrollView>
 
       {/* MODAL THÊM MŨI TÙY CHỈNH */}
-      <Modal visible={showAddCustomModal} transparent animationType="slide">
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>➕ Thêm Mũi Đã Tiêm Ngoài Phác Đồ</Text>
-              <TouchableOpacity onPress={() => setShowAddCustomModal(false)} style={styles.modalCloseBtn}>
-                <Text style={styles.modalClose}>✕</Text>
-              </TouchableOpacity>
-            </View>
+      <Modal visible={showAddCustomModal} transparent animationType="slide" onRequestClose={() => setShowAddCustomModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowAddCustomModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>➕ Thêm Mũi Đã Tiêm Ngoài Phác Đồ</Text>
+                <TouchableOpacity onPress={() => setShowAddCustomModal(false)} style={styles.modalCloseBtn}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
 
             <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
               <View style={styles.familySyncNote}>
@@ -781,34 +787,41 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       {/* DATE PICKER CHO MŨI TÙY CHỈNH */}
       <Modal visible={showCustomDatePicker} transparent animationType="slide" onRequestClose={() => setShowCustomDatePicker(false)}>
-        <View style={styles.customCalendarOverlay}>
-          <View style={styles.customCalendarCard}>
-            <View style={styles.customCalendarHeader}>
-              <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
-              <TouchableOpacity onPress={() => setShowCustomDatePicker(false)}>
-                <Text style={styles.modalClose}>✕</Text>
-              </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.customCalendarOverlay}
+          activeOpacity={1}
+          onPress={() => setShowCustomDatePicker(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.customCalendarCard}>
+              <View style={styles.customCalendarHeader}>
+                <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
+                <TouchableOpacity onPress={() => setShowCustomDatePicker(false)}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={customAdministeredDate || undefined}
+                locale="vi"
+                onDateChange={(date) => {
+                  if (date > new Date().toISOString().slice(0, 10)) {
+                    Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                    return;
+                  }
+                  setCustomAdministeredDate(date);
+                  setCustomScheduledDate(date);
+                  setShowCustomDatePicker(false);
+                }}
+              />
             </View>
-            <CalendarPicker
-              value={customAdministeredDate || undefined}
-              locale="vi"
-              onDateChange={(date) => {
-                if (date > new Date().toISOString().slice(0, 10)) {
-                  Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                  return;
-                }
-                setCustomAdministeredDate(date);
-                setCustomScheduledDate(date);
-                setShowCustomDatePicker(false);
-              }}
-            />
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
     </View>
   );

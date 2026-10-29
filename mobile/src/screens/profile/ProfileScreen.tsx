@@ -26,6 +26,7 @@ import { FamilyModal } from '../family/FamilyModal';
 import { ChangePasswordModal } from './ChangePasswordModal';
 import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { navigate } from '../../navigation/RootNavigator';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
 
@@ -703,6 +704,23 @@ export const ProfileScreen: React.FC = () => {
               thumbColor={isDarkMode ? themeColors.primary : '#94A3B8'}
             />
           </TouchableOpacity>
+
+          <View style={styles.hairlineDivider} />
+
+          {/* Hướng dẫn sử dụng ứng dụng */}
+          <TouchableOpacity
+            style={styles.actionRow}
+            onPress={() => navigate('UserGuide')}
+            activeOpacity={0.7}
+          >
+            <View style={styles.settingTextContainer}>
+              <Text style={[styles.actionRowText, dynActionText]}>📖 Hướng dẫn sử dụng ứng dụng</Text>
+              <Text style={[styles.settingSubLabel, dynSettingSubText]}>
+                Cẩm nang toàn bộ chức năng, quy tắc & mẹo dùng Family Health 4.0
+              </Text>
+            </View>
+            <Text style={styles.actionRowChevron}>›</Text>
+          </TouchableOpacity>
         </View>
 
         {/* SECTION 5: TÀI KHOẢN & BẢO MẬT */}
@@ -776,27 +794,33 @@ export const ProfileScreen: React.FC = () => {
 
       {/* In-app Logout Confirmation Modal */}
       <Modal visible={showLogoutModal} animationType="fade" transparent onRequestClose={() => setShowLogoutModal(false)}>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.logoutModalCard, shadows.medium]}>
-            <Text style={styles.logoutTitle}>Đăng xuất tài khoản</Text>
-            <Text style={styles.logoutSub}>
-              Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?
-            </Text>
-            <View style={styles.logoutActions}>
-              <Button
-                title="Hủy"
-                variant="outline"
-                onPress={() => setShowLogoutModal(false)}
-                style={{ flex: 1, marginRight: spacing.xs }}
-              />
-              <Button
-                title="Đăng xuất"
-                onPress={confirmLogout}
-                style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
-              />
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowLogoutModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.logoutModalCard, shadows.medium]}>
+              <Text style={styles.logoutTitle}>Đăng xuất tài khoản</Text>
+              <Text style={styles.logoutSub}>
+                Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?
+              </Text>
+              <View style={styles.logoutActions}>
+                <Button
+                  title="Hủy"
+                  variant="outline"
+                  onPress={() => setShowLogoutModal(false)}
+                  style={{ flex: 1, marginRight: spacing.xs }}
+                />
+                <Button
+                  title="Đăng xuất"
+                  onPress={confirmLogout}
+                  style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
+                />
+              </View>
             </View>
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       {/* Modal Cập nhật BHYT */}
@@ -821,24 +845,26 @@ export const ProfileScreen: React.FC = () => {
           activeOpacity={1}
           onPress={() => setShowInsuranceImageModal(false)}
         >
-          <View style={styles.imageModalCard}>
-            <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
-            {insurance?.card_image_url ? (
-              <Image
-                source={{ uri: insurance.card_image_url }}
-                style={styles.fullCardImage}
-                resizeMode="contain"
-              />
-            ) : (
-              <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
-            )}
-            <TouchableOpacity
-              style={styles.closeImageModalBtn}
-              onPress={() => setShowInsuranceImageModal(false)}
-            >
-              <Text style={styles.closeImageModalText}>Đóng</Text>
-            </TouchableOpacity>
-          </View>
+          <TouchableWithoutFeedback>
+            <View style={styles.imageModalCard}>
+              <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
+              {insurance?.card_image_url ? (
+                <Image
+                  source={{ uri: insurance.card_image_url }}
+                  style={styles.fullCardImage}
+                  resizeMode="contain"
+                />
+              ) : (
+                <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
+              )}
+              <TouchableOpacity
+                style={styles.closeImageModalBtn}
+                onPress={() => setShowInsuranceImageModal(false)}
+              >
+                <Text style={styles.closeImageModalText}>Đóng</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
     </View>

@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
+  TouchableWithoutFeedback,
   ScrollView,
   ActivityIndicator,
 } from 'react-native';
@@ -49,8 +50,13 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.modalContent}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContent}>
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
               <Text style={styles.headerIcon}>💳</Text>
@@ -159,7 +165,8 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     </Modal>
   );
 };

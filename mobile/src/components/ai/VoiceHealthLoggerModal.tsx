@@ -10,6 +10,7 @@ import {
   ScrollView,
   Alert,
   Platform,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { aiAutomationService, ParsedHealthLogResult } from '../../api/aiAutomation.service';
 import { vitalsService } from '../../api/vitals.service';
@@ -221,8 +222,13 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
-      <View style={styles.modalOverlay}>
-        <View style={styles.modalContainer}>
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={handleClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
             <View>
@@ -446,8 +452,9 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

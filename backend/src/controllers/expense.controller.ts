@@ -140,11 +140,12 @@ export const getMemberExpensesSummary = async (req: AuthRequest, res: Response):
   }
 };
 
-// 4. Thống kê chi phí toàn bộ hộ gia đình
+// 4. Thống kê chi phí toàn bộ hộ gia đình (kèm chi tiết từng thành viên và theo loại chi phí)
 export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): Promise<void> => {
   const { familyId } = req.params;
 
   try {
+    // 1. Thống kê tổng quan chi phí gia đình
     const statsRes = await pool.query(
       `SELECT 
         COALESCE(SUM(me.consultation_fee), 0) AS total_consultation,
@@ -158,15 +159,77 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
       [familyId]
     );
 
+    // 2. Thống kê tổng chi phí theo từng thành viên
     const memberBreakdownRes = await pool.query(
       `SELECT 
         fm.id AS member_id,
         fm.display_name,
-        COALESCE(SUM(me.total_amount), 0) AS member_total
+        COALESCE(SUM(me.total_amount), 0) AS member_total,
+        COALESCE(SUM(me.insurance_covered), 0) AS member_insurance
        FROM family_members fm
        LEFT JOIN medical_expenses me ON me.family_member_id = fm.id
        WHERE fm.family_id = $1
-       GROUP BY fm.id, fm.display_name`,
+       GROUP BY fm.id, fm.display_name
+       ORDER BY member_total DESC, fm.display_name ASC`,
+      [familyId]
+    );
+
+    // 3. Thống kê chi tiết theo loại chi phí cho từng thành viên
+    const memberCatRes = await pool.query(
+      `SELECT 
+        me.family_member_id AS member_id,
+        COALESCE(me.category, 'Khác') AS category,
+        COUNT(me.id) AS count,
+        COALESCE(SUM(me.total_amount), 0) AS total,
+        COALESCE(SUM(me.insurance_covered), 0) AS insurance_covered
+       FROM medical_expenses me
+       JOIN family_members fm ON me.family_member_id = fm.id
+       WHERE fm.family_id = $1
+       GROUP BY me.family_member_id, COALESCE(me.category, 'Khác')
+       ORDER BY total DESC`,
+      [familyId]
+    );
+
+    // 4. Thống kê chi tiết loại chi phí toàn bộ gia đình
+    const familyCatRes = await pool.query(
+      `SELECT 
+        COALESCE(me.category, 'Khác') AS category,
+        COUNT(me.id) AS count,
+        COALESCE(SUM(me.total_amount), 0) AS total,
+        COALESCE(SUM(me.insurance_covered), 0) AS insurance_covered
+       FROM medical_expenses me
+       JOIN family_members fm ON me.family_member_id = fm.id
+       WHERE fm.family_id = $1
+       GROUP BY COALESCE(me.category, 'Khác')
+       ORDER BY total DESC`,
+      [familyId]
+    );
+
+    const memberBreakdown = memberBreakdownRes.rows.map((m) => {
+      const cats = memberCatRes.rows
+        .filter((c) => c.member_id === m.member_id)
+        .map((c) => ({
+          category: c.category,
+          count: parseInt(c.count, 10) || 0,
+          total: Number(c.total || 0),
+          insurance_covered: Number(c.insurance_covered || 0),
+        }));
+      return {
+        member_id: m.member_id,
+        display_name: m.display_name,
+        member_total: Number(m.member_total || 0),
+        member_insurance: Number(m.member_insurance || 0),
+        categories: cats,
+      };
+    });
+
+    // 5. Toàn bộ danh sách chi phí của cả gia đình để hỗ trợ biểu đồ chi tiết theo thành viên/thời gian
+    const allExpensesRes = await pool.query(
+      `SELECT me.*, fm.display_name AS member_name
+       FROM medical_expenses me
+       JOIN family_members fm ON me.family_member_id = fm.id
+       WHERE fm.family_id = $1
+       ORDER BY me.expense_date DESC`,
       [familyId]
     );
 
@@ -178,7 +241,14 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
         total_insurance_covered: 0,
         total_out_of_pocket: 0,
       },
-      memberBreakdown: memberBreakdownRes.rows,
+      memberBreakdown,
+      categoryBreakdown: familyCatRes.rows.map((c) => ({
+        category: c.category,
+        count: parseInt(c.count, 10) || 0,
+        total: Number(c.total || 0),
+        insurance_covered: Number(c.insurance_covered || 0),
+      })),
+      allExpenses: allExpensesRes.rows,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi tính toán chi phí gia đình.', error: (error as Error).message });

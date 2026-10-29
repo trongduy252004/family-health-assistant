@@ -14,8 +14,8 @@ import {
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
-import { vitalsService } from '../../api/vitals.service';
-import { VitalSign, GlucoseState, TempLocation, MyFamilyItem } from '../../types';
+import { vitalsService, AddVitalSignPayload } from '../../api/vitals.service';
+import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
@@ -33,7 +33,8 @@ export type VitalType =
   | 'spo2'
   | 'temperature'
   | 'weight'
-  | 'height';
+  | 'height'
+  | 'other';
 
 interface VitalTypeOption {
   key: VitalType;
@@ -49,6 +50,7 @@ const VITAL_TYPES: VitalTypeOption[] = [
   { key: 'temperature', label: '5. Nhiệt độ', unit: '°C' },
   { key: 'weight', label: '6. Cân nặng', unit: 'kg' },
   { key: 'height', label: '7. Chiều cao', unit: 'cm' },
+  { key: 'other', label: '8. Khác (Tùy chỉnh)', unit: '' },
 ];
 
 const GLUCOSE_OPTIONS: { key: GlucoseState; label: string }[] = [
@@ -56,14 +58,6 @@ const GLUCOSE_OPTIONS: { key: GlucoseState; label: string }[] = [
   { key: 'before_meal', label: 'Trước ăn' },
   { key: 'after_meal', label: 'Sau ăn' },
   { key: 'before_sleep', label: 'Trước khi ngủ' },
-  { key: 'other', label: 'Khác' },
-];
-
-const TEMP_LOCATION_OPTIONS: { key: TempLocation; label: string }[] = [
-  { key: 'mouth', label: 'Miệng' },
-  { key: 'axillary', label: 'Nách' },
-  { key: 'ear', label: 'Tai' },
-  { key: 'forehead', label: 'Trán' },
   { key: 'other', label: 'Khác' },
 ];
 
@@ -92,16 +86,17 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   const [bloodGlucose, setBloodGlucose] = useState('');
   const [glucoseState, setGlucoseState] = useState<GlucoseState>('fasting');
   const [temperature, setTemperature] = useState('');
-  const [tempLocation, setTempLocation] = useState<TempLocation>('axillary');
   const [heartRate, setHeartRate] = useState('');
   const [spo2, setSpo2] = useState('');
+  const [customVitalName, setCustomVitalName] = useState('');
+  const [customVitalValue, setCustomVitalValue] = useState('');
   const [notes, setNotes] = useState('');
 
   const [loading, setLoading] = useState(false);
 
   // Dropdown Picker Modals
   const [pickerType, setPickerType] = useState<
-    'member' | 'vitalType' | 'glucose' | 'tempLocation' | 'date' | 'time' | null
+    'member' | 'vitalType' | 'glucose' | 'date' | 'time' | null
   >(null);
 
   // Wheel time picker state
@@ -115,8 +110,13 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
       });
+    } else if (families && families.length > 0) {
+      setSelectedMember({
+        memberId: families[0].member_id,
+        displayName: families[0].display_name,
+      });
     }
-  }, [activeMember, visible]);
+  }, [activeMember, families, visible]);
 
   useEffect(() => {
     if (!visible) {
@@ -137,6 +137,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         const w = initialData.weight;
         const h = initialData.height;
         const t = initialData.temperature;
+        const cName = initialData.custom_vital_name || (initialData as any).customVitalName;
+        const cVal = initialData.custom_vital_value || (initialData as any).customVitalValue;
 
         setSystolicBp(sys ? String(sys) : '');
         setDiastolicBp(dia ? String(dia) : '');
@@ -149,9 +151,20 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setWeight(w ? String(w) : '');
         setHeight(h ? String(h) : '');
         setTemperature(t ? String(t) : '');
+        const memId = initialData.family_member_id || (initialData as any).familyMemberId;
+        if (memId && families.length > 0) {
+          const foundMem = families.find((f) => f.member_id === memId);
+          if (foundMem) {
+            setSelectedMember({ memberId: foundMem.member_id, displayName: foundMem.display_name });
+          }
+        }
+        setCustomVitalName(cName || '');
+        setCustomVitalValue(cVal || '');
         setNotes(initialData.notes || '');
 
-        if (sys || dia) {
+        if (cName) {
+          setVitalType('other');
+        } else if (sys || dia) {
           setVitalType('blood_pressure');
         } else if (glu !== undefined && glu !== null) {
           setVitalType('blood_glucose');
@@ -181,6 +194,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setWeight('');
         setHeight('');
         setTemperature('');
+        setCustomVitalName('');
+        setCustomVitalValue('');
         setNotes('');
         setMeasuredAt(new Date());
       }
@@ -218,7 +233,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   const currentVitalOption = VITAL_TYPES.find((v) => v.key === vitalType) || VITAL_TYPES[0];
   const currentGlucoseOption = GLUCOSE_OPTIONS.find((g) => g.key === glucoseState) || GLUCOSE_OPTIONS[0];
-  const currentTempLocOption = TEMP_LOCATION_OPTIONS.find((t) => t.key === tempLocation) || TEMP_LOCATION_OPTIONS[0];
 
   const handleSubmit = async () => {
     if (!selectedMember?.memberId) {
@@ -254,9 +268,19 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nồng độ Oxy (SpO2).');
       return;
     }
+    if (vitalType === 'other') {
+      if (!customVitalName.trim()) {
+        Alert.alert('Thông báo', 'Vui lòng nhập tên loại đo.');
+        return;
+      }
+      if (!customVitalValue.trim()) {
+        Alert.alert('Thông báo', 'Vui lòng nhập kết quả / chỉ số đo.');
+        return;
+      }
+    }
 
     const now = new Date();
-    if (measuredAt.getTime() > now.getTime()) {
+    if (measuredAt.getTime() > now.getTime() + 60000) {
       Alert.alert('Thời gian không hợp lệ', 'Không thể ghi nhận chỉ số sinh hiệu vào ngày hoặc giờ trong tương lai.');
       return;
     }
@@ -265,8 +289,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
     setLoading(true);
     try {
-      const payload = {
+      const payload: AddVitalSignPayload = {
         familyMemberId: selectedMember.memberId,
+        vitalType,
         weight: vitalType === 'weight' && weight ? Number(weight) : undefined,
         height: vitalType === 'height' && height ? Number(height) : undefined,
         systolicBp: vitalType === 'blood_pressure' && systolicBp ? Number(systolicBp) : undefined,
@@ -274,9 +299,10 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         bloodGlucose: vitalType === 'blood_glucose' && bloodGlucose ? Number(bloodGlucose) : undefined,
         glucoseState: vitalType === 'blood_glucose' ? glucoseState : undefined,
         temperature: vitalType === 'temperature' && temperature ? Number(temperature) : undefined,
-        tempLocation: vitalType === 'temperature' ? currentTempLocOption.label : undefined,
-        heartRate: vitalType === 'heart_rate' && heartRate ? Number(heartRate) : undefined,
+        heartRate: (vitalType === 'heart_rate' || vitalType === 'blood_pressure') && heartRate ? Number(heartRate) : undefined,
         spO2: vitalType === 'spo2' && spo2 ? Number(spo2) : undefined,
+        customVitalName: vitalType === 'other' ? customVitalName.trim() : undefined,
+        customVitalValue: vitalType === 'other' ? customVitalValue.trim() : undefined,
         notes: notes.trim() || undefined,
         measuredAt: measuredAt.toISOString(),
       };
@@ -297,6 +323,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       setTemperature('');
       setHeartRate('');
       setSpo2('');
+      setCustomVitalName('');
+      setCustomVitalValue('');
       setNotes('');
       onSuccess();
       onClose();
@@ -563,34 +591,51 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               )}
 
               {vitalType === 'blood_pressure' && (
-                <View style={styles.dualInputRow}>
-                  <View style={[styles.inputRow, { flex: 1, marginRight: spacing.sm }]}>
-                    <Text style={styles.inputSubLabel}>Tâm thu</Text>
-                    <View style={styles.underlineInputContainer}>
-                      <TextInput
-                        style={styles.underlineInput}
-                        placeholder="VD: 120"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="number-pad"
-                        value={systolicBp}
-                        onChangeText={setSystolicBp}
-                      />
-                      <Text style={styles.unitSuffix}>mmHg</Text>
+                <View>
+                  <View style={styles.dualInputRow}>
+                    <View style={[styles.inputRow, { flex: 1, marginRight: spacing.sm }]}>
+                      <Text style={styles.inputSubLabel}>Tâm thu</Text>
+                      <View style={styles.underlineInputContainer}>
+                        <TextInput
+                          style={styles.underlineInput}
+                          placeholder="VD: 120"
+                          placeholderTextColor={colors.textMuted}
+                          keyboardType="number-pad"
+                          value={systolicBp}
+                          onChangeText={setSystolicBp}
+                        />
+                        <Text style={styles.unitSuffix}>mmHg</Text>
+                      </View>
+                    </View>
+
+                    <View style={[styles.inputRow, { flex: 1, marginLeft: spacing.sm }]}>
+                      <Text style={styles.inputSubLabel}>Tâm trương</Text>
+                      <View style={styles.underlineInputContainer}>
+                        <TextInput
+                          style={styles.underlineInput}
+                          placeholder="VD: 80"
+                          placeholderTextColor={colors.textMuted}
+                          keyboardType="number-pad"
+                          value={diastolicBp}
+                          onChangeText={setDiastolicBp}
+                        />
+                        <Text style={styles.unitSuffix}>mmHg</Text>
+                      </View>
                     </View>
                   </View>
 
-                  <View style={[styles.inputRow, { flex: 1, marginLeft: spacing.sm }]}>
-                    <Text style={styles.inputSubLabel}>Tâm trương</Text>
+                  <View style={[styles.inputRow, { marginTop: spacing.sm }]}>
+                    <Text style={styles.inputSubLabel}>Nhịp tim lúc đo (tùy chọn)</Text>
                     <View style={styles.underlineInputContainer}>
                       <TextInput
                         style={styles.underlineInput}
-                        placeholder="VD: 80"
+                        placeholder="VD: 75 (nhịp tim hiển thị trên máy đo)"
                         placeholderTextColor={colors.textMuted}
                         keyboardType="number-pad"
-                        value={diastolicBp}
-                        onChangeText={setDiastolicBp}
+                        value={heartRate}
+                        onChangeText={setHeartRate}
                       />
-                      <Text style={styles.unitSuffix}>mmHg</Text>
+                      <Text style={styles.unitSuffix}>bpm</Text>
                     </View>
                   </View>
                 </View>
@@ -645,20 +690,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       <Text style={styles.unitSuffix}>°C</Text>
                     </View>
                   </View>
-
-                  <View style={styles.hairlineDivider} />
-
-                  <TouchableOpacity
-                    style={styles.infoRow}
-                    activeOpacity={0.7}
-                    onPress={() => setPickerType('tempLocation')}
-                  >
-                    <Text style={styles.infoLabel}>Vị trí đo</Text>
-                    <View style={styles.infoValueContainer}>
-                      <Text style={styles.infoValueText}>{currentTempLocOption.label}</Text>
-                      <Text style={styles.dropdownChevron}>▾</Text>
-                    </View>
-                  </TouchableOpacity>
                 </View>
               )}
 
@@ -692,6 +723,44 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       onChangeText={setSpo2}
                     />
                     <Text style={styles.unitSuffix}>%</Text>
+                  </View>
+                </View>
+              )}
+
+              {vitalType === 'other' && (
+                <View>
+                  <View style={styles.inputRow}>
+                    <Text style={styles.inputSubLabel}>Tên loại đo (*)</Text>
+                    <View style={styles.underlineInputContainer}>
+                      <TextInput
+                        style={[styles.underlineInput, { flex: 1 }]}
+                        placeholder="VD: Chu vi vòng eo, Axit Uric, Cholesterol..."
+                        placeholderTextColor={colors.textMuted}
+                        value={customVitalName}
+                        onChangeText={setCustomVitalName}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.hairlineDivider} />
+
+                  <View style={styles.inputRow}>
+                    <Text style={styles.inputSubLabel}>Kết quả / Chỉ số (*)</Text>
+                    <View style={styles.underlineInputContainer}>
+                      <TextInput
+                        style={[styles.underlineInput, { flex: 1 }]}
+                        placeholder="VD: 75 cm, 360 µmol/L, 5.2 mmol/L..."
+                        placeholderTextColor={colors.textMuted}
+                        value={customVitalValue}
+                        onChangeText={setCustomVitalValue}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.customNoticeBox}>
+                    <Text style={styles.customNoticeText}>
+                      ℹ️ Loại chỉ số tùy chỉnh này được lưu và hiển thị chi tiết trong danh sách Lịch sử ghi nhận.
+                    </Text>
                   </View>
                 </View>
               )}
@@ -873,7 +942,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     {pickerType === 'member' && 'Chọn thành viên'}
                     {pickerType === 'vitalType' && 'Chọn loại chỉ số'}
                     {pickerType === 'glucose' && 'Chọn loại đo đường huyết'}
-                    {pickerType === 'tempLocation' && 'Chọn vị trí đo nhiệt độ'}
                     {pickerType === 'date' && 'Chọn ngày đo (Lịch trực quan)'}
                     {pickerType === 'time' && 'Chọn giờ đo (Kiểu iPhone)'}
                   </Text>
@@ -954,31 +1022,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                           {g.label}
                         </Text>
                         {glucoseState === g.key && <Text style={styles.checkmarkIcon}>✓</Text>}
-                      </TouchableOpacity>
-                    ))}
-
-                  {pickerType === 'tempLocation' &&
-                    TEMP_LOCATION_OPTIONS.map((t) => (
-                      <TouchableOpacity
-                        key={t.key}
-                        style={[
-                          styles.pickerOption,
-                          tempLocation === t.key && styles.pickerOptionActive,
-                        ]}
-                        onPress={() => {
-                          setTempLocation(t.key);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerOptionText,
-                            tempLocation === t.key && styles.pickerOptionTextActive,
-                          ]}
-                        >
-                          {t.label}
-                        </Text>
-                        {tempLocation === t.key && <Text style={styles.checkmarkIcon}>✓</Text>}
                       </TouchableOpacity>
                     ))}
 
@@ -1322,5 +1365,19 @@ const styles = StyleSheet.create({
   earlyWarningDesc: {
     fontSize: 12,
     lineHeight: 18,
+  },
+  customNoticeBox: {
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    borderRadius: 10,
+    padding: 10,
+    marginTop: 8,
+    marginBottom: 4,
+  },
+  customNoticeText: {
+    fontSize: 12,
+    color: '#166534',
+    lineHeight: 17,
   },
 });

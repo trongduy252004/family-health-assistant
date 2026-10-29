@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { colors } from '../../theme';
 import { aiService } from '../../api/ai.service';
@@ -89,8 +90,13 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
           {/* Header */}
           <View style={styles.header}>
             <View>
@@ -330,8 +336,9 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
             )}
           </ScrollView>
         </View>
-      </View>
-    </Modal>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
+  </Modal>
   );
 };
 

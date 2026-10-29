@@ -8,6 +8,7 @@ import {
   ScrollView,
   Alert,
   ActivityIndicator,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { useAuth } from '../../context/AuthContext';
@@ -406,8 +407,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={onClose}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.container}>
           <View style={styles.header}>
             <Text style={styles.headerTitle}>Quản lý Không gian Gia đình</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -958,7 +964,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             )}
           </ScrollView>
         </View>
-      </View>
+      </TouchableWithoutFeedback>
+    </TouchableOpacity>
 
       {/* MODAL CÀI ĐẶT VAI TRÒ & PHÂN QUYỀN TRỰC TIẾP INLINE */}
       {selectedMemberForRole && (
@@ -968,8 +975,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           animationType="fade"
           onRequestClose={() => setSelectedMemberForRole(null)}
         >
-          <View style={styles.roleModalOverlay}>
-            <View style={styles.roleModalSheet}>
+          <TouchableOpacity
+            style={styles.roleModalOverlay}
+            activeOpacity={1}
+            onPress={() => setSelectedMemberForRole(null)}
+          >
+            <TouchableWithoutFeedback>
+              <View style={styles.roleModalSheet}>
               <View style={styles.roleModalHeader}>
                 <Text style={styles.roleModalTitle}>Cài đặt vai trò & Phân quyền</Text>
                 <TouchableOpacity onPress={() => setSelectedMemberForRole(null)}>
@@ -1110,19 +1122,25 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 style={{ marginTop: spacing.md }}
               />
             </View>
-          </View>
-        </Modal>
-      )}
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+    )}
 
-      {/* MODAL CHỌN NGƯỜI CHĂM SÓC CHÍNH MỚI */}
-      {transferDependentTarget && (
-        <Modal
-          visible={Boolean(transferDependentTarget)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setTransferDependentTarget(null)}
+    {/* MODAL CHỌN NGƯỜI CHĂM SÓC CHÍNH MỚI */}
+    {transferDependentTarget && (
+      <Modal
+        visible={Boolean(transferDependentTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTransferDependentTarget(null)}
+      >
+        <TouchableOpacity
+          style={styles.roleModalOverlay}
+          activeOpacity={1}
+          onPress={() => setTransferDependentTarget(null)}
         >
-          <View style={styles.roleModalOverlay}>
+          <TouchableWithoutFeedback>
             <View style={styles.roleModalSheet}>
               <View style={styles.roleModalHeader}>
                 <Text style={styles.roleModalTitle}>Chọn người chăm sóc chính mới</Text>
@@ -1183,52 +1201,62 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 onPress={() => setTransferDependentTarget(null)}
               />
             </View>
-          </View>
-        </Modal>
-      )}
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+    )}
 
       {/* Modal Nhập Mã Nhóm Tham Gia */}
-      <Modal visible={showJoinCodeModal} transparent animationType="fade">
-        <View style={styles.roleModalOverlay}>
-          <View style={styles.joinDialogContainer}>
-            <Text style={styles.joinDialogTitle}>✍️ Nhập Mã Nhóm Gia Đình</Text>
-            <Text style={styles.joinDialogDesc}>
-              Nhập mã nhóm (6 ký tự) được Chủ hộ hoặc Phó chủ hộ cung cấp để gửi yêu cầu gia nhập:
-            </Text>
-            <InputField
-              label="Mã mời gia đình (*)"
-              placeholder="Ví dụ: FH8888"
-              value={joinCodeInput}
-              onChangeText={(t) => setJoinCodeInput(t.toUpperCase())}
-              autoCapitalize="characters"
-            />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-              <Button
-                title="Hủy"
-                variant="outline"
-                style={{ flex: 1 }}
-                onPress={() => {
-                  setShowJoinCodeModal(false);
-                  setJoinCodeInput('');
-                }}
+      <Modal visible={showJoinCodeModal} transparent animationType="fade" onRequestClose={() => { setShowJoinCodeModal(false); setJoinCodeInput(''); }}>
+        <TouchableOpacity
+          style={styles.roleModalOverlay}
+          activeOpacity={1}
+          onPress={() => {
+            setShowJoinCodeModal(false);
+            setJoinCodeInput('');
+          }}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.joinDialogContainer}>
+              <Text style={styles.joinDialogTitle}>✍️ Nhập Mã Nhóm Gia Đình</Text>
+              <Text style={styles.joinDialogDesc}>
+                Nhập mã nhóm (6 ký tự) được Chủ hộ hoặc Phó chủ hộ cung cấp để gửi yêu cầu gia nhập:
+              </Text>
+              <InputField
+                label="Mã mời gia đình (*)"
+                placeholder="Ví dụ: FH8888"
+                value={joinCodeInput}
+                onChangeText={(t) => setJoinCodeInput(t.toUpperCase())}
+                autoCapitalize="characters"
               />
-              <Button
-                title="Gia nhập"
-                style={{ flex: 1 }}
-                loading={loading}
-                onPress={async () => {
-                  if (!joinCodeInput.trim()) {
-                    Alert.alert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
-                    return;
-                  }
-                  await handleJoinFamily(joinCodeInput.trim());
-                  setShowJoinCodeModal(false);
-                  setJoinCodeInput('');
-                }}
-              />
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                <Button
+                  title="Hủy"
+                  variant="outline"
+                  style={{ flex: 1 }}
+                  onPress={() => {
+                    setShowJoinCodeModal(false);
+                    setJoinCodeInput('');
+                  }}
+                />
+                <Button
+                  title="Gia nhập"
+                  style={{ flex: 1 }}
+                  loading={loading}
+                  onPress={async () => {
+                    if (!joinCodeInput.trim()) {
+                      Alert.alert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
+                      return;
+                    }
+                    await handleJoinFamily(joinCodeInput.trim());
+                    setShowJoinCodeModal(false);
+                    setJoinCodeInput('');
+                  }}
+                />
+              </View>
             </View>
-          </View>
-        </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
 
       <QRCodeModal
