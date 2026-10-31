@@ -59,7 +59,7 @@ export const storage = {
       return;
     }
     try {
-      await SecureStore.setItemAsync(key);
+      await SecureStore.setItemAsync(key, value);
     } catch (e) {}
   },
   async deleteItem(key: string): Promise<void> {

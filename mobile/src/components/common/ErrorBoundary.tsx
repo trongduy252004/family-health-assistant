@@ -43,6 +43,109 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      if (Platform.OS === 'web') {
+        const errorMsg =
+          this.state.error?.message ||
+          (typeof this.state.error === 'string'
+            ? this.state.error
+            : 'Ứng dụng gặp gián đoạn tạm thời khi tải lại giao diện.');
+
+        return (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              minHeight: '100%',
+              width: '100%',
+              backgroundColor: '#F8FAFC',
+              padding: '24px',
+              boxSizing: 'border-box',
+              fontFamily: 'system-ui, -apple-system, sans-serif',
+            }}
+          >
+            <div
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: '20px',
+                padding: '24px',
+                maxWidth: '420px',
+                width: '100%',
+                textAlign: 'center',
+                boxShadow: '0 4px 16px rgba(0,0,0,0.08)',
+                border: '1px solid #E2E8F0',
+                boxSizing: 'border-box',
+              }}
+            >
+              <div style={{ fontSize: '48px', marginBottom: '12px' }}>⚠️</div>
+              <h3
+                style={{
+                  fontSize: '18px',
+                  fontWeight: '700',
+                  color: '#0F172A',
+                  margin: '0 0 8px 0',
+                }}
+              >
+                {this.props.fallbackTitle || 'Đã xảy ra sự cố hiển thị'}
+              </h3>
+              <p
+                style={{
+                  fontSize: '13px',
+                  color: '#64748B',
+                  margin: '0 0 20px 0',
+                  lineHeight: '1.5',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {errorMsg}
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '12px',
+                  justifyContent: 'center',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={this.handleReset}
+                  style={{
+                    backgroundColor: '#0D9488',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    padding: '10px 20px',
+                    borderRadius: '10px',
+                    fontWeight: '600',
+                    fontSize: '14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Thử lại ngay
+                </button>
+                <button
+                  type="button"
+                  onClick={this.handleReload}
+                  style={{
+                    backgroundColor: '#F1F5F9',
+                    color: '#334155',
+                    border: 'none',
+                    padding: '10px 16px',
+                    borderRadius: '10px',
+                    fontWeight: '600',
+                    fontSize: '14px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  🔄 Tải lại trang
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
       return (
         <View style={styles.container}>
           <View style={styles.card}>
@@ -57,11 +160,6 @@ export class ErrorBoundary extends Component<Props, State> {
               <TouchableOpacity style={styles.retryBtn} onPress={this.handleReset} activeOpacity={0.8}>
                 <Text style={styles.retryBtnText}>Thử lại ngay</Text>
               </TouchableOpacity>
-              {Platform.OS === 'web' && (
-                <TouchableOpacity style={styles.reloadBtn} onPress={this.handleReload} activeOpacity={0.8}>
-                  <Text style={styles.reloadBtnText}>🔄 Tải lại trang</Text>
-                </TouchableOpacity>
-              )}
             </View>
           </View>
         </View>

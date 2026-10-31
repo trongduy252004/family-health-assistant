@@ -6,10 +6,14 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 export const upsertHealthInsurance = async (req: AuthRequest, res: Response): Promise<void> => {
   const { familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl } = req.body;
 
-  if (!familyMemberId || !cardNumber || !registeredHospital || !expiryDate) {
-    res.status(400).json({ message: 'Vui lòng cung cấp đủ thông tin BHYT: mã thành viên, số thẻ, nơi KCB ban đầu và hạn dùng.' });
+  if (!familyMemberId || !cardNumber) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã số thẻ BHYT.' });
     return;
   }
+
+  const cleanHospital = (registeredHospital && String(registeredHospital).trim()) || null;
+  const cleanExpiry = (expiryDate && String(expiryDate).trim()) || null;
+  const cleanImageUrl = (cardImageUrl && String(cardImageUrl).trim()) || null;
 
   try {
     const existing = await pool.query('SELECT id FROM health_insurances WHERE family_member_id = $1', [familyMemberId]);
@@ -21,14 +25,14 @@ export const upsertHealthInsurance = async (req: AuthRequest, res: Response): Pr
          SET card_number = $1, registered_hospital = $2, expiry_date = $3, card_image_url = $4
          WHERE family_member_id = $5
          RETURNING *`,
-        [cardNumber, registeredHospital, expiryDate, cardImageUrl || null, familyMemberId]
+        [String(cardNumber).trim().toUpperCase(), cleanHospital, cleanExpiry, cleanImageUrl, familyMemberId]
       );
     } else {
       result = await pool.query(
         `INSERT INTO health_insurances (family_member_id, card_number, registered_hospital, expiry_date, card_image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING *`,
-        [familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl || null]
+        [familyMemberId, String(cardNumber).trim().toUpperCase(), cleanHospital, cleanExpiry, cleanImageUrl]
       );
     }
 

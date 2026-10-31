@@ -158,8 +158,8 @@ const initDbSchema = async () => {
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         family_member_id UUID NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
         card_number VARCHAR(30) NOT NULL,
-        registered_hospital VARCHAR(255) NOT NULL,
-        expiry_date DATE NOT NULL,
+        registered_hospital VARCHAR(255),
+        expiry_date DATE,
         card_image_url TEXT
       );
 
@@ -322,6 +322,8 @@ const initDbSchema = async () => {
 
       -- Ràng buộc toàn vẹn dữ liệu: đặt ở DB để mọi API/worker đều phải tuân thủ.
       ALTER TABLE family_members ALTER COLUMN family_id SET NOT NULL;
+      ALTER TABLE health_insurances ALTER COLUMN registered_hospital DROP NOT NULL;
+      ALTER TABLE health_insurances ALTER COLUMN expiry_date DROP NOT NULL;
 
       CREATE UNIQUE INDEX IF NOT EXISTS uq_family_members_family_user
         ON family_members (family_id, user_id);
@@ -2048,7 +2050,39 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: item ? [item] : [], rowCount: item ? 1 : 0 };
   }
 
+  if (sql.includes('FROM health_insurances hi') || (sql.includes('FROM health_insurances') && sql.includes('expiry_date <='))) {
+    const now = new Date();
+    const threshold = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const rows = inMemoryStore.healthInsurances
+      .filter((h) => {
+        if (!h.expiry_date) return false;
+        const d = new Date(h.expiry_date);
+        return !isNaN(d.getTime()) && d <= threshold;
+      })
+      .map((h) => {
+        const mem = inMemoryStore.familyMembers.find((m) => m.id === h.family_member_id);
+        return {
+          ...h,
+          member_name: mem ? mem.display_name : 'Thành viên',
+          family_name: 'Gia đình',
+        };
+      });
+    return { rows, rowCount: rows.length };
+  }
+
   if (sql.includes('INSERT INTO health_insurances')) {
+    const memId = params[0];
+    const existingIndex = inMemoryStore.healthInsurances.findIndex((h) => h.family_member_id === memId);
+    if (existingIndex >= 0) {
+      inMemoryStore.healthInsurances[existingIndex] = {
+        ...inMemoryStore.healthInsurances[existingIndex],
+        card_number: params[1],
+        registered_hospital: params[2],
+        expiry_date: params[3],
+        card_image_url: params[4] || null,
+      };
+      return { rows: [inMemoryStore.healthInsurances[existingIndex]], rowCount: 1 };
+    }
     const newIns = {
       id: crypto.randomUUID(),
       family_member_id: params[0],

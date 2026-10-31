@@ -13,6 +13,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 
 interface InputFieldProps extends TextInputProps {
   label?: string;
+  required?: boolean;
   error?: string;
   helperText?: string;
   leftIcon?: React.ReactNode;
@@ -23,6 +24,7 @@ interface InputFieldProps extends TextInputProps {
 
 export const InputField: React.FC<InputFieldProps> = ({
   label,
+  required = false,
   error,
   helperText,
   leftIcon,
@@ -45,7 +47,16 @@ export const InputField: React.FC<InputFieldProps> = ({
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
-      {label ? <Text style={[styles.label, { fontSize: scaleFont(14) }]}>{label}</Text> : null}
+      {label ? (
+        <View style={styles.labelRow}>
+          <Text style={[styles.label, { fontSize: scaleFont(14) }]}>
+            {label.endsWith('*') ? label.slice(0, -1).trim() : label}
+          </Text>
+          {(required || label.endsWith('*')) && (
+            <Text style={[styles.requiredStar, { fontSize: scaleFont(14) }]}> *</Text>
+          )}
+        </View>
+      ) : null}
       <View
         style={[
           styles.inputContainer,
@@ -88,10 +99,18 @@ const styles = StyleSheet.create({
   wrapper: {
     marginBottom: spacing.md,
   },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
   label: {
     ...typography.bodyBold,
     color: colors.textPrimary,
-    marginBottom: spacing.xs,
+  },
+  requiredStar: {
+    color: colors.error || '#EF4444',
+    fontWeight: '700',
   },
   inputContainer: {
     flexDirection: 'row',

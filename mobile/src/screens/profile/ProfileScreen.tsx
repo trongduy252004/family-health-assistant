@@ -24,12 +24,13 @@ import { Button } from '../../components/common/Button';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
 import { ChangePasswordModal } from './ChangePasswordModal';
-import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
+import { InsuranceCardView } from '../../components/common/InsuranceCardView';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { BMIGaugeChart } from '../../components/profile/BMIGaugeChart';
-import { navigate } from '../../navigation/RootNavigator';
+import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
+import { confirmDialog } from '../../utils/confirmDialog';
 
 const normalizeBloodType = (bt?: string | null): string => {
   if (!bt) return 'O+';
@@ -48,9 +49,7 @@ export const ProfileScreen: React.FC = () => {
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
-  const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
-  const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
 
   // Form fields
@@ -591,55 +590,13 @@ export const ProfileScreen: React.FC = () => {
         </View>
 
         {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>THÔNG TIN BẢO HIỂM Y TẾ (BHYT)</Text>
-        </View>
-
-        <View style={styles.insuranceCard}>
-          <View style={styles.insuranceCardHeader}>
-            <View style={styles.insuranceCardTitleGroup}>
-              <Text style={styles.shieldIcon}>🛡️</Text>
-              <Text style={[styles.insuranceCardTitle, dynInsuranceTitle]}>
-                {insurance?.card_number ? `BHYT · ${insurance.card_number}` : 'BHYT · Chưa cập nhật'}
-              </Text>
-            </View>
-
-            <TouchableOpacity onPress={() => setShowAddInsuranceModal(true)}>
-              <Text style={styles.editInsuranceIcon}>✏️ Cập nhật</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.insuranceBodyContent}>
-            <Text style={[styles.insuranceDetailText, dynInsuranceDetailText]}>
-              Nơi đăng ký KCB:{' '}
-              <Text style={[styles.insuranceDetailBold, dynInsuranceDetailBold]}>
-                {insurance?.registered_hospital || 'Chưa cập nhật'}
-              </Text>
-            </Text>
-
-            <Text style={[styles.insuranceDetailText, dynInsuranceDetailText]}>
-              Hạn sử dụng:{' '}
-              <Text style={[styles.insuranceDetailBold, dynInsuranceDetailBold]}>
-                {insurance?.expiry_date ? String(insurance.expiry_date).split('T')[0] : 'Chưa cập nhật'}
-              </Text>
-            </Text>
-
-            <TouchableOpacity
-              style={styles.cardImageLinkContainer}
-              onPress={() => {
-                if (insurance?.card_image_url) {
-                  setShowInsuranceImageModal(true);
-                } else {
-                  setShowAddInsuranceModal(true);
-                }
-              }}
-            >
-              <Text style={styles.cardImageLinkText}>
-                {insurance?.card_image_url ? '📷 Xem ảnh thẻ BHYT' : '+ Thêm / Cập nhật thẻ BHYT'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <InsuranceCardView
+          memberId={targetSelfMemberId}
+          memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
+          insurance={insurance}
+          onRefresh={fetchInsurance}
+          sectionTitle="THÔNG TIN BẢO HIỂM Y TẾ (BHYT)"
+        />
 
         <Button
           title="Lưu thay đổi hồ sơ"
@@ -813,51 +770,6 @@ export const ProfileScreen: React.FC = () => {
           </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
-
-      {/* Modal Cập nhật BHYT */}
-      <AddInsuranceModal
-        visible={showAddInsuranceModal}
-        onClose={() => setShowAddInsuranceModal(false)}
-        onSuccess={() => fetchInsurance()}
-        memberId={targetSelfMemberId}
-        memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
-        initialInsurance={insurance}
-      />
-
-      {/* Modal xem Ảnh thẻ BHYT */}
-      <Modal
-        visible={showInsuranceImageModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowInsuranceImageModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.imageModalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowInsuranceImageModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.imageModalCard}>
-              <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
-              {insurance?.card_image_url ? (
-                <Image
-                  source={{ uri: insurance.card_image_url }}
-                  style={styles.fullCardImage}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
-              )}
-              <TouchableOpacity
-                style={styles.closeImageModalBtn}
-                onPress={() => setShowInsuranceImageModal(false)}
-              >
-                <Text style={styles.closeImageModalText}>Đóng</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
     </View>
   );
 };
@@ -880,10 +792,6 @@ const styles = StyleSheet.create({
   insuranceCardTitleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  shieldIcon: {
-    fontSize: 20,
-    marginRight: 6,
   },
   insuranceCardTitle: {
     ...typography.bodyBold,

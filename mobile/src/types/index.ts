@@ -307,8 +307,8 @@ export interface HealthInsurance {
   id: string;
   family_member_id: string;
   card_number: string;
-  registered_hospital: string;
-  expiry_date: string;
+  registered_hospital?: string;
+  expiry_date?: string;
   card_image_url?: string;
 }
 

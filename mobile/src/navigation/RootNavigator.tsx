@@ -1,5 +1,6 @@
 import React from 'react';
-import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
+import { navigationRef, navigate } from './navigationRef';
 import { createUniversalStackNavigator } from './createUniversalStackNavigator';
 import { RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
@@ -10,13 +11,7 @@ import { LoadingState } from '../components/common/LoadingState';
 import { VaccineDiseaseDetailsScreen } from '../screens/vaccine/VaccineDiseaseDetailsScreen';
 import { UserGuideScreen } from '../screens/profile/UserGuideScreen';
 
-export const navigationRef = createNavigationContainerRef<any>();
-
-export function navigate(name: string, params?: any) {
-  if (navigationRef.isReady()) {
-    (navigationRef as any).navigate(name, params);
-  }
-}
+export { navigationRef, navigate };
 
 const Stack = createUniversalStackNavigator<RootStackParamList>();
 

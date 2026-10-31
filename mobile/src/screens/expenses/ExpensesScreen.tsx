@@ -9,12 +9,13 @@ import {
   TouchableWithoutFeedback,
   Modal,
   Image,
+  Alert,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AddExpenseModal } from './AddExpenseModal';
-import { AddInsuranceModal } from './AddInsuranceModal';
+import { InsuranceCardView } from '../../components/common/InsuranceCardView';
 import { AIFinanceModal } from '../../components/common/AIFinanceModal';
 import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
@@ -22,6 +23,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { expensesService } from '../../api/expenses.service';
 import { insuranceService } from '../../api/insurance.service';
 import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types';
+import { confirmDialog } from '../../utils/confirmDialog';
 import { colors, spacing } from '../../theme';
 
 const EXPENSE_CATEGORY_FILTER_OPTIONS: { id: string; label: string; icon: string; color: string }[] = [
@@ -49,9 +51,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
-  const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
-  const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showAIFinanceModal, setShowAIFinanceModal] = useState(false);
 
@@ -686,56 +686,13 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
             </View>
 
             {/* PHẦN THÔNG TIN BẢO HIỂM (BHYT / Bảo hiểm) */}
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>BHYT / Bảo hiểm</Text>
-            </View>
-
-            {/* Thẻ thông tin BHYT (Thẻ xanh lá cây rất nhạt) */}
-            <View style={styles.insuranceCard}>
-              <View style={styles.insuranceCardHeader}>
-                <View style={styles.insuranceCardTitleGroup}>
-                  <Text style={styles.shieldIcon}>🛡️</Text>
-                  <Text style={styles.insuranceCardTitle}>
-                    {insurance?.card_number ? `BHYT · ${insurance.card_number}` : 'BHYT · Chưa cập nhật'}
-                  </Text>
-                </View>
-
-                <TouchableOpacity onPress={() => setShowAddInsuranceModal(true)}>
-                  <Text style={styles.editInsuranceIcon}>✏️</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.insuranceBodyContent}>
-                <Text style={styles.insuranceDetailText}>
-                  Nơi đăng ký:{' '}
-                  <Text style={styles.insuranceDetailBold}>
-                    {insurance?.registered_hospital || 'Chưa cập nhật'}
-                  </Text>
-                </Text>
-
-                <Text style={styles.insuranceDetailText}>
-                  Hết hạn:{' '}
-                  <Text style={styles.insuranceDetailBold}>
-                    {insurance?.expiry_date ? String(insurance.expiry_date).split('T')[0] : 'Chưa cập nhật'}
-                  </Text>
-                </Text>
-
-                <TouchableOpacity
-                  style={styles.cardImageLinkContainer}
-                  onPress={() => {
-                    if (insurance?.card_image_url) {
-                      setShowInsuranceImageModal(true);
-                    } else {
-                      setShowAddInsuranceModal(true);
-                    }
-                  }}
-                >
-                  <Text style={styles.cardImageLinkText}>
-                    {insurance?.card_image_url ? 'Xem ảnh thẻ BHYT' : '+ Thêm / Cập nhật thẻ BHYT'}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
+            <InsuranceCardView
+              memberId={activeMember?.memberId}
+              memberName={activeMember?.displayName}
+              insurance={insurance}
+              onRefresh={fetchData}
+              sectionTitle="BHYT / Bảo hiểm"
+            />
 
             {/* DANH SÁCH LỊCH SỬ KHOẢN CHI CHI TIẾT */}
             <View style={styles.sectionHeaderRow}>
@@ -839,51 +796,8 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
         onSuccess={() => fetchData()}
       />
 
-      {/* Modal Cập nhật Thẻ BHYT */}
-      <AddInsuranceModal
-        visible={showAddInsuranceModal}
-        onClose={() => setShowAddInsuranceModal(false)}
-        onSuccess={() => fetchData()}
-        initialInsurance={insurance}
-      />
-
       {/* Modal Chọn thành viên gia đình */}
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
-
-      {/* Modal xem Ảnh thẻ BHYT */}
-      <Modal
-        visible={showInsuranceImageModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowInsuranceImageModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.imageModalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowInsuranceImageModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.imageModalCard}>
-              <Text style={styles.imageModalTitle}>Ảnh thẻ Bảo hiểm Y tế</Text>
-              {insurance?.card_image_url ? (
-                <Image
-                  source={{ uri: insurance.card_image_url }}
-                  style={styles.fullCardImage}
-                  resizeMode="contain"
-                />
-              ) : (
-                <Text style={styles.noCardImageText}>Chưa có hình ảnh thẻ BHYT.</Text>
-              )}
-              <TouchableOpacity
-                style={styles.closeImageModalBtn}
-                onPress={() => setShowInsuranceImageModal(false)}
-              >
-                <Text style={styles.closeImageModalText}>Đóng</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
 
       {/* Modal Chọn Loại Chi Phí */}
       <Modal

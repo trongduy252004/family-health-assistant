@@ -5,9 +5,10 @@ import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
 import { treatmentService } from '../api/treatment.service';
 import { vaccineService } from '../api/vaccine.service';
+import { insuranceService } from '../api/insurance.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
-import { formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
+import { formatDateVN, formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
 import {
   sendReminderSystemNotification,
   requestLocalNotificationPermission,
@@ -22,7 +23,7 @@ export type NotificationCategory = 'all' | 'reminders' | 'medical' | 'group';
 
 export interface AppNotification {
   id: string;
-  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning' | 'treatment_roadmap' | 'vaccine_schedule';
+  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning' | 'treatment_roadmap' | 'vaccine_schedule' | 'insurance_expiry';
   category: 'reminders' | 'medical' | 'group';
   title: string;
   description: string;
@@ -496,6 +497,94 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     } catch (e) {
       console.warn('Lỗi tải thông báo tiêm chủng:', e);
+    }
+
+    try {
+      // 7. AUTOMATION ENGINE: THÔNG BÁO HẾT HẠN THẺ BẢO HIỂM Y TẾ (BÁO TRƯỚC 1 TUẦN)
+      const membersToCheck = families && families.length > 0 ? families : (activeMember ? [activeMember] : []);
+      for (const mem of membersToCheck) {
+        const memId = (mem as any).member_id || (mem as any).memberId;
+        const memName = (mem as any).display_name || (mem as any).displayName || 'Thành viên';
+        if (!memId) continue;
+
+        try {
+          const ins = await insuranceService.getMemberInsurance(memId);
+          if (!ins || !ins.expiry_date) continue;
+
+          const rawExp = ins.expiry_date;
+          const expDate = new Date(rawExp);
+          if (isNaN(expDate.getTime())) continue;
+
+          // Tính số ngày còn lại đến hạn hết hạn
+          const expMidnight = new Date(expDate.getFullYear(), expDate.getMonth(), expDate.getDate());
+          const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          const diffTime = expMidnight.getTime() - todayMidnight.getTime();
+          const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+          const notifId = `ins_exp_${ins.id || memId}_${todayStr}`;
+          if (completedNotifIds.includes(notifId)) continue;
+
+          // Báo trước 1 tuần (<= 7 ngày và >= 0)
+          if (diffDays <= 7 && diffDays >= 0) {
+            const isToday = diffDays === 0;
+            const isUrgent = diffDays <= 3;
+            const title = isToday
+              ? `🚨 [Khẩn cấp] Thẻ BHYT hết hạn HÔM NAY - ${memName}`
+              : isUrgent
+                ? `⚠️ [Cảnh báo BHYT] Thẻ BHYT sắp hết hạn trong ${diffDays} ngày (${memName})`
+                : `📋 [Nhắc hạn BHYT trước 1 tuần] Thẻ BHYT sắp hết hạn (${memName})`;
+
+            const hospitalPart = ins.registered_hospital ? ` (Nơi KCB: ${ins.registered_hospital})` : '';
+            const description = `Thẻ BHYT số ${ins.card_number}${hospitalPart} sẽ hết hạn vào ngày ${formatDateVN(expDate)}. Vui lòng làm thủ tục gia hạn trước 1 tuần để không gián đoạn quyền lợi KCB.`;
+
+            aggregated.push({
+              id: notifId,
+              type: 'insurance_expiry',
+              category: 'medical',
+              title,
+              description,
+              timeLabel: isToday ? 'Hôm nay hết hạn' : `Còn ${diffDays} ngày`,
+              icon: isToday ? '🚨' : isUrgent ? '⚠️' : '🛡️',
+              memberName: memName,
+              isRead: readIds.includes(notifId),
+              rawDate: expDate,
+              data: { insuranceId: ins.id, memberId: memId },
+            });
+
+            // Gửi thông báo hệ thống trên điện thoại (System Push Notification)
+            const alarmKey = `sys_ins_${memId}_${diffDays}d_${todayStr}`;
+            if (!alarmedKeysRef.current.has(alarmKey)) {
+              alarmedKeysRef.current.add(alarmKey);
+              sendReminderSystemNotification({
+                title,
+                body: description,
+                data: { type: 'insurance_expiry', memberId: memId },
+              });
+            }
+          } else if (diffDays < 0 && diffDays >= -30) {
+            // Thẻ đã hết hạn trong vòng 30 ngày qua
+            const daysOver = Math.abs(diffDays);
+            const notifIdOver = `ins_overdue_${ins.id || memId}_${todayStr}`;
+            if (!completedNotifIds.includes(notifIdOver)) {
+              aggregated.push({
+                id: notifIdOver,
+                type: 'insurance_expiry',
+                category: 'medical',
+                title: `🚨 [Đã hết hạn] Thẻ BHYT của ${memName} đã quá hạn ${daysOver} ngày`,
+                description: `Thẻ BHYT số ${ins.card_number} đã hết hạn từ ngày ${formatDateVN(expDate)}. Vui lòng làm thủ tục gia hạn ngay.`,
+                timeLabel: `Quá hạn ${daysOver} ngày`,
+                icon: '❗',
+                memberName: memName,
+                isRead: readIds.includes(notifIdOver),
+                rawDate: expDate,
+                data: { insuranceId: ins.id, memberId: memId },
+              });
+            }
+          }
+        } catch (err) {}
+      }
+    } catch (e) {
+      console.warn('Lỗi kiểm tra thông báo BHYT:', e);
     }
 
     setNotifications(aggregated);

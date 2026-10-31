@@ -12,7 +12,7 @@ import {
   NativeScrollEvent,
 } from 'react-native';
 import { useNotifications, NotificationCategory, AppNotification } from '../../context/NotificationContext';
-import { navigate } from '../../navigation/RootNavigator';
+import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 export const NotificationModal: React.FC = () => {
@@ -75,6 +75,8 @@ export const NotificationModal: React.FC = () => {
 
     if (item.type === 'vitals_warning') {
       navigate('VitalsTab');
+    } else if (item.type === 'insurance_expiry') {
+      navigate('ProfileTab');
     } else if (item.type === 'medical_exam' || item.category === 'medical') {
       navigate('RecordsTab');
     } else if (item.type === 'new_member' || item.type === 'group_info' || item.category === 'group') {
@@ -190,6 +192,19 @@ export const NotificationModal: React.FC = () => {
                         </Text>
 
                         <View style={styles.notifActionsRow}>
+                          {item.type === 'insurance_expiry' ? (
+                            <TouchableOpacity
+                              style={styles.completeNotifBtn}
+                              onPress={() => {
+                                markAsRead(item.id);
+                                closeModal();
+                                navigate('ProfileTab');
+                              }}
+                            >
+                              <Text style={styles.completeNotifBtnText}>🔍 Xem thẻ BHYT</Text>
+                            </TouchableOpacity>
+                          ) : null}
+
                           {item.type === 'reminder_due' && item.data?.reminderId ? (
                             <TouchableOpacity
                               style={styles.completeNotifBtn}

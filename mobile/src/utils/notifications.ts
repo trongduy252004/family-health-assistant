@@ -317,10 +317,12 @@ export const sendReminderSystemNotification = async ({
   title,
   body,
   reminderId,
+  data,
 }: {
   title: string;
   body: string;
   reminderId?: string;
+  data?: any;
 }): Promise<void> => {
   // Gửi thông báo trên Web (màn hình chính máy tính/điện thoại duyệt web)
   if (Platform.OS === 'web') {
@@ -378,7 +380,7 @@ export const sendReminderSystemNotification = async ({
         sound: true,
         priority: Notifications.AndroidNotificationPriority?.MAX,
         channelId: 'medical-reminders',
-        data: reminderId ? { reminderId } : {},
+        data: data ? data : (reminderId ? { reminderId } : {}),
       },
       trigger: null,
     });
