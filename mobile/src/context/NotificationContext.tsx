@@ -484,7 +484,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               type: 'vaccine_schedule',
               category: 'medical',
               title: `💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
-              description: `Hôm nay là ngày hẹn tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy ghi nhận chứng nhận trên ứng dụng.`,
+              description: `Hôm nay là ngày khuyến nghị tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy ghi nhận chứng nhận trên ứng dụng.`,
               timeLabel: 'Hôm nay',
               icon: '🏥',
               memberName: activeMember.displayName || 'Thành viên',

@@ -390,6 +390,14 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
+    // Tự động đồng bộ ngày sinh sang hồ sơ thành viên gia đình (family_members)
+    if (dateOfBirth) {
+      await pool.query(
+        `UPDATE family_members SET date_of_birth = $1 WHERE user_id = $2`,
+        [dateOfBirth, userId]
+      );
+    }
+
     const u = result.rows[0];
     const formatDob = (val: any) => {
       if (!val) return null;

@@ -61,6 +61,7 @@ export interface MyFamilyItem {
   family_name: string;
   invite_code: string;
   member_id: string;
+  user_id?: string;
   role: UserRole;
   display_name: string;
   relationship: string;
@@ -276,6 +277,8 @@ export interface VaccineScheduleItem {
   batch_number?: string;
   notes?: string;
   advance_alert_days?: number;
+  catalog_template_id?: string;
+  is_custom?: boolean;
   created_at?: string;
   updated_at?: string;
 }

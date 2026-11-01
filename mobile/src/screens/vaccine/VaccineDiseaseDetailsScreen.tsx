@@ -207,7 +207,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             <Text style={styles.detailLine}>Loại vắc-xin: {selected.vaccine_name}</Text>
             <Text style={styles.detailLine}>Độ tuổi: {ageLabel(selected)}</Text>
             {selected.target_age_group ? <Text style={styles.detailLine}>Ghi chú phác đồ: {selected.target_age_group}</Text> : null}
-            <Text style={styles.detailLine}>Ngày hẹn: {formatDate(selected.scheduled_date)}</Text>
+            <Text style={styles.detailLine}>Ngày khuyến nghị: {formatDate(selected.scheduled_date)}</Text>
             <Text style={styles.detailLine}>Trạng thái: {selected.status === 'completed' ? 'Đã tiêm' : 'Chưa tiêm'}</Text>
           </View>
 
@@ -240,7 +240,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             <TouchableOpacity key={item.id} style={styles.doseRow} onPress={() => startRecording(item)}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.doseTitle}>Mũi {item.dose_order} • {ageLabel(item)}</Text>
-                <Text style={styles.detailLine}>Ngày hẹn: {formatDate(item.scheduled_date)}</Text>
+                <Text style={styles.detailLine}>Ngày khuyến nghị: {formatDate(item.scheduled_date)}</Text>
               </View>
               <Text style={[styles.doseStatus, item.status === 'completed' && styles.done]}>
                 {item.status === 'completed' ? 'Đã tiêm' : 'Chưa tiêm'}

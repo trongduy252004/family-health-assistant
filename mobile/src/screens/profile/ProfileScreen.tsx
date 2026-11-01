@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useThemeMode } from '../../context/ThemeContext';
 import { authService } from '../../api/auth.service';
+import { familyService } from '../../api/family.service';
 import { insuranceService } from '../../api/insurance.service';
 import { HealthInsurance } from '../../types';
 import { Button } from '../../components/common/Button';
@@ -171,6 +172,15 @@ export const ProfileScreen: React.FC = () => {
         allergies: allergies.trim(),
         underlyingConditions: underlyingConditions.trim(),
       });
+
+      // Tự động đồng bộ ngày sinh sang hồ sơ thành viên gia đình và sổ tiêm chủng
+      if (dateOfBirth.trim() && targetSelfMemberId) {
+        try {
+          await familyService.updateMemberBirthDate(targetSelfMemberId, fullName.trim(), dateOfBirth.trim());
+        } catch (err) {
+          console.warn('Lỗi đồng bộ ngày sinh sang thành viên gia đình:', err);
+        }
+      }
 
       showSuccess('Đã cập nhật hồ sơ cá nhân thành công!');
       await refreshProfile();

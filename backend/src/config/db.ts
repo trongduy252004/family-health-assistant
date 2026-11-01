@@ -461,20 +461,42 @@ const initDbSchema = async () => {
   }
 };
 
-pool.connect((err, client, done) => {
-  if (err) {
-    const pgError = err as NodeJS.ErrnoException;
-    console.warn(
-      `⚠️ [PostgreSQL]: Không kết nối được DB (mã: ${pgError.code || 'không rõ'}, lý do: ${pgError.message}). Hệ thống chuyển sang kho dữ liệu In-Memory Fallback.`,
-    );
-    isPgConnected = false;
-  } else {
-    console.log('✅ [PostgreSQL]: Đã kết nối thành công với PostgreSQL Database.');
-    isPgConnected = true;
-    if (done) done();
-    initDbSchema();
-  }
-});
+let reconnectTimeout: NodeJS.Timeout | null = null;
+
+export const connectWithRetry = () => {
+  pool.connect((err, client, done) => {
+    if (err) {
+      const pgError = err as NodeJS.ErrnoException;
+      isPgConnected = false;
+      console.error(
+        `❌ [PostgreSQL ERROR]: Không thể kết nối tới Cloud PostgreSQL Database (mã: ${pgError.code || 'không rõ'}, lý do: ${pgError.message}).`,
+      );
+      console.error('🚨 HỆ THỐNG ĐÃ TẮT CHẾ ĐỘ ÂM THẦM LƯU TẠM VÀO RAM ĐỂ BẢO VỆ DỮ LIỆU CỦA BẠN KHÔNG BỊ MẤT KHI RESTART/PULL CODE.');
+      console.error('🔄 Đang tự động kết nối lại Cloud Database sau 5 giây...');
+      if (done) done();
+      if (!reconnectTimeout) {
+        reconnectTimeout = setTimeout(() => {
+          reconnectTimeout = null;
+          connectWithRetry();
+        }, 5000);
+      }
+    } else {
+      isPgConnected = true;
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
+      }
+      console.log('✅ [PostgreSQL]: ĐÃ KẾT NỐI THÀNH CÔNG VỚI CLOUD POSTGRESQL DATABASE (Railway).');
+      console.log('🛡️ Mọi dữ liệu bạn nhập sẽ được lưu trữ vĩnh viễn và an toàn trên Cloud!');
+      if (done) done();
+      initDbSchema();
+    }
+  });
+};
+
+connectWithRetry();
+
+export const isDatabaseConnected = (): boolean => isPgConnected;
 
 // Kho lưu trữ In-Memory Fallback với dữ liệu mẫu hoàn chỉnh 3 thế hệ (6 thành viên)
 const DEFAULT_DAD_ID = 'user-dad-001';
@@ -2476,6 +2498,9 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   return { rows: [], rowCount: 0 };
 }
 
+// Cấu hình: Mặc định TẮT Fallback In-Memory để ngăn chặn việc âm thầm ghi vào RAM rồi mất dữ liệu
+const ALLOW_MOCK_FALLBACK = process.env.ALLOW_IN_MEMORY_FALLBACK === 'true';
+
 // Intercept Query Wrapper
 const originalQuery = pool.query.bind(pool);
 (pool as any).query = async function (text: string | any, params?: any[], callback?: any) {
@@ -2486,12 +2511,19 @@ const originalQuery = pool.query.bind(pool);
   let sqlText = typeof text === 'string' ? text : text?.text || '';
   let sqlParams = params || (typeof text === 'object' ? text?.values : []);
 
-  if (isPgConnected) {
+  if (isPgConnected || !ALLOW_MOCK_FALLBACK) {
     try {
       const res = await originalQuery(sqlText, sqlParams);
       if (callback) callback(null, res);
       return res;
     } catch (err) {
+      if (!ALLOW_MOCK_FALLBACK) {
+        console.error('❌ [DATABASE ERROR]: Truy vấn PostgreSQL thất bại:', (err as Error).message);
+        if (callback) callback(err);
+        throw new Error(
+          `Lỗi kết nối Cơ sở dữ liệu Cloud PostgreSQL: ${(err as Error).message}. Để đảm bảo an toàn dữ liệu, hệ thống từ chối lưu tạm vào RAM để tránh bị mất khi restart server hoặc pull code.`
+        );
+      }
       console.warn('PostgreSQL query error, falling back to In-Memory store:', (err as Error).message);
       const res = await executeInMemoryQuery(sqlText, sqlParams);
       if (callback) callback(null, res);
@@ -2509,7 +2541,7 @@ const originalConnect = pool.connect.bind(pool);
   if (typeof args[0] === 'function') {
     return (originalConnect as any)(...args);
   }
-  if (isPgConnected) {
+  if (isPgConnected || !ALLOW_MOCK_FALLBACK) {
     return originalConnect();
   }
   return Promise.resolve({

@@ -6,95 +6,95 @@ import {
   Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
-  TextInput,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
 } from 'react-native';
-import { colors, spacing, borderRadius } from '../../theme';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 interface BirthDateInputModalProps {
-  visible: boolean;
-  memberName: string;
-  initialBirthDate?: string;
-  onConfirm: (birthDate: string) => Promise<void>;
-  onCancel: () => void;
+    visible: boolean;
+    memberName: string;
+    initialBirthDate?: string;
+    onConfirm: (birthDate: string) => Promise<void>;
+    onCancel: () => void;
 }
 
 const showAppAlert = (title: string, message: string) => {
-  if (Platform.OS === 'web' && typeof window !== 'undefined') {
-    window.alert(`${title}\n${message}`);
-  } else {
-    Alert.alert(title, message);
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.alert(`${title}\n${message}`);
+    } else {
+        Alert.alert(title, message);
+    }
+};
+
+const formatVNDate = (value?: string): string => {
+  if (!value) return '';
+  const clean = value.slice(0, 10);
+  const parts = clean.split('-');
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
+  return value;
 };
 
 /**
- * Modal xác nhận ngày sinh trước khi tạo hồ sơ tiêm chủng.
- * Nếu hồ sơ tài khoản hoặc hồ sơ phụ thuộc đã có ngày sinh, ngày đó được tự điền.
+ * Modal chọn/xác nhận ngày sinh cho sổ tiêm chủng.
+ * - Tự động đồng bộ với ngày sinh trang cá nhân nếu đã có.
+ * - Tái sử dụng CalendarPicker chuẩn giống hệt trang cá nhân.
+ * - Không bắt buộc: Người dùng có thể nhấn "Để sau" để xem trước danh mục trọn đời.
  */
 export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
-  visible,
-  memberName,
-  initialBirthDate,
-  onConfirm,
-  onCancel,
+    visible,
+    memberName,
+    initialBirthDate,
+    onConfirm,
+    onCancel,
 }) => {
-  const [day, setDay] = useState('');
-  const [month, setMonth] = useState('');
-  const [year, setYear] = useState('');
+  const [selectedDate, setSelectedDate] = useState<string>('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    const [yearValue = '', monthValue = '', dayValue = ''] = (initialBirthDate || '').slice(0, 10).split('-');
-    setDay(dayValue);
-    setMonth(monthValue);
-    setYear(yearValue);
+    if (initialBirthDate) {
+      setSelectedDate(initialBirthDate.slice(0, 10));
+    } else {
+      setSelectedDate('2000-01-01');
+    }
   }, [visible, initialBirthDate]);
 
   const handleConfirm = async () => {
-    const d = parseInt(day, 10);
-    const m = parseInt(month, 10);
-    const y = parseInt(year, 10);
-
-    if (isNaN(d) || isNaN(m) || isNaN(y) || d < 1 || d > 31 || m < 1 || m > 12 || y < 1900 || y > new Date().getFullYear()) {
-      showAppAlert('Ngày sinh không hợp lệ', 'Vui lòng kiểm tra lại ngày, tháng, năm sinh.');
+    if (!selectedDate) {
+      showAppAlert('Chưa chọn ngày sinh', 'Vui lòng chọn ngày sinh hoặc nhấn "Để sau" nếu chưa muốn cập nhật.');
       return;
     }
 
-    const testDate = new Date(y, m - 1, d);
-    if (testDate.getFullYear() !== y || testDate.getMonth() !== m - 1 || testDate.getDate() !== d) {
-      showAppAlert('Ngày sinh không hợp lệ', 'Ngày tháng năm không tồn tại. Vui lòng kiểm tra lại.');
-      return;
-    }
-    if (testDate > new Date()) {
-      showAppAlert('Ngày sinh không hợp lệ', 'Ngày sinh không thể là ngày trong tương lai.');
+    const testDate = new Date(selectedDate);
+    if (isNaN(testDate.getTime())) {
+      showAppAlert('Ngày không hợp lệ', 'Vui lòng chọn lại ngày sinh.');
       return;
     }
 
-    const formattedDay = String(d).padStart(2, '0');
-    const formattedMonth = String(m).padStart(2, '0');
-    const birthDate = `${y}-${formattedMonth}-${formattedDay}`;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (selectedDate > todayStr) {
+      showAppAlert('Ngày không hợp lệ', 'Ngày sinh không thể ở tương lai.');
+      return;
+    }
 
     setLoading(true);
     try {
-      await onConfirm(birthDate);
+      await onConfirm(selectedDate);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleReset = () => {
-    setDay('');
-    setMonth('');
-    setYear('');
-  };
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.overlay}
@@ -107,92 +107,73 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
         <TouchableWithoutFeedback>
           <View style={styles.card}>
             {/* Header */}
-          <View style={styles.iconWrap}>
-            <Text style={styles.icon}>👶</Text>
-          </View>
-          <Text style={styles.title}>Tạo hồ sơ tiêm chủng</Text>
-          <Text style={styles.subtitle}>
-            {initialBirthDate
-              ? `Ngày sinh của ${memberName} được lấy từ hồ sơ. Vui lòng xác nhận hoặc sửa lại nếu chưa đúng.`
-              : `Lịch tiêm chủng của ${memberName} được tính theo ngày sinh. Vui lòng nhập chính xác để đảm bảo đúng phác đồ.`}
-          </Text>
+            <View style={styles.headerRow}>
+              <View style={styles.titleWrap}>
+                <Text style={styles.icon}>🎂</Text>
+                <View>
+                  <Text style={styles.title}>Chọn ngày sinh</Text>
+                  <Text style={styles.optionalBadge}>Không bắt buộc • Tự động đồng bộ</Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={onCancel} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Text style={styles.closeBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
 
-          {/* Date Input — 3 ô tách biệt để tránh lỗi nhập liệu */}
-          <View style={styles.dateRow}>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>Ngày</Text>
-              <TextInput
-                style={styles.dateInput}
-                value={day}
-                onChangeText={(v) => setDay(v.replace(/\D/g, '').slice(0, 2))}
-                keyboardType="numeric"
-                placeholder="DD"
-                placeholderTextColor="#CBD5E1"
-                maxLength={2}
-              />
-            </View>
-            <Text style={styles.dateSep}>/</Text>
-            <View style={styles.dateField}>
-              <Text style={styles.dateLabel}>Tháng</Text>
-              <TextInput
-                style={styles.dateInput}
-                value={month}
-                onChangeText={(v) => setMonth(v.replace(/\D/g, '').slice(0, 2))}
-                keyboardType="numeric"
-                placeholder="MM"
-                placeholderTextColor="#CBD5E1"
-                maxLength={2}
-              />
-            </View>
-            <Text style={styles.dateSep}>/</Text>
-            <View style={[styles.dateField, styles.dateFieldYear]}>
-              <Text style={styles.dateLabel}>Năm sinh</Text>
-              <TextInput
-                style={styles.dateInput}
-                value={year}
-                onChangeText={(v) => setYear(v.replace(/\D/g, '').slice(0, 4))}
-                keyboardType="numeric"
-                placeholder="YYYY"
-                placeholderTextColor="#CBD5E1"
-                maxLength={4}
-              />
-            </View>
-          </View>
-
-          {/* Preview */}
-          {day && month && year && year.length === 4 && (
-            <View style={styles.previewBox}>
-              <Text style={styles.previewText}>
-                📅 Ngày sinh: {day.padStart(2, '0')}/{month.padStart(2, '0')}/{year}
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+              <Text style={styles.subtitle}>
+                {initialBirthDate
+                  ? `Ngày sinh của ${memberName} được đồng bộ từ hồ sơ cá nhân. Bạn có thể xác nhận hoặc chọn lại ngày khác nếu cần.`
+                  : `Ngày sinh của ${memberName} giúp hệ thống tính số tuổi hiện tại và gợi ý các mũi tiêm sắp tới trong năm.`}
               </Text>
+
+              {/* Ô hiển thị ngày đã chọn */}
+              <View style={styles.selectedDateBadge}>
+                <Text style={styles.selectedDateLabel}>Ngày sinh được chọn:</Text>
+                <Text style={styles.selectedDateValue}>
+                  {selectedDate ? formatVNDate(selectedDate) : 'Chưa chọn'}
+                </Text>
+              </View>
+
+              {/* Tái sử dụng CalendarPicker chuẩn */}
+              <View style={styles.calendarContainer}>
+                <CalendarPicker
+                  value={selectedDate || undefined}
+                  maxDate={todayIso}
+                  minDate="1930-01-01"
+                  locale="vi"
+                  onDateChange={(newDate) => {
+                    setSelectedDate(newDate);
+                  }}
+                />
+              </View>
+
+              <View style={styles.syncNote}>
+                <Text style={styles.syncNoteText}>
+                  💡 <Text style={{ fontWeight: '700' }}>Tự động đồng bộ 2 chiều:</Text> Ngày sinh cập nhật tại đây sẽ tự động đồng bộ với trang cá nhân và ngược lại. Bạn có thể cập nhật lại bất kỳ lúc nào.
+                </Text>
+              </View>
+            </ScrollView>
+
+            {/* Footer Buttons */}
+            <View style={styles.footer}>
+              <TouchableOpacity style={styles.btnCancel} onPress={onCancel} activeOpacity={0.8}>
+                <Text style={styles.btnCancelText}>Để sau</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.btnConfirm, loading && styles.btnDisabled]}
+                onPress={handleConfirm}
+                disabled={loading}
+                activeOpacity={0.8}
+              >
+                {loading ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnConfirmText}>Lưu & Cập nhật 💉</Text>
+                )}
+              </TouchableOpacity>
             </View>
-          )}
-
-          {/* Disclaimer */}
-          <View style={styles.noteBox}>
-            <Text style={styles.noteText}>
-              ℹ️ Lịch dự kiến theo Thông tư 52/2025/TT-BYT. Nếu trẻ tiêm trễ, thiếu sổ hoặc có bệnh nền, hãy xin lịch bù từ cơ sở tiêm chủng.
-            </Text>
           </View>
-
-          {/* Actions */}
-          <View style={styles.footer}>
-            <TouchableOpacity style={styles.btnCancel} onPress={onCancel}>
-              <Text style={styles.btnCancelText}>Để sau</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.btnConfirm, loading && styles.btnDisabled]}
-              onPress={handleConfirm}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.btnConfirmText}>Xác nhận và tạo hồ sơ 💉</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-        </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
     </Modal>
@@ -203,114 +184,116 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.65)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
+    justifyContent: 'flex-end',
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    width: '100%',
-    maxWidth: 400,
-    shadowColor: '#0D9488',
-    shadowOffset: { width: 0, height: 8 },
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 18,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    maxHeight: '90%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.15,
-    shadowRadius: 24,
+    shadowRadius: 16,
     elevation: 12,
   },
-  iconWrap: {
+  headerRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    justifyContent: 'space-between',
+    marginBottom: 10,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  titleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   icon: {
-    fontSize: 48,
+    fontSize: 28,
   },
   title: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
-    textAlign: 'center',
-    marginBottom: 8,
+  },
+  optionalBadge: {
+    fontSize: 11,
+    color: '#0D9488',
+    fontWeight: '600',
+    marginTop: 1,
+  },
+  closeBtn: {
+    padding: 6,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 16,
+  },
+  closeBtnText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  scrollContent: {
+    paddingVertical: 6,
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 12,
     color: '#64748B',
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-  },
-  dateRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-    gap: 4,
-    marginBottom: 16,
-  },
-  dateField: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  dateFieldYear: {
-    flex: 1.6,
-  },
-  dateLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-    marginBottom: 4,
-  },
-  dateInput: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 2,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-    textAlign: 'center',
-    width: '100%',
-  },
-  dateSep: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#94A3B8',
-    marginBottom: 10,
-    paddingHorizontal: 2,
-  },
-  previewBox: {
-    backgroundColor: '#F0FDF4',
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    lineHeight: 18,
     marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
+  },
+  selectedDateBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F0FDFA',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    marginBottom: 12,
   },
-  previewText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#15803D',
+  selectedDateLabel: {
+    fontSize: 12,
+    color: '#0F766E',
+    fontWeight: '600',
   },
-  noteBox: {
+  selectedDateValue: {
+    fontSize: 16,
+    color: '#0D9488',
+    fontWeight: '800',
+  },
+  calendarContainer: {
+    backgroundColor: '#FAFAFA',
+    borderRadius: 16,
+    padding: 8,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    marginBottom: 12,
+  },
+  syncNote: {
     backgroundColor: '#EFF6FF',
     borderRadius: 10,
     padding: 10,
-    marginBottom: 20,
     borderWidth: 1,
     borderColor: '#BFDBFE',
+    marginBottom: 12,
   },
-  noteText: {
+  syncNoteText: {
     fontSize: 11,
-    color: '#1D4ED8',
+    color: '#1E40AF',
     lineHeight: 16,
   },
   footer: {
     flexDirection: 'row',
     gap: 10,
+    paddingTop: 8,
   },
   btnCancel: {
     flex: 1,
@@ -320,8 +303,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   btnCancelText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#64748B',
   },
   btnConfirm: {
@@ -331,16 +314,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#0D9488',
     alignItems: 'center',
     shadowColor: '#0D9488',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.25,
+    shadowRadius: 6,
+    elevation: 3,
   },
   btnDisabled: {
     opacity: 0.6,
   },
   btnConfirmText: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '800',
     color: '#FFFFFF',
   },

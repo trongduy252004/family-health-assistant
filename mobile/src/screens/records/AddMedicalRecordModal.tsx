@@ -108,10 +108,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [medDosage, setMedDosage] = useState('');
   const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
   const [medCreateReminder, setMedCreateReminder] = useState<boolean>(true);
+  const [medStartDate, setMedStartDate] = useState<Date>(new Date());
   const [medReminderTimes, setMedReminderTimes] = useState<string[]>(['08:00', '20:00']);
   const [medFrequencyType, setMedFrequencyType] = useState<FrequencyType>('daily');
   const [medCustomDays, setMedCustomDays] = useState<number[]>([1, 2, 3, 4, 5]);
   const [medHasEndDate, setMedHasEndDate] = useState<boolean>(false);
+  const [medEndDate, setMedEndDate] = useState<Date>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d;
+  });
   const [medEndDateDays, setMedEndDateDays] = useState<number>(7);
   const [medEnableNotification, setMedEnableNotification] = useState<boolean>(true);
   const [editingMedTimeIndex, setEditingMedTimeIndex] = useState<number | null>(null);
@@ -129,7 +135,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Loading & Modals
   const [loading, setLoading] = useState(false);
   const [pickerModal, setPickerModal] = useState<
-    'member' | 'type' | 'examDate' | 'expenseCategory' | 'medRepeat' | 'medTimePicker' | null
+    'member' | 'type' | 'examDate' | 'expenseCategory' | 'medRepeat' | 'medTimePicker' | 'medStartDate' | 'medEndDate' | null
   >(null);
 
   // State Lịch ngày khám (Visual Calendar)
@@ -239,10 +245,31 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         if (initialData.doctorConclusion) setDoctorConclusion(initialData.doctorConclusion);
         if (initialData.examinationDate) {
           const parsed = new Date(initialData.examinationDate);
-          if (!isNaN(parsed.getTime())) setExamDateObj(parsed);
+          if (!isNaN(parsed.getTime())) {
+            setExamDateObj(parsed);
+            setMedStartDate(parsed);
+            const nEnd = new Date(parsed);
+            nEnd.setDate(nEnd.getDate() + 7);
+            setMedEndDate(nEnd);
+          }
         }
         if (initialData.medications && initialData.medications.length > 0) {
-          setMedications(initialData.medications);
+          const mapped = initialData.medications.map((m: any) => ({
+            ...m,
+            name: m.name || '',
+            dosage: m.dosage || '',
+            frequency: m.frequency || 'Hàng ngày',
+            instructions: m.instructions || 'after_meal',
+            startDate: m.startDate || m.start_date || formatDateISO(examDateObj),
+            createReminder: m.createReminder !== undefined ? m.createReminder : true,
+            reminderTimes: m.reminderTimes && m.reminderTimes.length > 0 ? m.reminderTimes : ['08:00', '20:00'],
+            reminderFrequency: m.reminderFrequency || 'daily',
+            hasEndDate: m.hasEndDate !== undefined ? m.hasEndDate : Boolean(m.endDate || m.end_date || m.endDateDays),
+            endDate: m.endDate || m.end_date,
+            endDateDays: m.endDateDays || 7,
+            enableNotification: m.enableNotification !== false,
+          }));
+          setMedications(mapped);
         }
       } else {
         setMedicalFacility('');
@@ -256,7 +283,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setExpAmount('');
         setExpNotes('');
         setExpReceiptUrl('');
-        setExamDateObj(new Date());
+        const nowD = new Date();
+        setExamDateObj(nowD);
+        setMedStartDate(nowD);
+        const defEnd = new Date(nowD);
+        defEnd.setDate(defEnd.getDate() + 7);
+        setMedEndDate(defEnd);
+        setMedCreateReminder(true);
+        setMedHasEndDate(false);
+        setMedReminderTimes(['08:00', '20:00']);
+        setMedFrequencyType('daily');
       }
     }
   }, [initialData, editingRecord, visible]);
@@ -361,6 +397,34 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     }
   };
 
+  const handleSelectMedDuration = (days: number) => {
+    const nextEnd = new Date(medStartDate);
+    nextEnd.setDate(nextEnd.getDate() + days);
+    setMedEndDate(nextEnd);
+    setMedEndDateDays(days);
+  };
+
+  const toggleMedicationReminder = (index: number) => {
+    setMedications((prev) => {
+      const copy = [...prev];
+      const isCurrentlyActive = copy[index].createReminder !== false;
+      copy[index] = {
+        ...copy[index],
+        createReminder: !isCurrentlyActive,
+        reminderTimes: !isCurrentlyActive
+          ? (copy[index].reminderTimes && copy[index].reminderTimes.length > 0 ? copy[index].reminderTimes : ['08:00', '20:00'])
+          : copy[index].reminderTimes,
+        reminderFrequency: copy[index].reminderFrequency || 'daily',
+      };
+      toast.showSuccess(
+        !isCurrentlyActive
+          ? `Đã bật lịch nhắc cho thuốc: ${copy[index].name}`
+          : `Đã tắt lịch nhắc cho thuốc: ${copy[index].name}`
+      );
+      return copy;
+    });
+  };
+
   // Thêm thuốc vào đơn
   const handleAddMedication = () => {
     if (!medName.trim() || !medDosage.trim()) {
@@ -380,18 +444,21 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       dosage: medDosage.trim(),
       frequency: freqLabel,
       timing: {
-        morning: medReminderTimes.some((t) => t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
+        morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
         noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
-        evening: medReminderTimes.some((t) => t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
+        evening: medReminderTimes.some((t) => t.startsWith('17') || t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
       },
       instructions: medInstructions,
-      startDate: formatDateISO(examDateObj),
+      startDate: formatDateISO(medStartDate),
+      endDate: medHasEndDate ? formatDateISO(medEndDate) : undefined,
       createReminder: medCreateReminder,
       reminderTimes: medCreateReminder ? medReminderTimes : [],
       reminderFrequency: medFrequencyType,
       customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
       hasEndDate: medHasEndDate,
-      endDateDays: medHasEndDate ? medEndDateDays : undefined,
+      endDateDays: medHasEndDate
+        ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24)))
+        : undefined,
       enableNotification: medEnableNotification,
     };
 
@@ -615,18 +682,21 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           dosage: medDosage.trim(),
           frequency: freqLabel,
           timing: {
-            morning: medReminderTimes.some((t) => t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
+            morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
             noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
-            evening: medReminderTimes.some((t) => t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
+            evening: medReminderTimes.some((t) => t.startsWith('17') || t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
           },
           instructions: medInstructions,
-          startDate: examDateStr,
+          startDate: formatDateISO(medStartDate),
+          endDate: medHasEndDate ? formatDateISO(medEndDate) : undefined,
           createReminder: medCreateReminder,
           reminderTimes: medCreateReminder ? medReminderTimes : ['08:00', '20:00'],
           reminderFrequency: medFrequencyType,
           customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
           hasEndDate: medHasEndDate,
-          endDateDays: medHasEndDate ? medEndDateDays : undefined,
+          endDateDays: medHasEndDate
+            ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24)))
+            : undefined,
           enableNotification: medEnableNotification,
         });
       }
@@ -689,53 +759,54 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         toast.showSuccess('Đã lưu hồ sơ khám bệnh và chi phí viện phí thành công!');
       }
 
-      // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc mới trong đơn
+      // Tự động đặt Lịch nhắc uống thuốc cho các loại thuốc mới trong đơn nếu người dùng chọn tạo lịch nhắc
       if (finalMedications.length > 0 && !editingRecord?.id) {
+        let createdReminderCount = 0;
         for (const med of finalMedications) {
           if (med.createReminder !== false) {
             try {
-              const instrText =
-                med.instructions === 'before_meal'
-                  ? 'Trước ăn'
-                  : med.instructions === 'with_meal'
-                    ? 'Cùng bữa ăn'
-                    : 'Sau ăn';
-
               const rawTimes = med.reminderTimes && med.reminderTimes.length > 0
                 ? med.reminderTimes
                 : ['08:00', '20:00'];
               const formattedTimes = rawTimes.map((t) => (t.length === 5 ? `${t}:00` : t));
 
+              const medStartStr = med.startDate || med.start_date || examDateStr;
               let calculatedEndDate: string | undefined = undefined;
-              if (med.hasEndDate && med.endDateDays) {
-                const endD = new Date(examDateObj.getTime() + med.endDateDays * 24 * 60 * 60 * 1000);
-                calculatedEndDate = formatDateISO(endD);
-              } else if (med.endDate || med.end_date) {
+              if (med.endDate || med.end_date) {
                 calculatedEndDate = med.endDate || med.end_date;
+              } else if (med.hasEndDate && med.endDateDays) {
+                const sDate = new Date(medStartStr);
+                const endD = new Date(sDate.getTime() + med.endDateDays * 24 * 60 * 60 * 1000);
+                calculatedEndDate = formatDateISO(endD);
               }
 
               await remindersService.createReminder({
                 familyMemberId: selectedMember.memberId,
                 reminderType: 'medication',
                 title: `Nhắc uống thuốc: ${med.name}`,
-                notes: `Liều dùng: ${med.dosage} (${instrText}) • Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
+                notes: med.dosage
+                  ? `Liều dùng: ${med.dosage} • Theo đơn khám bệnh tại ${medicalFacility.trim()}`
+                  : `Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
                 frequencyType: med.reminderFrequency || 'daily',
                 reminderTimes: formattedTimes,
-                startDate: examDateStr,
+                startDate: medStartStr,
                 endDate: calculatedEndDate,
                 customDays: med.customDays,
                 enableNotification: med.enableNotification !== false,
               });
+              createdReminderCount++;
             } catch (err) {
               console.warn(`Lỗi tự động tạo lịch nhắc cho thuốc ${med.name}:`, err);
             }
           }
         }
         // Làm mới ngay lập tức danh sách lịch nhắc và chuông báo
-        try {
-          await refreshNotifications();
-        } catch (e) {
-          console.warn('Lỗi làm mới thông báo:', e);
+        if (createdReminderCount > 0) {
+          try {
+            await refreshNotifications();
+          } catch (e) {
+            console.warn('Lỗi làm mới thông báo:', e);
+          }
         }
       }
 
@@ -1144,19 +1215,49 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 {medications.map((med, index) => (
                   <View key={index} style={styles.medCard}>
                     <View style={styles.medMeta}>
-                      <Text style={styles.medTitle}>{med.name}</Text>
+                      <View style={styles.medHeaderRow}>
+                        <Text style={styles.medTitle}>{med.name}</Text>
+                        <TouchableOpacity
+                          style={[
+                            styles.medReminderToggleBtn,
+                            med.createReminder !== false ? styles.medReminderToggleActive : styles.medReminderToggleInactive,
+                          ]}
+                          onPress={() => toggleMedicationReminder(index)}
+                          activeOpacity={0.7}
+                        >
+                          <Text
+                            style={[
+                              styles.medReminderToggleText,
+                              med.createReminder !== false ? styles.medReminderToggleTextActive : styles.medReminderToggleTextInactive,
+                            ]}
+                          >
+                            {med.createReminder !== false ? '🔔 Đặt lịch nhắc' : '🔕 Không nhắc'}
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
+
                       <Text style={styles.medSub}>
-                        {med.dosage} • {med.instructions === 'before_meal' ? 'Trước ăn' : med.instructions === 'with_meal' ? 'Cùng bữa ăn' : 'Sau ăn'}
+                        {med.dosage}
                       </Text>
-                      {med.createReminder && med.reminderTimes && med.reminderTimes.length > 0 ? (
+
+                      {med.createReminder !== false ? (
                         <View style={styles.medReminderBadge}>
                           <Text style={styles.medReminderBadgeText}>
-                            🔔 Lịch nhắc: {med.reminderTimes.join(', ')} (Hàng ngày)
+                            ⏰ {med.reminderTimes && med.reminderTimes.length > 0 ? med.reminderTimes.join(', ') : '08:00, 20:00'}
+                            {' • '}{MED_REPEAT_OPTIONS.find((r) => r.key === (med.reminderFrequency || 'daily'))?.label || 'Hàng ngày'}
+                            {med.endDate ? ` • Đến ${formatDateDisplay(new Date(med.endDate))}` : med.endDateDays ? ` • ${med.endDateDays} ngày` : ' • Liên tục'}
                           </Text>
                         </View>
-                      ) : null}
+                      ) : (
+                        <View style={styles.medNoReminderBadge}>
+                          <Text style={styles.medNoReminderBadgeText}>
+                            🔕 Thuốc này không đặt lịch nhắc
+                          </Text>
+                        </View>
+                      )}
                     </View>
-                    <TouchableOpacity onPress={() => handleRemoveMedication(index)}>
+
+                    <TouchableOpacity onPress={() => handleRemoveMedication(index)} style={styles.removeMedBtn}>
                       <Text style={styles.removeText}>Xóa</Text>
                     </TouchableOpacity>
                   </View>
@@ -1182,63 +1283,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     onChangeText={setMedDosage}
                   />
 
-                  {/* Hướng dẫn dùng thuốc */}
-                  <View style={{ marginTop: 8 }}>
-                    <Text style={styles.subLabelCompact}>Thời điểm uống thuốc</Text>
-                    <View style={styles.instructionBtnGroupRow}>
-                      <TouchableOpacity
-                        style={[
-                          styles.instructionBtnChip,
-                          medInstructions === 'after_meal' && styles.instructionBtnChipActive,
-                        ]}
-                        onPress={() => setMedInstructions('after_meal')}
-                      >
-                        <Text
-                          style={[
-                            styles.instructionBtnChipText,
-                            medInstructions === 'after_meal' && styles.instructionBtnChipTextActive,
-                          ]}
-                        >
-                          Sau ăn
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[
-                          styles.instructionBtnChip,
-                          medInstructions === 'before_meal' && styles.instructionBtnChipActive,
-                        ]}
-                        onPress={() => setMedInstructions('before_meal')}
-                      >
-                        <Text
-                          style={[
-                            styles.instructionBtnChipText,
-                            medInstructions === 'before_meal' && styles.instructionBtnChipTextActive,
-                          ]}
-                        >
-                          Trước ăn
-                        </Text>
-                      </TouchableOpacity>
-
-                      <TouchableOpacity
-                        style={[
-                          styles.instructionBtnChip,
-                          medInstructions === 'with_meal' && styles.instructionBtnChipActive,
-                        ]}
-                        onPress={() => setMedInstructions('with_meal')}
-                      >
-                        <Text
-                          style={[
-                            styles.instructionBtnChipText,
-                            medInstructions === 'with_meal' && styles.instructionBtnChipTextActive,
-                          ]}
-                        >
-                          Cùng bữa ăn
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-
                   {/* Công tắc Đặt lịch nhắc uống thuốc kiểu Switch */}
                   <View style={styles.medSwitchRow}>
                     <View style={{ flex: 1 }}>
@@ -1256,7 +1300,22 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   {/* Cấu hình Lịch nhắc (Giờ nhắc, Tần suất, Ngày kết thúc, Thông báo) tương tự AddReminderModal */}
                   {medCreateReminder && (
                     <View style={styles.medReminderConfigBox}>
-                      {/* 1. GIỜ NHẮC (Có nút + Thêm giờ nhắc & ⏰ Time buttons) */}
+                      {/* 1. NGÀY BẮT ĐẦU */}
+                      <TouchableOpacity
+                        style={styles.cardRowCompact}
+                        activeOpacity={0.7}
+                        onPress={() => setPickerModal('medStartDate')}
+                      >
+                        <Text style={styles.rowLabelCompact}>Ngày bắt đầu uống</Text>
+                        <View style={styles.rowRight}>
+                          <Text style={styles.rowValueHighlightCompact}>
+                            {formatDateDisplay(medStartDate)}
+                          </Text>
+                          <Text style={styles.chevronCompact}>›</Text>
+                        </View>
+                      </TouchableOpacity>
+
+                      {/* 2. GIỜ NHẮC (Có nút + Thêm giờ nhắc & ⏰ Time buttons) */}
                       <View style={styles.timeSectionHeader}>
                         <Text style={styles.rowLabelCompact}>Giờ nhắc uống thuốc</Text>
                         <TouchableOpacity onPress={handleAddMedTime} style={styles.addTimeChip}>
@@ -1288,7 +1347,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         ))}
                       </View>
 
-                      {/* 2. TẦN SUẤT & LẶP LẠI */}
+                      {/* 3. TẦN SUẤT & LẶP LẠI */}
                       <TouchableOpacity
                         style={styles.cardRowCompact}
                         activeOpacity={0.7}
@@ -1326,37 +1385,69 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         </View>
                       )}
 
-                      {/* 3. CÓ NGÀY KẾT THÚC (Switch) */}
+                      {/* 4. CÓ NGÀY KẾT THÚC (Switch) */}
                       <View style={styles.switchRowCompact}>
-                        <Text style={styles.rowLabelCompact}>Có ngày kết thúc</Text>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.rowLabelCompact}>Có ngày kết thúc</Text>
+                          <Text style={styles.switchSubLabelCompact}>
+                            {medHasEndDate ? 'Thiết lập ngày kết thúc cho lịch nhắc thuốc' : 'Duy trì liên tục (không có ngày kết thúc)'}
+                          </Text>
+                        </View>
                         <Switch
                           value={medHasEndDate}
-                          onValueChange={setMedHasEndDate}
+                          onValueChange={(val) => {
+                            setMedHasEndDate(val);
+                            if (val && medEndDate < medStartDate) {
+                              const nEnd = new Date(medStartDate);
+                              nEnd.setDate(nEnd.getDate() + 7);
+                              setMedEndDate(nEnd);
+                            }
+                          }}
                           trackColor={{ false: '#E9E9EA', true: '#34C759' }}
                           thumbColor="#FFFFFF"
                         />
                       </View>
 
                       {medHasEndDate && (
-                        <View style={styles.endDateDaysRow}>
-                          <Text style={styles.subLabelCompact}>Thời gian uống (số ngày):</Text>
-                          <View style={styles.daysPresetRow}>
-                            {[3, 5, 7, 10, 14, 30].map((days) => (
-                              <TouchableOpacity
-                                key={days}
-                                style={[styles.dayPresetPill, medEndDateDays === days && styles.dayPresetPillActive]}
-                                onPress={() => setMedEndDateDays(days)}
-                              >
-                                <Text style={[styles.dayPresetText, medEndDateDays === days && styles.dayPresetTextActive]}>
-                                  {days} ngày
-                                </Text>
-                              </TouchableOpacity>
-                            ))}
+                        <>
+                          <TouchableOpacity
+                            style={styles.cardRowCompact}
+                            activeOpacity={0.7}
+                            onPress={() => setPickerModal('medEndDate')}
+                          >
+                            <Text style={styles.rowLabelCompact}>Chọn ngày kết thúc</Text>
+                            <View style={styles.rowRight}>
+                              <Text style={styles.rowValueHighlightCompact}>
+                                {formatDateDisplay(medEndDate)}
+                              </Text>
+                              <Text style={styles.chevronCompact}>›</Text>
+                            </View>
+                          </TouchableOpacity>
+
+                          <View style={styles.endDateDaysRow}>
+                            <Text style={styles.subLabelCompact}>Gợi ý nhanh thời gian liệu trình:</Text>
+                            <View style={styles.daysPresetRow}>
+                              {[3, 5, 7, 10, 14, 30].map((days) => {
+                                const diffDays = Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24));
+                                const isSelected = diffDays === days;
+                                return (
+                                  <TouchableOpacity
+                                    key={days}
+                                    style={[styles.dayPresetPill, isSelected && styles.dayPresetPillActive]}
+                                    onPress={() => handleSelectMedDuration(days)}
+                                  >
+                                    <Text style={[styles.dayPresetText, isSelected && styles.dayPresetTextActive]}>
+                                      {days} ngày
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
                           </View>
-                        </View>
+                        </>
                       )}
 
-                      {/* 4. BẬT THÔNG BÁO (Switch) */}
+                      {/* 5. BẬT THÔNG BÁO (Switch) */}
                       <View style={styles.switchRowCompact}>
                         <View>
                           <Text style={styles.rowLabelCompact}>Bật thông báo nhắc nhở</Text>
@@ -1548,6 +1639,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     {pickerModal === 'expenseCategory' && 'Chọn loại chi phí'}
                     {pickerModal === 'medRepeat' && 'Chọn tần suất lặp lại'}
                     {pickerModal === 'medTimePicker' && 'Đặt giờ nhắc uống thuốc'}
+                    {pickerModal === 'medStartDate' && 'Chọn ngày bắt đầu uống thuốc'}
+                    {pickerModal === 'medEndDate' && 'Chọn ngày kết thúc uống thuốc'}
                   </Text>
                   <TouchableOpacity onPress={() => setPickerModal(null)}>
                     <Text style={styles.pickerDoneText}>Xong</Text>
@@ -1674,6 +1767,42 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           return;
                         }
                         setExamDateObj(selectedDate);
+                        setPickerModal(null);
+                      }}
+                    />
+                  )}
+
+                  {/* Medication Start Date Picker */}
+                  {pickerModal === 'medStartDate' && (
+                    <CalendarPicker
+                      value={formatDateISO(medStartDate)}
+                      onDateChange={(dateStr) => {
+                        const parts = dateStr.split('-').map(Number);
+                        const selectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                        setMedStartDate(selectedDate);
+                        if (medEndDate < selectedDate) {
+                          const nEnd = new Date(selectedDate);
+                          nEnd.setDate(nEnd.getDate() + 7);
+                          setMedEndDate(nEnd);
+                        }
+                        setPickerModal(null);
+                      }}
+                    />
+                  )}
+
+                  {/* Medication End Date Picker */}
+                  {pickerModal === 'medEndDate' && (
+                    <CalendarPicker
+                      value={formatDateISO(medEndDate)}
+                      minDate={formatDateISO(medStartDate)}
+                      onDateChange={(dateStr) => {
+                        const parts = dateStr.split('-').map(Number);
+                        const selectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                        if (selectedDate < medStartDate) {
+                          toast.showWarning('Ngày kết thúc không thể trước ngày bắt đầu.');
+                          return;
+                        }
+                        setMedEndDate(selectedDate);
                         setPickerModal(null);
                       }}
                     />
@@ -1933,6 +2062,64 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     color: '#000000',
+  },
+  medHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingRight: 8,
+    marginBottom: 2,
+  },
+  medReminderToggleBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  medReminderToggleActive: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#10B981',
+  },
+  medReminderToggleInactive: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#CBD5E1',
+  },
+  medReminderToggleText: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  medReminderToggleTextActive: {
+    color: '#059669',
+  },
+  medReminderToggleTextInactive: {
+    color: '#64748B',
+  },
+  medNoReminderBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+    marginTop: 4,
+    alignSelf: 'flex-start',
+  },
+  medNoReminderBadgeText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#64748B',
+  },
+  removeMedBtn: {
+    paddingLeft: 8,
+    paddingVertical: 4,
+  },
+  rowValueHighlightCompact: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#2563EB',
+  },
+  switchSubLabelCompact: {
+    fontSize: 11,
+    color: '#64748B',
+    marginTop: 2,
   },
   medSub: {
     fontSize: 13,

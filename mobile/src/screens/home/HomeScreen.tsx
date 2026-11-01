@@ -7,6 +7,7 @@ import {
   RefreshControl,
   TouchableOpacity,
   Modal,
+  Image,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
@@ -325,10 +326,42 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {/* 1. Thanh chọn thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
 
+        {/* Banner mời tham gia/tạo nhóm khi chưa có gia đình */}
+        {!activeMember?.familyId && (
+          <TouchableOpacity
+            style={styles.unjoinedHomeBanner}
+            onPress={() => setShowFamilyModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.unjoinedHomeIcon}>
+              <Text style={{ fontSize: 22 }}>👥</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.unjoinedHomeTitle}>Chưa tham gia nhóm gia đình</Text>
+              <Text style={styles.unjoinedHomeSub}>
+                Nhấn vào đây để Tạo nhóm mới hoặc Quét QR / Nhập mã tham gia cùng người thân.
+              </Text>
+            </View>
+            <Text style={styles.unjoinedHomeArrow}>›</Text>
+          </TouchableOpacity>
+        )}
+
         {/* 2. Thẻ Tổng quan Sức khỏe Thành viên (Gọn gàng, tập trung thông tin cốt lõi) */}
         <View style={styles.overviewCard}>
           <View style={styles.overviewTopRow}>
-            <View style={{ flex: 1 }}>
+            <View style={styles.overviewMemberAvatarCircle}>
+              {((activeMember as any)?.avatar_url || (user as any)?.avatar_url) ? (
+                <Image
+                  source={{ uri: (activeMember as any)?.avatar_url || (user as any)?.avatar_url }}
+                  style={styles.overviewMemberAvatarImg}
+                />
+              ) : (
+                <Text style={styles.overviewMemberAvatarLetter}>
+                  {(activeMember?.displayName || user?.full_name || 'T').trim().charAt(0).toUpperCase()}
+                </Text>
+              )}
+            </View>
+            <View style={{ flex: 1, marginLeft: 10 }}>
               <Text style={[styles.memberLabel, { fontSize: scaleFont(12) }]}>
                 Hồ sơ đang theo dõi
               </Text>
@@ -746,6 +779,25 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     gap: 8,
   },
+  overviewMemberAvatarCircle: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  overviewMemberAvatarImg: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+  },
+  overviewMemberAvatarLetter: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
   memberLabel: {
     color: colors.textSecondary,
     fontWeight: '500',
@@ -1004,5 +1056,40 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.8,
     marginTop: -2,
+  },
+  unjoinedHomeBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1.5,
+    borderColor: '#FDE68A',
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    marginBottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  unjoinedHomeIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#FDE68A',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unjoinedHomeTitle: {
+    ...typography.bodyBold,
+    color: '#92400E',
+    fontSize: 14,
+  },
+  unjoinedHomeSub: {
+    ...typography.caption,
+    color: '#B45309',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  unjoinedHomeArrow: {
+    fontSize: 22,
+    color: '#B45309',
+    fontWeight: '700',
   },
 });

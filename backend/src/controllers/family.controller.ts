@@ -13,6 +13,18 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
     return;
   }
 
+  // Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm
+  const checkExistingFam = await pool.query(
+    'SELECT id, family_id FROM family_members WHERE user_id = $1 LIMIT 1',
+    [userId]
+  );
+  if (checkExistingFam.rows.length > 0) {
+    res.status(400).json({
+      message: 'Bạn đã tham gia một nhóm gia đình rồi. Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm. Vui lòng rời nhóm hiện tại trước khi tạo nhóm mới.',
+    });
+    return;
+  }
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -64,6 +76,18 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
 
   if (!inviteCode || !displayName) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã mời và tên hiển thị.' });
+    return;
+  }
+
+  // Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm
+  const checkExistingFam = await pool.query(
+    'SELECT id, family_id FROM family_members WHERE user_id = $1 LIMIT 1',
+    [userId]
+  );
+  if (checkExistingFam.rows.length > 0) {
+    res.status(400).json({
+      message: 'Bạn đã tham gia một nhóm gia đình rồi. Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm. Vui lòng rời nhóm hiện tại trước khi tham gia nhóm mới.',
+    });
     return;
   }
 
@@ -147,26 +171,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.is_dependent ASC,
         fm.joined_at ASC
     `;
-    let result = await pool.query(query, [userId]);
-
-    if (result.rows.length === 0) {
-      const userRes = await pool.query('SELECT full_name FROM users WHERE id = $1', [userId]);
-      const fullName = userRes.rows[0]?.full_name || 'Tài khoản mới';
-      const inviteCode = crypto.randomBytes(3).toString('hex').toUpperCase();
-      const newFam = await pool.query(
-        `INSERT INTO families (name, invite_code, created_by)
-         VALUES ($1, $2, $3)
-         RETURNING id, name, invite_code`,
-        [`Gia đình ${fullName}`, inviteCode, userId]
-      );
-      await pool.query(
-        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
-         VALUES ($1, $2, $3, 'owner', FALSE, NULL, 'Chủ hộ')`,
-        [newFam.rows[0].id, userId, fullName]
-      );
-      result = await pool.query(query, [userId]);
-    }
-
+    const result = await pool.query(query, [userId]);
     res.status(200).json({ families: result.rows });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy danh sách gia đình.', error: (error as Error).message });
@@ -466,6 +471,7 @@ export const dissolveFamily = async (req: AuthRequest, res: Response): Promise<v
       return;
     }
 
+    await pool.query('DELETE FROM family_members WHERE family_id = $1', [familyId]);
     await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
 
     res.status(200).json({ message: 'Đã giải tán nhóm gia đình thành công.' });
@@ -542,6 +548,7 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
       }
 
       // Nếu là thành viên duy nhất, rời nhóm đồng nghĩa giải tán nhóm
+      await pool.query('DELETE FROM family_members WHERE family_id = $1', [familyId]);
       await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
       res.status(200).json({ message: 'Bạn đã rời và giải tán nhóm gia đình thành công.' });
       return;
@@ -620,15 +627,23 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
         `UPDATE family_members
          SET display_name = $1, relationship = $2, date_of_birth = $3
          WHERE id = $4
-         RETURNING id, family_id, display_name, role, is_dependent, relationship, date_of_birth`,
+         RETURNING id, family_id, user_id, display_name, role, is_dependent, relationship, date_of_birth`,
         [displayName.trim(), relationship?.trim() || 'Thành viên', validatedDob, memberId]
       );
+      // Tự động đồng bộ sang users.date_of_birth nếu thành viên gắn với tài khoản user
+      const linkedUserId = updated.rows[0]?.user_id;
+      if (linkedUserId) {
+        await pool.query(
+          `UPDATE users SET date_of_birth = $1 WHERE id = $2`,
+          [validatedDob, linkedUserId]
+        );
+      }
     } else {
       updated = await pool.query(
         `UPDATE family_members
          SET display_name = $1, relationship = $2
          WHERE id = $3
-         RETURNING id, family_id, display_name, role, is_dependent, relationship, date_of_birth`,
+         RETURNING id, family_id, user_id, display_name, role, is_dependent, relationship, date_of_birth`,
         [displayName.trim(), relationship?.trim() || 'Thành viên', memberId]
       );
     }

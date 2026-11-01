@@ -29,9 +29,11 @@ export const Header: React.FC<HeaderProps> = ({
   style,
 }) => {
   const { user } = useAuth();
-  const { activeMember } = useFamily();
+  const { families, activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const [showGuideModal, setShowGuideModal] = useState(false);
+
+  const hasFamily = Boolean(activeMember?.familyId && families && families.length > 0);
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
@@ -80,15 +82,22 @@ export const Header: React.FC<HeaderProps> = ({
             onPress={onMemberSelectorPress}
             activeOpacity={0.7}
           >
-            <View style={styles.avatarCircle}>
+            <View style={[styles.avatarCircle, !hasFamily && styles.avatarCircleUnjoined]}>
               <Text style={[styles.avatarText, { fontSize: scaleFont(12) }]}>
-                🏠
+                {hasFamily ? '🏠' : '👥'}
               </Text>
             </View>
             <View style={styles.memberInfo}>
               <Text style={[styles.memberLabel, { fontSize: scaleFont(11) }]}>Nhóm gia đình:</Text>
-              <Text style={[styles.memberName, { fontSize: scaleFont(13) }]} numberOfLines={1}>
-                {activeMember?.familyName || 'Gia đình 3 Thế Hệ Hạnh Phúc'}
+              <Text
+                style={[
+                  styles.memberName,
+                  { fontSize: scaleFont(13) },
+                  !hasFamily && styles.memberNameUnjoined,
+                ]}
+                numberOfLines={1}
+              >
+                {hasFamily ? (activeMember?.familyName || 'Gia đình') : 'Chưa tham gia nhóm'}
               </Text>
             </View>
             <Text style={[styles.chevronText, { fontSize: scaleFont(14) }]}>▾</Text>
@@ -206,6 +215,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: spacing.xs + 2,
   },
+  avatarCircleUnjoined: {
+    backgroundColor: '#F59E0B',
+  },
   avatarText: {
     color: colors.textInverted,
     fontSize: 12,
@@ -225,6 +237,10 @@ const styles = StyleSheet.create({
     ...typography.bodyBold,
     color: colors.primaryDark,
     fontSize: 13,
+  },
+  memberNameUnjoined: {
+    color: '#D97706',
+    fontWeight: '700',
   },
   chevronText: {
     fontSize: 14,

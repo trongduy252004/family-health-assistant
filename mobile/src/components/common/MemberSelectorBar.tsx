@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   ViewStyle,
+  Image,
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -35,18 +36,6 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
     return null;
   }
 
-  const getRoleIcon = (role?: string, relationship?: string, isDependent?: boolean) => {
-    if (isDependent) return '🛡️';
-    const rel = (relationship || '').toLowerCase();
-    if (rel.includes('bố') || rel.includes('cha') || rel.includes('ba')) return '👴';
-    if (rel.includes('mẹ') || rel.includes('má')) return '👵';
-    if (rel.includes('con') || rel.includes('bé')) return '👶';
-    if (rel.includes('vợ')) return '👩';
-    if (rel.includes('chồng')) return '👨';
-    if (role === 'owner') return '👑';
-    return '👤';
-  };
-
   return (
     <View style={[styles.container, style]}>
       <ScrollView
@@ -62,12 +51,14 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;
           const ageInfo = formatAgeAndDob(m.date_of_birth);
+          const avatarUri = (m as any).avatar_url || (m as any).avatarUrl || (m as any).avatar;
+          const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
           const roleOrRel = m.role === 'owner'
-            ? 'Chủ hộ'
+            ? (m.relationship || 'Chủ hộ')
             : (m.relationship && m.relationship !== 'Thành viên'
               ? m.relationship
-              : (m.role === 'deputy' ? 'Mẹ (Phó chủ)' : 'Thành viên'));
+              : (m.role === 'deputy' ? 'Phó chủ' : 'Thành viên'));
 
           return (
             <TouchableOpacity
@@ -99,15 +90,32 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                 style={[
                   styles.avatarWrapper,
                   isDependent
-                    ? styles.avatarWrapperDependent
+                    ? isSelected
+                      ? styles.avatarWrapperDependentSelected
+                      : styles.avatarWrapperDependent
                     : isSelected
                       ? styles.avatarWrapperSelected
                       : styles.avatarWrapperDefault,
                 ]}
               >
-                <Text style={styles.avatarIcon}>
-                  {getRoleIcon(m.role, m.relationship, isDependent)}
-                </Text>
+                {avatarUri ? (
+                  <Image source={{ uri: avatarUri }} style={styles.avatarImage} />
+                ) : (
+                  <Text
+                    style={[
+                      styles.avatarInitial,
+                      isDependent
+                        ? isSelected
+                          ? styles.avatarInitialDependentSelected
+                          : styles.avatarInitialDependent
+                        : isSelected
+                          ? styles.avatarInitialSelected
+                          : styles.avatarInitialDefault,
+                    ]}
+                  >
+                    {initialLetter}
+                  </Text>
+                )}
                 {isSelected ? (
                   <View style={[styles.checkBadge, isDependent && styles.checkBadgeDependent]}>
                     <Text style={styles.checkText}>✓</Text>
@@ -132,14 +140,14 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                   >
                     {displayNameText}
                   </Text>
-                </View>
-
-                <View style={styles.subRow}>
                   {isDependent ? (
                     <View style={styles.dependentTag}>
                       <Text style={styles.dependentTagText}>Phụ thuộc</Text>
                     </View>
                   ) : null}
+                </View>
+
+                <View style={styles.subRow}>
                   <Text
                     style={[
                       styles.relationshipText,
@@ -218,20 +226,45 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
+    overflow: 'hidden',
   },
   avatarWrapperDefault: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#E0E7FF',
   },
   avatarWrapperSelected: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.primary,
   },
   avatarWrapperDependent: {
     backgroundColor: '#FEF3C7',
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: '#F59E0B',
   },
-  avatarIcon: {
-    fontSize: 16,
+  avatarWrapperDependentSelected: {
+    backgroundColor: '#F59E0B',
+    borderWidth: 1.5,
+    borderColor: '#D97706',
+  },
+  avatarInitial: {
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  avatarInitialDefault: {
+    color: '#3730A3',
+  },
+  avatarInitialSelected: {
+    color: '#FFFFFF',
+  },
+  avatarInitialDependent: {
+    color: '#92400E',
+  },
+  avatarInitialDependentSelected: {
+    color: '#FFFFFF',
+  },
+  avatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
   },
   checkBadge: {
     position: 'absolute',
@@ -260,6 +293,7 @@ const styles = StyleSheet.create({
   nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
   },
   displayName: {
     ...typography.caption,

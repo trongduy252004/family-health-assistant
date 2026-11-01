@@ -101,6 +101,9 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
     }
 
     const member = memberRes.rows[0];
+    const birthDate = member.date_of_birth
+      ? new Date(member.date_of_birth).toISOString().slice(0, 10)
+      : undefined;
 
     // Kiểm tra xem đã có lịch tiêm trong DB chưa
     const existing = await pool.query(
@@ -108,9 +111,78 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
        FROM vaccine_schedules vs
        JOIN family_members fm ON vs.family_member_id = fm.id
        WHERE vs.family_member_id = $1
-       ORDER BY vs.scheduled_date ASC, vs.target_age_months ASC`,
+       ORDER BY vs.target_age_months ASC, vs.scheduled_date ASC`,
       [memberId]
     );
+
+    // Tự động đồng bộ đầy đủ toàn bộ danh mục từ database (vaccine_schedule_catalog)
+    // đảm bảo tất cả thành viên đều có đầy đủ tất cả các mũi tiêm trong đời, không bị thiếu hoặc khác nhau.
+    if (birthDate) {
+      const baseDob = new Date(birthDate);
+      if (!isNaN(baseDob.getTime())) {
+        const templates = await loadVaccineScheduleTemplates();
+        const existingKeySet = new Set(
+          existing.rows.flatMap((r: any) => [
+            r.catalog_template_id,
+            `${r.disease_prevented}__${r.dose_order}__${r.target_age_group}`,
+            `${r.vaccine_name}__${r.dose_order}__${r.target_age_group}`,
+          ].filter(Boolean))
+        );
+
+        let insertedNew = false;
+        for (const t of templates) {
+          const key1 = t.catalog_template_id;
+          const key2 = `${t.disease}__${t.doseOrder}__${t.ageGroup}`;
+          if (existingKeySet.has(key1) || existingKeySet.has(key2)) {
+            continue;
+          }
+
+          const scheduledDate = addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
+          const status = computeDynamicStatus(scheduledDate);
+
+          await pool.query(
+            `INSERT INTO vaccine_schedules (
+              family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
+              target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months, catalog_template_id
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+            [
+              memberId,
+              t.disease,
+              t.disease,
+              t.doseOrder,
+              t.doseName,
+              t.ageMonths,
+              t.ageGroup,
+              scheduledDate,
+              status,
+              t.advanceAlertDays,
+              t.recurrenceMonths || null,
+              t.catalog_template_id,
+            ]
+          );
+          insertedNew = true;
+        }
+
+        if (insertedNew || existing.rows.length === 0) {
+          const reloaded = await pool.query(
+            `SELECT vs.*, fm.display_name AS member_name
+             FROM vaccine_schedules vs
+             JOIN family_members fm ON vs.family_member_id = fm.id
+             WHERE vs.family_member_id = $1
+             ORDER BY vs.target_age_months ASC, vs.scheduled_date ASC`,
+            [memberId]
+          );
+          const items = reloaded.rows.map((row) => {
+            if (row.status !== 'completed') {
+              row.status = computeDynamicStatus(row.scheduled_date);
+            }
+            return row;
+          });
+          res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
+          return;
+        }
+      }
+    }
 
     if (existing.rows.length > 0) {
       // Cập nhật trạng thái động cho các mũi chưa tiêm — KHÔNG thay đổi mũi completed
@@ -121,25 +193,17 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
         return row;
       });
 
-      res.status(200).json({ vaccines: items, needsBirthDate: false });
+      res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
       return;
     }
 
-    // Chưa có lịch: luôn yêu cầu người dùng xác nhận ngày sinh trước khi tạo.
-    // date_of_birth đã dùng COALESCE(fm.date_of_birth, u.date_of_birth), nên giá trị
-    // này tự lấy từ hồ sơ phụ thuộc hoặc hồ sơ tài khoản tương ứng.
-    const birthDate = member.date_of_birth
-      ? new Date(member.date_of_birth).toISOString().slice(0, 10)
-      : undefined;
-
+    // Chưa có ngày sinh: yêu cầu người dùng nhập/xác nhận ngày sinh.
     res.status(200).json({
       vaccines: [],
       needsBirthDate: true,
       memberName: member.display_name,
       birthDate,
-      message: birthDate
-        ? `Vui lòng xác nhận ngày sinh của ${member.display_name} trước khi tạo hồ sơ tiêm chủng.`
-        : `Vui lòng nhập ngày sinh của ${member.display_name} để tạo hồ sơ tiêm chủng.`,
+      message: `Vui lòng nhập ngày sinh của ${member.display_name} để hiển thị lịch tiêm chủng.`,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi truy vấn lộ trình tiêm chủng.', error: (error as Error).message });
@@ -193,11 +257,15 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
       [memberId]
     );
 
-    // Cập nhật date_of_birth trong family_members
-    await pool.query(
-      `UPDATE family_members SET date_of_birth = $1 WHERE id = $2`,
+    // Cập nhật date_of_birth trong family_members và tự động đồng bộ sang users nếu là tài khoản người dùng
+    const fmRes = await pool.query(
+      `UPDATE family_members SET date_of_birth = $1 WHERE id = $2 RETURNING user_id`,
       [birthDate, memberId]
     );
+    const linkedUserId = fmRes.rows[0]?.user_id;
+    if (linkedUserId) {
+      await pool.query(`UPDATE users SET date_of_birth = $1 WHERE id = $2`, [birthDate, linkedUserId]);
+    }
 
     const items = [];
     const templates = await loadVaccineScheduleTemplates();
@@ -334,17 +402,20 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     vaccineName,
     diseasePrevented,
     doseName,
+    doseOrder,
+    targetAgeGroup,
     scheduledDate,
     administeredDate,
     administeredLocation,
     batchNumber,
     notes,
     status,
+    applyToAll,
   } = req.body;
   const userId = req.user?.userId;
 
   if (!familyMemberId || !vaccineName || !scheduledDate) {
-    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên, tên vắc-xin và ngày hẹn tiêm.' });
+    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên, tên vắc-xin và ngày khuyến nghị tiêm.' });
     return;
   }
 
@@ -359,17 +430,21 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     const famRes = await pool.query(`SELECT family_id FROM family_members WHERE id = $1`, [familyMemberId]);
     const familyId = famRes.rows[0]?.family_id;
 
-    // Lấy tất cả thành viên trong gia đình
-    const allMembersRes = familyId
-      ? await pool.query(`SELECT id FROM family_members WHERE family_id = $1`, [familyId])
-      : { rows: [{ id: familyMemberId }] };
+    // Xác định danh sách thành viên cần thêm: nếu applyToAll === true thì cả nhà, ngược lại chỉ thành viên hiện tại
+    let targetMembers = [{ id: familyMemberId }];
+    if (applyToAll === true && familyId) {
+      const allMembersRes = await pool.query(`SELECT id FROM family_members WHERE family_id = $1`, [familyId]);
+      if (allMembersRes.rows.length > 0) {
+        targetMembers = allMembersRes.rows;
+      }
+    }
 
     const targetDisease = diseasePrevented ? diseasePrevented.trim() : vaccineName.trim();
     const targetDoseName = doseName ? doseName.trim() : 'Mũi tiêm bổ sung';
 
     let primaryResult: any = null;
 
-    for (const member of allMembersRes.rows) {
+    for (const member of targetMembers) {
       const isTargetMember = member.id === familyMemberId;
       const memberStatus = isTargetMember
         ? (status || (administeredDate ? 'completed' : 'scheduled'))
@@ -381,17 +456,33 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
         ? (notes?.trim() || null)
         : 'Mũi tiêm đăng ký chung cho gia đình';
 
+      // Tính dose_order phù hợp cho bệnh này nếu chưa có
+      let finalDoseOrder = doseOrder ? Number(doseOrder) : 1;
+      if (!doseOrder || isNaN(finalDoseOrder) || finalDoseOrder <= 0) {
+        const orderRes = await pool.query(
+          `SELECT COALESCE(MAX(dose_order), 0) + 1 AS next_order
+           FROM vaccine_schedules
+           WHERE family_member_id = $1 AND (disease_prevented ILIKE $2 OR vaccine_name ILIKE $2)`,
+          [member.id, `%${targetDisease}%`]
+        );
+        finalDoseOrder = Number(orderRes.rows[0]?.next_order) || 1;
+      }
+
+      const finalAgeGroup = targetAgeGroup?.trim() || (applyToAll ? 'Cả gia đình' : 'Theo chỉ định');
+
       const resInsert = await pool.query(
         `INSERT INTO vaccine_schedules (
           family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
           target_age_group, scheduled_date, status, administered_date, administered_location, batch_number, notes
-        ) VALUES ($1, $2, $3, 1, $4, 'Cả gia đình', $5, $6, $7, $8, $9, $10)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
         RETURNING *`,
         [
           member.id,
           vaccineName.trim(),
           targetDisease,
+          finalDoseOrder,
           targetDoseName,
+          finalAgeGroup,
           scheduledDate,
           memberStatus,
           memberAdminDate,
@@ -406,10 +497,14 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
       }
     }
 
+    const successMsg = applyToAll && targetMembers.length > 1
+      ? `Đã thêm mũi tiêm thành công cho tất cả ${targetMembers.length} thành viên trong gia đình!`
+      : `Đã thêm mũi tiêm ${targetDoseName} (${vaccineName.trim()}) thành công!`;
+
     res.status(201).json({
-      message: `Đã thêm mũi tiêm thành công cho tất cả ${allMembersRes.rows.length} thành viên trong gia đình!`,
+      message: successMsg,
       vaccine: primaryResult,
-      totalAdded: allMembersRes.rows.length,
+      totalAdded: targetMembers.length,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi thêm mũi tiêm.', error: (error as Error).message });

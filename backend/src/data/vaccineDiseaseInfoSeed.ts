@@ -218,6 +218,15 @@ export const vaccineDiseaseInfoSeed: Record<string, VaccineDiseaseInfo> = {
     vaccine_schedule_detail: 'Vắc-xin tái tổ hợp phòng zona thường gồm 2 liều cách nhau 2–6 tháng theo hướng dẫn CDC/sản phẩm. Tuổi chỉ định và khả năng cung ứng tại Việt Nam cần được bác sĩ/cơ sở tiêm xác nhận.',
     source_url: 'https://www.who.int/teams/immunization-vaccines-and-biologicals/diseases/herpes-zoster-%28shingles%29',
   },
+  'bệnh zona thần kinh': {
+    summary: 'Bệnh zona thần kinh (giời leo) gây đau buốt dọc dây thần kinh, nổi mụn nước mạn sườn, mặt và nguy cơ đau dây thần kinh hậu zona kéo dài nhiều năm.',
+    transmission: 'Do vi-rút Varicella-zoster (thủy đậu) tái hoạt động khi hệ miễn dịch suy giảm theo tuổi tác.',
+    concern: 'Đau dữ dội kéo dài nhiều năm, suy kiệt, biến chứng loét giác mạc gây mù mắt, liệt mặt.',
+    causative_agent: 'Vi-rút Varicella-zoster (VZV) tái hoạt động.',
+    recommended_age: 'Khuyến cáo tiêm từ 50 tuổi trở lên (2 liều cách 2–6 tháng) hoặc từ 18 tuổi ở người suy giảm miễn dịch.',
+    vaccine_schedule_detail: 'Vắc-xin Shingrix tái tổ hợp: Phác đồ 2 liều tiêm bắp cách nhau 2 đến 6 tháng, hiệu quả bảo vệ lên đến 97%.',
+    source_url: 'https://www.who.int/teams/immunization-vaccines-and-biologicals/diseases/herpes-zoster-%28shingles%29',
+  },
   'lao màng não': {
     summary: 'Lao màng não là thể lao nặng khi vi khuẩn lao ảnh hưởng màng bao quanh não và tủy sống; trẻ nhỏ có nguy cơ diễn tiến nghiêm trọng.',
     transmission: 'Vi khuẩn lao thường lây qua không khí từ người mắc lao phổi hoặc thanh quản đang lây nhiễm. Lao màng não không lây qua tiếp xúc thông thường với người bệnh.',

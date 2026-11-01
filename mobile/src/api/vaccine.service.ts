@@ -33,6 +33,15 @@ export const vaccineService = {
     const res = await apiClient.get<{ diseases: VaccineDiseaseInfo[] }>('/vaccine/diseases');
     return res.data.diseases || [];
   },
+
+  /**
+   * Lấy toàn bộ danh mục phác đồ tiêm chủng chuẩn trong database (master catalog).
+   * Dùng để hiển thị danh mục các mũi tiêm một người phải tiêm trong đời.
+   */
+  async getCatalog(): Promise<any[]> {
+    const res = await apiClient.get<{ templates: any[] }>('/vaccine/catalog');
+    return res.data.templates || [];
+  },
   /**
    * Lấy lịch tiêm chủng của thành viên.
    * Response mới có thêm needsBirthDate flag.
@@ -80,18 +89,22 @@ export const vaccineService = {
   },
 
   /**
-   * Thêm mũi tiêm tùy chỉnh ngoài phác đồ chuẩn.
+   * Thêm mũi tiêm tùy chỉnh ngoài phác đồ hoặc theo hãng/liều lượng cụ thể.
    */
   async addCustomVaccine(payload: {
     familyMemberId: string;
     vaccineName: string;
     diseasePrevented?: string;
     doseName?: string;
+    doseOrder?: number;
+    targetAgeGroup?: string;
     scheduledDate: string;
     administeredDate?: string;
     administeredLocation?: string;
     batchNumber?: string;
     notes?: string;
+    status?: 'completed' | 'upcoming' | 'scheduled';
+    applyToAll?: boolean;
   }): Promise<VaccineScheduleItem> {
     const res = await apiClient.post<{ message: string; vaccine: VaccineScheduleItem }>('/vaccine/custom', payload);
     return res.data.vaccine;
