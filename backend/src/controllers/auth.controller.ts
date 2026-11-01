@@ -125,6 +125,17 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
       user.id,
     ]);
 
+    // Đảm bảo người dùng có bản ghi hồ sơ cá nhân độc lập (chưa thuộc gia đình nào: family_id = NULL)
+    // để có thể ghi nhận sinh hiệu, lịch tiêm, bệnh án của chính mình mà không tự động tạo gia đình hay tự gán Chủ hộ.
+    const checkMem = await pool.query('SELECT id FROM family_members WHERE user_id = $1', [user.id]);
+    if (checkMem.rows.length === 0) {
+      await pool.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
+         VALUES (NULL, $1, $2, 'member', FALSE, 'Bản thân')`,
+        [user.id, user.full_name]
+      );
+    }
+
     const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
     const { password_hash, otp_code, ...userProfile } = user;
 
@@ -297,7 +308,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
   try {
     const userId = req.user?.userId;
     const result = await pool.query(
-      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, is_admin, created_at
+      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, emergency_phone, emergency_contact_name, is_admin, created_at
        FROM users WHERE id = $1`,
       [userId]
     );
@@ -334,6 +345,8 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
       dateOfBirth: formatDob(u.date_of_birth),
       bloodType: u.blood_type,
       underlyingConditions: u.underlying_conditions,
+      emergencyPhone: u.emergency_phone,
+      emergencyContactName: u.emergency_contact_name,
     };
 
     res.status(200).json({ user: formattedUser });
@@ -357,6 +370,8 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
   const weight = req.body.weight;
   const allergies = req.body.allergies;
   const underlyingConditions = req.body.underlyingConditions !== undefined ? req.body.underlyingConditions : req.body.underlying_conditions;
+  const emergencyPhone = req.body.emergencyPhone !== undefined ? req.body.emergencyPhone : req.body.emergency_phone;
+  const emergencyContactName = req.body.emergencyContactName !== undefined ? req.body.emergencyContactName : req.body.emergency_contact_name;
 
   try {
     const result = await pool.query(
@@ -369,9 +384,11 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
            weight = COALESCE($6, weight),
            allergies = COALESCE($7, allergies),
            underlying_conditions = COALESCE($8, underlying_conditions),
+           emergency_phone = (CASE WHEN $9::text IS NOT NULL THEN $9::text ELSE emergency_phone END),
+           emergency_contact_name = (CASE WHEN $10::text IS NOT NULL THEN $10::text ELSE emergency_contact_name END),
            updated_at = CURRENT_TIMESTAMP
-       WHERE id = $9
-       RETURNING id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, updated_at`,
+       WHERE id = $11
+       RETURNING id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, emergency_phone, emergency_contact_name, updated_at`,
       [
         fullName || null,
         dateOfBirth || null,
@@ -381,6 +398,8 @@ export const updateProfile = async (req: AuthRequest, res: Response): Promise<vo
         weight || null,
         allergies !== undefined ? String(allergies) : null,
         underlyingConditions !== undefined ? String(underlyingConditions) : null,
+        emergencyPhone !== undefined ? (emergencyPhone ? String(emergencyPhone).trim() : '') : null,
+        emergencyContactName !== undefined ? (emergencyContactName ? String(emergencyContactName).trim() : '') : null,
         userId,
       ]
     );

@@ -75,14 +75,20 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   useEffect(() => {
     if (visible) {
-      if (!activeMember?.familyId || !families || families.length === 0) {
+      const isActualFamily = Boolean(
+        activeMember?.familyId &&
+        families &&
+        families.length > 0 &&
+        families.some((f) => Boolean(f.family_id))
+      );
+      if (!isActualFamily) {
         setTab('join');
       } else {
         fetchRoster();
         setTab('select');
       }
     }
-  }, [visible, activeMember?.familyId, families?.length]);
+  }, [visible, activeMember?.familyId, families]);
 
   const startEditMember = (member: any) => {
     setEditingMemberId(member.member_id || member.id);
@@ -372,7 +378,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     });
   }, [families, familyMembersRoster, activeMember]);
 
-  const hasFamily = Boolean(activeMember?.familyId && families && families.length > 0);
+  const hasFamily = Boolean(
+    activeMember?.familyId &&
+    families &&
+    families.length > 0 &&
+    families.some((f) => Boolean(f.family_id))
+  );
   const currentInviteCode = families.find((f) => f.family_id === activeMember?.familyId)?.invite_code || '';
   const currentFamilyName = activeMember?.familyName || '';
 
@@ -390,8 +401,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     Alert.alert(
       'Giải tán nhóm gia đình',
       isSoleMember
-        ? 'Bạn là thành viên duy nhất trong gia đình. Khi giải tán, nhóm gia đình này sẽ bị xóa hoàn toàn khỏi hệ thống. Bạn có chắc chắn muốn tiếp tục?'
-        : `CẢNH BÁO: Bạn đang là Chủ hộ. Việc giải tán sẽ hủy toàn bộ nhóm gia đình "${currentFamilyName}" đối với TẤT CẢ các thành viên. Mọi dữ liệu liên quan sẽ bị xóa. Bạn có chắc chắn?`,
+        ? `Bạn là thành viên duy nhất. Khi giải tán, nhóm gia đình "${currentFamilyName}" sẽ bị xóa hoàn toàn khỏi hệ thống. Toàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn.`
+        : `CẢNH BÁO: Bạn đang là Chủ hộ. Việc giải tán sẽ hủy toàn bộ nhóm gia đình "${currentFamilyName}" đối với TẤT CẢ các thành viên. Toàn bộ dữ liệu cá nhân của từng thành viên vẫn được bảo toàn nguyên vẹn trên hệ thống.`,
       [
         { text: 'Hủy', style: 'cancel' },
         {
@@ -400,8 +411,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           onPress: async () => {
             setLoading(true);
             try {
-              await familyService.dissolveFamily(activeMember.familyId!);
-              Alert.alert('Thành công', 'Đã giải tán không gian gia đình.');
+              const res = await familyService.dissolveFamily(activeMember.familyId!);
+              Alert.alert('Thành công', res.message || 'Đã giải tán nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.');
               setActiveMember(null);
               await refreshFamilies();
               onClose();
@@ -420,13 +431,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     if (!activeMember?.familyId) return;
     setLoading(true);
     try {
-      // 1. Chuyển quyền Chủ hộ cho người kế nhiệm
-      await familyService.transferOwner(activeMember.familyId, successor.member_id);
-      // 2. Rời khỏi nhóm
-      await familyService.leaveFamily(activeMember.familyId);
+      const res = await familyService.leaveFamily(activeMember.familyId, successor.member_id);
       Alert.alert(
         'Thành công',
-        `Đã chuyển giao quyền Chủ hộ cho "${successor.display_name}" và rời khỏi nhóm gia đình thành công.`
+        res.message || `Đã chuyển giao quyền Chủ hộ cho "${successor.display_name}" và rời khỏi nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.`
       );
       setShowTransferSuccessorModal(false);
       setActiveMember(null);
@@ -448,7 +456,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     if (!isCurrentOwner) {
       Alert.alert(
         'Rời khỏi gia đình',
-        `Bạn có chắc chắn muốn rời khỏi nhóm gia đình "${currentFamilyName}"?`,
+        `Bạn có chắc chắn muốn rời khỏi nhóm gia đình "${currentFamilyName}"? Toàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn trên hệ thống.`,
         [
           { text: 'Hủy', style: 'cancel' },
           {
@@ -457,8 +465,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             onPress: async () => {
               setLoading(true);
               try {
-                await familyService.leaveFamily(activeMember.familyId!);
-                Alert.alert('Thành công', 'Đã rời khỏi nhóm gia đình thành công.');
+                const res = await familyService.leaveFamily(activeMember.familyId!);
+                Alert.alert('Thành công', res.message || 'Đã rời khỏi nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.');
                 setActiveMember(null);
                 await refreshFamilies();
                 onClose();
@@ -475,13 +483,37 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
 
     // 2. Nếu LÀ CHỦ HỘ:
-    // Trường hợp 2A: Nhóm chỉ còn 1 mình Chủ hộ -> Chuyển sang giải tán nhóm
+    // Trường hợp 2A: Nhóm chỉ còn 1 mình Chủ hộ -> Tự động xóa/hủy nhóm hoàn toàn
     if (eligibleSuccessors.length === 0) {
-      handleDissolveFamily();
+      Alert.alert(
+        'Rời nhóm & Hủy nhóm gia đình',
+        `Bạn là thành viên duy nhất trong nhóm gia đình "${currentFamilyName}". Khi bạn rời nhóm, nhóm gia đình này sẽ TỰ ĐỘNG BỊ HỦY HOÀN TOÀN.\n\nToàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn trên hệ thống.`,
+        [
+          { text: 'Hủy', style: 'cancel' },
+          {
+            text: 'Xác nhận rời & Hủy nhóm',
+            style: 'destructive',
+            onPress: async () => {
+              setLoading(true);
+              try {
+                const res = await familyService.leaveFamily(activeMember.familyId!);
+                Alert.alert('Thành công', res.message || 'Đã rời và giải tán nhóm gia đình thành công. Dữ liệu của bạn được bảo toàn.');
+                setActiveMember(null);
+                await refreshFamilies();
+                onClose();
+              } catch (e: any) {
+                Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
+              } finally {
+                setLoading(false);
+              }
+            },
+          },
+        ]
+      );
       return;
     }
 
-    // Trường hợp 2B: Nhóm còn thành viên khác -> Mở trực tiếp Modal chọn người kế nhiệm
+    // Trường hợp 2B: Nhóm còn thành viên khác -> Mở Modal phân quyền (Hỗ trợ Tự động phân quyền ưu tiên Phó nhóm -> Thành viên, hoặc chọn thủ công)
     setShowTransferSuccessorModal(true);
   };
 
@@ -547,7 +579,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   <Text style={styles.unjoinedIconText}>👥</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.unjoinedBannerTitle}>Chưa tham gia nhóm gia đình</Text>
+                  <Text style={styles.unjoinedBannerTitle}>Chưa có nhóm gia đình</Text>
                   <Text style={styles.unjoinedBannerSub}>
                     Bạn có thể tạo nhóm mới hoặc nhập mã mời / quét QR để vào nhóm người thân.
                   </Text>
@@ -640,9 +672,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   ) : (
                     currentFamilyMembers.map((fam) => {
                       const isSelected = activeMember?.memberId === fam.member_id;
-                      const isOwner = fam.role === 'owner' || fam.display_name === 'Đào Trọng Khương' || (fam.relationship || '').includes('Chủ hộ');
+                      const isOwner = fam.role === 'owner' || (fam.relationship || '').includes('Chủ hộ');
                       const isDeputy = !isOwner && (fam.role === 'deputy' || fam.role === 'caregiver' || (fam.relationship || '').includes('Phó chủ'));
-                      const isDependent = Boolean(fam.is_dependent) || (!isOwner && !isDeputy && (fam.relationship === 'Ông (ngoại)' || fam.relationship === 'Bà (ngoại)'));
+                      const isDependent = Boolean(fam.is_dependent);
 
                       // Tên hiển thị sạch sẽ theo đúng yêu cầu
                       const titleText = fam.display_name;
@@ -654,11 +686,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             ? 'Phụ thuộc'
                             : 'Thành viên';
 
-                      const relText = isOwner
-                        ? 'Ba (Chủ hộ)'
-                        : (fam.relationship && fam.relationship !== 'Thành viên'
-                          ? fam.relationship
-                          : (isDeputy ? 'Mẹ (Phó chủ)' : 'Thành viên'));
+                      const relText = fam.relationship || (isOwner ? 'Chủ hộ' : isDeputy ? 'Phó chủ' : 'Thành viên');
 
                       return (
                         <TouchableOpacity
@@ -1439,10 +1467,72 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </View>
 
                 <Text style={{ ...typography.caption, color: colors.textSecondary, marginBottom: spacing.md }}>
-                  Chọn thành viên tiếp quản toàn quyền quản lý nhóm trước khi bạn rời nhóm:
+                  Bạn có thể để hệ thống tự động phân quyền theo thứ tự ưu tiên hoặc chỉ định đích danh thành viên:
                 </Text>
 
-                <ScrollView style={{ maxHeight: 300, marginBottom: spacing.md }}>
+                {/* TÙY CHỌN 1: TỰ ĐỘNG PHÂN QUYỀN THEO THỨ TỰ ƯU TIÊN */}
+                <TouchableOpacity
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: '#EFF6FF',
+                    borderColor: colors.primary,
+                    borderWidth: 1.5,
+                    borderRadius: borderRadius.md,
+                    padding: spacing.sm + 2,
+                    marginBottom: spacing.sm,
+                  }}
+                  onPress={() => {
+                    Alert.alert(
+                      'Tự động phân quyền & Rời nhóm',
+                      'Hệ thống sẽ tự động chuyển quyền Chủ hộ theo thứ tự ưu tiên:\n1. Phó chủ hộ (nếu có)\n2. Thành viên tham gia sớm nhất\n\nToàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn.',
+                      [
+                        { text: 'Hủy', style: 'cancel' },
+                        {
+                          text: 'Đồng ý & Rời nhóm',
+                          style: 'destructive',
+                          onPress: async () => {
+                            if (!activeMember?.familyId) return;
+                            setLoading(true);
+                            try {
+                              const res = await familyService.leaveFamily(activeMember.familyId);
+                              Alert.alert('Thành công', res.message || 'Hệ thống đã tự động chuyển quyền Chủ hộ và bạn đã rời nhóm thành công.');
+                              setShowTransferSuccessorModal(false);
+                              setActiveMember(null);
+                              await refreshFamilies();
+                              onClose();
+                            } catch (e: any) {
+                              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
+                            } finally {
+                              setLoading(false);
+                            }
+                          },
+                        },
+                      ]
+                    );
+                  }}
+                >
+                  <Text style={{ fontSize: 22, marginRight: spacing.sm }}>⚡</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>
+                      Tự động phân quyền & Rời nhóm
+                    </Text>
+                    <Text style={{ fontSize: 12, color: colors.textSecondary, marginTop: 2 }}>
+                      Hệ thống tự động chọn: Phó chủ hộ ➔ Thành viên
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 16, color: colors.primary, fontWeight: '700' }}>→</Text>
+                </TouchableOpacity>
+
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xs }}>
+                  <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                  <Text style={{ fontSize: 11, color: colors.textSecondary, marginHorizontal: 8 }}>
+                    HOẶC CHỈ ĐỊNH ĐÍCH DANH THÀNH VIÊN
+                  </Text>
+                  <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+                </View>
+
+                <ScrollView style={{ maxHeight: 260, marginBottom: spacing.md, marginTop: spacing.xs }}>
                   {eligibleSuccessors
                     .sort((a, b) => (a.role === 'deputy' ? -1 : b.role === 'deputy' ? 1 : 0))
                     .map((m) => (

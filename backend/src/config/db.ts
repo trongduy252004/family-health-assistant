@@ -57,6 +57,8 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT TRUE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_phone VARCHAR(20);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(100);
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -247,7 +249,7 @@ const initDbSchema = async () => {
         dose_name VARCHAR(100) NOT NULL,
         target_age_months INT,
         target_age_group VARCHAR(50),
-        scheduled_date DATE NOT NULL,
+        scheduled_date DATE,
         status VARCHAR(20) DEFAULT 'upcoming',
         administered_date DATE,
         administered_location VARCHAR(200),
@@ -258,6 +260,22 @@ const initDbSchema = async () => {
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+
+      ALTER TABLE vaccine_schedules ALTER COLUMN scheduled_date DROP NOT NULL;
+
+      -- Xóa ngày khuyến nghị cho các bệnh không có độ tuổi tiêm cố định (tiêm theo chỉ định / sau phơi nhiễm như Bệnh dại, Tả, Thương hàn)
+      UPDATE vaccine_schedules
+      SET scheduled_date = NULL
+      WHERE (
+        LOWER(disease_prevented) LIKE '%dại%'
+        OR LOWER(vaccine_name) LIKE '%dại%'
+        OR LOWER(disease_prevented) LIKE '%thương hàn%'
+        OR LOWER(vaccine_name) LIKE '%thương hàn%'
+        OR LOWER(disease_prevented) LIKE '%bệnh tả%'
+        OR LOWER(vaccine_name) LIKE '%tả%'
+        OR LOWER(target_age_group) LIKE '%phơi nhiễm%'
+        OR LOWER(target_age_group) LIKE '%chỉ định%'
+      ) AND (status != 'completed' AND status != 'skipped');
 
       CREATE TABLE IF NOT EXISTS vaccine_disease_info (
         disease_key VARCHAR(160) PRIMARY KEY,
@@ -320,8 +338,8 @@ const initDbSchema = async () => {
       ALTER TABLE family_members ALTER COLUMN role TYPE VARCHAR(50);
       ALTER TABLE family_members ALTER COLUMN relationship TYPE VARCHAR(50);
 
-      -- Ràng buộc toàn vẹn dữ liệu: đặt ở DB để mọi API/worker đều phải tuân thủ.
-      ALTER TABLE family_members ALTER COLUMN family_id SET NOT NULL;
+      -- Cho phép family_id = NULL khi người dùng chưa tham gia nhóm hoặc rời nhóm để bảo toàn 100% dữ liệu cá nhân
+      ALTER TABLE family_members ALTER COLUMN family_id DROP NOT NULL;
       ALTER TABLE health_insurances ALTER COLUMN registered_hospital DROP NOT NULL;
       ALTER TABLE health_insurances ALTER COLUMN expiry_date DROP NOT NULL;
 
@@ -387,16 +405,20 @@ const initDbSchema = async () => {
           ALTER TABLE medical_expenses ADD CONSTRAINT chk_medical_expenses_amounts
             CHECK (consultation_fee >= 0 AND lab_test_fee >= 0 AND medicine_fee >= 0 AND insurance_covered >= 0 AND total_amount >= 0);
         END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_vaccine_schedules') THEN
-          ALTER TABLE vaccine_schedules ADD CONSTRAINT chk_vaccine_schedules CHECK (
-            dose_order >= 1 AND
-            (target_age_months IS NULL OR target_age_months >= 0) AND
-            advance_alert_days >= 0 AND
-            (recurrence_months IS NULL OR recurrence_months >= 0) AND
-            status IN ('upcoming', 'overdue', 'scheduled', 'completed', 'booster')
-          );
-        END IF;
+        ALTER TABLE vaccine_schedules DROP CONSTRAINT IF EXISTS chk_vaccine_schedules;
+        ALTER TABLE vaccine_schedules ADD CONSTRAINT chk_vaccine_schedules CHECK (
+          dose_order >= 1 AND
+          (target_age_months IS NULL OR target_age_months >= 0) AND
+          advance_alert_days >= 0 AND
+          (recurrence_months IS NULL OR recurrence_months >= 0) AND
+          status IN ('upcoming', 'overdue', 'scheduled', 'completed', 'booster', 'skipped')
+        );
       END $$;
+      CREATE INDEX IF NOT EXISTS idx_vaccine_schedules_member ON vaccine_schedules(family_member_id);
+      CREATE INDEX IF NOT EXISTS idx_vaccine_schedules_status ON vaccine_schedules(status);
+      CREATE INDEX IF NOT EXISTS idx_family_members_family ON family_members(family_id);
+      CREATE INDEX IF NOT EXISTS idx_family_members_user ON family_members(user_id);
+      CREATE INDEX IF NOT EXISTS idx_family_members_managed ON family_members(managed_by);
       DELETE FROM users WHERE email = 'admin@familyhealth.vn';    `);
     for (const [diseaseKey, info] of Object.entries(vaccineDiseaseInfoSeed)) {
       await pool.query(
@@ -1630,27 +1652,19 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     };
     inMemoryStore.users.push(newUser);
 
-    const familyId = crypto.randomUUID();
-    const newFam = {
-      id: familyId,
-      name: `Gia đình ${newUser.full_name}`,
-      invite_code: crypto.randomBytes(3).toString('hex').toUpperCase(),
-      created_by: newUser.id,
-      created_at: new Date().toISOString(),
-    };
-    inMemoryStore.families.push(newFam);
-
-    const newMember = {
+    // Không tự động tạo nhóm gia đình và không tự gán làm Chủ hộ khi mới đăng ký tài khoản.
+    // Tạo bản ghi thành viên cá nhân độc lập với family_id = null để lưu trữ dữ liệu cá nhân an toàn.
+    const personalMember = {
       id: crypto.randomUUID(),
-      family_id: familyId,
+      family_id: null,
       user_id: newUser.id,
       display_name: newUser.full_name,
-      role: 'owner',
+      role: 'member',
       is_dependent: false,
-      relationship: 'Chủ hộ',
+      relationship: 'Bản thân',
       joined_at: new Date().toISOString(),
     };
-    inMemoryStore.familyMembers.push(newMember);
+    inMemoryStore.familyMembers.push(personalMember as any);
 
     return { rows: [newUser], rowCount: 1 };
   }
@@ -1668,7 +1682,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('UPDATE users')) {
-    const userId = params[8] || params[1];
+    const userId = params[10] || params[8] || params[1];
     const user = inMemoryStore.users.find((u) => u.id === userId);
     if (user) {
       if (params.length >= 9) {
@@ -1680,6 +1694,8 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         if (params[5] !== null && params[5] !== undefined) user.weight = params[5];
         if (params[6] !== null && params[6] !== undefined) user.allergies = params[6];
         if (params[7] !== null && params[7] !== undefined) user.underlying_conditions = params[7];
+        if (params[8] !== null && params[8] !== undefined) user.emergency_phone = params[8];
+        if (params[9] !== null && params[9] !== undefined) user.emergency_contact_name = params[9];
       }
       return { rows: [user], rowCount: 1 };
     }
@@ -1771,27 +1787,57 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     }
     const userId = params[0];
     const userFamIds = inMemoryStore.familyMembers
-      .filter((fm) => fm.user_id === userId || fm.managed_by === userId)
+      .filter((fm) => (fm.user_id === userId || fm.managed_by === userId) && Boolean(fm.family_id))
       .map((fm) => fm.family_id);
     const members = inMemoryStore.familyMembers.filter((fm) => userFamIds.includes(fm.family_id));
-    const result = members.map((fm) => {
-      const fam = inMemoryStore.families.find((f) => f.id === fm.family_id) || { name: 'Gia đình mặc định', invite_code: 'FH89AB' };
-      const managerUser = fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null;
-      return {
-        family_id: fm.family_id,
-        family_name: fam.name,
-        invite_code: fam.invite_code,
-        member_id: fm.id,
-        user_id: fm.user_id || null,
-        role: fm.role,
-        display_name: fm.display_name,
-        relationship: fm.relationship,
-        is_dependent: fm.is_dependent || false,
-        managed_by: fm.managed_by || null,
-        date_of_birth: fm.date_of_birth || null,
-        manager_name: managerUser ? managerUser.full_name : null,
-      };
-    });
+    const result = members
+      .map((fm) => {
+        const fam = inMemoryStore.families.find((f) => f.id === fm.family_id);
+        if (!fam) return null;
+        const managerUser = fm.managed_by ? inMemoryStore.users.find((u) => u.id === fm.managed_by) : null;
+        return {
+          family_id: fm.family_id,
+          family_name: fam.name,
+          invite_code: fam.invite_code,
+          member_id: fm.id,
+          user_id: fm.user_id || null,
+          role: fm.role,
+          display_name: fm.display_name,
+          relationship: fm.relationship,
+          is_dependent: fm.is_dependent || false,
+          managed_by: fm.managed_by || null,
+          date_of_birth: fm.date_of_birth || null,
+          manager_name: managerUser ? managerUser.full_name : null,
+        };
+      })
+      .filter(Boolean);
+
+    // Nếu người dùng chưa tham gia gia đình hoặc đã rời nhóm, trả về hồ sơ cá nhân độc lập
+    if (result.length === 0) {
+      const personal = inMemoryStore.familyMembers.find((fm) => fm.user_id === userId && !fm.family_id);
+      if (personal) {
+        return {
+          rows: [
+            {
+              family_id: null,
+              family_name: null,
+              invite_code: null,
+              member_id: personal.id,
+              user_id: personal.user_id,
+              role: 'member',
+              display_name: personal.display_name,
+              relationship: 'Bản thân',
+              is_dependent: false,
+              managed_by: null,
+              date_of_birth: personal.date_of_birth || null,
+              manager_name: null,
+            },
+          ],
+          rowCount: 1,
+        };
+      }
+    }
+
     return { rows: result, rowCount: result.length };
   }
 
@@ -2281,10 +2327,43 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [], rowCount: prevLen - inMemoryStore.familyMembers.length };
   }
 
+  if (sql.includes('UPDATE family_members') && (sql.includes('family_id = NULL') || sql.includes('family_id = $1'))) {
+    if (sql.includes('WHERE id = $1') || sql.includes('WHERE id = $4')) {
+      const memId = sql.includes('WHERE id = $4') ? params[3] : params[0];
+      const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
+      if (m) {
+        if (sql.includes('family_id = NULL')) {
+          m.family_id = null;
+          m.role = 'member';
+          m.relationship = 'Bản thân';
+        } else {
+          m.family_id = params[0];
+          m.display_name = params[1] || m.display_name;
+          m.role = sql.includes("'owner'") ? 'owner' : 'member';
+          m.relationship = params[2] || m.relationship;
+        }
+      }
+      return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+    }
+    if (sql.includes('WHERE family_id = $1')) {
+      const famId = params[0];
+      inMemoryStore.familyMembers.forEach((item) => {
+        if (item.family_id === famId) {
+          item.family_id = null;
+          item.role = 'member';
+          if (!item.is_dependent) {
+            item.relationship = 'Bản thân';
+          }
+        }
+      });
+      return { rows: [], rowCount: 1 };
+    }
+  }
+
   if (sql.includes('DELETE FROM families')) {
     const famId = params[0];
     inMemoryStore.families = inMemoryStore.families.filter((f) => f.id !== famId);
-    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter((m) => m.family_id !== famId);
+    // KHÔNG xóa familyMembers để bảo toàn 100% dữ liệu y tế của thành viên
     return { rows: [], rowCount: 1 };
   }
 
@@ -2369,7 +2448,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     if (!found) {
       found = inMemoryStore.familyMembers.find((m) => m.user_id === uId) || inMemoryStore.familyMembers.find((m) => m.managed_by === uId);
     }
-    return { rows: found ? [found] : [{ role: 'owner' }], rowCount: 1 };
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
   }
 
   // Vaccine Catalog & Seed
@@ -2456,13 +2535,11 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const shotId = params[params.length - 1];
     const shot = inMemoryStore.vaccineSchedules.find((s) => s.id === shotId);
     if (shot) {
-      if (sql.includes("status = 'completed'")) {
-        shot.status = 'completed';
-        shot.administered_date = params[0];
-        shot.administered_location = params[1];
-        shot.batch_number = params[2];
-        shot.notes = params[3];
-      }
+      shot.status = params[0] || shot.status;
+      shot.administered_date = params[1] || shot.administered_date;
+      shot.administered_location = params[2] || shot.administered_location;
+      shot.batch_number = params[3] || shot.batch_number;
+      shot.notes = params[4] || shot.notes;
       shot.updated_at = new Date().toISOString();
       return { rows: [shot], rowCount: 1 };
     }
@@ -2474,7 +2551,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const prevLen = inMemoryStore.vaccineSchedules.length;
     if (sql.includes("status != 'completed'")) {
       inMemoryStore.vaccineSchedules = inMemoryStore.vaccineSchedules.filter(
-        (s) => s.family_member_id !== memberId || s.status === 'completed'
+        (s) => s.family_member_id !== memberId || s.status === 'completed' || s.status === 'skipped'
       );
     } else {
       inMemoryStore.vaccineSchedules = inMemoryStore.vaccineSchedules.filter((s) => s.family_member_id !== memberId);

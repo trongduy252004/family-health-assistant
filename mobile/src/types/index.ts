@@ -25,6 +25,10 @@ export interface UserProfile {
   allergies?: string;
   underlyingConditions?: string;
   underlying_conditions?: string;
+  emergencyPhone?: string;
+  emergency_phone?: string;
+  emergencyContactName?: string;
+  emergency_contact_name?: string;
   created_at?: string;
 }
 
@@ -271,7 +275,7 @@ export interface VaccineScheduleItem {
   target_age_months?: number;
   target_age_group?: string;
   scheduled_date: string;
-  status: 'completed' | 'upcoming' | 'overdue' | 'scheduled' | 'booster';
+  status: 'completed' | 'upcoming' | 'overdue' | 'scheduled' | 'booster' | 'skipped';
   administered_date?: string;
   administered_location?: string;
   batch_number?: string;

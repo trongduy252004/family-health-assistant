@@ -33,7 +33,12 @@ export const Header: React.FC<HeaderProps> = ({
   const { scaleFont } = useSeniorMode();
   const [showGuideModal, setShowGuideModal] = useState(false);
 
-  const hasFamily = Boolean(activeMember?.familyId && families && families.length > 0);
+  const hasFamily = Boolean(
+    activeMember?.familyId &&
+    families &&
+    families.length > 0 &&
+    families.some((f) => Boolean(f.family_id))
+  );
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
@@ -97,7 +102,7 @@ export const Header: React.FC<HeaderProps> = ({
                 ]}
                 numberOfLines={1}
               >
-                {hasFamily ? (activeMember?.familyName || 'Gia đình') : 'Chưa tham gia nhóm'}
+                {hasFamily ? (activeMember?.familyName || 'Gia đình') : 'Chưa có'}
               </Text>
             </View>
             <Text style={[styles.chevronText, { fontSize: scaleFont(14) }]}>▾</Text>

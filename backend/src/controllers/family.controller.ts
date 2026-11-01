@@ -15,7 +15,7 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
 
   // Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm
   const checkExistingFam = await pool.query(
-    'SELECT id, family_id FROM family_members WHERE user_id = $1 LIMIT 1',
+    'SELECT id, family_id FROM family_members WHERE user_id = $1 AND family_id IS NOT NULL LIMIT 1',
     [userId]
   );
   if (checkExistingFam.rows.length > 0) {
@@ -39,12 +39,29 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
     );
     const newFamily = familyRes.rows[0];
 
-    const memberRes = await client.query(
-      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
-       VALUES ($1, $2, $3, 'owner', FALSE, NULL, $4)
-       RETURNING id, family_id, display_name, role, is_dependent, relationship`,
-      [newFamily.id, userId, memberDisplayName, relationship || 'Chủ hộ']
+    // Nếu người dùng đã có bản ghi cá nhân (family_id IS NULL), cập nhật bản ghi đó để giữ nguyên toàn bộ dữ liệu cá nhân cũ
+    const existingPersonal = await client.query(
+      'SELECT id FROM family_members WHERE user_id = $1 AND family_id IS NULL LIMIT 1',
+      [userId]
     );
+
+    let memberRes: any;
+    if (existingPersonal.rows.length > 0) {
+      memberRes = await client.query(
+        `UPDATE family_members
+         SET family_id = $1, display_name = $2, role = 'owner', relationship = $3
+         WHERE id = $4
+         RETURNING id, family_id, display_name, role, is_dependent, relationship`,
+        [newFamily.id, memberDisplayName, relationship || 'Chủ hộ', existingPersonal.rows[0].id]
+      );
+    } else {
+      memberRes = await client.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
+         VALUES ($1, $2, $3, 'owner', FALSE, NULL, $4)
+         RETURNING id, family_id, display_name, role, is_dependent, relationship`,
+        [newFamily.id, userId, memberDisplayName, relationship || 'Chủ hộ']
+      );
+    }
 
     await client.query('COMMIT');
 
@@ -81,7 +98,7 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
 
   // Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm
   const checkExistingFam = await pool.query(
-    'SELECT id, family_id FROM family_members WHERE user_id = $1 LIMIT 1',
+    'SELECT id, family_id FROM family_members WHERE user_id = $1 AND family_id IS NOT NULL LIMIT 1',
     [userId]
   );
   if (checkExistingFam.rows.length > 0) {
@@ -113,12 +130,29 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
-    const memberRes = await pool.query(
-      `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
-       VALUES ($1, $2, $3, 'member', FALSE, NULL, $4)
-       RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
-      [family.id, userId, displayName, relationship || 'Thành viên']
+    // Nếu đã có bản ghi cá nhân (family_id IS NULL), cập nhật bản ghi đó để bảo toàn toàn bộ dữ liệu cá nhân cũ
+    const existingPersonal = await pool.query(
+      'SELECT id FROM family_members WHERE user_id = $1 AND family_id IS NULL LIMIT 1',
+      [userId]
     );
+
+    let memberRes: any;
+    if (existingPersonal.rows.length > 0) {
+      memberRes = await pool.query(
+        `UPDATE family_members
+         SET family_id = $1, display_name = $2, role = 'member', relationship = $3
+         WHERE id = $4
+         RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
+        [family.id, displayName, relationship || 'Thành viên', existingPersonal.rows[0].id]
+      );
+    } else {
+      memberRes = await pool.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
+         VALUES ($1, $2, $3, 'member', FALSE, NULL, $4)
+         RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
+        [family.id, userId, displayName, relationship || 'Thành viên']
+      );
+    }
 
     const membership = {
       ...memberRes.rows[0],
@@ -164,7 +198,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
       LEFT JOIN users u_self ON fm.user_id = u_self.id
       LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
       WHERE fm.family_id IN (
-        SELECT family_id FROM family_members WHERE user_id = $1 OR managed_by = $1
+        SELECT family_id FROM family_members WHERE (user_id = $1 OR managed_by = $1) AND family_id IS NOT NULL
       )
       ORDER BY 
         CASE WHEN fm.role = 'owner' THEN 1 WHEN fm.role = 'deputy' THEN 2 ELSE 3 END,
@@ -172,6 +206,35 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.joined_at ASC
     `;
     const result = await pool.query(query, [userId]);
+
+    // Nếu người dùng chưa tham gia nhóm gia đình nào, lấy bản ghi hồ sơ cá nhân độc lập (bảo toàn dữ liệu)
+    if (result.rows.length === 0) {
+      const personalRes = await pool.query(
+        `SELECT 
+           NULL AS family_id,
+           NULL AS family_name,
+           NULL AS invite_code,
+           fm.id AS member_id,
+           fm.user_id,
+           fm.role,
+           fm.display_name,
+           fm.relationship,
+           fm.is_dependent,
+           fm.managed_by,
+           COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
+           NULL AS manager_name
+         FROM family_members fm
+         JOIN users u ON fm.user_id = u.id
+         WHERE fm.user_id = $1 AND fm.family_id IS NULL
+         LIMIT 1`,
+        [userId]
+      );
+      if (personalRes.rows.length > 0) {
+        res.status(200).json({ families: personalRes.rows });
+        return;
+      }
+    }
+
     res.status(200).json({ families: result.rows });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy danh sách gia đình.', error: (error as Error).message });
@@ -354,9 +417,17 @@ export const removeMember = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    await pool.query('DELETE FROM family_members WHERE id = $1', [targetMemberId]);
+    // Bảo toàn dữ liệu y tế: Nếu là người phụ thuộc thì xóa bản ghi, nếu là tài khoản người dùng độc lập thì chỉ tách khỏi gia đình (family_id = NULL)
+    if (target.is_dependent) {
+      await pool.query('DELETE FROM family_members WHERE id = $1', [targetMemberId]);
+    } else {
+      await pool.query(
+        `UPDATE family_members SET family_id = NULL, role = 'member', relationship = 'Bản thân' WHERE id = $1`,
+        [targetMemberId]
+      );
+    }
 
-    res.status(200).json({ message: 'Đã xóa thành viên ra khỏi nhóm gia đình.' });
+    res.status(200).json({ message: 'Đã xóa thành viên ra khỏi nhóm gia đình. Dữ liệu cá nhân của thành viên được bảo toàn.' });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi xóa thành viên.', error: (error as Error).message });
   }
@@ -460,6 +531,11 @@ export const dissolveFamily = async (req: AuthRequest, res: Response): Promise<v
   const userId = req.user?.userId;
   const { familyId } = req.body;
 
+  if (!familyId) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã nhóm gia đình.' });
+    return;
+  }
+
   try {
     const ownerRes = await pool.query(
       'SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2 AND role = \'owner\'',
@@ -471,10 +547,23 @@ export const dissolveFamily = async (req: AuthRequest, res: Response): Promise<v
       return;
     }
 
-    await pool.query('DELETE FROM family_members WHERE family_id = $1', [familyId]);
+    // Bảo toàn 100% dữ liệu y tế của tất cả thành viên:
+    // Cập nhật family_id = NULL trước khi xóa nhóm để PostgreSQL ON DELETE CASCADE không xóa dữ liệu bảng con
+    await pool.query(
+      `UPDATE family_members 
+       SET family_id = NULL, 
+           role = 'member', 
+           relationship = CASE WHEN is_dependent THEN relationship ELSE 'Bản thân' END 
+       WHERE family_id = $1`,
+      [familyId]
+    );
+
     await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
 
-    res.status(200).json({ message: 'Đã giải tán nhóm gia đình thành công.' });
+    res.status(200).json({ 
+      message: 'Đã giải tán nhóm gia đình thành công. Toàn bộ dữ liệu cá nhân của các thành viên được bảo toàn nguyên vẹn.',
+      familyDeleted: true 
+    });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi giải tán nhóm gia đình.', error: (error as Error).message });
   }
@@ -510,10 +599,10 @@ export const getFamilyQRCode = async (req: AuthRequest, res: Response): Promise<
   }
 };
 
-// 10. Rời nhóm gia đình (Function 13 - Rời nhóm)
+// 10. Rời nhóm gia đình (Tự động phân quyền ưu tiên Phó chủ hộ -> Thành viên; Hủy nhóm nếu là thành viên cuối; Bảo toàn dữ liệu y tế)
 export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { familyId } = req.body;
+  const { familyId, successorMemberId } = req.body;
 
   if (!familyId) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã nhóm gia đình.' });
@@ -522,7 +611,7 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
 
   try {
     const memberRes = await pool.query(
-      'SELECT id, role FROM family_members WHERE family_id = $1 AND user_id = $2',
+      'SELECT id, role, display_name, is_dependent FROM family_members WHERE family_id = $1 AND user_id = $2',
       [familyId, userId]
     );
 
@@ -533,30 +622,117 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
 
     const member = memberRes.rows[0];
 
-    // Kiểm tra nếu là Chủ hộ
-    if (member.role === 'owner') {
-      const otherMembers = await pool.query(
-        'SELECT id FROM family_members WHERE family_id = $1 AND user_id IS NOT NULL AND user_id != $2',
-        [familyId, userId]
-      );
+    // Lấy danh sách các thành viên độc lập khác trong nhóm (có tài khoản riêng, không phải người phụ thuộc)
+    // Thứ tự ưu tiên chuyển quyền: Phó chủ hộ (deputy) -> Thành viên (member), người tham gia trước ưu tiên trước (joined_at ASC)
+    const otherMembersRes = await pool.query(
+      `SELECT id, user_id, role, display_name, joined_at 
+       FROM family_members 
+       WHERE family_id = $1 AND id != $2 AND is_dependent = FALSE AND user_id IS NOT NULL
+       ORDER BY 
+         CASE WHEN role = 'deputy' THEN 1 WHEN role = 'member' THEN 2 ELSE 3 END,
+         joined_at ASC`,
+      [familyId, member.id]
+    );
 
-      if (otherMembers.rows.length > 0) {
-        res.status(400).json({
-          message: 'Chủ hộ cần chuyển nhượng quyền Chủ hộ cho một thành viên khác trước khi rời nhóm, hoặc chọn Giải tán nhóm.',
+    const otherMembers = otherMembersRes.rows;
+    let successor: any = null;
+
+    // 1. NẾU LÀ CHỦ HỘ:
+    if (member.role === 'owner') {
+      if (otherMembers.length === 0) {
+        // Trường hợp là thành viên độc lập cuối cùng:
+        // Giải tán / Hủy nhóm gia đình hoàn toàn
+        // Bảo toàn dữ liệu y tế: cập nhật family_id = NULL trước khi xóa gia đình
+        await pool.query(
+          `UPDATE family_members 
+           SET family_id = NULL, 
+               role = 'member', 
+               relationship = CASE WHEN is_dependent THEN relationship ELSE 'Bản thân' END 
+           WHERE family_id = $1`,
+          [familyId]
+        );
+        await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
+
+        res.status(200).json({
+          message: 'Bạn là thành viên cuối cùng rời nhóm. Nhóm gia đình đã được giải tán tự động. Toàn bộ dữ liệu cá nhân của bạn được bảo toàn trọn vẹn.',
+          familyDeleted: true,
         });
         return;
       }
 
-      // Nếu là thành viên duy nhất, rời nhóm đồng nghĩa giải tán nhóm
-      await pool.query('DELETE FROM family_members WHERE family_id = $1', [familyId]);
+      // Có thành viên khác để kế vị:
+      if (successorMemberId) {
+        successor = otherMembers.find((m) => m.id === successorMemberId);
+      }
+      // Nếu không chỉ định hoặc không tìm thấy, hệ thống TỰ ĐỘNG PHÂN QUYỀN theo thứ tự ưu tiên (Phó nhóm -> Thành viên)
+      if (!successor) {
+        successor = otherMembers[0];
+      }
+
+      // Thăng cấp người kế nhiệm lên làm Chủ hộ mới
+      await pool.query(
+        `UPDATE family_members SET role = 'owner', relationship = 'Chủ hộ' WHERE id = $1`,
+        [successor.id]
+      );
+      if (successor.user_id) {
+        await pool.query(`UPDATE families SET created_by = $1 WHERE id = $2`, [successor.user_id, familyId]);
+        // Chuyển quyền chăm sóc người phụ thuộc từ chủ hộ cũ sang chủ hộ mới
+        await pool.query(
+          `UPDATE family_members SET managed_by = $1 WHERE family_id = $2 AND managed_by = $3`,
+          [successor.user_id, familyId, userId]
+        );
+      }
+    } else {
+      // 2. NẾU LÀ PHÓ CHỦ HỘ HOẶC THÀNH VIÊN THƯỜNG:
+      // Chuyển người phụ thuộc do user này chăm sóc sang cho Chủ hộ hiện tại
+      const ownerRes = await pool.query(
+        `SELECT user_id FROM family_members WHERE family_id = $1 AND role = 'owner' LIMIT 1`,
+        [familyId]
+      );
+      if (ownerRes.rows.length > 0 && ownerRes.rows[0].user_id) {
+        await pool.query(
+          `UPDATE family_members SET managed_by = $1 WHERE family_id = $2 AND managed_by = $3`,
+          [ownerRes.rows[0].user_id, familyId, userId]
+        );
+      }
+    }
+
+    // 3. TÁCH THÀNH VIÊN RỜI NHÓM:
+    // Cập nhật family_id = NULL để bảo toàn 100% dữ liệu y tế (vital_signs, medical_records, vaccine_schedules)
+    await pool.query(
+      `UPDATE family_members 
+       SET family_id = NULL, role = 'member', relationship = 'Bản thân' 
+       WHERE id = $1`,
+      [member.id]
+    );
+
+    // 4. KIỂM TRA LẠI: NẾU TRONG NHÓM KHÔNG CÒN THÀNH VIÊN ĐỘC LẬP NÀO THÌ TỰ ĐỘNG HỦY NHÓM
+    const remainingCountRes = await pool.query(
+      `SELECT COUNT(*) as count FROM family_members WHERE family_id = $1 AND is_dependent = FALSE AND user_id IS NOT NULL`,
+      [familyId]
+    );
+    const remainingCount = parseInt(remainingCountRes.rows[0].count, 10);
+    if (remainingCount === 0) {
+      await pool.query(
+        `UPDATE family_members SET family_id = NULL WHERE family_id = $1`,
+        [familyId]
+      );
       await pool.query('DELETE FROM families WHERE id = $1', [familyId]);
-      res.status(200).json({ message: 'Bạn đã rời và giải tán nhóm gia đình thành công.' });
+
+      res.status(200).json({
+        message: 'Bạn đã rời nhóm gia đình. Nhóm đã được tự động giải tán vì không còn thành viên nào. Dữ liệu cá nhân của bạn được bảo toàn trọn vẹn.',
+        familyDeleted: true,
+      });
       return;
     }
 
-    // Nếu là thành viên thông thường hoặc phó chủ hộ: xóa bản ghi thành viên
-    await pool.query('DELETE FROM family_members WHERE id = $1', [member.id]);
-    res.status(200).json({ message: 'Rời nhóm gia đình thành công.' });
+    res.status(200).json({
+      message: successor
+        ? `Bạn đã rời nhóm gia đình thành công. Hệ thống đã tự động chuyển quyền Chủ hộ cho "${successor.display_name}". Dữ liệu cá nhân của bạn được bảo toàn trọn vẹn.`
+        : 'Bạn đã rời nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn trọn vẹn.',
+      familyDeleted: false,
+      successorName: successor?.display_name,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi rời nhóm gia đình.', error: (error as Error).message });
   }

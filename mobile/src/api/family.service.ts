@@ -78,13 +78,13 @@ export const familyService = {
     return response.data;
   },
 
-  async dissolveFamily(familyId: string): Promise<{ message: string }> {
+  async dissolveFamily(familyId: string): Promise<{ message: string; familyDeleted?: boolean }> {
     const response = await apiClient.post('/family/dissolve', { familyId });
     return response.data;
   },
 
-  async leaveFamily(familyId: string): Promise<{ message: string }> {
-    const response = await apiClient.post('/family/leave', { familyId });
+  async leaveFamily(familyId: string, successorMemberId?: string): Promise<{ message: string; familyDeleted?: boolean; successorName?: string }> {
+    const response = await apiClient.post('/family/leave', { familyId, successorMemberId });
     return response.data;
   },
 

@@ -26,10 +26,12 @@ function addMonthsToIsoDate(dateValue: string, months: number): string {
 /**
  * Tính trạng thái động cho mũi chưa tiêm (không thay đổi mũi đã completed)
  */
-function computeDynamicStatus(scheduledDate: string): 'overdue' | 'upcoming' | 'scheduled' {
+function computeDynamicStatus(scheduledDate?: string | null): 'overdue' | 'upcoming' | 'scheduled' {
+  if (!scheduledDate) return 'scheduled';
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   const sched = new Date(scheduledDate);
+  if (isNaN(sched.getTime())) return 'scheduled';
   sched.setHours(0, 0, 0, 0);
   if (sched < now) return 'overdue';
   const diffDays = Math.floor((sched.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
@@ -37,7 +39,37 @@ function computeDynamicStatus(scheduledDate: string): 'overdue' | 'upcoming' | '
   return 'scheduled';
 }
 
+function isNonFixedAgeDisease(diseaseName?: string, vaccineName?: string, ageGroup?: string): boolean {
+  const d = (diseaseName || '').toLowerCase();
+  const v = (vaccineName || '').toLowerCase();
+  const g = (ageGroup || '').toLowerCase();
+  return (
+    d.includes('dại') ||
+    v.includes('dại') ||
+    d.includes('thương hàn') ||
+    v.includes('thương hàn') ||
+    d.includes('bệnh tả') ||
+    v.includes('tả') ||
+    g.includes('phơi nhiễm') ||
+    g.includes('chỉ định')
+  );
+}
+
+// In-memory server-side cache for static vaccine medical catalogs
+let cachedTemplates: any[] | null = null;
+let cachedDiseaseInfoRes: any[] | null = null;
+let cachedCatalogRes: any[] | null = null;
+
+export function invalidateVaccineCache(): void {
+  cachedTemplates = null;
+  cachedDiseaseInfoRes = null;
+  cachedCatalogRes = null;
+}
+
 async function loadVaccineScheduleTemplates() {
+  if (cachedTemplates) {
+    return cachedTemplates;
+  }
   const result = await pool.query(
     `SELECT id AS catalog_template_id, disease_name AS disease, dose_order AS "doseOrder",
             dose_name AS "doseName", target_age_months AS "ageMonths", target_age_days AS "ageDays",
@@ -46,6 +78,7 @@ async function loadVaccineScheduleTemplates() {
      FROM vaccine_schedule_catalog WHERE is_active = TRUE AND is_deprecated = FALSE
      ORDER BY target_age_months, target_age_days, disease_name, dose_order`
   );
+  cachedTemplates = result.rows;
   return result.rows;
 }
 
@@ -56,8 +89,12 @@ async function checkMemberAccess(memberId: string, userId: string): Promise<bool
   const res = await pool.query(
     `SELECT fm.id FROM family_members fm
      WHERE fm.id = $1
-     AND fm.family_id IN (
-       SELECT family_id FROM family_members WHERE user_id = $2 OR managed_by = $2
+     AND (
+       fm.user_id = $2
+       OR fm.managed_by = $2
+       OR (fm.family_id IS NOT NULL AND fm.family_id IN (
+         SELECT family_id FROM family_members WHERE (user_id = $2 OR managed_by = $2) AND family_id IS NOT NULL
+       ))
      )`,
     [memberId, userId]
   );
@@ -115,30 +152,28 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
       [memberId]
     );
 
-    // Tự động đồng bộ đầy đủ toàn bộ danh mục từ database (vaccine_schedule_catalog)
-    // đảm bảo tất cả thành viên đều có đầy đủ tất cả các mũi tiêm trong đời, không bị thiếu hoặc khác nhau.
+    // 1. Nếu thành viên đã có lịch tiêm trong DB -> Trả về ngay lập tức (siêu tốc, không query lặp)
+    if (existing.rows.length > 0) {
+      const items = existing.rows.map((row) => {
+        if (row.status !== 'completed' && row.status !== 'skipped') {
+          row.status = computeDynamicStatus(row.scheduled_date);
+        }
+        return row;
+      });
+
+      res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
+      return;
+    }
+
+    // 2. Nếu chưa có lịch tiêm nhưng đã có ngày sinh -> Tự động khởi tạo theo phác đồ chuẩn 1 lần duy nhất
     if (birthDate) {
       const baseDob = new Date(birthDate);
       if (!isNaN(baseDob.getTime())) {
         const templates = await loadVaccineScheduleTemplates();
-        const existingKeySet = new Set(
-          existing.rows.flatMap((r: any) => [
-            r.catalog_template_id,
-            `${r.disease_prevented}__${r.dose_order}__${r.target_age_group}`,
-            `${r.vaccine_name}__${r.dose_order}__${r.target_age_group}`,
-          ].filter(Boolean))
-        );
-
-        let insertedNew = false;
         for (const t of templates) {
-          const key1 = t.catalog_template_id;
-          const key2 = `${t.disease}__${t.doseOrder}__${t.ageGroup}`;
-          if (existingKeySet.has(key1) || existingKeySet.has(key2)) {
-            continue;
-          }
-
-          const scheduledDate = addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
-          const status = computeDynamicStatus(scheduledDate);
+          const isNonRoutine = isNonFixedAgeDisease(t.disease, t.disease, t.ageGroup);
+          const scheduledDate = isNonRoutine ? null : addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
+          const status = isNonRoutine ? 'scheduled' : computeDynamicStatus(scheduledDate);
 
           await pool.query(
             `INSERT INTO vaccine_schedules (
@@ -160,41 +195,25 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
               t.catalog_template_id,
             ]
           );
-          insertedNew = true;
         }
 
-        if (insertedNew || existing.rows.length === 0) {
-          const reloaded = await pool.query(
-            `SELECT vs.*, fm.display_name AS member_name
-             FROM vaccine_schedules vs
-             JOIN family_members fm ON vs.family_member_id = fm.id
-             WHERE vs.family_member_id = $1
-             ORDER BY vs.target_age_months ASC, vs.scheduled_date ASC`,
-            [memberId]
-          );
-          const items = reloaded.rows.map((row) => {
-            if (row.status !== 'completed') {
-              row.status = computeDynamicStatus(row.scheduled_date);
-            }
-            return row;
-          });
-          res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
-          return;
-        }
+        const reloaded = await pool.query(
+          `SELECT vs.*, fm.display_name AS member_name
+           FROM vaccine_schedules vs
+           JOIN family_members fm ON vs.family_member_id = fm.id
+           WHERE vs.family_member_id = $1
+           ORDER BY vs.target_age_months ASC, vs.scheduled_date ASC`,
+          [memberId]
+        );
+        const items = reloaded.rows.map((row) => {
+          if (row.status !== 'completed' && row.status !== 'skipped') {
+            row.status = computeDynamicStatus(row.scheduled_date);
+          }
+          return row;
+        });
+        res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
+        return;
       }
-    }
-
-    if (existing.rows.length > 0) {
-      // Cập nhật trạng thái động cho các mũi chưa tiêm — KHÔNG thay đổi mũi completed
-      const items = existing.rows.map((row) => {
-        if (row.status !== 'completed') {
-          row.status = computeDynamicStatus(row.scheduled_date);
-        }
-        return row;
-      });
-
-      res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
-      return;
     }
 
     // Chưa có ngày sinh: yêu cầu người dùng nhập/xác nhận ngày sinh.
@@ -238,22 +257,22 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
       return;
     }
 
-    // Lấy danh sách mũi đã completed — cần bảo toàn
-    const completedRes = await pool.query(
+    // Lấy danh sách mũi đã completed hoặc skipped — cần bảo toàn
+    const preservedRes = await pool.query(
       `SELECT vaccine_name, disease_prevented, dose_order, target_age_group FROM vaccine_schedules
-       WHERE family_member_id = $1 AND status = 'completed'`,
+       WHERE family_member_id = $1 AND (status = 'completed' OR status = 'skipped')`,
       [memberId]
     );
-    const completedSet = new Set(
-      completedRes.rows.flatMap((r: any) => [
+    const preservedSet = new Set(
+      preservedRes.rows.flatMap((r: any) => [
         `${r.vaccine_name}__${r.dose_order}__${r.target_age_group || ''}`,
         `${r.disease_prevented}__${r.dose_order}__${r.target_age_group || ''}`,
       ])
     );
 
-    // Chỉ xóa các mũi CHƯA ghi nhận (status != 'completed')
+    // Chỉ xóa các mũi CHƯA ghi nhận (status != 'completed' AND status != 'skipped')
     await pool.query(
-      `DELETE FROM vaccine_schedules WHERE family_member_id = $1 AND status != 'completed'`,
+      `DELETE FROM vaccine_schedules WHERE family_member_id = $1 AND status != 'completed' AND status != 'skipped'`,
       [memberId]
     );
 
@@ -272,11 +291,12 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
     if (!templates.length) throw new Error('Danh mục lịch tiêm chuẩn trong database chưa được khởi tạo.');
     for (const t of templates) {
       const key = `${t.disease}__${t.doseOrder}__${t.ageGroup}`;
-      // Bỏ qua nếu mũi này đã được ghi nhận completed
-      if (completedSet.has(key)) continue;
+      // Bỏ qua nếu mũi này đã được ghi nhận completed hoặc skipped
+      if (preservedSet.has(key)) continue;
 
-      const scheduledDate = addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
-      const status = computeDynamicStatus(scheduledDate);
+      const isNonRoutine = isNonFixedAgeDisease(t.disease, t.disease, t.ageGroup);
+      const scheduledDate = isNonRoutine ? null : addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
+      const status = isNonRoutine ? 'scheduled' : computeDynamicStatus(scheduledDate);
 
       const resInsert = await pool.query(
         `INSERT INTO vaccine_schedules (
@@ -303,9 +323,9 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
     }
 
     res.status(201).json({
-      message: `Đã sinh lộ trình tiêm chủng thành công! ${completedSet.size} mũi đã tiêm được giữ nguyên.`,
+      message: `Đã sinh lộ trình tiêm chủng thành công! ${preservedSet.size} mũi đã ghi nhận được giữ nguyên.`,
       vaccines: items,
-      preservedCount: completedSet.size,
+      preservedCount: preservedSet.size,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi sinh lộ trình tiêm chủng.', error: (error as Error).message });
@@ -318,7 +338,7 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
  */
 export const recordVaccineShot = async (req: AuthRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
-  const { administeredDate, administeredLocation, batchNumber, notes, status } = req.body;
+  const { administeredDate, administeredLocation, batchNumber, notes, status, vaccineName } = req.body;
   const userId = req.user?.userId;
 
   try {
@@ -338,11 +358,7 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    if (!administeredDate) {
-      res.status(400).json({ message: 'Vui lòng nhập ngày tiêm thực tế.' });
-      return;
-    }
-
+    const actualAdministeredDate = administeredDate || new Date().toISOString().slice(0, 10);
     const newStatus = status || 'completed';
 
     const result = await pool.query(
@@ -352,10 +368,11 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
         administered_location = COALESCE($3, administered_location),
         batch_number = COALESCE($4, batch_number),
         notes = COALESCE($5, notes),
+        vaccine_name = COALESCE($6, vaccine_name),
         updated_at = CURRENT_TIMESTAMP
-       WHERE id = $6
+       WHERE id = $7
        RETURNING *`,
-      [newStatus, administeredDate, administeredLocation || null, batchNumber || null, notes || null, id]
+      [newStatus, actualAdministeredDate, administeredLocation || null, batchNumber || null, notes || null, vaccineName || null, id]
     );
 
     if (result.rowCount === 0) {
@@ -603,6 +620,10 @@ export const getUpcomingVaccinesForFamily = async (req: AuthRequest, res: Respon
 
 export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (cachedDiseaseInfoRes) {
+      res.status(200).json({ diseases: cachedDiseaseInfoRes });
+      return;
+    }
     const result = await pool.query(
       `SELECT i.disease_key, i.summary, i.transmission, i.concern, i.causative_agent, i.recommended_age,
               i.vaccine_schedule_detail, i.source_url, i.strain_details,
@@ -618,6 +639,7 @@ export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): P
               WHERE cd.disease_key = i.disease_key AND c.is_deprecated = FALSE), '[]'::json) AS catalog_templates
        FROM vaccine_disease_info i ORDER BY i.disease_key`
     );
+    cachedDiseaseInfoRes = result.rows;
     res.status(200).json({ diseases: result.rows });
   } catch (error) {
     res.status(500).json({ message: 'Không thể tải thông tin bệnh.', error: (error as Error).message });
@@ -626,6 +648,10 @@ export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): P
 
 export const getVaccineScheduleCatalog = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (cachedCatalogRes) {
+      res.status(200).json({ templates: cachedCatalogRes });
+      return;
+    }
     const result = await pool.query(
       `SELECT c.*,
               COALESCE((SELECT json_agg(json_build_object(
@@ -639,6 +665,7 @@ export const getVaccineScheduleCatalog = async (_req: AuthRequest, res: Response
        WHERE c.is_deprecated = FALSE
        ORDER BY c.target_age_months, c.target_age_days, c.disease_name, c.dose_order`
     );
+    cachedCatalogRes = result.rows;
     res.status(200).json({ templates: result.rows });
   } catch (error) {
     res.status(500).json({ message: 'Không thể tải danh mục lịch tiêm chuẩn.', error: (error as Error).message });

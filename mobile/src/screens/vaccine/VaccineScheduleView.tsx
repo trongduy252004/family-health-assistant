@@ -24,9 +24,6 @@ const showAppAlert = (title: string, message: string) => {
 
 import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';
 import { familyService } from '../../api/family.service';
-import { authService } from '../../api/auth.service';
-import { useAuth } from '../../context/AuthContext';
-import { useFamily } from '../../context/FamilyContext';
 import { VaccineScheduleItem } from '../../types';
 import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
@@ -85,21 +82,70 @@ function getSingleDiseaseNames(value: string): string[] {
   }).filter(Boolean))];
 }
 
-function getAgeOnlyLabel(group?: string, months?: number): string {
-  const source = (group || '').trim();
-  if (/sơ sinh/i.test(source)) return 'Lúc sơ sinh (trong 24h đầu)';
-  const match = source.match(/(?:từ|trên|dưới)\s+\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)|\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)/i);
-  if (match) {
-    let lbl = match[0].replace(/\s+/g, ' ').trim();
-    return lbl;
+function isNonFixedAgeDisease(disease?: string, group?: string): boolean {
+  const d = (disease || '').toLowerCase();
+  const g = (group || '').toLowerCase();
+  return (
+    d.includes('dại') ||
+    d.includes('thương hàn') ||
+    d.includes('bệnh tả') ||
+    d.includes('tả') ||
+    g.includes('phơi nhiễm') ||
+    g.includes('chỉ định')
+  );
+}
+
+function getAgeOnlyLabel(group?: string, months?: number, disease?: string): string {
+  const source = group || '';
+  if (isNonFixedAgeDisease(disease, source)) {
+    return 'Khi có chỉ định / phơi nhiễm';
   }
-  if (months === 0) return 'Lúc sơ sinh (trong 24h đầu)';
-  if (months === undefined || months === null || months < 0) return 'Theo lịch chỉ định';
-  if (months < 12) return `${months} tháng tuổi`;
-  if (months === 12) return '12 tháng (1 tuổi)';
+  if (/sơ sinh/i.test(source)) return 'Sơ sinh';
+  const match = source.match(/(?:từ|trên|dưới)\s+\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)|\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)/i);
+  if (match) return match[0].replace(/\s+/g, ' ').trim();
+  if (months === 0) return 'Sơ sinh';
+  if (months === undefined) return 'Theo lịch bác sĩ';
+  if (months < 12) return `${months} tháng`;
   const years = Math.floor(months / 12);
   const remainder = months % 12;
   return remainder ? `${years} tuổi ${remainder} tháng` : `${years} tuổi`;
+}
+
+// Helper định dạng tên mũi tiêm đơn giản & đồng nhất: Mũi 2 (ghi chú ví dụ như 1 năm sau mũi 1)
+function formatCleanDoseTitle(item: any): string {
+  const isBirth =
+    (item as any).isBirthDose ||
+    (item.dose_name && /sơ sinh/i.test(item.dose_name)) ||
+    item.dose_order === 0;
+
+  let baseTitle = isBirth ? 'Liều sơ sinh' : `Mũi ${item.dose_order || 1}`;
+
+  // Lấy ghi chú bổ sung trong ngoặc đơn hoặc khoảng thời gian nếu có
+  let extraNote = '';
+  if (item.dose_name) {
+    const parenMatch = item.dose_name.match(/\((.*?)\)/);
+    if (parenMatch) {
+      extraNote = parenMatch[1].trim();
+    } else {
+      const cleaned = item.dose_name.replace(/^(mũi|liều)\s*\d+\s*:?\s*/i, '').trim();
+      if (
+        cleaned &&
+        !/^(mũi|liều)\s*\d+$/i.test(cleaned) &&
+        cleaned.toLowerCase() !== (item.vaccine_name || '').toLowerCase() &&
+        cleaned.toLowerCase() !== (item.disease_prevented || '').toLowerCase()
+      ) {
+        extraNote = cleaned;
+      }
+    }
+  }
+
+  if (!extraNote && item.recurrence_months) {
+    extraNote = `Nhắc lại mỗi ${item.recurrence_months >= 12 ? `${Math.round(item.recurrence_months / 12)} năm` : `${item.recurrence_months} tháng`}`;
+  } else if (!extraNote && item.notes && item.notes.length < 35 && !/đã tiêm|bình thường|hệ thống/i.test(item.notes)) {
+    extraNote = item.notes.trim();
+  }
+
+  return extraNote ? `${baseTitle} (${extraNote})` : baseTitle;
 }
 
 // Helper thông tin phác đồ chuẩn & khoảng cách giữa các mũi
@@ -180,13 +226,14 @@ function getStandardScheduleInfo(diseaseName: string, totalDoses: number): {
   };
 }
 
-const AGE_FILTER_TABS = [
+const AGE_FILTER_OPTIONS = [
   { id: 'all', label: 'Tất cả' },
+  { id: 'upcoming_year', label: 'Sắp tới trong năm' },
   { id: 'infant', label: '0 - 12 tháng' },
   { id: 'toddler', label: '1 - 6 tuổi' },
   { id: 'teen', label: '7 - 18 tuổi' },
   { id: 'adult', label: '19 - 49 tuổi' },
-  { id: 'senior', label: '≥ 50 tuổi' },
+  { id: 'senior', label: 'Trên 50 tuổi' },
 ];
 
 export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
@@ -194,30 +241,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   memberName,
   canEdit = true,
 }) => {
-  const { user, refreshProfile } = useAuth();
-  const { families, selfMember, activeMember, refreshFamilies } = useFamily();
-
-  // Kiểm tra thành viên hiện tại có phải là chính tài khoản đang đăng nhập hay không
-  const isSelfUser = useMemo(() => {
-    if (!user) return false;
-    if (selfMember && (selfMember.member_id === memberId || selfMember.user_id === user.id)) {
-      return true;
-    }
-    if (activeMember && activeMember.memberId === memberId && (activeMember.userId === user.id || !activeMember.userId)) {
-      return true;
-    }
-    const matched = (families || []).find((f) => f.member_id === memberId);
-    if (matched && (matched.user_id === user.id || !matched.is_dependent)) {
-      return true;
-    }
-    const uName = (user.fullName || user.full_name || '').trim().toLowerCase();
-    const mName = (memberName || '').trim().toLowerCase();
-    return Boolean(uName && mName && uName === mName);
-  }, [user, selfMember, activeMember, families, memberId, memberName]);
-
-  // Main view mode: 'lifetime' (toàn bộ trong đời) vs 'upcoming_year' (mũi sắp tới trong năm theo tuổi)
-  const [activeMainTab, setActiveMainTab] = useState<'lifetime' | 'upcoming_year'>('lifetime');
-
   const [schedules, setSchedules] = useState<VaccineScheduleItem[]>([]);
   const [catalogTemplates, setCatalogTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -227,21 +250,32 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [diseaseInfoMap, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
 
   // Filter & Accordion states
-  const [selectedAgeTab, setSelectedAgeTab] = useState<string>('all');
+  const [selectedFilter, setSelectedFilter] = useState<string>('all');
+  const [showFilterPicker, setShowFilterPicker] = useState<boolean>(false);
   const [expandedDisease, setExpandedDisease] = useState<string | null>(null);
   const [expandedInfo, setExpandedInfo] = useState<Record<string, boolean>>({});
+  const [addDoseDisease, setAddDoseDisease] = useState<string | null>(null);
 
   // Add custom vaccine modal
   const [showAddCustomModal, setShowAddCustomModal] = useState(false);
-  const [addDoseForDisease, setAddDoseForDisease] = useState<string | null>(null);
   const [showCustomDatePicker, setShowCustomDatePicker] = useState(false);
   const [customVaccineName, setCustomVaccineName] = useState('');
   const [customScheduledDate, setCustomScheduledDate] = useState('');
-  const [customAdministeredDate, setCustomAdministeredDate] = useState('');
+  const [customAdministeredDate, setCustomAdministeredDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [customLocation, setCustomLocation] = useState('');
   const [customBatch, setCustomBatch] = useState('');
   const [customNotes, setCustomNotes] = useState('');
   const [savingCustom, setSavingCustom] = useState(false);
+
+  // Modal điền thông tin chi tiết mũi tiêm (Tên vắc-xin, số lô, cơ sở, ngày, ghi chú)
+  const [selectedDoseItem, setSelectedDoseItem] = useState<VaccineScheduleItem | null>(null);
+  const [doseModalVaccineName, setDoseModalVaccineName] = useState<string>('');
+  const [doseModalBatch, setDoseModalBatch] = useState<string>('');
+  const [doseModalLocation, setDoseModalLocation] = useState<string>('');
+  const [doseModalDate, setDoseModalDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [doseModalNotes, setDoseModalNotes] = useState<string>('');
+  const [showDoseDatePicker, setShowDoseDatePicker] = useState<boolean>(false);
+  const [submittingDoseAction, setSubmittingDoseAction] = useState<boolean>(false);
 
   // Load disease metadata from backend
   useEffect(() => {
@@ -252,7 +286,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         map[d.disease_key.toLowerCase()] = d;
       });
       setDiseaseInfoMap(map);
-    }).catch(() => {});
+    }).catch(() => { });
   }, []);
 
   // Tính tuổi hiện tại chi tiết của thành viên
@@ -327,6 +361,12 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         continue;
       }
 
+      const skippedCandidate = candidates.find((c) => c.status === 'skipped');
+      if (skippedCandidate) {
+        deduped.push(skippedCandidate);
+        continue;
+      }
+
       const standardCandidate = candidates.find(
         (c) =>
           !(c.target_age_group || '').toLowerCase().includes('dịch vụ') &&
@@ -344,19 +384,14 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   // Toàn bộ danh mục mũi tiêm trọn đời đồng nhất từ database catalog cho mọi thành viên
   const lifetimeVaccines = useMemo(() => {
-    const safeSchedules = Array.isArray(schedules) ? schedules : [];
-    const safeTemplates = Array.isArray(catalogTemplates) ? catalogTemplates : [];
-
-    if (safeTemplates.length === 0) {
-      return safeSchedules;
+    if (!catalogTemplates || catalogTemplates.length === 0) {
+      return schedules;
     }
 
     // Helper tính ngày dự kiến từ ngày sinh
     const calcScheduledDate = (months: number, days = 0) => {
       if (!suggestedBirthDate) return '';
-      const parts = suggestedBirthDate.slice(0, 10).split('-').map(Number);
-      if (parts.length < 3 || parts.some(isNaN)) return '';
-      const [y, m, d] = parts;
+      const [y, m, d] = suggestedBirthDate.slice(0, 10).split('-').map(Number);
       const targetMonth = new Date(Date.UTC(y, m - 1 + months, 1));
       const lastDay = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)).getUTCDate();
       const dayOfMonth = Math.min(d, lastDay);
@@ -365,9 +400,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     };
 
     // Ánh xạ từng template trong catalog với trạng thái thực tế của thành viên
-    const mappedCatalogItems: VaccineScheduleItem[] = safeTemplates.map((t) => {
+    const mappedCatalogItems: VaccineScheduleItem[] = catalogTemplates.map((t) => {
+      const nonFixed = isNonFixedAgeDisease(t.disease_name || t.disease, t.target_age_group || t.ageGroup);
+
       // Tìm xem thành viên đã có ghi nhận mũi này chưa
-      const matched = safeSchedules.find((s) => {
+      const matched = schedules.find((s) => {
         if (s.catalog_template_id && s.catalog_template_id === t.id) return true;
         const sDis = (s.disease_prevented || s.vaccine_name || '').toLowerCase().trim();
         const tDis = (t.disease_name || t.disease || '').toLowerCase().trim();
@@ -382,6 +419,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           dose_name: matched.dose_name || t.dose_name || t.doseName,
           target_age_months: matched.target_age_months ?? t.target_age_months ?? t.ageMonths,
           target_age_group: matched.target_age_group || t.target_age_group || t.ageGroup,
+          scheduled_date: (nonFixed && matched.status !== 'completed') ? '' : (matched.scheduled_date || ''),
           catalog_template_id: t.id,
         };
       }
@@ -396,7 +434,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         dose_name: t.dose_name || t.doseName || `Mũi ${t.dose_order || 1}`,
         target_age_months: t.target_age_months ?? t.ageMonths ?? 0,
         target_age_group: t.target_age_group || t.ageGroup || '',
-        scheduled_date: calcScheduledDate(t.target_age_months ?? t.ageMonths ?? 0, t.target_age_days ?? t.ageDays ?? 0),
+        scheduled_date: nonFixed ? '' : calcScheduledDate(t.target_age_months ?? t.ageMonths ?? 0, t.target_age_days ?? t.ageDays ?? 0),
         status: 'scheduled' as const,
         advance_alert_days: t.advance_alert_days ?? t.advanceAlertDays ?? 7,
         catalog_template_id: t.id,
@@ -404,9 +442,14 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     });
 
     // Thêm các mũi tiêm riêng tùy chỉnh (custom) của thành viên nếu có
-    const customItems = safeSchedules.filter(
-      (s) => (s as any).is_custom || !safeTemplates.some((t) => t.id === s.catalog_template_id)
-    );
+    const customItems = schedules.filter(
+      (s) => (s as any).is_custom || !catalogTemplates.some((t) => t.id === s.catalog_template_id)
+    ).map((s) => {
+      if (isNonFixedAgeDisease(s.disease_prevented || s.vaccine_name, s.target_age_group) && s.status !== 'completed') {
+        return { ...s, scheduled_date: '' };
+      }
+      return s;
+    });
 
     return [...mappedCatalogItems, ...customItems];
   }, [catalogTemplates, schedules, suggestedBirthDate, memberId]);
@@ -437,6 +480,9 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     const completedThisYear: VaccineScheduleItem[] = [];
 
     lifetimeVaccines.forEach((item) => {
+      if (item.status === 'skipped') {
+        return;
+      }
       const isCompleted = item.status === 'completed';
       const scheduled = item.scheduled_date ? item.scheduled_date.slice(0, 10) : '';
       const administered = item.administered_date ? item.administered_date.slice(0, 10) : '';
@@ -453,9 +499,13 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         return;
       }
 
-      // Chưa tiêm
-      const isPastDate = scheduled && scheduled < todayStr;
-      const isPastAge = targetMonths >= 0 && targetMonths < memberAgeInfo.months;
+      // Chưa tiêm: bỏ qua các bệnh không có độ tuổi tiêm cố định (chỉ tiêm khi có chỉ định/phơi nhiễm như bệnh Dại, Tả...)
+      if (isNonFixedAgeDisease(item.disease_prevented || item.vaccine_name, item.target_age_group)) {
+        return;
+      }
+
+      const isPastDate = Boolean(scheduled && scheduled < todayStr);
+      const isPastAge = Boolean(scheduled && targetMonths >= 0 && targetMonths < memberAgeInfo.months);
 
       if (isPastDate || isPastAge || item.status === 'overdue') {
         overdue.push(item);
@@ -505,44 +555,45 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       const dedupedItems = deduplicateDiseaseDoses(group.items);
       const completed = dedupedItems.filter((item) => item.status === 'completed').length;
       const total = dedupedItems.length;
-      const ages = [...new Set(dedupedItems.map((item) => getAgeOnlyLabel(item.target_age_group, item.target_age_months)))];
+      const ages = [...new Set(dedupedItems.map((item) => getAgeOnlyLabel(item.target_age_group, item.target_age_months, group.name)))];
       return { ...group, completed, total, ages, items: dedupedItems };
     }).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
   }, [lifetimeVaccines, deduplicateDiseaseDoses]);
 
-  // Filter cards by selected age tab
+  const currentFilterOption = useMemo(() => {
+    return AGE_FILTER_OPTIONS.find((o) => o.id === selectedFilter) || AGE_FILTER_OPTIONS[0];
+  }, [selectedFilter]);
+
+  // Filter cards by selected filter in combobox
   const filteredCards = useMemo(() => {
-    if (selectedAgeTab === 'all') return diseaseCards;
+    if (selectedFilter === 'all' || selectedFilter === 'upcoming_year') return diseaseCards;
     return diseaseCards.filter((card) => {
       return card.items.some((item) => {
         const months = item.target_age_months ?? -1;
         const group = (item.target_age_group || '').toLowerCase();
-        if (selectedAgeTab === 'infant') {
+        if (selectedFilter === 'infant') {
           return months <= 12 || group.includes('sơ sinh') || group.includes('tháng') || group.includes('dưới 1 tuổi');
         }
-        if (selectedAgeTab === 'toddler') {
+        if (selectedFilter === 'toddler') {
           return (months > 12 && months <= 72) || group.includes('1 tuổi') || group.includes('2 tuổi') || group.includes('3 tuổi') || group.includes('4 tuổi') || group.includes('5 tuổi') || group.includes('6 tuổi');
         }
-        if (selectedAgeTab === 'teen') {
+        if (selectedFilter === 'teen') {
           return (months > 72 && months <= 216) || group.includes('7 tuổi') || group.includes('9 tuổi') || group.includes('12 tuổi') || group.includes('vị thành niên');
         }
-        if (selectedAgeTab === 'adult') {
+        if (selectedFilter === 'adult') {
           return (months > 216 && months < 600) || group.includes('người lớn') || group.includes('trưởng thành') || group.includes('thai');
         }
-        if (selectedAgeTab === 'senior') {
+        if (selectedFilter === 'senior') {
           return months >= 600 || group.includes('người cao tuổi') || group.includes('50') || group.includes('60') || group.includes('già');
         }
         return true;
       });
     });
-  }, [diseaseCards, selectedAgeTab]);
+  }, [diseaseCards, selectedFilter]);
 
-  const fetchVaccines = useCallback(async () => {
-    if (!memberId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+  const fetchVaccines = useCallback(async (isInitial = false) => {
+    if (!memberId) return;
+    if (isInitial && schedules.length === 0) setLoading(true);
     try {
       const [catalogRes, memberRes] = await Promise.all([
         vaccineService.getCatalog().catch(() => []),
@@ -550,53 +601,29 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       ]);
       setCatalogTemplates(catalogRes || []);
       setSchedules(memberRes.vaccines || []);
-
-      // Tự động đồng bộ ngày sinh từ trang cá nhân nếu tiêm chủng chưa có
-      let effectiveBirthDate = memberRes.birthDate;
-      if (!effectiveBirthDate && isSelfUser) {
-        const userDob = (user?.dateOfBirth || user?.date_of_birth || '').slice(0, 10);
-        if (userDob && /^\d{4}-\d{2}-\d{2}$/.test(userDob)) {
-          effectiveBirthDate = userDob;
-          familyService.updateMemberBirthDate(memberId, memberName, userDob).catch(() => {});
-        }
-      }
-
-      setNeedsBirthDate(!effectiveBirthDate);
-      setSuggestedBirthDate(effectiveBirthDate);
-      await syncVaccineReminders(memberRes.vaccines || [], memberName, memberId);
+      setNeedsBirthDate(memberRes.needsBirthDate);
+      setSuggestedBirthDate(memberRes.birthDate);
+      syncVaccineReminders(memberRes.vaccines || [], memberName, memberId).catch(() => { });
     } catch (e) {
       console.warn('Lỗi lấy lịch tiêm chủng:', e);
     } finally {
       setLoading(false);
     }
-  }, [memberId, memberName, isSelfUser, user]);
+  }, [memberId, memberName, schedules.length]);
 
   useFocusEffect(useCallback(() => {
-    fetchVaccines();
+    fetchVaccines(true);
   }, [fetchVaccines]));
 
   const handleBirthDateConfirm = async (birthDate: string) => {
     setGenerating(true);
     try {
       await familyService.updateMemberBirthDate(memberId, memberName, birthDate);
-      // Tự động đồng bộ sang trang cá nhân nếu là tài khoản người dùng
-      if (isSelfUser && user) {
-        try {
-          await authService.updateProfile({
-            fullName: user.fullName || user.full_name || memberName,
-            dateOfBirth: birthDate,
-          });
-          refreshProfile().catch(() => {});
-        } catch (err) {
-          console.warn('Lỗi đồng bộ ngày sinh sang trang cá nhân:', err);
-        }
-      }
-      refreshFamilies().catch(() => {});
       await requestLocalNotificationPermission();
       await vaccineService.generateSchedule(memberId, birthDate);
       setNeedsBirthDate(false);
-      await fetchVaccines();
-      showAppAlert('Thành công', `Đã đồng bộ và cập nhật ngày sinh cho ${memberName}!`);
+      await fetchVaccines(false);
+      showAppAlert('Thành công', `Đã tạo hồ sơ tiêm chủng cho ${memberName}!`);
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.message || 'Không thể tạo lịch tiêm chủng.';
       showAppAlert('Lỗi', msg);
@@ -606,67 +633,309 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   };
 
-  const handleToggleComplete = async (item: VaccineScheduleItem) => {
+  const handleOpenDoseModal = (item: VaccineScheduleItem) => {
+    if (!canEdit) return;
+    const todayStr = new Date().toISOString().slice(0, 10);
+    setSelectedDoseItem(item);
+    setDoseModalVaccineName(item.vaccine_name || '');
+    setDoseModalBatch(item.batch_number || '');
+    setDoseModalLocation(item.administered_location || '');
+    setDoseModalDate(item.administered_date ? item.administered_date.slice(0, 10) : todayStr);
+    setDoseModalNotes(item.notes || '');
+  };
+
+  const handleSubmitDoseModal = async (action: 'completed' | 'skipped') => {
+    if (!selectedDoseItem) return;
+    const item = selectedDoseItem;
+    const today = new Date().toISOString().slice(0, 10);
+    const chosenDate = doseModalDate.trim() || today;
+    const finalVaccineName = doseModalVaccineName.trim() || item.vaccine_name;
+    const finalLocation = doseModalLocation.trim() || undefined;
+    const finalBatch = doseModalBatch.trim() || undefined;
+    const finalNotes = doseModalNotes.trim() || (action === 'completed' ? 'Đã tiêm chủng đầy đủ' : 'Đã bỏ qua mũi này');
+
+    setSubmittingDoseAction(true);
+    setSelectedDoseItem(null);
+
+    const prevSchedules = [...schedules];
+
+    // Cập nhật realtime ngay lập tức trên UI (Optimistic update)
+    setSchedules((prev) => {
+      const isExisting = prev.some((s) => s.id === item.id || (
+        item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+      ) || (
+        s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+      ));
+
+      const updatedFields: Partial<VaccineScheduleItem> = {
+        status: action,
+        administered_date: chosenDate,
+        vaccine_name: finalVaccineName,
+        administered_location: finalLocation,
+        batch_number: finalBatch,
+        notes: finalNotes,
+      };
+
+      if (isExisting) {
+        return prev.map((s) => {
+          const isMatch = s.id === item.id || (
+            item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+          ) || (
+            s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+          );
+          if (isMatch) {
+            return {
+              ...s,
+              ...updatedFields,
+            };
+          }
+          return s;
+        });
+      }
+
+      return [
+        ...prev,
+        {
+          ...item,
+          ...updatedFields,
+        },
+      ];
+    });
+
     try {
-      const today = new Date().toISOString().slice(0, 10);
       if (item.id && !item.id.startsWith('catalog-')) {
-        await vaccineService.recordShot(item.id, {
+        const res = await vaccineService.recordShot(item.id, {
+          administeredDate: chosenDate,
+          administeredLocation: finalLocation,
+          batchNumber: finalBatch,
+          notes: finalNotes,
+          status: action,
+          vaccineName: finalVaccineName,
+        });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => s.id === item.id ? { ...s, ...res } : s));
+        }
+      } else {
+        const res = await vaccineService.addCustomVaccine({
+          familyMemberId: memberId,
+          vaccineName: finalVaccineName,
+          diseasePrevented: item.disease_prevented,
+          doseName: item.dose_name,
+          doseOrder: item.dose_order,
+          targetAgeGroup: item.target_age_group,
+          scheduledDate: item.scheduled_date || today,
+          administeredDate: chosenDate,
+          administeredLocation: finalLocation,
+          batchNumber: finalBatch,
+          notes: finalNotes,
+          status: action,
+        });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => (s.id === item.id || (s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order)) ? { ...s, id: res.id, status: action } : s));
+        }
+      }
+    } catch (e: any) {
+      setSchedules(prevSchedules);
+      showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật thông tin mũi tiêm.');
+    } finally {
+      setSubmittingDoseAction(false);
+    }
+  };
+
+  const handleUndoFromModal = async () => {
+    if (!selectedDoseItem) return;
+    const item = selectedDoseItem;
+    setSelectedDoseItem(null);
+    await handleUndoComplete(item);
+  };
+
+  const handleToggleComplete = async (item: VaccineScheduleItem) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const prevSchedules = [...schedules];
+
+    // Cập nhật realtime ngay lập tức trên UI (Optimistic update)
+    setSchedules((prev) => {
+      const isExisting = prev.some((s) => s.id === item.id || (
+        item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+      ) || (
+          s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+        ));
+
+      if (isExisting) {
+        return prev.map((s) => {
+          const isMatch = s.id === item.id || (
+            item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+          ) || (
+              s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+            );
+          if (isMatch) {
+            return {
+              ...s,
+              status: 'completed',
+              administered_date: today,
+              notes: item.notes || 'Đã tiêm chủng đầy đủ',
+            };
+          }
+          return s;
+        });
+      }
+
+      return [
+        ...prev,
+        {
+          ...item,
+          status: 'completed',
+          administered_date: today,
+          notes: item.notes || 'Đã tiêm chủng đầy đủ',
+        },
+      ];
+    });
+
+    try {
+      if (item.id && !item.id.startsWith('catalog-')) {
+        const res = await vaccineService.recordShot(item.id, {
           administeredDate: today,
           status: 'completed',
           notes: item.notes || 'Đã tiêm chủng đầy đủ',
         });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => s.id === item.id ? { ...s, ...res } : s));
+        }
       } else {
-        await vaccineService.addCustomVaccine({
+        const res = await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
           vaccineName: item.vaccine_name,
           diseasePrevented: item.disease_prevented,
           doseName: item.dose_name,
+          doseOrder: item.dose_order,
+          targetAgeGroup: item.target_age_group,
           scheduledDate: item.scheduled_date || today,
           administeredDate: today,
           status: 'completed',
-          notes: 'Đã tiêm chủng đầy đủ',
+          notes: item.notes || 'Đã tiêm chủng đầy đủ',
         });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => (s.id === item.id || (s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order)) ? { ...s, id: res.id, status: 'completed' } : s));
+        }
       }
-      showAppAlert('Thành công', `Đã ghi nhận hoàn thành ${item.dose_name || item.vaccine_name}!`);
-      await fetchVaccines();
     } catch (e: any) {
+      setSchedules(prevSchedules);
       showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật trạng thái mũi tiêm.');
     }
   };
 
   const handleUndoComplete = async (item: VaccineScheduleItem) => {
+    const prevSchedules = [...schedules];
+
+    // Cập nhật realtime ngay lập tức
+    setSchedules((prev) =>
+      prev.map((s) => {
+        const isMatch = s.id === item.id || (
+          item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+        ) || (
+            s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+          );
+        if (isMatch) {
+          return {
+            ...s,
+            status: 'upcoming',
+            administered_date: undefined,
+            notes: '',
+          };
+        }
+        return s;
+      })
+    );
+
     try {
       if (item.id && !item.id.startsWith('catalog-')) {
         await vaccineService.recordShot(item.id, {
-          administeredDate: item.scheduled_date,
+          administeredDate: item.scheduled_date || new Date().toISOString().slice(0, 10),
           status: 'upcoming',
-          notes: 'Chưa tiêm',
+          notes: '',
         });
       }
-      showAppAlert('Đã cập nhật', `Đã chuyển mũi ${item.dose_name || item.vaccine_name} về trạng thái chưa tiêm.`);
-      await fetchVaccines();
     } catch (e: any) {
-      showAppAlert('Lỗi', 'Không thể cập nhật.');
+      setSchedules(prevSchedules);
+      showAppAlert('Lỗi', 'Không thể hoàn tác.');
     }
   };
 
   const handleSkipDose = async (item: VaccineScheduleItem) => {
+    const today = new Date().toISOString().slice(0, 10);
+    const prevSchedules = [...schedules];
+
+    // Cập nhật realtime ngay lập tức
+    setSchedules((prev) => {
+      const isExisting = prev.some((s) => s.id === item.id || (
+        item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+      ) || (
+          s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+        ));
+
+      if (isExisting) {
+        return prev.map((s) => {
+          const isMatch = s.id === item.id || (
+            item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
+          ) || (
+              s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
+            );
+          if (isMatch) {
+            return {
+              ...s,
+              status: 'skipped' as const,
+              notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
+            };
+          }
+          return s;
+        });
+      }
+
+      return [
+        ...prev,
+        {
+          ...item,
+          status: 'skipped' as const,
+          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
+        },
+      ];
+    });
+
     try {
-      await vaccineService.recordShot(item.id, {
-        administeredDate: item.scheduled_date,
-        status: 'upcoming',
-        notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
-      });
-      showAppAlert('Đã ghi nhận', `Đã đánh dấu bỏ qua mũi ${item.dose_name || item.vaccine_name}.`);
-      await fetchVaccines();
+      if (item.id && !item.id.startsWith('catalog-')) {
+        const res = await vaccineService.recordShot(item.id, {
+          administeredDate: item.scheduled_date || today,
+          status: 'skipped',
+          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
+        });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => s.id === item.id ? { ...s, ...res } : s));
+        }
+      } else {
+        const res = await vaccineService.addCustomVaccine({
+          familyMemberId: memberId,
+          vaccineName: item.vaccine_name,
+          diseasePrevented: item.disease_prevented,
+          doseName: item.dose_name,
+          doseOrder: item.dose_order,
+          targetAgeGroup: item.target_age_group,
+          scheduledDate: item.scheduled_date || today,
+          status: 'skipped',
+          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
+        });
+        if (res?.id) {
+          setSchedules((prev) => prev.map((s) => (s.id === item.id || (s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order)) ? { ...s, id: res.id, status: 'skipped' as const } : s));
+        }
+      }
     } catch (e: any) {
-      showAppAlert('Lỗi', 'Không thể cập nhật.');
+      setSchedules(prevSchedules);
+      showAppAlert('Lỗi', 'Không thể đánh dấu bỏ qua mũi tiêm.');
     }
   };
 
   const handleSaveCustomVaccine = async () => {
     if (!customVaccineName || !customScheduledDate) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên vắc xin và ngày tiêm hoặc ngày khuyến nghị.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên vắc xin và ngày tiêm/hẹn tiêm.');
       return;
     }
     setSavingCustom(true);
@@ -741,68 +1010,14 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         onCancel={() => setNeedsBirthDate(false)}
       />
 
-      {/* Modal thêm mũi tiêm theo hãng & liều lượng cho từng bệnh */}
-      <AddDoseForDiseaseModal
-        visible={Boolean(addDoseForDisease)}
-        diseaseName={addDoseForDisease || ''}
-        memberId={memberId}
-        memberName={memberName}
-        onClose={() => setAddDoseForDisease(null)}
-        onSuccess={async () => {
-          await fetchVaccines();
-        }}
-      />
-
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* THANH CHUYỂN TAB CHÍNH: DANH MỤC TRỌN ĐỜI vs MŨI SẮP TỚI TRONG NĂM */}
-        <View style={styles.mainTabNavWrapper}>
-          <TouchableOpacity
-            style={[styles.mainTabBtn, activeMainTab === 'lifetime' && styles.mainTabBtnActive]}
-            onPress={() => setActiveMainTab('lifetime')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.mainTabBtnIcon, activeMainTab === 'lifetime' && styles.mainTabBtnIconActive]}>💉</Text>
-            <View>
-              <Text style={[styles.mainTabBtnTitle, activeMainTab === 'lifetime' && styles.mainTabBtnTitleActive]}>
-                Mũi Tiêm Trọn Đời
-              </Text>
-              <Text style={[styles.mainTabBtnSub, activeMainTab === 'lifetime' && styles.mainTabBtnSubActive]}>
-                Danh mục tiêm cả đời
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.mainTabBtn, activeMainTab === 'upcoming_year' && styles.mainTabBtnActive]}
-            onPress={() => setActiveMainTab('upcoming_year')}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.mainTabBtnIcon, activeMainTab === 'upcoming_year' && styles.mainTabBtnIconActive]}>📅</Text>
-            <View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text style={[styles.mainTabBtnTitle, activeMainTab === 'upcoming_year' && styles.mainTabBtnTitleActive]}>
-                  Sắp Tới Trong Năm
-                </Text>
-                {upcomingYearAnalysis.totalActionRequired > 0 && (
-                  <View style={styles.badgeActionCount}>
-                    <Text style={styles.badgeActionCountText}>{upcomingYearAnalysis.totalActionRequired}</Text>
-                  </View>
-                )}
-              </View>
-              <Text style={[styles.mainTabBtnSub, activeMainTab === 'upcoming_year' && styles.mainTabBtnSubActive]}>
-                Theo tuổi hiện tại
-              </Text>
-            </View>
-          </TouchableOpacity>
-        </View>
-
         {/* BANNER NHẮC NHẬP NGÀY SINH NẾU CHƯA CÓ */}
         {(needsBirthDate || !suggestedBirthDate) && (
           <View style={styles.birthDateNoticeCard}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.birthDateNoticeTitle}>💡 Chưa có ngày sinh của {memberName}</Text>
+              <Text style={styles.birthDateNoticeTitle}>Chưa có ngày sinh của {memberName}</Text>
               <Text style={styles.birthDateNoticeDesc}>
-                Nhập ngày sinh để hệ thống tính toán ngày hẹn dự kiến và phân tích chính xác các mũi tiêm trong năm nay theo tuổi.
+                Nhập ngày sinh để hệ thống tính toán ngày hẹn dự kiến và phân tích chính xác các mũi tiêm theo tuổi.
               </Text>
             </View>
             {canEdit && (
@@ -820,7 +1035,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         {/* KHI CHƯA CÓ LỊCH TIÊM */}
         {!needsBirthDate && totalCount === 0 && (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>💉</Text>
             <Text style={styles.emptyTitle}>Chưa có lịch tiêm chủng</Text>
             <Text style={styles.emptyDesc}>
               Xác nhận ngày sinh của {memberName} để tạo lịch dự kiến theo chuẩn Tiêm chủng mở rộng Việt Nam và WHO.
@@ -834,47 +1048,35 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 {generating ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.btnGenerateLargeText}>📅 Xác nhận ngày sinh để tạo lịch</Text>
+                  <Text style={styles.btnGenerateLargeText}>Xác nhận ngày sinh để tạo lịch</Text>
                 )}
               </TouchableOpacity>
             )}
           </View>
         )}
 
+        {/* TIÊU ĐỀ DANH MỤC MŨI TIÊM & COMBOBOX */}
+        {totalCount > 0 && (
+          <View style={styles.headerFilterRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pageMainHeading}>Danh mục mũi tiêm</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.comboboxTrigger}
+              onPress={() => setShowFilterPicker(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.comboboxLabel}>{currentFilterOption.label}</Text>
+              <Text style={styles.comboboxChevron}>▾</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* ========================================================================= */}
-        {/* TAB 1: DANH MỤC CÁC MŨI TIÊM TRỌN ĐỜI CẢ ĐỜI PHẢI TIÊM */}
+        {/* DANH SÁCH CÁC BỆNH THEO BỘ LỌC ĐỘ TUỔI */}
         {/* ========================================================================= */}
-        {totalCount > 0 && activeMainTab === 'lifetime' && (
+        {totalCount > 0 && selectedFilter !== 'upcoming_year' && (
           <>
-            {/* BỘ LỌC ĐỘ TUỔI */}
-            <View style={styles.ageFilterWrapper}>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.ageFilterScroll}>
-                {AGE_FILTER_TABS.map((tab) => {
-                  const isActive = selectedAgeTab === tab.id;
-                  return (
-                    <TouchableOpacity
-                      key={tab.id}
-                      style={[styles.ageTabChip, isActive && styles.ageTabChipActive]}
-                      onPress={() => setSelectedAgeTab(tab.id)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={[styles.ageTabChipText, isActive && styles.ageTabChipTextActive]}>
-                        {tab.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
-            <View style={styles.sectionHeaderRow}>
-              <View>
-                <Text style={styles.overviewTitle}>Danh mục mũi tiêm trọn đời: {memberName}</Text>
-                <Text style={styles.overviewSub}>Toàn bộ các mũi tiêm phòng từ sơ sinh đến người cao tuổi</Text>
-              </View>
-              <Text style={styles.overviewCountBadge}>{filteredCards.length} bệnh/phác đồ</Text>
-            </View>
-
             {filteredCards.length === 0 ? (
               <View style={styles.noFilterCard}>
                 <Text style={styles.noFilterText}>Không có mũi tiêm nào trong nhóm tuổi này.</Text>
@@ -916,141 +1118,108 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                         {/* Box Phác đồ chuẩn & Khoảng cách */}
                         <View style={styles.protocolBox}>
                           <View style={styles.protocolHeader}>
-                            <Text style={styles.protocolBadge}>PHÁC ĐỒ CHUẨN</Text>
                             <Text style={styles.protocolTitle}>{scheduleInfo.doseCountText}</Text>
                           </View>
                           <Text style={styles.protocolInterval}>
-                            ⏱️ <Text style={{ fontWeight: '700' }}>Khoảng cách:</Text> {scheduleInfo.intervalText}
+                            <Text style={{ fontWeight: '700' }}>Khoảng cách:</Text> {scheduleInfo.intervalText}
                           </Text>
                         </View>
 
                         {/* Danh sách từng mũi cụ thể */}
-                        <Text style={styles.doseSectionHeading}>📋 Danh sách các mũi tiêm của thành viên:</Text>
                         {card.items.map((item, idx) => {
                           const isDone = item.status === 'completed';
+                          const isSkipped = item.status === 'skipped';
+                          const doseTitle = formatCleanDoseTitle(item);
                           const ageLabel = getAgeOnlyLabel(item.target_age_group, item.target_age_months);
                           return (
-                            <View key={item.id || idx} style={[styles.doseItemCard, isDone && styles.doseItemCardDone]}>
+                            <TouchableOpacity
+                              key={item.id || idx}
+                              style={[styles.doseItemCard, isDone && styles.doseItemCardDone, isSkipped && styles.doseItemCardSkipped]}
+                              activeOpacity={canEdit ? 0.7 : 1}
+                              onPress={() => canEdit && handleOpenDoseModal(item)}
+                            >
                               <View style={styles.doseItemHeader}>
                                 <View style={styles.doseItemInfo}>
-                                  <View style={styles.doseItemTitleRow}>
-                                    <Text style={styles.doseItemName}>
-                                      {(item as any).isBirthDose || (item.dose_name && /sơ sinh/i.test(item.dose_name))
-                                        ? `Liều sơ sinh: ${item.dose_name || item.vaccine_name}`
-                                        : `Mũi ${item.dose_order}: ${item.dose_name || item.vaccine_name}`}
-                                    </Text>
-                                  </View>
-
-                                  {/* Độ tuổi tiêm khuyến nghị chuẩn */}
-                                  <View style={styles.doseAgeBadgeRow}>
-                                    <View style={[styles.doseAgeBadge, isDone && styles.doseAgeBadgeDone]}>
-                                      <Text style={[styles.doseAgeBadgeText, isDone && styles.doseAgeBadgeTextDone]}>
-                                        👶 Độ tuổi tiêm: <Text style={{ fontWeight: '800' }}>{ageLabel}</Text>
-                                      </Text>
-                                    </View>
-                                  </View>
-
-                                  {/* Hãng vắc-xin / Tên thương mại nếu có */}
-                                  {Boolean(item.vaccine_name && item.vaccine_name !== card.name) && (
-                                    <Text style={styles.doseItemVaccineName}>
-                                      💉 Hãng / Vắc-xin: <Text style={{ fontWeight: '700', color: '#0F766E' }}>{item.vaccine_name}</Text>
-                                    </Text>
-                                  )}
-
-                                  {/* Ngày tiêm / Ngày khuyến nghị */}
-                                  <Text style={styles.doseItemDate}>
-                                    📅 {isDone ? 'Đã tiêm ngày: ' : 'Ngày khuyến nghị: '}
-                                    <Text style={{ fontWeight: '700', color: isDone ? '#15803D' : '#0F172A' }}>
-                                      {formatVNDate(isDone ? item.administered_date : item.scheduled_date)}
-                                    </Text>
+                                  {/* Dòng 1: Tên mũi tiêm đơn giản: Mũi 2 (1 năm sau mũi 1) */}
+                                  <Text style={[styles.doseItemName, isDone && styles.doseItemNameDone]}>
+                                    {doseTitle}
                                   </Text>
 
-                                  {/* Cơ sở tiêm & Số lô nếu có */}
-                                  {isDone && (item.administered_location || item.batch_number) ? (
+                                  {/* Dòng 2: Độ tuổi tiêm: 1 tuổi */}
+                                  <Text style={styles.doseItemDetailLine}>
+                                    Độ tuổi tiêm: <Text style={styles.doseItemDetailBold}>{ageLabel}</Text>
+                                  </Text>
+
+                                  {/* Dòng 3: Khuyến nghị: 20/10/2024 (nếu có ngày khuyến nghị hoặc đã tiêm; để trống nếu bệnh không có lịch cố định) */}
+                                  {(isDone ? item.administered_date : item.scheduled_date) ? (
+                                    <Text style={styles.doseItemDetailLine}>
+                                      {isDone ? 'Đã tiêm: ' : 'Khuyến nghị: '}
+                                      <Text style={[styles.doseItemDetailBold, isDone ? styles.dateDone : isSkipped ? styles.dateSkipped : styles.dateUpcoming]}>
+                                        {formatVNDate(isDone ? item.administered_date : item.scheduled_date)}
+                                      </Text>
+                                    </Text>
+                                  ) : null}
+
+                                  {/* Cơ sở tiêm & Số lô & Vắc-xin nếu có */}
+                                  {(item.vaccine_name && item.vaccine_name !== card.name) || item.administered_location || item.batch_number ? (
                                     <View style={styles.doseMetaWrap}>
+                                      {item.vaccine_name && item.vaccine_name !== card.name ? (
+                                        <Text style={styles.doseMetaTag}>Vắc-xin: {item.vaccine_name}</Text>
+                                      ) : null}
                                       {item.administered_location ? (
-                                        <Text style={styles.doseMetaTag}>🏥 {item.administered_location}</Text>
+                                        <Text style={styles.doseMetaTag}>Cơ sở: {item.administered_location}</Text>
                                       ) : null}
                                       {item.batch_number ? (
-                                        <Text style={styles.doseMetaTag}>🏷️ Lô: {item.batch_number}</Text>
+                                        <Text style={styles.doseMetaTag}>Lô: {item.batch_number}</Text>
                                       ) : null}
                                     </View>
                                   ) : null}
 
                                   {/* Ghi chú & Liều lượng nếu có */}
-                                  {item.notes ? (
+                                  {item.notes && !doseTitle.includes(item.notes) ? (
                                     <Text style={styles.doseItemNotes} numberOfLines={2}>
-                                      📝 {item.notes}
+                                      Ghi chú: {item.notes}
                                     </Text>
                                   ) : null}
-
-                                  {!isDone && (
-                                    <Text style={styles.doseItemReminder}>
-                                      🔔 Thông báo nhắc trước 1 tuần ({item.advance_alert_days || 7} ngày)
-                                    </Text>
-                                  )}
                                 </View>
 
-                                {/* Action Buttons */}
+                                {/* Trạng thái hiển thị */}
                                 <View style={styles.doseItemActions}>
                                   {isDone ? (
-                                    <View style={styles.doneWrap}>
-                                      <View style={styles.doneBadge}>
-                                        <Text style={styles.doneBadgeText}>✓ Đã tiêm</Text>
-                                      </View>
-                                      {canEdit && (
-                                        <TouchableOpacity
-                                          style={styles.btnUndo}
-                                          onPress={() => handleUndoComplete(item)}
-                                        >
-                                          <Text style={styles.btnUndoText}>Hoàn tác</Text>
-                                        </TouchableOpacity>
-                                      )}
+                                    <View style={styles.doneBadge}>
+                                      <Text style={styles.doneBadgeText}>✓ Đã tiêm</Text>
+                                    </View>
+                                  ) : isSkipped ? (
+                                    <View style={styles.skippedBadge}>
+                                      <Text style={styles.skippedBadgeText}>Đã bỏ qua</Text>
                                     </View>
                                   ) : (
-                                    <View style={styles.actionBtnRow}>
-                                      {canEdit && (
-                                        <>
-                                          <TouchableOpacity
-                                            style={styles.btnCheckDone}
-                                            onPress={() => handleToggleComplete(item)}
-                                            activeOpacity={0.8}
-                                          >
-                                            <Text style={styles.btnCheckDoneText}>✓ Đã tiêm</Text>
-                                          </TouchableOpacity>
-                                          <TouchableOpacity
-                                            style={styles.btnSkip}
-                                            onPress={() => handleSkipDose(item)}
-                                            activeOpacity={0.8}
-                                          >
-                                            <Text style={styles.btnSkipText}>Bỏ qua</Text>
-                                          </TouchableOpacity>
-                                        </>
-                                      )}
+                                    <View style={styles.pendingBadge}>
+                                      <Text style={styles.pendingBadgeText}>Chưa tiêm ›</Text>
                                     </View>
                                   )}
                                 </View>
                               </View>
-                            </View>
+                            </TouchableOpacity>
                           );
                         })}
 
-                        {/* Nút thêm mũi tiêm mới theo hãng / liều lượng cho bệnh này */}
+                        {/* Nút Thêm mũi tiêm mới theo từng hãng vắc-xin & liều lượng cho bệnh này */}
                         {canEdit && (
                           <TouchableOpacity
                             style={styles.btnAddDoseForDisease}
-                            onPress={() => setAddDoseForDisease(card.name)}
+                            onPress={() => setAddDoseDisease(card.name)}
                             activeOpacity={0.8}
                           >
                             <View style={styles.btnAddDoseForDiseaseLeft}>
-                              <Text style={styles.btnAddDoseForDiseasePlus}>＋</Text>
+                              <Text style={styles.btnAddDoseForDiseasePlus}>+</Text>
                             </View>
                             <View style={styles.btnAddDoseForDiseaseContent}>
                               <Text style={styles.btnAddDoseForDiseaseTitle}>
-                                Thêm mũi tiêm mới cho {card.name}
+                                Thêm mũi tiêm mới ({card.name})
                               </Text>
                               <Text style={styles.btnAddDoseForDiseaseSub}>
-                                Chọn theo hãng vắc-xin, liều lượng riêng hoặc mũi nhắc bổ sung
+                                Chọn theo từng hãng vắc-xin, liều lượng & số mũi riêng của từng hãng
                               </Text>
                             </View>
                           </TouchableOpacity>
@@ -1063,30 +1232,30 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                           activeOpacity={0.7}
                         >
                           <Text style={styles.btnToggleDiseaseInfoText}>
-                            ℹ️ Chi tiết bệnh & lưu ý y khoa {isInfoOpen ? '▲' : '▾'}
+                            Chi tiết bệnh & lưu ý y khoa {isInfoOpen ? '▲' : '▾'}
                           </Text>
                         </TouchableOpacity>
 
                         {isInfoOpen && (
                           <View style={styles.diseaseDetailsDropdown}>
-                            <Text style={styles.dropdownHeading}>🛡️ Tác nhân gây bệnh & Triệu chứng:</Text>
+                            <Text style={styles.dropdownHeading}>Tác nhân gây bệnh & triệu chứng:</Text>
                             <Text style={styles.dropdownBody}>
                               {info?.causative_agent || info?.summary || 'Bệnh truyền nhiễm nguy hiểm gây ra bởi virus hoặc vi khuẩn, có thể lây lan nhanh trong cộng đồng nếu không có kháng thể.'}
                             </Text>
 
-                            <Text style={styles.dropdownHeading}>⚠️ Biến chứng nguy hiểm:</Text>
+                            <Text style={styles.dropdownHeading}>Biến chứng nguy hiểm:</Text>
                             <Text style={styles.dropdownBody}>
                               {info?.concern || 'Có thể dẫn đến suy hô hấp, tổn thương thần kinh, suy tạng mạn tính hoặc nguy hiểm tính mạng nếu phát hiện muộn.'}
                             </Text>
 
-                            <Text style={styles.dropdownHeading}>🚪 Đường lây truyền:</Text>
+                            <Text style={styles.dropdownHeading}>Đường lây truyền:</Text>
                             <Text style={styles.dropdownBody}>
                               {info?.transmission || 'Lây truyền qua đường hô hấp giọt bắn, dịch tiết tiếp xúc gần hoặc qua đường máu, từ mẹ sang con.'}
                             </Text>
 
                             {info?.vaccine_schedule_detail ? (
                               <>
-                                <Text style={styles.dropdownHeading}>📋 Lưu ý tiêm chủng:</Text>
+                                <Text style={styles.dropdownHeading}>Lưu ý tiêm chủng:</Text>
                                 <Text style={styles.dropdownBody}>{info.vaccine_schedule_detail}</Text>
                               </>
                             ) : null}
@@ -1112,34 +1281,28 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 2: MŨI TIÊM SẮP TỚI TRONG NĂM (DỰA VÀO TUỔI HIỆN TẠI) */}
+        {/* PHẦN: MŨI TIÊM SẮP TỚI TRONG NĂM (DỰA VÀO TUỔI HIỆN TẠI) */}
         {/* ========================================================================= */}
-        {totalCount > 0 && activeMainTab === 'upcoming_year' && (
+        {totalCount > 0 && selectedFilter === 'upcoming_year' && (
           <View style={styles.upcomingYearSection}>
             {/* THẺ THÔNG TIN ĐỘ TUỔI THÀNH VIÊN */}
             {memberAgeInfo && (
               <View style={styles.ageProfileCard}>
                 <View style={styles.ageProfileTop}>
-                  <View style={styles.ageAvatarCircle}>
-                    <Text style={styles.ageAvatarIcon}>
-                      {memberAgeInfo.years < 1 ? '👶' : memberAgeInfo.years < 7 ? '🧒' : memberAgeInfo.years < 19 ? '🎒' : memberAgeInfo.years < 50 ? '🧑' : '🧓'}
-                    </Text>
-                  </View>
                   <View style={styles.ageProfileInfo}>
                     <Text style={styles.ageProfileName}>{memberName}</Text>
                     <TouchableOpacity
                       onPress={() => setNeedsBirthDate(true)}
                       activeOpacity={0.7}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}
                     >
                       <Text style={styles.ageProfileDetail}>
-                        🎂 Sinh ngày: <Text style={{ fontWeight: '700', textDecorationLine: 'underline', color: '#0D9488' }}>{memberAgeInfo.dobFormatted}</Text>
+                        Sinh ngày: <Text style={{ fontWeight: '600', color: '#0F766E' }}>{memberAgeInfo.dobFormatted}</Text> (Chỉnh sửa)
                       </Text>
-                      <Text style={{ fontSize: 11, color: '#0D9488' }}>✎</Text>
                     </TouchableOpacity>
                     <View style={styles.ageBadgeRow}>
                       <View style={styles.ageCurrentBadge}>
-                        <Text style={styles.ageCurrentBadgeText}>⏳ Tuổi hiện tại: {memberAgeInfo.ageDisplay}</Text>
+                        <Text style={styles.ageCurrentBadgeText}>Tuổi hiện tại: {memberAgeInfo.ageDisplay}</Text>
                       </View>
                     </View>
                   </View>
@@ -1151,7 +1314,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                     <Text style={[styles.ageStatNum, { color: upcomingYearAnalysis.overdue.length > 0 ? '#DC2626' : '#15803D' }]}>
                       {upcomingYearAnalysis.overdue.length}
                     </Text>
-                    <Text style={styles.ageStatLabel}>Quá hạn / Tiêm bù</Text>
+                    <Text style={styles.ageStatLabel}>Cần tiêm bù</Text>
                   </View>
                   <View style={styles.ageStatDivider} />
                   <View style={styles.ageStatItem}>
@@ -1175,63 +1338,47 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {upcomingYearAnalysis.overdue.length > 0 && (
               <View style={styles.upcomingGroup}>
                 <View style={[styles.groupHeadingRow, styles.groupHeadingOverdue]}>
-                  <Text style={styles.groupHeadingIcon}>⚠️</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleOverdue}>Mũi quá hạn / Cần tiêm bù ngay ({upcomingYearAnalysis.overdue.length})</Text>
+                    <Text style={styles.groupHeadingTitleOverdue}>Mũi cần tiêm bù ({upcomingYearAnalysis.overdue.length})</Text>
                     <Text style={styles.groupHeadingSubOverdue}>
-                      Đã qua mốc tuổi khuyến cáo nhưng chưa ghi nhận tiêm. Cần tiêm bù sớm để đảm bảo kháng thể!
+                      Đã qua mốc tuổi khuyến cáo nhưng chưa ghi nhận tiêm. Cần tiêm bù sớm để đảm bảo kháng thể.
                     </Text>
                   </View>
                 </View>
 
                 {upcomingYearAnalysis.overdue.map((item) => (
-                  <View key={item.id} style={[styles.upcomingCard, styles.upcomingCardOverdue]}>
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.upcomingCard, styles.upcomingCardOverdue]}
+                    activeOpacity={canEdit ? 0.7 : 1}
+                    onPress={() => canEdit && handleOpenDoseModal(item)}
+                  >
                     <View style={styles.upcomingCardHeader}>
                       <View style={{ flex: 1 }}>
                         <View style={styles.upcomingStatusTagRow}>
                           <View style={styles.tagOverdue}>
                             <Text style={styles.tagOverdueText}>CẦN TIÊM BÙ</Text>
                           </View>
-                          <Text style={styles.tagAgeGroup}>{getAgeOnlyLabel(item.target_age_group, item.target_age_months)}</Text>
+                          <Text style={styles.tagAgeGroup}>{item.target_age_group || 'Mốc tuổi chuẩn'}</Text>
                         </View>
                         <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
                         <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{item.dose_name || `Mũi ${item.dose_order}`}</Text>
+                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
                         </Text>
                         <Text style={styles.upcomingDateText}>
-                          Lịch khuyến nghị: <Text style={{ color: '#DC2626', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
+                          Khuyến nghị: <Text style={{ color: '#DC2626', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
                         </Text>
-                        {canEdit && (
-                          <TouchableOpacity
-                            style={styles.btnBrandDoseUpcoming}
-                            onPress={() => setAddDoseForDisease(item.disease_prevented || item.vaccine_name)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnBrandDoseUpcomingText}>➕ Thêm liều theo hãng vắc-xin</Text>
-                          </TouchableOpacity>
-                        )}
                       </View>
 
                       {canEdit && (
                         <View style={styles.upcomingActionCol}>
-                          <TouchableOpacity
-                            style={styles.btnDoneUpcoming}
-                            onPress={() => handleToggleComplete(item)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnDoneUpcomingText}>✓ Đã tiêm</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            style={styles.btnSkipUpcoming}
-                            onPress={() => handleSkipDose(item)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnSkipUpcomingText}>Bỏ qua</Text>
-                          </TouchableOpacity>
+                          <View style={styles.pendingBadge}>
+                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
+                          </View>
                         </View>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             )}
@@ -1240,56 +1387,47 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {upcomingYearAnalysis.dueThisMonth.length > 0 && (
               <View style={styles.upcomingGroup}>
                 <View style={[styles.groupHeadingRow, styles.groupHeadingThisMonth]}>
-                  <Text style={styles.groupHeadingIcon}>🔔</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleThisMonth}>Đến hạn trong tháng này ({upcomingYearAnalysis.dueThisMonth.length})</Text>
+                    <Text style={styles.groupHeadingTitleThisMonth}>Đến hạn trong tháng ({upcomingYearAnalysis.dueThisMonth.length})</Text>
                     <Text style={styles.groupHeadingSubThisMonth}>
-                      Đến hạn trong 30 ngày tới. Hãy chuẩn bị liên hệ trung tâm tiêm chủng!
+                      Đến hạn trong 30 ngày tới. Hãy chuẩn bị liên hệ trung tâm tiêm chủng.
                     </Text>
                   </View>
                 </View>
 
                 {upcomingYearAnalysis.dueThisMonth.map((item) => (
-                  <View key={item.id} style={[styles.upcomingCard, styles.upcomingCardThisMonth]}>
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.upcomingCard, styles.upcomingCardThisMonth]}
+                    activeOpacity={canEdit ? 0.7 : 1}
+                    onPress={() => canEdit && handleOpenDoseModal(item)}
+                  >
                     <View style={styles.upcomingCardHeader}>
                       <View style={{ flex: 1 }}>
                         <View style={styles.upcomingStatusTagRow}>
                           <View style={styles.tagThisMonth}>
                             <Text style={styles.tagThisMonthText}>TRONG THÁNG</Text>
                           </View>
-                          <Text style={styles.tagAgeGroup}>{getAgeOnlyLabel(item.target_age_group, item.target_age_months)}</Text>
+                          <Text style={styles.tagAgeGroup}>{item.target_age_group}</Text>
                         </View>
                         <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
                         <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{item.dose_name || `Mũi ${item.dose_order}`}</Text>
+                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
                         </Text>
                         <Text style={styles.upcomingDateText}>
-                          Ngày khuyến nghị: <Text style={{ color: '#D97706', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
+                          Khuyến nghị: <Text style={{ color: '#D97706', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
                         </Text>
-                        {canEdit && (
-                          <TouchableOpacity
-                            style={styles.btnBrandDoseUpcoming}
-                            onPress={() => setAddDoseForDisease(item.disease_prevented || item.vaccine_name)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnBrandDoseUpcomingText}>➕ Thêm liều theo hãng vắc-xin</Text>
-                          </TouchableOpacity>
-                        )}
                       </View>
 
                       {canEdit && (
                         <View style={styles.upcomingActionCol}>
-                          <TouchableOpacity
-                            style={styles.btnDoneUpcoming}
-                            onPress={() => handleToggleComplete(item)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnDoneUpcomingText}>✓ Đã tiêm</Text>
-                          </TouchableOpacity>
+                          <View style={styles.pendingBadge}>
+                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
+                          </View>
                         </View>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             )}
@@ -1298,10 +1436,9 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {upcomingYearAnalysis.upcomingYear.length > 0 && (
               <View style={styles.upcomingGroup}>
                 <View style={[styles.groupHeadingRow, styles.groupHeadingUpcoming]}>
-                  <Text style={styles.groupHeadingIcon}>📅</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.groupHeadingTitleUpcoming}>
-                      Lịch tiêm trong năm tuổi hiện tại ({upcomingYearAnalysis.upcomingYear.length})
+                      Lịch tiêm trong năm ({upcomingYearAnalysis.upcomingYear.length})
                     </Text>
                     <Text style={styles.groupHeadingSubUpcoming}>
                       Các mũi theo phác đồ đến hạn trong vòng 12 tháng tới
@@ -1310,46 +1447,38 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 </View>
 
                 {upcomingYearAnalysis.upcomingYear.map((item) => (
-                  <View key={item.id} style={styles.upcomingCard}>
+                  <TouchableOpacity
+                    key={item.id}
+                    style={styles.upcomingCard}
+                    activeOpacity={canEdit ? 0.7 : 1}
+                    onPress={() => canEdit && handleOpenDoseModal(item)}
+                  >
                     <View style={styles.upcomingCardHeader}>
                       <View style={{ flex: 1 }}>
                         <View style={styles.upcomingStatusTagRow}>
                           <View style={styles.tagUpcoming}>
                             <Text style={styles.tagUpcomingText}>TRONG NĂM</Text>
                           </View>
-                          <Text style={styles.tagAgeGroup}>{getAgeOnlyLabel(item.target_age_group, item.target_age_months)}</Text>
+                          <Text style={styles.tagAgeGroup}>{item.target_age_group}</Text>
                         </View>
                         <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
                         <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{item.dose_name || `Mũi ${item.dose_order}`}</Text>
+                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
                         </Text>
                         <Text style={styles.upcomingDateText}>
-                          Ngày khuyến nghị: <Text style={{ color: '#0284C7', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
+                          Khuyến nghị: <Text style={{ color: '#0284C7', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
                         </Text>
-                        {canEdit && (
-                          <TouchableOpacity
-                            style={styles.btnBrandDoseUpcoming}
-                            onPress={() => setAddDoseForDisease(item.disease_prevented || item.vaccine_name)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnBrandDoseUpcomingText}>➕ Thêm liều theo hãng vắc-xin</Text>
-                          </TouchableOpacity>
-                        )}
                       </View>
 
                       {canEdit && (
                         <View style={styles.upcomingActionCol}>
-                          <TouchableOpacity
-                            style={styles.btnDoneUpcoming}
-                            onPress={() => handleToggleComplete(item)}
-                            activeOpacity={0.8}
-                          >
-                            <Text style={styles.btnDoneUpcomingText}>✓ Đã tiêm</Text>
-                          </TouchableOpacity>
+                          <View style={styles.pendingBadge}>
+                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
+                          </View>
                         </View>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             )}
@@ -1358,7 +1487,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {upcomingYearAnalysis.annualBoosterNeeded && (
               <View style={styles.annualFluCard}>
                 <View style={styles.annualFluHeader}>
-                  <Text style={styles.annualFluIcon}>🛡️</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.annualFluTitle}>Mũi nhắc định kỳ: Vắc xin Cúm mùa năm nay</Text>
                     <Text style={styles.annualFluDesc}>
@@ -1380,34 +1508,32 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
             {/* KHI NĂM NAY HOÀN TOÀN KHÔNG CÓ MŨI BẮT BUỘC NÀO (NGƯỜI LỚN HOẶC ĐÃ TIÊM ĐẦY ĐỦ) */}
             {upcomingYearAnalysis.overdue.length === 0 &&
-             upcomingYearAnalysis.dueThisMonth.length === 0 &&
-             upcomingYearAnalysis.upcomingYear.length === 0 && (
-              <View style={styles.allClearCard}>
-                <Text style={styles.allClearIcon}>🎉</Text>
-                <Text style={styles.allClearTitle}>Hồ sơ tiêm chủng năm nay rất tốt!</Text>
-                <Text style={styles.allClearDesc}>
-                  Ở mốc {memberAgeInfo?.ageDisplay || 'tuổi hiện tại'}, {memberName} không có mũi tiêm phòng cơ bản nào bị quá hạn.
-                </Text>
-                <Text style={styles.allClearTip}>
-                  💡 <Text style={{ fontWeight: '700' }}>Lời khuyên sức khỏe:</Text> Duy trì tiêm nhắc Cúm mùa hàng năm và tiêm nhắc vắc xin Bạch hầu - Uốn ván (Tdap) mỗi 10 năm một lần.
-                </Text>
-                {canEdit && (
-                  <TouchableOpacity
-                    style={styles.btnAddCustomClear}
-                    onPress={() => setShowAddCustomModal(true)}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.btnAddCustomClearText}>＋ Thêm mũi tiêm ngoài phác đồ</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
+              upcomingYearAnalysis.dueThisMonth.length === 0 &&
+              upcomingYearAnalysis.upcomingYear.length === 0 && (
+                <View style={styles.allClearCard}>
+                  <Text style={styles.allClearTitle}>Hồ sơ tiêm chủng năm nay đầy đủ</Text>
+                  <Text style={styles.allClearDesc}>
+                    Ở mốc {memberAgeInfo?.ageDisplay || 'tuổi hiện tại'}, {memberName} không có mũi tiêm phòng cơ bản nào bị quá hạn.
+                  </Text>
+                  <Text style={styles.allClearTip}>
+                    Lời khuyên sức khỏe: Duy trì tiêm nhắc Cúm mùa hàng năm và tiêm nhắc vắc xin Bạch hầu - Uốn ván (Tdap) mỗi 10 năm một lần.
+                  </Text>
+                  {canEdit && (
+                    <TouchableOpacity
+                      style={styles.btnAddCustomClear}
+                      onPress={() => setShowAddCustomModal(true)}
+                      activeOpacity={0.8}
+                    >
+                      <Text style={styles.btnAddCustomClearText}>＋ Thêm mũi tiêm ngoài phác đồ</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              )}
 
             {/* DANH SÁCH 4: CÁC MŨI ĐÃ HOÀN THÀNH TRONG NĂM NAY */}
             {upcomingYearAnalysis.completedThisYear.length > 0 && (
               <View style={styles.upcomingGroup}>
                 <View style={[styles.groupHeadingRow, styles.groupHeadingDone]}>
-                  <Text style={styles.groupHeadingIcon}>✅</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.groupHeadingTitleDone}>
                       Đã hoàn thành trong năm ({upcomingYearAnalysis.completedThisYear.length})
@@ -1419,7 +1545,12 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 </View>
 
                 {upcomingYearAnalysis.completedThisYear.map((item) => (
-                  <View key={item.id} style={[styles.upcomingCard, styles.upcomingCardDone]}>
+                  <TouchableOpacity
+                    key={item.id}
+                    style={[styles.upcomingCard, styles.upcomingCardDone]}
+                    activeOpacity={canEdit ? 0.7 : 1}
+                    onPress={() => canEdit && handleOpenDoseModal(item)}
+                  >
                     <View style={styles.upcomingCardHeader}>
                       <View style={{ flex: 1 }}>
                         <Text style={styles.upcomingVaccineNameDone}>{item.disease_prevented || item.vaccine_name}</Text>
@@ -1427,29 +1558,37 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                           Liều: <Text style={{ fontWeight: '700' }}>{item.dose_name || `Mũi ${item.dose_order}`}</Text>
                         </Text>
                         <Text style={styles.upcomingDateDoneText}>
-                          ✓ Đã tiêm ngày: <Text style={{ fontWeight: '700', color: '#15803D' }}>{formatVNDate(item.administered_date)}</Text>
+                          Đã tiêm ngày: <Text style={{ fontWeight: '700', color: '#15803D' }}>{formatVNDate(item.administered_date)}</Text>
                         </Text>
                       </View>
                       {canEdit && (
-                        <TouchableOpacity
-                          style={styles.btnUndoUpcoming}
-                          onPress={() => handleUndoComplete(item)}
-                        >
-                          <Text style={styles.btnUndoUpcomingText}>Hoàn tác</Text>
-                        </TouchableOpacity>
+                        <View style={styles.upcomingActionCol}>
+                          <View style={styles.doneBadge}>
+                            <Text style={styles.doneBadgeText}>✓ Đã tiêm</Text>
+                          </View>
+                        </View>
                       )}
                     </View>
-                  </View>
+                  </TouchableOpacity>
                 ))}
               </View>
             )}
           </View>
         )}
 
+        {/* THÔNG BÁO GHI CHÚ DUY NHẤT Ở CUỐI TRANG: NHẮC TRƯỚC 1 TUẦN */}
+        <View style={styles.advanceAlertBottomBox}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.advanceAlertBottomTitle}>Ghi chú thông báo nhắc lịch tiêm</Text>
+            <Text style={styles.advanceAlertBottomDesc}>
+              Hệ thống sẽ tự động gửi thông báo nhắc lịch tiêm trước 1 tuần (7 ngày) trước ngày khuyến nghị để gia đình kịp thời chuẩn bị và liên hệ cơ sở y tế.
+            </Text>
+          </View>
+        </View>
+
         {/* BANNER NGUỒN GỐC DỮ LIỆU CHUẨN Y KHOA (ĐẶT Ở CUỐI TRANG) */}
         <View style={styles.sourceBanner}>
           <View style={styles.sourceBannerHeader}>
-            <Text style={styles.sourceBannerIcon}>🏛️</Text>
             <Text style={styles.sourceBannerTitle}>Nguồn dữ liệu tiêm chủng chuẩn quốc gia & quốc tế</Text>
           </View>
           <Text style={styles.sourceBannerDesc}>
@@ -1459,6 +1598,39 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           </Text>
         </View>
       </ScrollView>
+
+      {/* MODAL COMBOBOX BỘ LỌC ĐỘ TUỔI */}
+      <Modal visible={showFilterPicker} transparent animationType="fade" onRequestClose={() => setShowFilterPicker(false)}>
+        <TouchableOpacity style={styles.dropdownModalOverlay} activeOpacity={1} onPress={() => setShowFilterPicker(false)}>
+          <View style={styles.dropdownModalCard}>
+            <View style={styles.dropdownModalHeader}>
+              <Text style={styles.dropdownModalTitle}>Chọn độ tuổi hiển thị</Text>
+              <TouchableOpacity onPress={() => setShowFilterPicker(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Text style={styles.dropdownModalClose}>✕</Text>
+              </TouchableOpacity>
+            </View>
+            {AGE_FILTER_OPTIONS.map((opt) => {
+              const isSelected = selectedFilter === opt.id;
+              return (
+                <TouchableOpacity
+                  key={opt.id}
+                  style={[styles.dropdownModalItem, isSelected && styles.dropdownModalItemActive]}
+                  onPress={() => {
+                    setSelectedFilter(opt.id);
+                    setShowFilterPicker(false);
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={[styles.dropdownModalItemText, isSelected && styles.dropdownModalItemTextActive]}>
+                    {opt.label}
+                  </Text>
+                  {isSelected && <Text style={styles.dropdownCheckmark}>✓</Text>}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       {/* MODAL THÊM MŨI TÙY CHỈNH */}
       <Modal visible={showAddCustomModal} transparent animationType="slide" onRequestClose={() => setShowAddCustomModal(false)}>
@@ -1470,7 +1642,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           <TouchableWithoutFeedback>
             <View style={styles.modalContainer}>
               <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>➕ Thêm Mũi Đã Tiêm Ngoài Phác Đồ</Text>
+                <Text style={styles.modalTitle}>Thêm mũi tiêm ngoài phác đồ</Text>
                 <TouchableOpacity onPress={() => setShowAddCustomModal(false)} style={styles.modalCloseBtn}>
                   <Text style={styles.modalClose}>✕</Text>
                 </TouchableOpacity>
@@ -1479,11 +1651,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
                 <View style={styles.familySyncNote}>
                   <Text style={styles.familySyncNoteText}>
-                    💡 <Text style={{ fontWeight: '700' }}>Tự động đồng bộ:</Text> Mũi tiêm này sẽ được thêm vào sổ theo dõi của tất cả thành viên trong gia đình. Từng thành viên sẽ chủ động xác nhận Đã tiêm hoặc Bỏ qua theo nhu cầu thực tế.
+                    <Text style={{ fontWeight: '700' }}>Tự động đồng bộ:</Text> Mũi tiêm này sẽ được thêm vào sổ theo dõi của tất cả thành viên trong gia đình. Từng thành viên sẽ chủ động xác nhận Đã tiêm hoặc Bỏ qua theo nhu cầu thực tế.
                   </Text>
                 </View>
 
-                <Text style={styles.fieldLabel}>🛡️ Loại bệnh / Vắc xin (*)</Text>
+                <Text style={styles.fieldLabel}>Loại bệnh / Vắc xin (*)</Text>
                 <TextInput
                   style={styles.input}
                   value={customVaccineName}
@@ -1492,15 +1664,15 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   placeholderTextColor="#94A3B8"
                 />
 
-                <Text style={styles.fieldLabel}>📅 Ngày đã tiêm (*)</Text>
+                <Text style={styles.fieldLabel}>Ngày đã tiêm (*)</Text>
                 <TouchableOpacity style={styles.customDateField} onPress={() => setShowCustomDatePicker(true)}>
                   <Text style={customAdministeredDate ? styles.customDateValue : styles.customDatePlaceholder}>
                     {customAdministeredDate ? formatVNDate(customAdministeredDate) : 'Chọn ngày đã tiêm'}
                   </Text>
-                  <Text style={styles.customDateIcon}>▦</Text>
+                  <Text style={styles.customDateIcon}>📅 ›</Text>
                 </TouchableOpacity>
 
-                <Text style={styles.fieldLabel}>🏥 Cơ sở tiêm chủng</Text>
+                <Text style={styles.fieldLabel}>Cơ sở tiêm chủng</Text>
                 <TextInput
                   style={styles.input}
                   value={customLocation}
@@ -1509,7 +1681,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   placeholderTextColor="#94A3B8"
                 />
 
-                <Text style={styles.fieldLabel}>🏷️ Số lô vắc xin</Text>
+                <Text style={styles.fieldLabel}>Số lô vắc xin</Text>
                 <TextInput
                   style={styles.input}
                   value={customBatch}
@@ -1518,7 +1690,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   placeholderTextColor="#94A3B8"
                 />
 
-                <Text style={styles.fieldLabel}>📝 Ghi chú</Text>
+                <Text style={styles.fieldLabel}>Ghi chú</Text>
                 <TextInput
                   style={[styles.input, { height: 60 }]}
                   value={customNotes}
@@ -1566,7 +1738,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 </TouchableOpacity>
               </View>
               <CalendarPicker
-                value={customAdministeredDate || undefined}
+                value={customAdministeredDate || new Date().toISOString().slice(0, 10)}
+                maxDate={new Date().toISOString().slice(0, 10)}
                 locale="vi"
                 onDateChange={(date) => {
                   if (date > new Date().toISOString().slice(0, 10)) {
@@ -1582,6 +1755,185 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
+
+      {/* MODAL GHI NHẬN / ĐIỀN THÔNG TIN MŨI TIÊM (TÊN VẮC-XIN, SỐ LÔ, CƠ SỞ, NGÀY, GHI CHÚ) */}
+      <Modal
+        visible={Boolean(selectedDoseItem)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelectedDoseItem(null)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setSelectedDoseItem(null)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.modalContainer}>
+              <View style={styles.modalHeader}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.modalTitle} numberOfLines={1}>
+                    {selectedDoseItem?.disease_prevented || selectedDoseItem?.vaccine_name || 'Thông tin mũi tiêm'}
+                  </Text>
+                  {selectedDoseItem ? (
+                    <Text style={styles.modalSubtitle}>
+                      {formatCleanDoseTitle(selectedDoseItem)}
+                      {selectedDoseItem.scheduled_date ? ` • Khuyến nghị: ${formatVNDate(selectedDoseItem.scheduled_date)}` : ''}
+                    </Text>
+                  ) : null}
+                </View>
+                <TouchableOpacity onPress={() => setSelectedDoseItem(null)} style={styles.modalCloseBtn}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView style={styles.modalScroll} keyboardShouldPersistTaps="handled">
+                <Text style={styles.optionalNoteHeader}>
+                  Điền các thông tin dưới đây (tất cả đều không bắt buộc nhập):
+                </Text>
+
+                {/* 1. Tên vắc-xin */}
+                <Text style={styles.fieldLabel}>Tên vắc-xin</Text>
+                <TextInput
+                  style={styles.input}
+                  value={doseModalVaccineName}
+                  onChangeText={setDoseModalVaccineName}
+                  placeholder="Ví dụ: Hexaxim, Infanrix, Synflorix..."
+                  placeholderTextColor="#94A3B8"
+                />
+
+                {/* 2. Số lô */}
+                <Text style={styles.fieldLabel}>Số lô vắc-xin</Text>
+                <TextInput
+                  style={styles.input}
+                  value={doseModalBatch}
+                  onChangeText={setDoseModalBatch}
+                  placeholder="Lot No. trên nhãn hoặc sổ tiêm"
+                  placeholderTextColor="#94A3B8"
+                />
+
+                {/* 3. Cơ sở tiêm */}
+                <Text style={styles.fieldLabel}>Cơ sở tiêm chủng</Text>
+                <TextInput
+                  style={styles.input}
+                  value={doseModalLocation}
+                  onChangeText={setDoseModalLocation}
+                  placeholder="Ví dụ: Trung tâm VNVC, Trạm Y tế..."
+                  placeholderTextColor="#94A3B8"
+                />
+
+                {/* 4. Ngày tiêm */}
+                <Text style={styles.fieldLabel}>Ngày tiêm</Text>
+                <TouchableOpacity
+                  style={styles.customDateField}
+                  onPress={() => setShowDoseDatePicker(true)}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.customDateValue}>
+                    {formatVNDate(doseModalDate || new Date().toISOString().slice(0, 10))}
+                  </Text>
+                  <Text style={styles.customDateIcon}>📅 ›</Text>
+                </TouchableOpacity>
+
+                {/* 5. Ghi chú */}
+                <Text style={styles.fieldLabel}>Ghi chú</Text>
+                <TextInput
+                  style={[styles.input, { height: 60, textAlignVertical: 'top' }]}
+                  value={doseModalNotes}
+                  onChangeText={setDoseModalNotes}
+                  placeholder="Ghi chú phản ứng sau tiêm, vị trí tiêm..."
+                  placeholderTextColor="#94A3B8"
+                  multiline
+                />
+
+                {/* Hai nút Hoàn thành và Bỏ qua ở cuối form */}
+                <View style={styles.doseModalActionRow}>
+                  <TouchableOpacity
+                    style={styles.btnDoseModalSkip}
+                    onPress={() => handleSubmitDoseModal('skipped')}
+                    disabled={submittingDoseAction}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.btnDoseModalSkipText}>Bỏ qua</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.btnDoseModalDone}
+                    onPress={() => handleSubmitDoseModal('completed')}
+                    disabled={submittingDoseAction}
+                    activeOpacity={0.8}
+                  >
+                    {submittingDoseAction ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.btnDoseModalDoneText}>Hoàn thành</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                {/* Nút Hoàn tác nếu mũi này đã được tiêm hoặc đã bỏ qua */}
+                {(selectedDoseItem?.status === 'completed' || selectedDoseItem?.status === 'skipped') && (
+                  <TouchableOpacity
+                    style={styles.btnDoseModalUndo}
+                    onPress={handleUndoFromModal}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={styles.btnDoseModalUndoText}>Hoàn tác (Đưa về chưa tiêm)</Text>
+                  </TouchableOpacity>
+                )}
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* DATE PICKER CHO DOSE MODAL */}
+      <Modal visible={showDoseDatePicker} transparent animationType="slide" onRequestClose={() => setShowDoseDatePicker(false)}>
+        <TouchableOpacity
+          style={styles.customCalendarOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDoseDatePicker(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.customCalendarCard}>
+              <View style={styles.customCalendarHeader}>
+                <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
+                <TouchableOpacity onPress={() => setShowDoseDatePicker(false)}>
+                  <Text style={styles.modalClose}>✕</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={doseModalDate || new Date().toISOString().slice(0, 10)}
+                maxDate={new Date().toISOString().slice(0, 10)}
+                locale="vi"
+                onDateChange={(date) => {
+                  const todayStr = new Date().toISOString().slice(0, 10);
+                  if (date > todayStr) {
+                    showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                    return;
+                  }
+                  setDoseModalDate(date);
+                  setShowDoseDatePicker(false);
+                }}
+              />
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* MODAL THÊM MŨI THEO TỪNG BỆNH & HÃNG VẮC-XIN */}
+      {Boolean(addDoseDisease) && (
+        <AddDoseForDiseaseModal
+          visible={Boolean(addDoseDisease)}
+          diseaseName={addDoseDisease!}
+          memberId={memberId}
+          memberName={memberName}
+          onClose={() => setAddDoseDisease(null)}
+          onSuccess={async () => {
+            await fetchVaccines(false);
+          }}
+        />
+      )}
     </View>
   );
 };
@@ -1641,6 +1993,106 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#115E59',
     lineHeight: 17,
+  },
+
+  // Main Title & Combobox Filter Row
+  headerFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+    gap: 12,
+  },
+  pageMainHeading: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  comboboxTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 6,
+  },
+  comboboxLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#0F766E',
+  },
+  comboboxChevron: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+
+  // Combobox Modal
+  dropdownModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  dropdownModalCard: {
+    width: '100%',
+    maxWidth: 340,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 10,
+    elevation: 6,
+  },
+  dropdownModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 10,
+    marginBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  dropdownModalTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  dropdownModalClose: {
+    fontSize: 16,
+    color: '#94A3B8',
+    padding: 2,
+  },
+  dropdownModalItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginVertical: 2,
+  },
+  dropdownModalItemActive: {
+    backgroundColor: '#F0FDFA',
+  },
+  dropdownModalItemText: {
+    fontSize: 13,
+    color: '#334155',
+    fontWeight: '500',
+  },
+  dropdownModalItemTextActive: {
+    color: '#0D9488',
+    fontWeight: '700',
+  },
+  dropdownCheckmark: {
+    fontSize: 14,
+    color: '#0D9488',
+    fontWeight: '800',
   },
 
   // Main tab switcher
@@ -1856,6 +2308,48 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
 
+  // Button Thêm mũi theo hãng & liều lượng cho từng bệnh
+  btnAddDoseForDisease: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1.5,
+    borderColor: '#0D9488',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginTop: 8,
+    marginBottom: 8,
+  },
+  btnAddDoseForDiseaseLeft: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#0D9488',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  btnAddDoseForDiseasePlus: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    lineHeight: 18,
+  },
+  btnAddDoseForDiseaseContent: {
+    flex: 1,
+  },
+  btnAddDoseForDiseaseTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
+  btnAddDoseForDiseaseSub: {
+    fontSize: 11,
+    color: '#115E59',
+    marginTop: 2,
+  },
+
   // Accordion Body
   accordionBody: {
     borderTopWidth: 1,
@@ -1877,15 +2371,6 @@ const styles = StyleSheet.create({
     gap: 8,
     marginBottom: 4,
   },
-  protocolBadge: {
-    backgroundColor: '#2563EB',
-    color: '#FFFFFF',
-    fontSize: 9,
-    fontWeight: '700',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
   protocolTitle: {
     fontSize: 12,
     fontWeight: '700',
@@ -1896,24 +2381,27 @@ const styles = StyleSheet.create({
     color: '#1E3A8A',
     lineHeight: 16,
   },
-
-  doseSectionHeading: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 8,
-  },
   doseItemCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    padding: 10,
+    borderRadius: 12,
+    padding: 12,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.04,
+    shadowRadius: 2,
+    elevation: 1,
   },
   doseItemCardDone: {
-    backgroundColor: '#F0FDF4',
+    backgroundColor: '#F8FAFC',
     borderColor: '#BBF7D0',
+  },
+  doseItemCardSkipped: {
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
+    opacity: 0.85,
   },
   doseItemHeader: {
     flexDirection: 'row',
@@ -1922,12 +2410,38 @@ const styles = StyleSheet.create({
   },
   doseItemInfo: {
     flex: 1,
-    marginRight: 8,
+    marginRight: 10,
   },
   doseItemName: {
-    fontSize: 13,
-    fontWeight: '800',
+    fontSize: 14,
+    fontWeight: '700',
     color: '#0F172A',
+    marginBottom: 2,
+  },
+  doseItemNameDone: {
+    color: '#15803D',
+  },
+  doseItemDetailLine: {
+    fontSize: 12.5,
+    color: '#64748B',
+    marginTop: 2.5,
+    lineHeight: 18,
+  },
+  doseItemDetailBold: {
+    fontWeight: '600',
+    color: '#334155',
+  },
+  dateUpcoming: {
+    color: '#0284C7',
+    fontWeight: '700',
+  },
+  dateDone: {
+    color: '#15803D',
+    fontWeight: '700',
+  },
+  dateSkipped: {
+    color: '#94A3B8',
+    fontWeight: '600',
   },
   doseItemTitleRow: {
     flexDirection: 'row',
@@ -1963,15 +2477,15 @@ const styles = StyleSheet.create({
     color: '#166534',
   },
   doseItemVaccineName: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
-    marginTop: 2,
+    marginTop: 2.5,
   },
   doseMetaWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 3,
+    marginTop: 4,
   },
   doseMetaTag: {
     fontSize: 10,
@@ -1989,7 +2503,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   doseItemDate: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#475569',
     marginTop: 2,
   },
@@ -1998,6 +2512,33 @@ const styles = StyleSheet.create({
     color: '#0284C7',
     marginTop: 2,
     fontWeight: '500',
+  },
+  advanceAlertBottomBox: {
+    backgroundColor: '#F0F9FF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    borderRadius: 12,
+    padding: 12,
+    marginTop: 14,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  advanceAlertBottomIcon: {
+    fontSize: 18,
+    marginTop: 1,
+  },
+  advanceAlertBottomTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0369A1',
+    marginBottom: 2,
+  },
+  advanceAlertBottomDesc: {
+    fontSize: 12,
+    color: '#0C4A6E',
+    lineHeight: 18,
   },
   doseItemActions: {
     alignItems: 'flex-end',
@@ -2016,6 +2557,32 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: '#15803D',
+  },
+  skippedBadge: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  skippedBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  pendingBadge: {
+    backgroundColor: '#F0FDFA',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+  },
+  pendingBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F766E',
   },
   btnUndo: {
     paddingHorizontal: 6,
@@ -2451,61 +3018,76 @@ const styles = StyleSheet.create({
     color: '#1E40AF',
     lineHeight: 16,
   },
-
-  // Button Thêm mũi theo hãng & liều lượng cho từng bệnh
-  btnAddDoseForDisease: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1.5,
-    borderColor: '#0D9488',
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginTop: 10,
-    marginBottom: 8,
+  modalSubtitle: {
+    fontSize: 12,
+    color: '#64748B',
+    marginTop: 2,
   },
-  btnAddDoseForDiseaseLeft: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  optionalNoteHeader: {
+    fontSize: 12,
+    color: '#64748B',
+    marginBottom: 4,
+    lineHeight: 18,
+  },
+  btnClearDate: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#F1F5F9',
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  btnClearDateText: {
+    fontSize: 12,
+    color: '#64748B',
+    fontWeight: '600',
+  },
+  doseModalActionRow: {
+    flexDirection: 'row',
+    gap: 12,
+    marginTop: 20,
+    marginBottom: 10,
+  },
+  btnDoseModalSkip: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  btnDoseModalSkipText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  btnDoseModalDone: {
+    flex: 1.5,
+    paddingVertical: 12,
+    borderRadius: 10,
     backgroundColor: '#0D9488',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 10,
   },
-  btnAddDoseForDiseasePlus: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-    lineHeight: 18,
-  },
-  btnAddDoseForDiseaseContent: {
-    flex: 1,
-  },
-  btnAddDoseForDiseaseTitle: {
+  btnDoseModalDoneText: {
     fontSize: 13,
     fontWeight: '800',
-    color: '#0F766E',
+    color: '#FFFFFF',
   },
-  btnAddDoseForDiseaseSub: {
-    fontSize: 11,
-    color: '#115E59',
-    marginTop: 2,
+  btnDoseModalUndo: {
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
   },
-  btnBrandDoseUpcoming: {
-    backgroundColor: '#F0FDFA',
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#0D9488',
-    marginTop: 4,
-    alignSelf: 'flex-start',
-  },
-  btnBrandDoseUpcomingText: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#0D9488',
+  btnDoseModalUndoText: {
+    fontSize: 12,
+    color: '#DC2626',
+    fontWeight: '600',
+    textDecorationLine: 'underline',
   },
 });

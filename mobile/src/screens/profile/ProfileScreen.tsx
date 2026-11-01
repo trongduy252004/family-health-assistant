@@ -11,6 +11,8 @@ import {
   TouchableWithoutFeedback,
   Image,
   Switch,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
@@ -75,6 +77,12 @@ export const ProfileScreen: React.FC = () => {
   const [underlyingConditions, setUnderlyingConditions] = useState(
     user?.underlyingConditions || user?.underlying_conditions || ''
   );
+  const [emergencyPhone, setEmergencyPhone] = useState(
+    user?.emergencyPhone || user?.emergency_phone || ''
+  );
+  const [emergencyContactName, setEmergencyContactName] = useState(
+    user?.emergencyContactName || user?.emergency_contact_name || ''
+  );
 
   // Date Picker Modal State
   const [calendarViewMode, setCalendarViewMode] = useState<'days' | 'years'>('days');
@@ -109,6 +117,8 @@ export const ProfileScreen: React.FC = () => {
       setWeight(user.weight ? String(user.weight) : '');
       setAllergies(user.allergies || '');
       setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
+      setEmergencyPhone(user.emergencyPhone || user.emergency_phone || '');
+      setEmergencyContactName(user.emergencyContactName || user.emergency_contact_name || '');
     }
   }, [user]);
 
@@ -154,6 +164,22 @@ export const ProfileScreen: React.FC = () => {
   const wKg = Number(weight) > 0 ? Number(weight) : 0;
   const calculatedBmi = hM > 0 && wKg > 0 ? (wKg / (hM * hM)).toFixed(1) : null;
 
+  const handleCallEmergencyContact = () => {
+    const clean = emergencyPhone.replace(/\s+/g, '');
+    if (!clean) {
+      showError('Vui lòng nhập số điện thoại người thân để có thể gọi khẩn cấp.');
+      return;
+    }
+    const url = `tel:${clean}`;
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      window.open(url);
+    } else {
+      Linking.openURL(url).catch(() => {
+        showError('Không thể thực hiện cuộc gọi trên thiết bị này.');
+      });
+    }
+  };
+
   const handleUpdateProfile = async () => {
     if (!fullName.trim()) {
       showError('Họ và tên không được để trống.');
@@ -171,6 +197,8 @@ export const ProfileScreen: React.FC = () => {
         weight: weight ? Number(weight) : undefined,
         allergies: allergies.trim(),
         underlyingConditions: underlyingConditions.trim(),
+        emergencyPhone: emergencyPhone.trim(),
+        emergencyContactName: emergencyContactName.trim(),
       });
 
       // Tự động đồng bộ ngày sinh sang hồ sơ thành viên gia đình và sổ tiêm chủng
@@ -501,212 +529,239 @@ export const ProfileScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
-
-        {/* SECTION 2: CHỈ SỐ THỂ TRẠNG & NHÓM MÁU */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
-        </View>
-
-        <View style={styles.infoCard}>
-          {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
-          <View style={styles.compactDualRow}>
-            <View style={styles.compactInputCol}>
-              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Chiều cao(cm)</Text>
-              <View style={styles.compactUnderlineBox}>
-                <TextInput
-                  style={[styles.compactInput, dynTextInput]}
-                  placeholder="172"
-                  placeholderTextColor={themeColors.textMuted}
-                  keyboardType="numeric"
-                  value={height}
-                  onChangeText={setHeight}
-                />
-              </View>
-            </View>
-
-            <View style={styles.compactVerticalDivider} />
-
-            <View style={styles.compactInputCol}>
-              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Cân nặng(kg)</Text>
-              <View style={styles.compactUnderlineBox}>
-                <TextInput
-                  style={[styles.compactInput, dynTextInput]}
-                  placeholder="65"
-                  placeholderTextColor={themeColors.textMuted}
-                  keyboardType="numeric"
-                  value={weight}
-                  onChangeText={setWeight}
-                />
-              </View>
-            </View>
-          </View>
 
           <View style={styles.hairlineDivider} />
 
-          {/* Nhóm máu */}
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu (Hệ ABO & Rh)</Text>
-            <View style={[styles.bloodRow, { flexWrap: 'wrap', gap: 6 }]}>
-              {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
+          {/* SĐT KHẨN CẤP - GỌI NGAY KHI CẦN THIẾT (1 DÒNG DUY NHẤT) */}
+          <View style={styles.inlineRowContainer}>
+            <Text style={[styles.infoLabel, dynLabel]}>SĐT khẩn cấp</Text>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+              <TextInput
+                style={[styles.inlineTextInput, dynTextInput, { textAlign: 'right', marginRight: 4 }]}
+                placeholder="Nhập SĐT người thân..."
+                placeholderTextColor={themeColors.textMuted}
+                keyboardType="phone-pad"
+                value={emergencyPhone}
+                onChangeText={setEmergencyPhone}
+              />
+              {Boolean(emergencyPhone.trim()) && (
                 <TouchableOpacity
-                  key={b}
-                  style={[styles.bloodPill, { minWidth: '22%', marginBottom: 4 }, bloodType === b && styles.bloodPillActive]}
-                  onPress={() => setBloodType(b)}
+                  style={styles.btnQuickCall}
+                  onPress={handleCallEmergencyContact}
                   activeOpacity={0.8}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
-                    {b}
-                  </Text>
+                  <Text style={styles.btnQuickCallText}>📞 Gọi</Text>
                 </TouchableOpacity>
-              ))}
+              )}
             </View>
           </View>
         </View>
 
-        {/* SECTION 3: TIỀN SỬ BỆNH & DỊ ỨNG */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
-        </View>
+          {/* SECTION 2: CHỈ SỐ THỂ TRẠNG & NHÓM MÁU */}
+          <View style={styles.sectionHeaderContainer}>
+            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
+          </View>
 
-        <View style={styles.infoCard}>
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Bệnh nền / Tiền sử bệnh án</Text>
-            <View style={styles.underlineInputContainer}>
-              <TextInput
-                style={[styles.underlineInput, dynTextInput]}
-                placeholder="VD: Tăng huyết áp nhẹ, viêm dạ dày..."
-                placeholderTextColor={themeColors.textMuted}
-                value={underlyingConditions}
-                onChangeText={setUnderlyingConditions}
+          <View style={styles.infoCard}>
+            {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
+            <View style={styles.compactDualRow}>
+              <View style={styles.compactInputCol}>
+                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Chiều cao(cm)</Text>
+                <View style={styles.compactUnderlineBox}>
+                  <TextInput
+                    style={[styles.compactInput, dynTextInput]}
+                    placeholder="172"
+                    placeholderTextColor={themeColors.textMuted}
+                    keyboardType="numeric"
+                    value={height}
+                    onChangeText={setHeight}
+                  />
+                </View>
+              </View>
+
+              <View style={styles.compactVerticalDivider} />
+
+              <View style={styles.compactInputCol}>
+                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Cân nặng(kg)</Text>
+                <View style={styles.compactUnderlineBox}>
+                  <TextInput
+                    style={[styles.compactInput, dynTextInput]}
+                    placeholder="65"
+                    placeholderTextColor={themeColors.textMuted}
+                    keyboardType="numeric"
+                    value={weight}
+                    onChangeText={setWeight}
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.hairlineDivider} />
+
+            {/* Nhóm máu */}
+            <View style={styles.inputRow}>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu (Hệ ABO & Rh)</Text>
+              <View style={[styles.bloodRow, { flexWrap: 'wrap', gap: 6 }]}>
+                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
+                  <TouchableOpacity
+                    key={b}
+                    style={[styles.bloodPill, { minWidth: '22%', marginBottom: 4 }, bloodType === b && styles.bloodPillActive]}
+                    onPress={() => setBloodType(b)}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
+                      {b}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          </View>
+
+          {/* SECTION 3: TIỀN SỬ BỆNH & DỊ ỨNG */}
+          <View style={styles.sectionHeaderContainer}>
+            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
+          </View>
+
+          <View style={styles.infoCard}>
+            <View style={styles.inputRow}>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Bệnh nền / Tiền sử bệnh án</Text>
+              <View style={styles.underlineInputContainer}>
+                <TextInput
+                  style={[styles.underlineInput, dynTextInput]}
+                  placeholder="VD: Tăng huyết áp nhẹ, viêm dạ dày..."
+                  placeholderTextColor={themeColors.textMuted}
+                  value={underlyingConditions}
+                  onChangeText={setUnderlyingConditions}
+                />
+              </View>
+            </View>
+
+            <View style={styles.hairlineDivider} />
+
+            <View style={styles.inputRow}>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Dị ứng thuốc & Thực phẩm</Text>
+              <View style={styles.underlineInputContainer}>
+                <TextInput
+                  style={[styles.underlineInput, dynTextInput]}
+                  placeholder="VD: Dị ứng Penicillin, tôm cua..."
+                  placeholderTextColor={themeColors.textMuted}
+                  value={allergies}
+                  onChangeText={setAllergies}
+                />
+              </View>
+            </View>
+          </View>
+
+          {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
+          <InsuranceCardView
+            memberId={targetSelfMemberId}
+            memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
+            insurance={insurance}
+            onRefresh={fetchInsurance}
+            sectionTitle="THÔNG TIN BẢO HIỂM Y TẾ (BHYT)"
+          />
+
+          <Button
+            title="Lưu thay đổi hồ sơ"
+            onPress={handleUpdateProfile}
+            loading={loading}
+            style={styles.saveBtn}
+          />
+
+          {/* SECTION 4: CÀI ĐẶT HỆ THỐNG */}
+          <View style={styles.sectionHeaderContainer}>
+            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CÀI ĐẶT HỆ THỐNG</Text>
+          </View>
+
+          <View style={styles.infoCard}>
+            {/* Chế độ người cao tuổi (tăng kích thước chữ) */}
+            <TouchableOpacity
+              style={styles.settingActionRow}
+              onPress={toggleSeniorMode}
+              activeOpacity={0.8}
+            >
+              <View style={styles.settingTextContainer}>
+                <Text style={[styles.actionRowText, dynActionText]}>👵 Chế độ người cao tuổi</Text>
+                <Text style={[styles.settingSubLabel, dynSettingSubText]}>Tăng kích thước chữ toàn bộ giao diện dễ đọc hơn</Text>
+              </View>
+              <Switch
+                value={isSeniorMode}
+                onValueChange={toggleSeniorMode}
+                trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
+                thumbColor={isSeniorMode ? themeColors.primary : '#94A3B8'}
               />
-            </View>
-          </View>
+            </TouchableOpacity>
 
-          <View style={styles.hairlineDivider} />
+            <View style={styles.hairlineDivider} />
 
-          <View style={styles.inputRow}>
-            <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Dị ứng thuốc & Thực phẩm</Text>
-            <View style={styles.underlineInputContainer}>
-              <TextInput
-                style={[styles.underlineInput, dynTextInput]}
-                placeholder="VD: Dị ứng Penicillin, tôm cua..."
-                placeholderTextColor={themeColors.textMuted}
-                value={allergies}
-                onChangeText={setAllergies}
+            {/* Giao diện sáng / tối */}
+            <TouchableOpacity
+              style={styles.settingActionRow}
+              onPress={toggleDarkMode}
+              activeOpacity={0.8}
+            >
+              <View style={styles.settingTextContainer}>
+                <Text style={[styles.actionRowText, dynActionText]}>
+                  {isDarkMode ? '🌙 Giao diện tối (Dark Mode)' : '☀️ Giao diện sáng (Light Mode)'}
+                </Text>
+                <Text style={[styles.settingSubLabel, dynSettingSubText]}>
+                  {isDarkMode ? 'Đang bật chế độ nền tối dịu mắt' : 'Đang bật chế độ nền sáng tiêu chuẩn'}
+                </Text>
+              </View>
+              <Switch
+                value={isDarkMode}
+                onValueChange={toggleDarkMode}
+                trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
+                thumbColor={isDarkMode ? themeColors.primary : '#94A3B8'}
               />
-            </View>
+            </TouchableOpacity>
+
+            <View style={styles.hairlineDivider} />
+
+            {/* Hướng dẫn sử dụng ứng dụng */}
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => navigate('UserGuide')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.settingTextContainer}>
+                <Text style={[styles.actionRowText, dynActionText]}>📖 Hướng dẫn sử dụng ứng dụng</Text>
+                <Text style={[styles.settingSubLabel, dynSettingSubText]}>
+                  Cẩm nang toàn bộ chức năng, quy tắc & mẹo dùng Family Health 4.0
+                </Text>
+              </View>
+              <Text style={styles.actionRowChevron}>›</Text>
+            </TouchableOpacity>
           </View>
-        </View>
 
-        {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
-        <InsuranceCardView
-          memberId={targetSelfMemberId}
-          memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
-          insurance={insurance}
-          onRefresh={fetchInsurance}
-          sectionTitle="THÔNG TIN BẢO HIỂM Y TẾ (BHYT)"
-        />
+          {/* SECTION 5: TÀI KHOẢN & BẢO MẬT */}
+          <View style={styles.sectionHeaderContainer}>
+            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TÀI KHOẢN & BẢO MẬT</Text>
+          </View>
 
-        <Button
-          title="Lưu thay đổi hồ sơ"
-          onPress={handleUpdateProfile}
-          loading={loading}
-          style={styles.saveBtn}
-        />
+          <View style={styles.infoCard}>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => setShowPasswordModal(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.actionRowText, dynActionText]}>🔑 Đổi mật khẩu đăng nhập</Text>
+              <Text style={styles.actionRowChevron}>›</Text>
+            </TouchableOpacity>
 
-        {/* SECTION 4: CÀI ĐẶT HỆ THỐNG */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CÀI ĐẶT HỆ THỐNG</Text>
-        </View>
+            <View style={styles.hairlineDivider} />
 
-        <View style={styles.infoCard}>
-          {/* Chế độ người cao tuổi (tăng kích thước chữ) */}
-          <TouchableOpacity
-            style={styles.settingActionRow}
-            onPress={toggleSeniorMode}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingTextContainer}>
-              <Text style={[styles.actionRowText, dynActionText]}>👵 Chế độ người cao tuổi</Text>
-              <Text style={[styles.settingSubLabel, dynSettingSubText]}>Tăng kích thước chữ toàn bộ giao diện dễ đọc hơn</Text>
-            </View>
-            <Switch
-              value={isSeniorMode}
-              onValueChange={toggleSeniorMode}
-              trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
-              thumbColor={isSeniorMode ? themeColors.primary : '#94A3B8'}
-            />
-          </TouchableOpacity>
-
-          <View style={styles.hairlineDivider} />
-
-          {/* Giao diện sáng / tối */}
-          <TouchableOpacity
-            style={styles.settingActionRow}
-            onPress={toggleDarkMode}
-            activeOpacity={0.8}
-          >
-            <View style={styles.settingTextContainer}>
-              <Text style={[styles.actionRowText, dynActionText]}>
-                {isDarkMode ? '🌙 Giao diện tối (Dark Mode)' : '☀️ Giao diện sáng (Light Mode)'}
-              </Text>
-              <Text style={[styles.settingSubLabel, dynSettingSubText]}>
-                {isDarkMode ? 'Đang bật chế độ nền tối dịu mắt' : 'Đang bật chế độ nền sáng tiêu chuẩn'}
-              </Text>
-            </View>
-            <Switch
-              value={isDarkMode}
-              onValueChange={toggleDarkMode}
-              trackColor={{ false: '#CBD5E1', true: themeColors.primaryLight }}
-              thumbColor={isDarkMode ? themeColors.primary : '#94A3B8'}
-            />
-          </TouchableOpacity>
-
-          <View style={styles.hairlineDivider} />
-
-          {/* Hướng dẫn sử dụng ứng dụng */}
-          <TouchableOpacity
-            style={styles.actionRow}
-            onPress={() => navigate('UserGuide')}
-            activeOpacity={0.7}
-          >
-            <View style={styles.settingTextContainer}>
-              <Text style={[styles.actionRowText, dynActionText]}>📖 Hướng dẫn sử dụng ứng dụng</Text>
-              <Text style={[styles.settingSubLabel, dynSettingSubText]}>
-                Cẩm nang toàn bộ chức năng, quy tắc & mẹo dùng Family Health 4.0
-              </Text>
-            </View>
-            <Text style={styles.actionRowChevron}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* SECTION 5: TÀI KHOẢN & BẢO MẬT */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TÀI KHOẢN & BẢO MẬT</Text>
-        </View>
-
-        <View style={styles.infoCard}>
-          <TouchableOpacity
-            style={styles.actionRow}
-            onPress={() => setShowPasswordModal(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.actionRowText, dynActionText]}>🔑 Đổi mật khẩu đăng nhập</Text>
-            <Text style={styles.actionRowChevron}>›</Text>
-          </TouchableOpacity>
-
-          <View style={styles.hairlineDivider} />
-
-          <TouchableOpacity
-            style={styles.actionRow}
-            onPress={handleLogout}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🚪 Đăng xuất</Text>
-            <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
-          </TouchableOpacity>
-        </View>
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={handleLogout}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🚪 Đăng xuất</Text>
+              <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
+            </TouchableOpacity>
+          </View>
       </ScrollView>
 
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
@@ -1434,5 +1489,28 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
     fontSize: 12,
+  },
+  // Emergency Contact Styles
+  emergencyCardSection: {
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
+  btnQuickCall: {
+    backgroundColor: '#DC2626',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    shadowColor: '#DC2626',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  btnQuickCallText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
   },
 });

@@ -12,18 +12,30 @@ const getBaseUrl = (): string => {
     return process.env.EXPO_PUBLIC_API_URL;
   }
 
-  // 2. Khi chạy trên trình duyệt Web (Mobile Web hoặc Public Link cho Giảng viên)
+  // 2. Khi chạy trên trình duyệt Web
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
-    const { port, origin } = window.location;
-    // Nếu đang mở qua cổng dev của Expo (8081 / 19006) -> gọi thẳng tới Railway Cloud 24/7 để không cần bật backend local
-    if (port === '8081' || port === '19006') {
-      return RAILWAY_PRODUCTION_API;
+    const { hostname, origin } = window.location;
+    // Khi đang phát triển trên máy local (localhost hoặc 127.0.0.1) -> kết nối thẳng tới backend local port 5000
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return `http://${hostname}:5000/api`;
     }
-    // Nếu mở qua Railway Cloud hoặc cổng 5000/3000 có proxy -> gọi cùng origin
-    return `${origin}/api`;
+    // Nếu chạy trên web public / cloud deploy
+    if (origin && !origin.includes(':8081') && !origin.includes(':19006')) {
+      return `${origin}/api`;
+    }
+    return RAILWAY_PRODUCTION_API;
   }
 
-  // 3. Mặc định gọi thẳng tới Railway Cloud 24/7 để điện thoại ở bất kỳ mạng nào cũng hoạt động
+  // 3. Khi chạy trên thiết bị Mobile Expo trong chế độ Dev
+  if (__DEV__) {
+    const hostUri = Constants.expoConfig?.hostUri;
+    if (hostUri) {
+      const ip = hostUri.split(':')[0];
+      return `http://${ip}:5000/api`;
+    }
+  }
+
+  // 4. Mặc định gọi thẳng tới Railway Cloud 24/7 để điện thoại ở bất kỳ mạng nào cũng hoạt động
   return RAILWAY_PRODUCTION_API;
 };
 

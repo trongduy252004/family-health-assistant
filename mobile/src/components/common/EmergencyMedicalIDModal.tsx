@@ -57,7 +57,7 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
     }
   }, [visible, activeMember?.memberId]);
 
-  const memberName = liveData?.fullName || activeMember?.displayName || propName || 'Đào Trọng Khương';
+  const memberName = liveData?.fullName || activeMember?.displayName || propName || 'Thành viên';
   const relationship = liveData?.relationship || activeMember?.relationship || propRel || 'Thành viên';
   const rawDob = liveData?.dateOfBirth || activeMember?.dateOfBirth || propDob;
   const dateOfBirth = rawDob ? formatDateVN(rawDob) : '12/05/1980';

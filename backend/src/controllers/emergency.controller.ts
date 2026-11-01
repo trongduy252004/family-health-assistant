@@ -81,7 +81,8 @@ export const getEmergencyMedicalId = async (req: AuthRequest, res: Response): Pr
   try {
     const memberRes = await pool.query(
       `SELECT fm.id, fm.display_name, fm.relationship, fm.role,
-              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth
+              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth,
+              u.emergency_phone, u.emergency_contact_name
        FROM family_members fm
        LEFT JOIN users u ON fm.user_id = u.id
        WHERE fm.id = $1`,
@@ -105,6 +106,14 @@ export const getEmergencyMedicalId = async (req: AuthRequest, res: Response): Pr
       [memberId]
     );
 
+    const emergencyContacts = member.emergency_phone ? [
+      {
+        display_name: member.emergency_contact_name || 'Người thân',
+        phone: member.emergency_phone,
+        relationship: 'Khẩn cấp',
+      }
+    ] : [];
+
     res.status(200).json({
       success: true,
       medicalId: {
@@ -115,6 +124,7 @@ export const getEmergencyMedicalId = async (req: AuthRequest, res: Response): Pr
         allergies: member.allergies || 'Không có',
         underlyingConditions: member.underlying_conditions || 'Không có',
         activeMedications: medsRes.rows || [],
+        emergencyContacts,
       },
     });
   } catch (error) {

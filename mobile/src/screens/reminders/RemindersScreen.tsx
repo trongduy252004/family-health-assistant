@@ -147,6 +147,13 @@ export const RemindersScreen: React.FC = () => {
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
   const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
+  const [hasLoadedVaccine, setHasLoadedVaccine] = useState(false);
+
+  useEffect(() => {
+    if (activeStream === 'vaccine') {
+      setHasLoadedVaccine(true);
+    }
+  }, [activeStream]);
 
   const fetchReminders = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -656,23 +663,26 @@ export const RemindersScreen: React.FC = () => {
       </View>
 
       {/* STREAM 1: LỘ TRÌNH ĐƠN THUỐC THEO ĐỢT (PRESCRIPTION ROADMAP) */}
-      {activeStream === 'treatment' ? (
+      {activeStream === 'treatment' && (
         <View style={styles.streamContentWrapper}>
           <TreatmentRoadmapView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}
           />
         </View>
-      ) : activeStream === 'vaccine' ? (
-        /* STREAM 2: TIÊM CHỦNG CHUẨN Y TẾ THEO ĐỘ TUỔI (STANDARD VACCINE SCHEDULE) */
-        <View style={styles.streamContentWrapper}>
+      )}
+
+      {/* STREAM 2: TIÊM CHỦNG CHUẨN Y TẾ THEO ĐỘ TUỔI (STANDARD VACCINE SCHEDULE) */}
+      {(hasLoadedVaccine || activeStream === 'vaccine') && (
+        <View style={[styles.streamContentWrapper, activeStream !== 'vaccine' && { display: 'none' }]}>
           <VaccineScheduleView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}
           />
         </View>
+      )}
 
-      ) : (
+      {activeStream === 'daily' && (
         <ScrollView
           style={styles.scrollBody}
           contentContainerStyle={styles.scrollContent}

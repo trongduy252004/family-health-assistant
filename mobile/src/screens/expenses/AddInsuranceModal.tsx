@@ -33,6 +33,7 @@ interface AddInsuranceModalProps {
     expiry_date?: string;
     card_image_url?: string;
   } | null;
+  autoOpenCamera?: boolean;
 }
 
 export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
@@ -42,6 +43,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
   memberId,
   memberName,
   initialInsurance,
+  autoOpenCamera = false,
 }) => {
   const { activeMember } = useFamily();
   const [cardNumber, setCardNumber] = useState('');
@@ -69,8 +71,11 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
         setExpiryDate('');
         setCardImageUrl('');
       }
+      if (autoOpenCamera && (!initialInsurance || !initialInsurance.card_image_url)) {
+        setShowCameraModal(true);
+      }
     }
-  }, [visible, initialInsurance]);
+  }, [visible, initialInsurance, autoOpenCamera]);
 
   const handleTakePhoto = () => {
     setShowCameraModal(true);

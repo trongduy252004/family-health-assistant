@@ -239,11 +239,18 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           </View> : items.map((item) => (
             <TouchableOpacity key={item.id} style={styles.doseRow} onPress={() => startRecording(item)}>
               <View style={{ flex: 1 }}>
-                <Text style={styles.doseTitle}>Mũi {item.dose_order} • {ageLabel(item)}</Text>
-                <Text style={styles.detailLine}>Ngày khuyến nghị: {formatDate(item.scheduled_date)}</Text>
+                <Text style={styles.doseTitle}>
+                  Mũi {item.dose_order}
+                  {item.dose_name && !/mũi\s*\d+/i.test(item.dose_name) ? ` (${item.dose_name.replace(/\((.*?)\)/, '$1')})` : ''}
+                </Text>
+                <Text style={styles.detailLine}>Độ tuổi tiêm: {ageLabel(item)}</Text>
+                <Text style={styles.detailLine}>
+                  {item.status === 'completed' ? 'Đã tiêm: ' : 'Khuyến nghị: '}
+                  {formatDate(item.status === 'completed' && item.administered_date ? item.administered_date : item.scheduled_date)}
+                </Text>
               </View>
               <Text style={[styles.doseStatus, item.status === 'completed' && styles.done]}>
-                {item.status === 'completed' ? 'Đã tiêm' : 'Chưa tiêm'}
+                {item.status === 'completed' ? '✓ Đã tiêm' : 'Chưa tiêm'}
               </Text>
               <Text style={styles.chevron}>›</Text>
             </TouchableOpacity>
