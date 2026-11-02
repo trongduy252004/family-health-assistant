@@ -42,16 +42,20 @@ function WebStackNavigator({
   screenOptions,
   screenListeners,
 }: any) {
-  const { state, descriptors, render } = useNavigationBuilder(StackRouter, {
+  const { state, descriptors, NavigationContent } = useNavigationBuilder(StackRouter, {
     id,
     initialRouteName,
     children,
     layout,
     screenOptions,
     screenListeners,
-  });
+  }) as any;
 
-  return render(<WebStackView state={state} descriptors={descriptors} />);
+  return (
+    <NavigationContent>
+      <WebStackView state={state} descriptors={descriptors} />
+    </NavigationContent>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -70,4 +74,3 @@ export function createUniversalStackNavigator<ParamList extends ParamListBase>()
   }
   return createNativeStackNavigator<ParamList>();
 }
-
