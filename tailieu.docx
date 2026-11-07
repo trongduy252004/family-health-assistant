@@ -3,218 +3,187 @@ LỜI MỞ ĐẦU
 1. Tổng quan tình hình nghiên cứu thuộc lĩnh vực của đề tài
 Công nghệ số đang phát triển mạnh mẽ và tác động sâu rộng đến mọi mặt của đời sống kinh tế - xã hội trên toàn cầu. Những thay đổi mang tính cách mạng về khoa học và công nghệ số đã làm xuất hiện các mô hình mới trong quản lý, sản xuất và cung cấp dịch vụ, đồng thời đặt ra yêu cầu chuyển đổi số mạnh mẽ ở nhiều lĩnh vực, đặc biệt là ngành y tế.
 Trong những năm gần đây, cùng với xu hướng Y học 4.0, các giải pháp y tế số và hồ sơ sức khỏe điện tử đã có sự phát triển đáng kể nhằm nâng cao chất lượng chăm sóc sức khỏe, hỗ trợ quản lý dữ liệu bệnh án và tăng khả năng tiếp cận dịch vụ y tế của người dân. Trên thế giới, nhiều nền tảng sức khỏe số đã được triển khai rộng rãi, tiêu biểu như Apple Health [1] và Ada Health [4]. Trong đó, Apple Health đóng vai trò là giải pháp trung tâm hỗ trợ tổng hợp, lưu trữ dữ liệu chỉ số sinh hiệu và theo dõi thể chất cá nhân tự động thông qua hệ sinh thái thiết bị thông minh. Bên cạnh đó, Ada Health lại nổi bật với khả năng hỗ trợ đánh giá triệu chứng chuyên sâu và cung cấp thông tin tư vấn sức khỏe ban đầu dựa trên trí tuệ nhân tạo. Tuy nhiên, các hệ thống này chủ yếu tập trung vào nhu cầu theo dõi sức khỏe của từng cá nhân, trong khi bài toán quản lý hồ sơ sức khỏe tập trung cho nhiều thành viên trong cùng một hộ gia đình vẫn còn nhiều thách thức cần được nghiên cứu và phát triển.
-Tại Việt Nam, các nền tảng số đang dần khẳng định vai trò quan trọng trong hệ thống chăm sóc sức khỏe cộng đồng. Tiêu biểu như ứng dụng Sổ Sức khỏe điện tử [6] do Bộ Y tế chủ trì phát triển, giúp người dân theo dõi lịch sử tiêm chủng, tra cứu thông tin khám chữa bệnh cá nhân và kết nối dữ liệu y tế quốc gia. Bên cạnh đó, nền tảng Medpro [5] tập trung tối ưu hóa trải nghiệm khách hàng thông qua tính năng đặt lịch khám bệnh trực tuyến theo hẹn tại nhiều bệnh viện lớn, thanh toán viện phí từ xa và nhận kết quả xét nghiệm qua ứng dụng. Bên cạnh đó, trong lĩnh vực xử lý ngôn ngữ tự nhiên y tế, công trình “ViHealthBERT: Pre-trained Language Models for Vietnamese in Health Text Mining” [2] đã giới thiệu mô hình ngôn ngữ tiền huấn luyện chuyên ngành đầu tiên dành cho lĩnh vực y tế tiếng Việt. Kết quả nghiên cứu cho thấy mô hình đạt hiệu quả cao trên các tác vụ xử lý ngôn ngữ tự nhiên trong lĩnh vực y tế, đồng thời cung cấp các bộ dữ liệu phục vụ cho bài toán xác định nghĩa từ viết tắt y khoa trong ngữ cảnh (Acronym Disambiguation) và tóm tắt câu hỏi thường gặp trong lĩnh vực y tế (FAQ Summarization). Tuy nhiên, nghiên cứu này tập trung vào xây dựng và đánh giá mô hình ngôn ngữ chuyên ngành, chưa hướng tới việc phát triển hệ thống hội thoại tích hợp cơ chế Retrieval-Augmented Generation (RAG) trên dữ liệu hồ sơ sức khỏe của người dùng. Kỹ thuật Retrieval-Augmented Generation (RAG) [3] được đề xuất nhằm kết hợp khả năng truy xuất tri thức từ nguồn dữ liệu bên ngoài với khả năng sinh ngôn ngữ tự nhiên của mô hình ngôn ngữ lớn, từ đó nâng cao độ chính xác, khả năng cập nhật và tính tin cậy của câu trả lời do AI tạo ra.
-Xuất phát từ những hạn chế của các giải pháp hiện có và nhu cầu quản lý sức khỏe hộ gia đình ngày càng tăng, đề tài “Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI” được thực hiện nhằm xây dựng nền tảng quản lý hồ sơ y tế tập trung cho toàn bộ thành viên trong gia đình theo mô hình phân quyền chặt chẽ giữa Chủ hộ, Phó chủ hộ và Thành viên gia đình. Đồng thời, hệ thống tích hợp Trợ lý AI thế hệ mới (OpenAI GPT-4.0 / Gemini Multimodal Vision kết hợp RAG) đóng vai trò là một tác nhân thông minh chủ động giám sát sức khỏe, hỗ trợ đọc hiểu đơn thuốc qua thị giác máy tính, giải thích kết quả xét nghiệm bằng tiếng Việt và tự động phát cảnh báo khẩn cấp khi các chỉ số sinh hiệu vượt ngưỡng an toàn chuẩn WHO.
+Tại Việt Nam, các nền tảng số đang dần khẳng định vai trò quan trọng trong hệ thống chăm sóc sức khỏe cộng đồng. Tiêu biểu như ứng dụng Sổ Sức khỏe điện tử [6] do Bộ Y tế chủ trì phát triển, giúp người dân theo dõi lịch sử tiêm chủng, tra cứu thông tin khám chữa bệnh cá nhân và kết nối dữ liệu y tế quốc gia. Bên cạnh đó, nền tảng Medpro [5] tập trung tối ưu hóa trải nghiệm khách hàng thông qua tính năng đặt lịch khám bệnh trực tuyến theo hẹn tại nhiều bệnh viện lớn, thanh toán viện phí từ xa và nhận kết quả xét nghiệm qua ứng dụng. Trong lĩnh vực xử lý ngôn ngữ tự nhiên y tế, công trình “ViHealthBERT: Pre-trained Language Models for Vietnamese in Health Text Mining” [2] đã giới thiệu mô hình ngôn ngữ tiền huấn luyện chuyên ngành đầu tiên dành cho lĩnh vực y tế tiếng Việt. Kết quả nghiên cứu cho thấy mô hình đạt hiệu quả cao trên các tác vụ xử lý ngôn ngữ tự nhiên trong lĩnh vực y tế, đồng thời cung cấp các bộ dữ liệu phục vụ cho bài toán xác định nghĩa từ viết tắt y khoa trong ngữ cảnh (Acronym Disambiguation) và tóm tắt câu hỏi thường gặp trong lĩnh vực y tế (FAQ Summarization). Tuy nhiên, nghiên cứu này tập trung vào xây dựng và đánh giá mô hình ngôn ngữ chuyên ngành, chưa hướng tới việc phát triển hệ thống hội thoại tích hợp cơ chế Retrieval-Augmented Generation (RAG) trên dữ liệu hồ sơ sức khỏe của người dùng. Kỹ thuật Retrieval-Augmented Generation (RAG) [3] được đề xuất nhằm kết hợp khả năng truy xuất tri thức từ nguồn dữ liệu bên ngoài với khả năng sinh ngôn ngữ tự nhiên của mô hình ngôn ngữ lớn, từ đó nâng cao độ chính xác, khả năng cập nhật và tính tin cậy của câu trả lời do AI tạo ra.
+Xuất phát từ những hạn chế của các giải pháp hiện có và nhu cầu quản lý sức khỏe hộ gia đình ngày càng tăng, đề tài “Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI” được thực hiện nhằm xây dựng hệ sinh thái phần mềm hoạt động đồng bộ trên cả 02 nền tảng: Website (Web Portal) và Ứng dụng di động (Mobile App trên hệ điều hành Android và iOS). Hệ thống giúp quản lý hồ sơ y tế tập trung cho toàn bộ thành viên trong gia đình theo mô hình phân quyền chặt chẽ giữa Chủ hộ, Phó chủ hộ và Thành viên gia đình. Đồng thời, hệ thống tích hợp Trợ lý AI đa phương thức kết hợp cơ chế truy xuất tri thức RAG đóng vai trò là tác nhân thông minh hỗ trợ bóc tách bệnh án và đơn thuốc qua ảnh chụp, phân tích chỉ số xét nghiệm, sàng lọc triệu chứng lâm sàng và tự động cảnh báo khi các chỉ số sinh hiệu vượt ngưỡng an toàn chuẩn WHO.
 
 2. Ý nghĩa khoa học và thực tiễn của đề tài
-- Ý nghĩa khoa học: Đề tài đóng góp vào việc nghiên cứu và thực nghiệm mô hình truy xuất tăng cường phát sinh (RAG) kết hợp mô hình ngôn ngữ lớn đa phương thức (GPT-4.0 / Gemini Multimodal LLM) để xử lý dữ liệu y tế tiếng Việt phi cấu trúc, bóc tách ký tự quang học (OCR) từ chứng từ y tế thực tế, giúp giảm thiểu hiện tượng ảo giác (hallucination) của AI trong lĩnh vực chăm sóc sức khỏe. Bên cạnh đó, đề tài đề xuất mô hình phân quyền dữ liệu sức khỏe hộ gia đình đa thế hệ theo hướng tập trung, hỗ trợ lưu trữ và khai thác dữ liệu y tế hiệu quả.
-- Ý nghĩa thực tiễn: Đề tài mang lại giải pháp ứng dụng di động trực quan giúp các hộ gia đình số hóa toàn diện việc theo dõi sức khỏe, hỗ trợ người chăm sóc quản lý hồ sơ bệnh án, lịch khám bệnh, lịch tiêm chủng, chi phí khám chữa bệnh và các chỉ số sức khỏe của người thân. Đồng thời, Trợ lý AI chủ động (AIAssistantBubble) giúp phát hiện sớm nguy cơ y khoa và hỗ trợ người dùng tiếp cận kiến thức y tế chính thống dễ dàng hơn, góp phần nâng cao chất lượng chăm sóc sức khỏe chủ động tại gia đình.
+- Ý nghĩa khoa học: Đề tài đóng góp vào việc nghiên cứu và thực nghiệm mô hình truy xuất tăng cường phát sinh (RAG) kết hợp mô hình ngôn ngữ lớn đa phương thức (Multimodal LLM) để xử lý dữ liệu y tế tiếng Việt phi cấu trúc, bóc tách ký tự quang học (OCR) từ chứng từ khám bệnh và đơn thuốc thực tế, kết hợp hàng rào kiểm soát ngữ cảnh chuyên môn y tế (Medical Guardrail) giúp giảm thiểu hiện tượng ảo giác (hallucination) của AI trong lĩnh vực chăm sóc sức khỏe. Bên cạnh đó, đề tài đề xuất mô hình phân quyền dữ liệu sức khỏe hộ gia đình đa thế hệ đồng bộ giữa nền tảng Website và thiết bị di động (Android/iOS).
+- Ý nghĩa thực tiễn: Đề tài mang lại giải pháp đa nền tảng (Website và Mobile Android/iOS) trực quan, gọn gàng, giúp các hộ gia đình số hóa toàn diện việc theo dõi sức khỏe: quản lý hồ sơ khám chữa bệnh, đơn thuốc, chỉ số sinh hiệu, lịch nhắc uống thuốc và tái khám, sổ tiêm chủng theo độ tuổi, thẻ Bảo hiểm Y tế (BHYT) và chi phí khám chữa bệnh của từng người thân. Đồng thời, hệ thống cảnh báo sinh hiệu bất thường và Trợ lý AI y tế giúp phát hiện sớm nguy cơ sức khỏe, hỗ trợ người dùng tiếp cận thông tin y khoa tham khảo an toàn và nâng cao chất lượng chăm sóc sức khỏe chủ động tại gia đình.
 
 ================================================================================
 CHƯƠNG 1: GIỚI THIỆU TỔNG QUAN VÀ MÔ TẢ YÊU CẦU ĐỀ TÀI
 ================================================================================
 
 1.1 Tổng quan
-Trước sự bùng nổ của các giải pháp công nghệ số, hoạt động theo dõi và chăm sóc sức khỏe của đa số gia đình Việt Nam vẫn phụ thuộc nặng nề vào các phương thức truyền thống như sổ khám bệnh bản cứng, sổ tiêm chủng giấy hay việc ghi nhớ mang tính cảm tính của từng cá nhân. Thực trạng này tạo ra nhiều bất cập nghiêm trọng trong quản lý dữ liệu y tế: hồ sơ bệnh án dễ bị rách hỏng, thất lạc qua thời gian; thông tin tiền sử bệnh lý hay lịch sử dùng thuốc không được lưu trữ hệ thống, gây khó khăn cho bác sĩ trong các lần thăm khám tiếp theo. Đặc biệt, đối với các đối tượng cần theo dõi đặc biệt như người cao tuổi hay trẻ nhỏ, việc quản lý thủ công thường xuyên dẫn đến tình trạng bỏ quên lịch tái khám, uống thuốc không đúng liều lượng hoặc thất bại trong việc ghi nhận liên tục các chỉ số sinh hiệu quan trọng như huyết áp, đường huyết, nhịp tim, nồng độ oxy trong máu (SpO2). Khi các chỉ số biến động bất thường nhưng không được phát hiện kịp thời, nguy cơ xảy ra biến chứng y khoa nguy hiểm là rất cao.
+Trước sự phát triển mạnh mẽ của các giải pháp công nghệ số, hoạt động theo dõi và chăm sóc sức khỏe của nhiều gia đình Việt Nam vẫn phụ thuộc vào sổ khám bệnh giấy, sổ tiêm chủng bản cứng hoặc việc ghi nhớ thủ công của từng cá nhân. Thực trạng này tạo ra nhiều bất cập trong quản lý dữ liệu y tế: hồ sơ bệnh án dễ bị thất lạc qua thời gian; tiền sử dị ứng, bệnh lý nền hay lịch sử dùng thuốc không được lưu trữ tập trung, gây khó khăn khi cung cấp thông tin cho bác sĩ trong các lần tái khám. Đặc biệt, đối với người cao tuổi và trẻ nhỏ trong gia đình, việc theo dõi thủ công dễ dẫn đến quên lịch uống thuốc, bỏ lỡ mũi tiêm chủng định kỳ hoặc không ghi nhận liên tục các chỉ số sinh hiệu quan trọng như huyết áp, đường huyết, nhịp tim, nồng độ oxy trong máu (SpO2), thân nhiệt và chỉ số khối cơ thể (BMI).
 
-Mặc dù thị trường đã xuất hiện một số giải pháp công nghệ y tế, phần lớn các ứng dụng hiện hành mới chỉ dừng lại ở việc phục vụ nhu cầu cá nhân hóa riêng lẻ hoặc giải quyết các thủ tục hành chính đơn thuần như đặt lịch hẹn khám tại bệnh viện. Tình trạng thiếu hụt một hệ sinh thái kết nối chung khiến việc chia sẻ dữ liệu và chăm sóc lẫn nhau giữa các thế hệ trong cùng một hộ gia đình gặp nhiều rào cản. Người trẻ bận rộn khó có thể nắm bắt chính xác diễn biến sức khỏe của cha mẹ già hay con trẻ, dẫn đến sự rời rạc, thiếu đồng bộ trong công tác chăm sóc sức khỏe toàn diện cho gia đình.
+Mặc dù trên thị trường đã xuất hiện một số ứng dụng sức khỏe, phần lớn mới chỉ phục vụ nhu cầu theo dõi cá nhân đơn lẻ hoặc đặt lịch khám tại từng cơ sở y tế. Việc thiếu một nền tảng chung liên kết các thành viên khiến người chăm sóc chính trong gia đình (như con cái trưởng thành chăm sóc cha mẹ lớn tuổi và con nhỏ) gặp nhiều khó khăn khi muốn nắm bắt diễn biến sức khỏe, lịch uống thuốc, lịch tiêm phòng và chi phí y tế của cả gia đình trên cả máy tính lẫn điện thoại di động.
 
-Nhằm giải quyết triệt để những bất cập trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được nghiên cứu và phát triển như một giải pháp toàn diện, đóng vai trò là kho lưu trữ và trung tâm điều phối dữ liệu y tế số hóa cho toàn bộ thành viên trong hộ gia đình. Nền tảng di động này cho phép quản lý tập trung toàn bộ lịch sử y tế bao gồm: hồ sơ khám chữa bệnh, đơn thuốc điện tử, lịch tiêm phòng, nhật ký chỉ số sinh hiệu, bảo hiểm y tế và chi phí y tế phát sinh. Điểm đột phá của hệ thống nằm ở việc tích hợp Trợ lý AI thế hệ mới (OpenAI GPT-4.0 / Gemini Multimodal kết hợp RAG) thông minh. Không chỉ dừng lại ở mức lưu trữ thụ động, Trợ lý AI 4.0 đóng vai trò như một chuyên gia tư vấn đồng hành: hỗ trợ bóc tách quang học OCR đơn thuốc và bệnh án bằng thị giác máy tính, giải thích các thuật ngữ y khoa phức tạp trong kết quả xét nghiệm, chủ động phân tích xu hướng diễn biến sức khỏe theo thời gian, đồng thời đưa ra các cảnh báo sớm thông qua Bong bóng Trợ lý AI (AIAssistantBubble) hiển thị trực tiếp trên giao diện khi phát hiện chỉ số bất thường. Nhờ đó, người chăm sóc chính trong gia đình có thể chủ động theo dõi, nhận thông báo nhắc nhở lịch uống thuốc hay tái khám cho các thành viên khác, góp phần tối ưu hóa quy trình chăm sóc, nâng cao chất lượng cuộc sống và hướng tới mô hình quản lý sức khỏe chủ động, kết nối liên thế hệ trong kỷ nguyên số.
+Nhằm giải quyết triệt để những vấn đề trên, hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được xây dựng với kiến trúc đồng bộ trên 02 nền tảng:
+1. Ứng dụng di động (Mobile Application trên Android và iOS): Thiết kế giao diện tối giản, tập trung vào các thông tin cốt lõi hàng ngày của từng thành viên, hỗ trợ chụp ảnh thẻ BHYT, quét OCR bệnh án và đơn thuốc bằng camera, nhập chỉ số sinh hiệu bằng giọng nói hoặc bàn phím, nhận thông báo nhắc lịch uống thuốc/tái khám/tiêm chủng và kích hoạt cảnh báo SOS khẩn cấp.
+2. Nền tảng Website (Web Portal): Hỗ trợ theo dõi tổng quan bảng điều khiển (Dashboard) trên màn hình lớn, phân tích biểu đồ sinh hiệu chuyên sâu, quản lý thành viên và phân quyền gia đình, quản lý hồ sơ bệnh án, thống kê chi phí y tế & BHYT, tương tác với Trợ lý AI và quản trị danh mục bệnh học - phác đồ tiêm chủng chuẩn.
+
+Điểm nổi bật của hệ thống là việc tích hợp Trợ lý AI Y tế kết hợp kỹ thuật RAG và thị giác máy tính (Multimodal OCR): hỗ trợ bóc tách thông tin từ ảnh chụp phiếu khám và đơn thuốc, tự động kiểm tra tương tác thuốc xung đột, sàng lọc triệu chứng lâm sàng theo 3 mức độ ưu tiên, phân tích chỉ số xét nghiệm cận lâm sàng, tổng hợp tóm tắt bệnh án phục vụ tái khám và đưa ra cảnh báo tức thời khi chỉ số sinh hiệu vượt ngưỡng an toàn chuẩn WHO.
 
 1.2 Mục tiêu đề tài
-- Khảo sát và phân tích nhu cầu thực tế của người dùng về việc theo dõi, quản lý sức khỏe trong phạm vi hộ gia đình đa thế hệ.
-- Xây dựng mô hình cơ sở dữ liệu quan hệ kết hợp phân quyền quản lý chặt chẽ giữa 03 tác nhân người dùng (Chủ hộ, Phó chủ hộ, Thành viên) đối với hồ sơ y tế, chỉ số sinh hiệu, lịch tiêm chủng, bảo hiểm và chi phí khám chữa bệnh.
-- Phát triển ứng dụng di động đa nền tảng với giao diện trực quan, hỗ trợ số hóa tự động dữ liệu bằng hình ảnh, bộ chọn lịch CalendarPicker, bộ chọn giờ bánh xe Wheel Time Picker, nhắc lịch uống thuốc offline/online và gửi cảnh báo tự động theo chuẩn WHO.
-- Tích hợp Trợ lý Trí tuệ nhân tạo thế hệ 4.0 (OpenAI GPT-4.0 / Gemini Multimodal Vision) ứng dụng kỹ thuật RAG trên cơ sở tri thức y khoa chuẩn để tư vấn triệu chứng, bóc tách đơn thuốc, giải thích kết quả xét nghiệm và tóm tắt lịch sử bệnh án bằng tiếng Việt chuẩn xác.
-- Kiểm thử và đánh giá toàn diện các tính năng của ứng dụng trên dữ liệu thực nghiệm.
+- Khảo sát và phân tích nhu cầu thực tế về quản lý hồ sơ sức khỏe hộ gia đình đa thế hệ trên cả hai môi trường sử dụng: Website và thiết bị di động (Android, iOS).
+- Thiết kế cơ sở dữ liệu quan hệ PostgreSQL chuẩn hóa kết hợp cơ chế phân quyền chặt chẽ giữa 03 vai trò người dùng trong hộ gia đình (Chủ hộ, Phó chủ hộ, Thành viên gia đình) đối với hồ sơ bệnh án, đơn thuốc, chỉ số sinh hiệu, lịch nhắc y tế, sổ tiêm chủng, thẻ BHYT và chi phí khám chữa bệnh.
+- Phát triển ứng dụng di động đa nền tảng trên Android và iOS (bằng React Native & Expo) cùng ứng dụng Website (bằng React & Vite) có giao diện tinh gọn, trực quan, hỗ trợ chế độ phông chữ lớn cho người cao tuổi (Senior Mode) và chế độ giao diện tối (Dark Mode).
+- Tích hợp Trợ lý AI Y tế ứng dụng kỹ thuật RAG và OCR đa phương thức hỗ trợ: hỏi đáp y khoa có kiểm soát chuyên môn (Medical Guardrail), sàng lọc triệu chứng, bóc tách đơn thuốc/bệnh án từ ảnh chụp, kiểm tra tương tác thuốc, nhập liệu sinh hiệu bằng giọng nói và tóm tắt bệnh án cho bác sĩ.
+- Kiểm thử toàn diện các chức năng nghiệp vụ và API trên bộ dữ liệu thực tế của hộ gia đình đa thế hệ.
 
 1.3 Phạm vi đề tài
 Đối tượng người dùng và tác nhân hệ thống:
-- Nhóm tác nhân con người (Human Actors): Gồm 03 tác nhân chính trong hộ gia đình đa thế hệ: Chủ hộ, Phó chủ hộ và Thành viên gia đình.
-- Nhóm tác nhân hệ thống thông minh (System/AI Actor): Trợ lý AI Y tế (AI Assistant Agent) đóng vai trò là một tác nhân chủ động thực hiện các nhiệm vụ tự động hóa như giám sát chỉ số sinh hiệu theo thời gian thực, kích hoạt cảnh báo nguy cấp theo ngưỡng WHO, bóc tách OCR chứng từ y tế, kiểm tra tương tác thuốc và hỗ trợ hỏi đáp y khoa thông minh.
+- Nhóm tác nhân con người (Human Actors): Gồm 03 tác nhân theo phân cấp quyền hạn trong hộ gia đình: Chủ hộ (Family Owner), Phó chủ hộ (Deputy / Caregiver) và Thành viên gia đình (Family Member). Ngoài ra, tài khoản có quyền quản trị danh mục trên Website có thể cập nhật danh mục bệnh học và mốc lịch tiêm chủng chuẩn.
+- Nhóm tác nhân hệ thống (System Actor): Dịch vụ Trợ lý AI Y tế (AI Medical Service) đóng vai trò tác nhân hệ thống phối hợp thực hiện các tác vụ thông minh: đối soát ngưỡng sinh hiệu chuẩn WHO, bóc tách OCR tài liệu y tế, kiểm tra tương tác thuốc, tính điểm sức khỏe tổng hợp, sàng lọc triệu chứng và truy xuất tri thức RAG để tư vấn sức khỏe.
 
-Công cụ và Công nghệ sử dụng:
-- React Native + Expo SDK + TypeScript: Xây dựng giao diện ứng dụng di động chạy đồng thời trên hai nền tảng Android và iOS cho người dùng cuối, hỗ trợ Responsive Web phục vụ thử nghiệm linh hoạt.
-- Node.js (Express Framework, TypeScript): Xây dựng hệ thống Backend RESTful API chuẩn kiến trúc 3 lớp xử lý toàn bộ logic nghiệp vụ, tính toán chỉ số và xác thực dữ liệu.
-- PostgreSQL: Cơ sở dữ liệu quan hệ lưu trữ dữ liệu thông tin tài khoản, gia đình, thành viên, hồ sơ sức khỏe, bệnh án, đơn thuốc, lịch khám, tiêm chủng, xét nghiệm, chỉ số sinh hiệu, bảo hiểm y tế và chi phí khám chữa bệnh.
-- ChromaDB / Local Vector Knowledge Base: Cơ sở dữ liệu vector lưu trữ và đánh chỉ mục ngữ nghĩa tài liệu y khoa chuẩn của WHO và Bộ Y Tế phục vụ cho module RAG.
-- JWT + bcrypt: Sử dụng để xác thực người dùng không trạng thái (Stateless), quản lý phiên đăng nhập và mã hóa mật khẩu an toàn chống tấn công giải mã.
-- Expo Notifications & Notification Center: Cung cấp cơ chế gửi thông báo cục bộ (nhắc lịch uống thuốc offline) và thông báo đẩy từ xa (cảnh báo chỉ số vượt ngưỡng tức thời) đến thiết bị di động, tích hợp Modal quản lý trung tâm thông báo (NotificationModal).
-- OpenAI API / Google Gemini API: Cung cấp mô hình ngôn ngữ lớn thế hệ 4.0 xử lý hội thoại tư vấn y tế, phân tích xu hướng và tóm tắt hồ sơ bệnh án chuẩn xác.
-- Multimodal Vision API: Trích xuất văn bản và bóc tách thông tin từ ảnh chụp đơn thuốc, bệnh án, phiếu xét nghiệm thành dữ liệu có cấu trúc JSON kèm màn hình rà soát xem trước (Preview Modal).
-- Railway: Triển khai Backend Node.js/Express dưới dạng dịch vụ cloud, cung cấp RESTful API thông qua giao thức bảo mật HTTPS.
-- Docker + Docker Compose: Container hóa Backend, PostgreSQL và ChromaDB, đảm bảo môi trường triển khai thống nhất và thuận tiện cho cấu hình hệ thống.
-- Expo EAS: Xây dựng và đóng gói ứng dụng React Native cho Android (.apk) và iOS (.ipa).
+Nền tảng triển khai và Công cụ, Công nghệ sử dụng:
+- Nền tảng Mobile (Android & iOS): Xây dựng bằng React Native, Expo SDK và TypeScript, tương thích hoàn toàn với hai hệ điều hành di động Android và iOS.
+- Nền tảng Website (Web Portal): Xây dựng bằng React, Vite và TypeScript, cung cấp giao diện quản lý trực quan trên trình duyệt máy tính và thiết bị di động.
+- Hệ thống Backend API: Xây dựng bằng Node.js, Express Framework và TypeScript theo kiến trúc RESTful API, xử lý xác thực, phân quyền RBAC, tính toán chỉ số y tế và điều phối dịch vụ AI.
+- Cơ sở dữ liệu: PostgreSQL lưu trữ toàn bộ dữ liệu người dùng, hộ gia đình, thành viên, hồ sơ khám chữa bệnh, đơn thuốc, chỉ số sinh hiệu, lịch nhắc nhở, nhật ký tuân thủ, lịch tiêm chủng, danh mục bệnh học vắc-xin, thẻ BHYT, chi phí y tế và lịch sử hội thoại AI.
+- Cơ sở tri thức Y khoa (Medical Vector Knowledge Base): Kho dữ liệu tri thức y khoa chuẩn hóa (`medical_vector_kb.json`) phục vụ truy xuất ngữ cảnh RAG cho Trợ lý AI.
+- Bảo mật & Xác thực: Sử dụng JSON Web Token (JWT), mã hóa mật khẩu bằng thuật toán bcrypt và xác thực OTP 6 chữ số qua Email khi đăng ký hoặc khôi phục mật khẩu.
+- Thông báo & Nhắc lịch: Sử dụng Expo Notifications kết hợp Trung tâm thông báo nội bộ (Notification Center) hỗ trợ nhắc lịch uống thuốc, lịch tái khám và mũi tiêm chủng sắp đến hạn.
+- Triển khai (Deployment): Đóng gói bằng Docker và triển khai dịch vụ Cloud 24/7 trên nền tảng Railway kết nối cơ sở dữ liệu Cloud PostgreSQL qua giao thức bảo mật HTTPS.
 
-Thuật toán áp dụng:
-- Thuật toán tìm kiếm tương đồng vector (Cosine Similarity): Ứng dụng trong module RAG nhằm truy xuất chính xác các tài liệu y khoa và dữ liệu bệnh án tương thích với câu hỏi của người dùng [3].
-- Thuật toán so khớp ngưỡng động (Rule-based Dynamic Threshold Filtering): So sánh các chỉ số sinh hiệu nhập vào với ngưỡng định mức chuẩn y khoa của WHO và Hội Tim mạch học Việt Nam theo độ tuổi để kích hoạt thông báo cảnh báo tức thì.
-- Thuật toán tính chỉ số khối cơ thể (BMI): Tự động tính toán tỷ lệ thể trạng dựa trên chiều cao và cân nặng, phân loại mức độ dinh dưỡng theo thang chuẩn WHO.
+Thuật toán và Cơ chế xử lý áp dụng:
+- Cơ chế truy xuất tăng cường phát sinh (RAG) & Hàng rào chuyên môn y tế (Medical Guardrail): Truy xuất tri thức y khoa liên quan kết hợp dữ liệu hồ sơ của thành viên đang chọn để sinh câu trả lời sát thực tế, đồng thời từ chối các câu hỏi ngoài phạm vi y tế/sức khỏe.
+- Thuật toán phân loại cảnh báo sinh hiệu theo ngưỡng chuẩn WHO (`healthCalculator.ts`): Tự động đánh giá các chỉ số Huyết áp, Đường huyết, Nhịp tim, SpO2, Thân nhiệt và BMI theo 3 mức: Bình thường (`normal`), Cảnh báo (`warning`) và Nguy hiểm (`danger`).
+- Thuật toán tính Điểm sức khỏe tổng hợp (Overall Health Score - thang 100 điểm): Kết hợp có trọng số giữa Điểm ổn định sinh hiệu (40%), Điểm tỷ lệ tuân thủ lịch uống thuốc (40%) và Điểm tuân thủ lịch tiêm chủng (20%).
 
 1.4 Mô tả yêu cầu
-Hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" là nền tảng ứng dụng di động hướng tới đối tượng người dùng hộ gia đình đa thế hệ. Hệ thống tập trung giải quyết bài toán số hóa toàn diện dữ liệu y tế cá nhân, tự động hóa quy trình chăm sóc sức khỏe tại nhà và hỗ trợ ra quyết định thông qua trợ lý trí tuệ nhân tạo.
+Hệ thống "Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI" được vận hành đồng bộ trên Website và Mobile (Android, iOS), giải quyết bài toán số hóa hồ sơ y tế hộ gia đình đa thế hệ, nhắc lịch chăm sóc sức khỏe hàng ngày và hỗ trợ tư vấn y khoa thông qua Trợ lý AI.
 
-Hệ thống xác định 04 tác nhân (Actors) tương tác trong hệ sinh thái:
-1. Chủ hộ (Family Owner): Là người dùng khởi tạo không gian nhóm gia đình và nắm quyền quản trị tối cao trong hệ thống. Chủ hộ chịu trách nhiệm thiết lập nhóm, phân quyền vai trò chỉ định hoặc bãi nhiệm Phó chủ hộ, chỉnh sửa thông tin thành viên, xóa thành viên thông thường, chuyển nhượng quyền chủ hộ hoặc giải tán nhóm gia đình. Đồng thời, Chủ hộ có toàn quyền quản lý hồ sơ khám chữa bệnh, thiết lập lịch uống thuốc, theo dõi chỉ số sinh hiệu và thống kê chi phí y tế cho bản thân cũng như tạo lập, giám sát dữ liệu thay cho các thành viên phụ thuộc như người cao tuổi, trẻ em hoặc người không có điện thoại thông minh.
-2. Phó chủ hộ (Co-host / Caregiver): Là thành viên được Chủ hộ chỉ định nhằm chia sẻ công việc chăm sóc sức khỏe các thành viên. Phó chủ hộ có quyền tạo mới, chỉnh sửa thông tin thành viên phụ thuộc, theo dõi hồ sơ khám chữa bệnh, danh mục đơn thuốc, lịch nhắc nhở và cập nhật chỉ số sinh hiệu cho các thành viên khác trong nhóm. Về mặt quản trị, Phó chủ hộ được phép sinh mã QR mời thành viên, gỡ bỏ thành viên thông thường ra khỏi nhóm, nhưng không có quyền phân chia vai trò, không thể xóa Chủ hộ hay Phó chủ hộ khác, không thể chuyển giao quyền chủ hộ và không có quyền giải tán nhóm.
-3. Thành viên gia đình (Family Member): Là người dùng tham gia vào nhóm gia đình thông qua mã mời hoặc quét mã QR. Tác nhân này có quyền tự quản lý hồ sơ khám chữa bệnh cá nhân, tự ghi nhận chỉ số sinh hiệu hàng ngày của bản thân, nhận thông báo nhắc nhở y tế cá nhân, chỉnh sửa thông tin hiển thị của chính mình, tự do rời nhóm và trực tiếp tương tác hỏi đáp với Trợ lý AI. Thành viên không được can thiệp vào dữ liệu y tế của người khác.
-4. Trợ lý AI Y tế (Tác nhân Hệ thống / AI Assistant Agent): Là tác nhân thông minh tự động đóng vai trò giám sát chủ động và điều phối hỗ trợ y tế. Tác nhân này tự động lắng nghe và phân tích các luồng dữ liệu sinh hiệu mới nhập vào; tự động đối soát với thuật toán ngưỡng WHO để kích hoạt Bong bóng Trợ lý AI (AIAssistantBubble) và Banner cảnh báo khẩn cấp SOS trên màn hình chính; tự động bóc tách thị giác OCR từ ảnh đơn thuốc để gợi ý lịch uống thuốc; tự động kiểm tra tương tác thuốc (Drug-Drug Interaction); tính điểm sức khỏe gia đình và kết nối cơ sở tri thức RAG để giải đáp thắc mắc y khoa cho các thành viên.
+Hệ thống gồm 04 tác nhân (Actors) chính tương tác với nhau:
+1. Chủ hộ (Family Owner): Là người khởi tạo không gian nhóm gia đình và có quyền quản trị cao nhất trong nhóm. Chủ hộ có quyền bổ nhiệm hoặc bãi nhiệm Phó chủ hộ, tạo hồ sơ thành viên phụ thuộc (người cao tuổi, trẻ nhỏ chưa có tài khoản riêng), chỉnh sửa thông tin thành viên, sinh mã mời và mã QR gia đình, xóa thành viên khỏi nhóm, chuyển giao quyền Chủ hộ khi rời nhóm hoặc giải tán nhóm gia đình. Về mặt dữ liệu y tế, Chủ hộ có toàn quyền quản lý hồ sơ khám chữa bệnh, đơn thuốc, chỉ số sinh hiệu, lịch nhắc y tế, sổ tiêm chủng, thẻ BHYT và chi phí y tế của bản thân cũng như của tất cả thành viên phụ thuộc trong gia đình.
+2. Phó chủ hộ (Deputy / Caregiver): Là thành viên được Chủ hộ phân quyền để cùng chăm sóc gia đình. Phó chủ hộ có quyền kế thừa toàn bộ chức năng của Thành viên gia đình, đồng thời được phép tạo và cập nhật hồ sơ thành viên phụ thuộc, sinh mã mời/mã QR, xóa thành viên thông thường và quản lý toàn bộ dữ liệu y tế (bệnh án, đơn thuốc, sinh hiệu, lịch nhắc, tiêm chủng, BHYT, chi phí) cho các thành viên trong nhóm. Phó chủ hộ không có quyền bổ nhiệm/bãi nhiệm vai trò của người khác, không được xóa Chủ hộ hoặc Phó chủ hộ khác và không được giải tán nhóm.
+3. Thành viên gia đình (Family Member): Là người dùng có tài khoản tham gia vào nhóm gia đình qua mã mời hoặc quét mã QR. Thành viên gia đình có quyền quản lý hồ sơ sức khỏe cá nhân của chính mình, xem thông tin trong phạm vi được phép, tự ghi nhận chỉ số sinh hiệu, quản lý bệnh án/đơn thuốc/lịch nhắc/sổ tiêm chủng/BHYT/chi phí cá nhân, nhận thông báo nhắc lịch, sử dụng đầy đủ các tính năng của Trợ lý AI và có quyền tự rời khỏi nhóm gia đình.
+4. Dịch vụ Trợ lý AI Y tế (Tác nhân Hệ thống / AI System Actor): Là tác nhân hệ thống phối hợp xử lý thông minh: bóc tách văn bản từ ảnh chụp bệnh án và đơn thuốc (OCR), tự động kiểm tra tương tác thuốc xung đột, đối soát ngưỡng sinh hiệu chuẩn WHO để phát cảnh báo, nhận diện giọng nói tiếng Việt khi nhập sinh hiệu/hỏi đáp, sàng lọc triệu chứng lâm sàng, phân tích kết quả xét nghiệm, phân tích xu hướng sinh hiệu và tài chính y tế, cũng như tổng hợp tóm tắt bệnh án phục vụ tái khám.
 
-Sau khi nghiên cứu và phân tích vai trò của từng tác nhân, hệ thống đã xác định được ma trận chức năng tổng quát dành cho các đối tượng, thể hiện chi tiết tại Bảng 1.1.
+Bảng tương quan giữa các tác nhân và các chức năng thực tế của hệ thống trên Website & Mobile (Android/iOS) được trình bày tại Bảng 1.1.
 
 -------------------------------------------------------------------------------------------------------------
-BẢNG 1.1: BẢNG TƯƠNG QUAN NGƯỜI DÙNG VÀ CHỨC NĂNG (PHÂN RÕ 3 TÁC NHÂN NGƯỜI DÙNG & TÁC NHÂN AI)
+BẢNG 1.1: BẢNG TƯƠNG QUAN NGƯỜI DÙNG VÀ CHỨC NĂNG HỆ THỐNG (ĐỒNG BỘ TRÊN WEBSITE & MOBILE ANDROID/IOS)
 -------------------------------------------------------------------------------------------------------------
-*Ký hiệu: 
- [X] : Có quyền thực hiện / Kích hoạt
+*Ký hiệu:
+ [X] : Có quyền thực hiện / Kích hoạt trực tiếp
  [-] : Không có quyền thực hiện
- [T] : Tác nhân AI thực hiện tự động / Phối hợp thông minh
+ [T] : Tác nhân Hệ thống AI phối hợp xử lý tự động / phân tích thông minh
 
-STT | Tên chức năng chi tiết                               | Chủ hộ | Phó chủ hộ | Thành viên | Trợ lý AI (Hệ thống)
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 1: XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN            |        |            |            |                     
-1   | Đăng ký tài khoản (xác thực OTP 6 số đếm ngược 60s) |   X    |     X      |     X      |          -          
-2   | Đăng nhập (Email/Số điện thoại, bảo mật JWT)        |   X    |     X      |     X      |          -          
-3   | Quản lý thông tin hồ sơ sức khỏe cá nhân            |   X    |     X      |     X      |          -          
-4   | Đổi mật khẩu (xác thực mật khẩu cũ + mã hóa bcrypt) |   X    |     X      |     X      |          -          
-5   | Khôi phục mật khẩu (OTP dùng một lần)               |   X    |     X      |     X      |          -          
-6   | Chuyển đổi giao diện người cao tuổi (Senior Mode)   |   X    |     X      |     X      |          -          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 2: QUẢN LÝ NHÓM GIA ĐÌNH                    |        |            |            |                     
-7   | Khởi tạo không gian nhóm gia đình                   |   X    |     -      |     -      |          -          
-8   | Tạo hồ sơ thành viên phụ thuộc (trẻ em, người già)  |   X    |     X      |     -      |          -          
-9   | Chỉnh sửa thông tin thành viên trong nhóm gia đình  |   X    |     X      |     X*     |          -          
-10  | Sinh mã QR định danh và chuỗi mã mời tham gia nhóm  |   X    |     X      |     -      |          -          
-11  | Quét mã QR camera / Nhập mã tham gia nhóm           |   -    |     -      |     X      |          -          
-12  | Phân quyền thành viên (Chỉ định/Bãi nhiệm Phó chủ)  |   X    |     -      |     -      |          -          
-13  | Xóa thành viên ra khỏi nhóm gia đình                |   X    |     X**    |     -      |          -          
-14  | Giải tán không gian nhóm gia đình                   |   X    |     -      |     -      |          -          
-15  | Rời nhóm (Chủ hộ kèm chuyển giao quyền lực)         |   X    |     X      |     X      |          -          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 3: HỒ SƠ KHÁM CHỮA BỆNH VÀ ĐƠN THUỐC        |        |            |            |                     
-16  | Quản lý hồ sơ khám bệnh của bản thân                |   X    |     X      |     X      |          -          
-17  | Quản lý hồ sơ khám bệnh của thành viên khác         |   X    |     X      |     -      |          -          
-18  | Số hóa đơn thuốc bằng AI Vision (Preview bóc tách)  |   X    |     X      |     X*     |          T          
-19  | Quản lý danh mục đơn thuốc điều trị theo 4 buổi     |   X    |     X      |     X*     |          -          
-20  | Cảnh báo tương tác thuốc tự động (Drug Interaction) |   X    |     X      |     X      |          T          
-21  | Tra cứu, lọc lịch sử khám chữa bệnh đa tiêu chí     |   X    |     X      |     X*     |          -          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 4: THEO DÕI CHỈ SỐ SINH HIỆU VÀ CẢNH BÁO    |        |            |            |                     
-22  | Ghi nhận 5 nhóm chỉ số sinh hiệu (HA, Đường,...)    |   X    |     X      |     X*     |          -          
-23  | Biểu đồ trực quan hóa xu hướng sinh hiệu chuỗi ngày |   X    |     X      |     X*     |          -          
-24  | Cảnh báo chủ động thông minh & Bong bóng AI WHO     |   X    |     X      |     X      |          T          
-25  | Tổng hợp điểm số sức khỏe gia đình (Health Score)   |   X    |     X      |     X      |          T          
-26  | Kích hoạt cảnh báo khẩn cấp SOS và Thẻ y tế GPS     |   X    |     X      |     X      |          -          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 5: LỊCH Y TẾ VÀ NHẮC NHỞ THÔNG MINH         |        |            |            |                     
-27  | Thiết lập lịch nhắc nhở y tế (Wheel Time Picker)    |   X    |     X      |     X*     |          T          
-28  | Xem ma trận lịch y tế theo ngày/tuần/tháng          |   X    |     X      |     X*     |          -          
-29  | Thông báo nhắc lịch & Xác nhận tuân thủ y lệnh      |   X    |     X      |     X      |          T          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 6: QUẢN LÝ CHI PHÍ Y TẾ VÀ BẢO HIỂM        |        |            |            |                     
-30  | Quản lý bảo hiểm y tế (lưu ảnh thẻ BHYT 2 mặt)      |   X    |     X      |     X*     |          -          
-31  | Ghi nhận chi tiết chi phí y tế (tiền khám, thuốc..) |   X    |     X      |     X*     |          -          
-32  | Thống kê và trực quan hóa chi phí toàn gia đình     |   X    |     X      |     -      |          -          
-33  | Xuất báo cáo y tế lâm sàng kèm mã QR bác sĩ         |   X    |     X      |     X*     |          -          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 7: TRỢ LÝ AI Y TẾ THẾ HỆ 4.0 (NÂNG CẤP)     |        |            |            |                     
-34  | Trò chuyện hỏi - đáp y tế thông minh (GPT/Gemini RAG)|   X    |     X      |     X      |          T          
-35  | Sàng lọc triệu chứng lâm sàng (Smart Symptom Triage)|   X    |     X      |     X      |          T          
-36  | Tương tác nhập liệu bằng giọng nói (Voice AI)       |   X    |     X      |     X      |          T          
-37  | Phân tích kết quả xét nghiệm cận lâm sàng (ALT,..)  |   X    |     X      |     X      |          T          
-38  | Tóm tắt lịch sử bệnh án phục vụ tái khám            |   X    |     X      |     X      |          T          
-39  | Phân tích xu hướng sức khỏe đa biến bằng AI 4.0     |   X    |     X      |     X      |          T          
-40  | Hàng rào bảo vệ chuyên môn Y tế (Medical Guardrail) |   X    |     X      |     X      |          T          
-41  | Bóc tách ảnh máy đo y tế bằng AI Multimodal Vision  |   X    |     X      |     X*     |          T          
-42  | Bản tin dự báo y tế gia đình buổi sáng (Briefing)   |   X    |     X      |     X      |          T          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 8: QUẢN LÝ LỘ TRÌNH TIÊM CHỦNG QUỐC GIA     |        |            |            |                     
-43  | Tự động sinh lịch tiêm chuẩn Thông tư 52/2025/TT-BYT|   X    |     X      |     X*     |          T          
-44  | Phân loại mốc tuổi tiêm chủng (Sơ sinh, 1-6T,...)   |   X    |     X      |     X*     |          -          
-45  | Theo dõi trạng thái mũi tiêm (Đã tiêm, Sắp tới, Trễ)|   X    |     X      |     X*     |          -          
-46  | Tra cứu kiến thức bệnh học & đường lây vắc xin      |   X    |     X      |     X      |          -          
-47  | Thêm mũi tiêm dịch vụ / ngoài danh mục mở rộng      |   X    |     X      |     X*     |          -          
-48  | Đồng bộ lịch tiêm vào Widget trang chủ & thông báo  |   X    |     X      |     X      |          T          
-----+-----------------------------------------------------+--------+------------+------------+---------------------
-    | PHÂN HỆ 9: LỘ TRÌNH ĐIỀU TRỊ THUỐC VÀ TUÂN THỦ      |        |            |            |                     
-49  | Khởi tạo đợt điều trị thuốc theo chu kỳ ngày        |   X    |     X      |     X*     |          -          
-50  | Phân bổ danh mục thuốc theo các buổi uống trong ngày|   X    |     X      |     X*     |          -          
-51  | Check-in tuân thủ liều thuốc & tính phần trăm %     |   X    |     X      |     X*     |          T          
+STT | Tên chức năng hệ thống                              | Loại UC  | Chủ hộ | Phó chủ hộ | Thành viên | Trợ lý AI
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 1: XÁC THỰC VÀ QUẢN LÝ TÀI KHOẢN CÁ NHÂN    |          |        |            |            |
+1   | Đăng ký tài khoản và xác thực mã OTP                | Nghiệp vụ|   X    |     X      |     X      |     -
+2   | Đăng nhập và xác thực phiên làm việc                | Nghiệp vụ|   X    |     X      |     X      |     -
+3   | Quản lý hồ sơ sức khỏe cá nhân & chỉ số BMI         | <<CRUD>> |   X    |     X      |     X      |     -
+4   | Đổi mật khẩu tài khoản                              | Nghiệp vụ|   X    |     X      |     X      |     -
+5   | Khôi phục mật khẩu qua mã xác thực OTP              | Nghiệp vụ|   X    |     X      |     X      |     -
+6   | Tùy chỉnh giao diện (Người cao tuổi / Chế độ tối)   | Nghiệp vụ|   X    |     X      |     X      |     -
+7   | Đăng xuất khỏi hệ thống                             | Nghiệp vụ|   X    |     X      |     X      |     -
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 2: QUẢN LÝ NHÓM GIA ĐÌNH ĐA THẾ HỆ          |          |        |            |            |
+8   | Khởi tạo không gian nhóm gia đình                   | <<CRUD>> |   X    |     -      |     -      |     -
+9   | Quản lý hồ sơ thành viên phụ thuộc (trẻ nhỏ, ông bà)| <<CRUD>> |   X    |     X      |     -      |     -
+10  | Chỉnh sửa thông tin thành viên trong gia đình       | <<CRUD>> |   X    |     X      |     X*     |     -
+11  | Sinh mã mời và mã QR định danh nhóm gia đình        | Nghiệp vụ|   X    |     X      |     -      |     -
+12  | Quét mã QR hoặc nhập mã mời tham gia nhóm           | Nghiệp vụ|   X    |     X      |     X      |     -
+13  | Phân quyền thành viên (Chỉ định/Bãi nhiệm Phó chủ)  | Nghiệp vụ|   X    |     -      |     -      |     -
+14  | Xóa thành viên ra khỏi nhóm gia đình                | <<CRUD>> |   X    |     X**    |     -      |     -
+15  | Rời nhóm gia đình (kèm chuyển quyền nếu là Chủ hộ)  | Nghiệp vụ|   X    |     X      |     X      |     -
+16  | Giải tán không gian nhóm gia đình                   | <<CRUD>> |   X    |     -      |     -      |     -
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 3: HỒ SƠ KHÁM CHỮA BỆNH VÀ ĐƠN THUỐC        |          |        |            |            |
+17  | Quản lý hồ sơ khám chữa bệnh (bản thân & người thân)| <<CRUD>> |   X    |     X      |     X*     |     -
+18  | Quét trích xuất bệnh án & đơn thuốc từ ảnh chụp     | Mở rộng  |   X    |     X      |     X*     |     T
+19  | Quản lý danh mục đơn thuốc điều trị                 | <<CRUD>> |   X    |     X      |     X*     |     -
+20  | Cảnh báo tương tác thuốc xung đột tự động           | Mở rộng  |   X    |     X      |     X      |     T
+21  | Tra cứu và lọc lịch sử khám chữa bệnh               | Nghiệp vụ|   X    |     X      |     X*     |     -
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 4: THEO DÕI CHỈ SỐ SINH HIỆU VÀ CẢNH BÁO    |          |        |            |            |
+22  | Quản lý chỉ số sinh hiệu (8 nhóm chỉ số sức khỏe)   | <<CRUD>> |   X    |     X      |     X*     |     -
+23  | Nhập nhanh chỉ số sinh hiệu bằng giọng nói          | Mở rộng  |   X    |     X      |     X*     |     T
+24  | Thống kê biểu đồ xu hướng sinh hiệu theo thời gian  |<<Report>>|   X    |     X      |     X*     |     T
+25  | Cảnh báo sinh hiệu vượt ngưỡng WHO & phát SOS       | Mở rộng  |   X    |     X      |     X      |     T
+26  | Đánh giá điểm sức khỏe tổng hợp của thành viên      |<<Report>>|   X    |     X      |     X      |     T
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 5: QUẢN LÝ LỊCH NHẮC Y TẾ VÀ TUÂN THỦ       |          |        |            |            |
+27  | Quản lý lịch nhắc y tế (Thuốc, Tái khám, Đo chỉ số) | <<CRUD>> |   X    |     X      |     X*     |     -
+28  | Theo dõi lịch y tế theo ngày, tuần và lịch ma trận  | Nghiệp vụ|   X    |     X      |     X*     |     -
+29  | Xác nhận tuân thủ y lệnh & cảnh báo uống thuốc sớm  | Nghiệp vụ|   X    |     X      |     X      |     T
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 6: QUẢN LÝ SỔ TIÊM CHỦNG                    |          |        |            |            |
+30  | Quản lý sổ tiêm chủng và trạng thái mũi tiêm        | <<CRUD>> |   X    |     X      |     X*     |     -
+31  | Tự động lập lịch tiêm chuẩn theo ngày sinh          | Mở rộng  |   X    |     X      |     X*     |     T
+32  | Tra cứu thông tin bệnh học và phác đồ vắc-xin       | Nghiệp vụ|   X    |     X      |     X      |     -
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 7: QUẢN LÝ CHI PHÍ Y TẾ VÀ THẺ BHYT         |          |        |            |            |
+33  | Quản lý thẻ Bảo hiểm Y tế (kèm chụp ảnh thẻ BHYT)   | <<CRUD>> |   X    |     X      |     X*     |     -
+34  | Quản lý khoản chi phí khám chữa bệnh                | <<CRUD>> |   X    |     X      |     X*     |     -
+35  | Thống kê biểu đồ chi phí y tế gia đình              |<<Report>>|   X    |     X      |     X*     |     T
+36  | Xuất báo cáo y tế tổng hợp kèm mã QR cho bác sĩ     |<<Report>>|   X    |     X      |     X*     |     T
+----+-----------------------------------------------------+----------+--------+------------+------------+-----------
+    | PHÂN HỆ 8: TƯ VẤN SỨC KHỎE VỚI TRỢ LÝ AI            |          |        |            |            |
+37  | Hỏi đáp kiến thức y khoa (RAG & Medical Guardrail)  | Nghiệp vụ|   X    |     X      |     X      |     T
+38  | Sàng lọc triệu chứng lâm sàng thông minh            | Nghiệp vụ|   X    |     X      |     X      |     T
+39  | Phân tích kết quả xét nghiệm cận lâm sàng           | Nghiệp vụ|   X    |     X      |     X      |     T
+40  | Tổng hợp tóm tắt bệnh án phục vụ tái khám           |<<Report>>|   X    |     X      |     X      |     T
 -------------------------------------------------------------------------------------------------------------
 *Ghi chú bổ sung cho Bảng 1.1:
-- [X*]: Thành viên thông thường chỉ có quyền chỉnh sửa/thao tác trên hồ sơ và dữ liệu thuộc quyền sở hữu của chính mình.
-- [X**]: Phó chủ hộ chỉ được xóa thành viên thông thường, không thể xóa Chủ hộ hay Phó chủ hộ khác.
-- [T]: Đánh dấu các chức năng do Tác nhân Trợ lý AI thực hiện tự động hoặc phối hợp phân tích thông minh cùng người dùng.
+- [<<CRUD>>]: Nhóm các Use Case thao tác dữ liệu (Thêm mới, Xem danh sách/chi tiết, Cập nhật, Xóa).
+- [<<Report>>]: Nhóm các Use Case tổng hợp số liệu, trực quan hóa biểu đồ và kết xuất báo cáo y tế.
+- [X*]: Thành viên gia đình thông thường thao tác trên hồ sơ và dữ liệu cá nhân của chính mình.
+- [X**]: Phó chủ hộ chỉ được phép xóa thành viên thông thường, không thể xóa Chủ hộ hoặc Phó chủ hộ khác.
+- [T]: Chức năng có sự tham gia xử lý tự động hoặc phân tích chuyên sâu của Tác nhân Hệ thống Trợ lý AI.
 
-1.4.1 Phân hệ xác thực và quản lý tài khoản
-- Đăng ký tài khoản: Người dùng cung cấp các thông tin cơ bản gồm Họ và tên, email hoặc số điện thoại, mật khẩu và xác nhận lại mật khẩu. Hệ thống tự động sinh mã xác thực OTP 6 chữ số gửi qua email/SMS. Giao diện trang bị Modal nhập OTP chuyên biệt với bộ đếm ngược thời gian thực 60 giây và tùy chọn gửi lại mã. Sau khi xác thực OTP thành công, hệ thống điều hướng người dùng về trang đăng nhập.
-- Đăng nhập: Người dùng nhập số điện thoại hoặc email đã đăng ký cùng mật khẩu. Hệ thống xác thực danh tính, cấp phát mã phiên làm việc JWT (JSON Web Token) được lưu trữ bảo mật trên thiết bị, sau đó chuyển sang màn hình tổng quan Dashboard.
-- Quản lý thông tin cá nhân: Cho phép người dùng theo dõi và cập nhật toàn diện hồ sơ sức khỏe: Ngày sinh, giới tính, nhóm máu (A, B, AB, O), chiều cao, cân nặng, tiền sử dị ứng thuốc/thực phẩm, bệnh lý nền mãn tính và thông tin thẻ bảo hiểm y tế.
-- Đổi mật khẩu: Áp dụng khi người dùng đang ở trạng thái đã đăng nhập vào hệ thống. Chức năng yêu cầu người dùng nhập mật khẩu hiện tại để xác thực tính chính danh, sau đó nhập mật khẩu mới và xác nhận mật khẩu mới. Hệ thống kiểm tra độ phức tạp của mật khẩu trước khi tiến hành mã hóa một chiều an toàn bằng thuật toán bcrypt và lưu trữ vào cơ sở dữ liệu.
-- Khôi phục mật khẩu: Áp dụng khi người dùng quên mật khẩu tại màn hình đăng nhập. Người dùng nhập số điện thoại hoặc email đăng ký tài khoản. Hệ thống kiểm tra danh tính và gửi mã xác thực OTP 6 chữ số dùng một lần có giới hạn thời gian. Sau khi nhập chính xác mã OTP, hệ thống cấp quyền cho người dùng thiết lập lại mật khẩu mới mà không cần xác thực mật khẩu cũ, sau đó điều hướng người dùng đăng nhập lại bằng thông tin mới.
-- Đăng xuất an toàn: Trang bị Modal xác nhận đăng xuất chuyên nghiệp. Khi người dùng xác nhận, hệ thống xóa sạch JWT token khỏi bộ nhớ thiết bị để ngăn ngừa truy cập trái phép.
-- Chế độ Người cao tuổi (Senior Mode Accessibility): Tích hợp công tắc chuyển đổi giao diện 1-chạm giúp tự động phóng to phông chữ hiển thị (+30%), tăng độ tương phản màu sắc và phóng to kích thước các nút bấm giúp người cao tuổi mắt kém hoặc người suy giảm thị lực thao tác dễ dàng, chính xác.
+1.4.1 Phân hệ xác thực và quản lý tài khoản cá nhân
+- Đăng ký tài khoản và xác thực OTP: Người dùng nhập Họ và tên, Email hoặc Số điện thoại và Mật khẩu trên Website hoặc ứng dụng Mobile (Android/iOS). Hệ thống gửi mã xác thực OTP 6 chữ số có bộ đếm ngược 60 giây để xác minh tài khoản trước khi kích hoạt.
+- Đăng nhập hệ thống: Người dùng đăng nhập bằng Email hoặc Số điện thoại và Mật khẩu. Hệ thống kiểm tra thông tin, cấp phát JWT Token lưu trữ an toàn (SecureStore trên iOS/Android và LocalStorage trên Website) và điều hướng vào Trang chủ.
+- Quản lý hồ sơ sức khỏe cá nhân & biểu đồ BMI (`ProfileScreen`): Người dùng xem và cập nhật họ tên, ngày sinh (qua bộ lịch ma trận hỗ trợ nhảy nhanh theo năm và thập niên, tự động đồng bộ ngày sinh sang hồ sơ thành viên gia đình và sổ tiêm chủng), giới tính, nhóm máu, chiều cao, cân nặng, tiền sử dị ứng, bệnh lý nền và thông tin người liên hệ khẩn cấp (kèm nút gọi nhanh). Hệ thống tự động tính toán chỉ số BMI và hiển thị trên biểu đồ đồng hồ bán nguyệt trực quan (`BMIGaugeChart`).
+- Đổi mật khẩu và Khôi phục mật khẩu: Hỗ trợ đổi mật khẩu khi đang đăng nhập (xác thực mật khẩu hiện tại, mã hóa bcrypt) và khôi phục mật khẩu khi quên thông qua mã OTP 6 chữ số.
+- Tùy chỉnh giao diện & Trợ năng: Tích hợp công tắc bật/tắt Chế độ Người cao tuổi (`Senior Mode` tự động phóng to cỡ chữ và nút bấm), Chế độ Giao diện tối (`Dark Mode`), xem Cẩm nang hướng dẫn sử dụng (`UserGuideScreen`) và Đăng xuất an toàn có hộp thoại xác nhận.
 
-1.4.2 Phân hệ quản lý nhóm gia đình
-- Khởi tạo nhóm gia đình: Khi đã có tài khoản, Chủ hộ thiết lập nhóm gia đình, đặt tên không gian gia đình (ví dụ: "Gia đình Kiểu Mẫu"), tạo lập nhóm và tự động trở thành Chủ hộ quản trị không gian chung.
-- Tạo hồ sơ thành viên phụ thuộc: Cho phép Chủ hộ hoặc Phó chủ hộ trực tiếp tạo hồ sơ ảo cho người phụ thuộc (trẻ nhỏ, người lớn tuổi không có smartphone) để chủ động quản lý bệnh án và theo dõi chỉ số thay cho họ. Hệ thống yêu cầu điền họ tên, giới tính và mối quan hệ gia đình.
-- Chỉnh sửa thông tin thành viên: Cho phép Chủ hộ và Phó chủ hộ cập nhật, chỉnh sửa tên hiển thị và mối quan hệ gia đình của các thành viên trong nhóm thông qua nút thao tác chuyên biệt (biểu tượng cây bút chì). Thành viên thông thường cũng có quyền tự chỉnh sửa tên hiển thị của chính mình.
-- Sinh mã QR mời thành viên: Hệ thống tự động tạo mã định danh duy nhất (Invite Code gồm 6 ký tự) và sinh mã QR đồ họa tương ứng cho từng nhóm gia đình. Người dùng khác có thể quét mã QR này hoặc nhập chuỗi mã mời để tham gia nhóm nhanh chóng.
-- Quét mã QR tham gia nhóm: Tích hợp trực tiếp camera trên thiết bị di động cho phép người dùng quét mã QR lời mời của nhóm gia đình hoặc nhập mã mời bằng tay. Hệ thống tự động xác thực mã và kết nạp tài khoản vào danh sách thành viên ngay lập tức.
-- Phân quyền: Chủ hộ có toàn quyền chỉ định vai trò trong gia đình bao gồm bổ nhiệm Phó chủ hộ để chia sẻ công việc chăm sóc, hoặc bãi nhiệm Phó chủ hộ trở về thành viên thông thường. Phó chủ hộ có quyền tạo/sửa thông tin hồ sơ và xóa thành viên thường, nhưng không được phép phân quyền cho người khác hoặc giải tán nhóm.
-- Xóa thành viên: Chủ hộ hoặc Phó chủ hộ có quyền gỡ bỏ thành viên thông thường ra khỏi nhóm gia đình. Phó chủ hộ tuyệt đối không được xóa Chủ hộ hoặc Phó chủ hộ khác. Tài khoản Chủ hộ không thể tự xóa chính mình theo phương thức này.
-- Giải tán nhóm: Trong trường hợp muốn chấm dứt hoạt động của nhóm gia đình, duy nhất Chủ hộ có quyền kích hoạt thao tác giải tán. Hành động này sẽ hủy liên kết toàn bộ thành viên và xóa dữ liệu nhóm khỏi hệ thống.
-- Rời nhóm: Bất kỳ thành viên nào cũng có quyền rời nhóm. Tuy nhiên, để tránh tình trạng "nhóm gia đình mồ côi", nếu Chủ hộ muốn rời nhóm thì bắt buộc phải thực hiện thủ tục chuyển giao quyền Chủ hộ cho một thành viên trưởng thành khác trước khi rời khỏi nhóm.
+1.4.2 Phân hệ quản lý nhóm gia đình đa thế hệ
+- Khởi tạo không gian nhóm gia đình: Người dùng chưa có nhóm có thể tạo nhóm gia đình mới, đặt tên nhóm và tự động giữ vai trò Chủ hộ (`owner`).
+- Quản lý hồ sơ thành viên phụ thuộc: Chủ hộ và Phó chủ hộ có thể tạo hồ sơ cho các thành viên phụ thuộc trong gia đình (ông bà lớn tuổi, trẻ nhỏ chưa sử dụng điện thoại) gồm tên hiển thị, mối quan hệ và ngày sinh để theo dõi y tế thay cho họ.
+- Chỉnh sửa thông tin thành viên: Chủ hộ và Phó chủ hộ được phép cập nhật tên hiển thị, mối quan hệ và ngày sinh của các thành viên trong nhóm; Thành viên thông thường được chỉnh sửa thông tin hiển thị của chính mình.
+- Mời thành viên và Tham gia nhóm qua mã mời / mã QR: Hệ thống cấp mã định danh nhóm (Invite Code) và sinh mã QR (`QRCodeModal`) để chia sẻ. Người thân có thể mở camera quét mã QR (`CameraScannerModal`) hoặc nhập mã mời để gia nhập nhóm gia đình.
+- Phân quyền và Quản trị thành viên: Chủ hộ có quyền bổ nhiệm Thành viên thành Phó chủ hộ (`deputy`) hoặc bãi nhiệm Phó chủ hộ về Thành viên thường, chuyển giao quyền quản lý hồ sơ phụ thuộc, xóa thành viên ra khỏi nhóm hoặc giải tán nhóm gia đình. Phó chủ hộ được phép xóa thành viên thường nhưng không được phép xóa Chủ hộ hay Phó chủ hộ khác.
+- Rời nhóm gia đình và Chuyển giao quyền Chủ hộ: Thành viên hoặc Phó chủ hộ có thể chủ động rời nhóm. Nếu người rời nhóm đang là Chủ hộ và trong nhóm vẫn còn thành viên khác, hệ thống bắt buộc Chủ hộ phải chọn một thành viên trưởng thành kế nhiệm (`showTransferSuccessorModal`) trước khi hoàn tất việc rời nhóm.
 
 1.4.3 Phân hệ quản lý hồ sơ khám chữa bệnh và đơn thuốc
-- Thanh chọn thành viên (MemberSelectorBar): Tích hợp thanh trượt chọn nhanh hồ sơ thành viên ở đầu màn hình, giúp Chủ hộ và Phó chủ hộ chuyển đổi qua lại giữa các thành viên (bản thân, con nhỏ, cha mẹ già) để theo dõi hồ sơ điều trị riêng biệt.
-- Quản lý hồ sơ khám bệnh của bản thân: Cung cấp giao diện trực quan cho phép người dùng theo dõi danh sách lịch sử thăm khám y tế hoặc khởi tạo một đợt khám bệnh mới theo 02 phương thức: Nhập liệu thủ công hoặc Số hóa tự động qua ảnh bằng AI Vision có màn hình rà soát xem trước (Preview Modal).
-- Quản lý hồ sơ khám bệnh của thành viên khác: Cấp quyền cho Chủ hộ và Phó chủ hộ khởi tạo, chỉnh sửa hoặc theo dõi toàn bộ lịch sử thăm khám của các thành viên phụ thuộc (người cao tuổi, trẻ nhỏ) trong gia đình.
-- Quản lý danh mục đơn thuốc điều trị theo 4 buổi: Cho phép bóc tách và quản lý chi tiết các loại thuốc trong mỗi đợt khám: Tên thuốc, hàm lượng, số lượng, hướng dẫn sử dụng (uống trước/sau ăn), tần suất dùng và phân bổ cụ thể theo 4 khung giờ: Sáng, Trưa, Chiều, Tối.
-- Cảnh báo tương tác thuốc tự động (Drug-Drug Interaction Checker): Hệ thống tích hợp engine kiểm tra xung đột dược lý tự động (chuẩn Medisafe). Khi người dùng bổ sung đơn thuốc mới, AI tự động đối soát với danh mục các thuốc hiện có trong tủ thuốc; nếu phát hiện 2 loại thuốc có nguy cơ tương tác đối kháng hoặc tăng xuất huyết (như Aspirin kết hợp Warfarin), ứng dụng lập tức hiển thị banner cảnh báo đỏ và lời khuyên dược lâm sàng.
-- Tra cứu và lọc lịch sử khám chữa bệnh: Cung cấp công cụ tìm kiếm theo từ khóa (tên bệnh viện, tên bác sĩ, lý do khám, chẩn đoán bệnh) kết hợp bộ lọc thời gian và thành viên.
+- Chuyển đổi hồ sơ thành viên nhanh (`MemberSelectorBar`): Thanh chọn thành viên đặt tại đầu các màn hình trên cả Website và Mobile giúp Chủ hộ/Phó chủ hộ chuyển đổi tức thì giữa hồ sơ của bản thân và các thành viên trong gia đình.
+- Quản lý hồ sơ khám chữa bệnh (` <<CRUD>> `): Cho phép thêm mới, xem chi tiết, chỉnh sửa và xóa các đợt khám bệnh (Khám mới, Tái khám, Khám định kỳ, Xét nghiệm, Tiêm chủng) gồm: tên cơ sở y tế, ngày khám, lý do khám, chẩn đoán sơ bộ, kết luận của bác sĩ và danh sách ảnh chụp chứng từ y tế đính kèm.
+- Quét trích xuất bệnh án & đơn thuốc bằng AI OCR (`MedicalDocumentCameraModal` & `OCRScanModal`): Người dùng chụp ảnh hoặc tải ảnh phiếu khám bệnh, kết quả xét nghiệm hay đơn thuốc; dịch vụ AI tự động bóc tách tên bệnh viện, ngày khám, chẩn đoán và danh sách thuốc để điền sẵn vào biểu mẫu thêm hồ sơ.
+- Quản lý đơn thuốc điều trị (` <<CRUD>> `) & Cảnh báo tương tác thuốc tự động (`DrugInteractionBanner`): Lưu trữ chi tiết các thuốc trong đơn (tên thuốc, liều lượng, tần suất, thời điểm uống Sáng/Trưa/Chiều/Tối, hướng dẫn trước/sau ăn, ngày bắt đầu và kết thúc). Hệ thống tự động đối soát danh mục thuốc đang dùng để hiển thị cảnh báo nếu phát hiện các cặp thuốc có nguy cơ tương tác bất lợi.
+- Tra cứu và lọc lịch sử khám chữa bệnh: Hỗ trợ tìm kiếm theo từ khóa (bệnh viện, lý do khám, chẩn đoán) kết hợp lọc theo loại hình khám bệnh và phân trang hiển thị mượt mà.
 
-1.4.4 Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo
-- Ghi nhận 05 nhóm chỉ số sinh hiệu chuẩn y khoa: Huyết áp, Đường huyết, Thể trạng & BMI, Thân nhiệt cơ thể, Nồng độ oxy trong máu (SpO2).
-- Biểu đồ trực quan hóa xu hướng sinh hiệu: Biểu diễn chuỗi dữ liệu sinh hiệu theo dạng biểu đồ đường trực quan theo các mốc thời gian linh hoạt: 7 ngày gần nhất, 1 tháng, 3 tháng hoặc toàn bộ lịch sử.
-- Cơ chế cảnh báo chủ động và Bong bóng Trợ lý AI (AIAssistantBubble): Hệ thống tích hợp thuật toán so khớp ngưỡng y khoa tiêu chuẩn của WHO. Khi phát hiện chỉ số bất thường nguy hiểm, hệ thống tự động đổi màu cảnh báo trực quan và kích hoạt Bong bóng Trợ lý AI hướng dẫn sơ cứu khẩn cấp ngay trên trang chủ.
-- Tổng hợp điểm số sức khỏe gia đình (Family Health Score): Ứng dụng thuật toán chấm điểm sức khỏe toàn diện (thang điểm 100 phong cách Apple Health) tổng hợp từ: Độ ổn định sinh hiệu (40đ), Tỷ lệ tuân thủ uống thuốc đúng giờ (40đ) và Chăm sóc y tế định kỳ (20đ) kèm nhận định xu hướng của AI mỗi ngày.
-- Cảnh báo khẩn cấp SOS và Thẻ y tế cấp cứu (Life360 Emergency Medical ID): Trang bị Nút nổi SOS khẩn cấp cố định; khi kích hoạt, hệ thống tự động gửi định vị GPS tọa độ thời gian thực đến điện thoại người thân, đồng thời hiển thị Thẻ Y Tế Cấp Cứu (Nhóm máu, Bệnh nền, Dị ứng, Thuốc đang dùng) và phím gọi nhanh Cấp cứu 115.
+1.4.4 Phân hệ theo dõi chỉ số sinh hiệu và cảnh báo y tế
+- Trang chủ tinh gọn tập trung thông tin cốt lõi (`HomeScreen`): Hiển thị thẻ tổng quan của thành viên đang chọn gồm Điểm sức khỏe tổng hợp, nút mở nhanh `🪪 Thẻ BHYT`, 3 chỉ số cốt lõi trên 1 hàng (`Huyết áp`, `Nhịp tim / Đường huyết`, `Tiến độ lịch nhắc hôm nay`), 4 nút thao tác nhanh (`🩸 Đo sinh hiệu`, `🎙️ Nhập giọng nói`, `🩺 Khám bệnh AI`, `💳 Chi phí & BHYT`), danh sách lịch nhắc trong ngày, thông báo mũi tiêm sắp tới và 2 bản ghi sinh hiệu gần nhất.
+- Quản lý 08 nhóm chỉ số sinh hiệu (` <<CRUD>> ` trên `VitalsScreen` & `AddVitalModal`): Cho phép thêm mới, chỉnh sửa, xóa và lọc lịch sử đo theo ngày đối với 8 loại chỉ số: (1) Huyết áp tâm thu/tâm trương, (2) Nhịp tim, (3) Đường huyết (theo 5 trạng thái: lúc đói, trước ăn, sau ăn, trước ngủ, khác), (4) Nồng độ oxy trong máu SpO2, (5) Thân nhiệt, (6) Cân nặng, (7) Chiều cao, và (8) Chỉ số tùy chỉnh khác.
+- Nhập nhanh chỉ số sinh hiệu bằng giọng nói (`VoiceHealthLoggerModal`): Hỗ trợ người dùng đọc trực tiếp các chỉ số đo bằng tiếng Việt qua micro để AI tự động nhận diện và lưu thành bản ghi sinh hiệu.
+- Thống kê biểu đồ xu hướng sinh hiệu (` <<Report>> ` - `TrendChart` & `AIVitalsModal`): Vẽ biểu đồ xu hướng biến thiên của từng loại chỉ số theo các mốc 7 ngày, 1 tháng, 3 tháng, 1 năm kèm tính năng phân tích nhận xét xu hướng sinh hiệu bằng AI.
+- Cảnh báo vượt ngưỡng chuẩn WHO & Phát tín hiệu khẩn cấp SOS (`AIAssistantBubble`, `SOSModal`, `EmergencyMedicalIDModal`): Tự động phân loại từng bản ghi sinh hiệu theo chuẩn WHO (`Bình thường`, `Cảnh báo`, `Nguy hiểm`). Khi chỉ số ở mức cảnh báo hoặc nguy hiểm, hệ thống hiển thị thẻ cảnh báo trên Trang chủ và bong bóng AI trên trang Sinh hiệu; đồng thời hỗ trợ kích hoạt SOS khẩn cấp và hiển thị Thẻ Y Tế Cấp Cứu (nhóm máu, dị ứng, bệnh nền, liên hệ 115).
 
-1.4.5 Phân hệ lịch y tế và nhắc nhở thông minh
-- Thiết lập lịch nhắc nhở: Hỗ trợ đặt lịch: Uống thuốc, Tái khám, Đo chỉ số sinh hiệu, Tiêm chủng định kỳ.
-- Bộ chọn giờ bánh xe (Wheel Time Picker): Tích hợp giao diện chọn thời gian dạng bánh xe cuộn mượt mà, trực quan như đồng hồ báo thức.
-- Bộ chọn lịch ma trận (CalendarPicker): Cho phép xem và chọn ngày trực quan theo dạng lịch tháng, tuần hoặc ngày.
-- Thông báo nhắc lịch & Ghi nhận tuân thủ y lệnh: Gửi thông báo nhắc lịch chính xác (offline/online) kèm nút bấm "✓ Hoàn thành (Đã uống)" hoặc "Bỏ qua" để lưu trữ tỷ lệ tuân thủ điều trị.
-- Trung tâm thông báo (Notification Center): Tích hợp nút chuông và Modal quản lý thông báo (NotificationModal) xem lại lịch sử cảnh báo.
+1.4.5 Phân hệ quản lý lịch nhắc y tế và tuân thủ điều trị
+- Giao diện Lịch nhắc 2 phân khu trực quan (`RemindersScreen`): Tổ chức gọn gàng thành 2 tab chính: `📅 Lịch Nhắc Y Tế` (quản lý lịch uống thuốc, đo chỉ số, tái khám hàng ngày) và `💉 Sổ Tiêm Chủng` (quản lý lộ trình tiêm phòng).
+- Quản lý lịch nhắc y tế (` <<CRUD>> ` - `AddReminderModal`): Cho phép tạo mới, chỉnh sửa, bật/tắt thông báo, kết thúc sớm lịch nhắc (giữ nguyên lịch sử quá khứ, dừng nhắc từ ngày hiện tại) hoặc xóa lịch nhắc theo các tần suất: Một lần, Hàng ngày, Hàng tuần, Hàng tháng hoặc Tùy chọn ngày trong tuần, hỗ trợ khoảng thời gian từ Ngày bắt đầu đến Ngày kết thúc.
+- Theo dõi lịch y tế theo dải lịch tuần & lịch ma trận (`CalendarPicker`): Hiển thị dải 7 ngày trong tuần kèm các chấm màu phân loại sự kiện (Xanh lá: Thuốc, Vàng: Khám bệnh, Đỏ: Đo chỉ số, Tím: Khác) và hộp thoại lịch ma trận tháng. Các lịch tái khám được tự động hiển thị nhắc trước 1 ngày.
+- Xác nhận tuân thủ y lệnh & Cảnh báo uống thuốc sớm: Người dùng nhấn xác nhận `Đã hoàn thành` hoặc `Bỏ qua` trực tiếp trên từng thẻ lịch nhắc. Nếu người dùng bấm xác nhận uống thuốc sớm hơn 2 tiếng so với giờ hẹn trong ngày, hệ thống tự động bật hộp thoại cảnh báo để tránh dùng thuốc quá gần liều trước. Kết quả xác nhận được dùng để tính tỷ lệ tuân thủ điều trị (%) thực tế của thành viên.
 
-1.4.6 Phân hệ quản lý chi phí y tế và bảo hiểm
-- Quản lý Bảo hiểm Y tế (BHYT): Số hóa và lưu trữ thông tin thẻ BHYT của từng thành viên gồm: Mã số thẻ, nơi đăng ký KCB ban đầu, hạn sử dụng, ảnh thẻ 2 mặt.
-- Ghi nhận chi tiết chi phí y tế: Tiền công khám, chi phí xét nghiệm/cận lâm sàng, tiền mua thuốc và số tiền BHYT chi trả.
-- Thống kê và trực quan hóa tài chính y tế gia đình: Tự động vẽ biểu đồ cơ cấu chi phí y tế theo tháng/năm của từng thành viên hoặc toàn bộ hộ gia đình.
-- Xuất báo cáo y tế lâm sàng kèm mã QR xác thực bác sĩ (Doctor-Ready Summary): Cho phép xuất báo cáo y tế tổng hợp 30 ngày (sinh hiệu trung bình, đơn thuốc hiện hành, chẩn đoán gần nhất) kèm Mã QR định danh để bác sĩ tại bệnh viện quét điện thoại đối chiếu hồ sơ gốc nhanh chóng mà không cần cài app.
+1.4.6 Phân hệ quản lý sổ tiêm chủng
+- Quản lý sổ tiêm chủng và trạng thái mũi tiêm (` <<CRUD>> ` - `VaccineScheduleView` & `AddDoseForDiseaseModal`): Theo dõi danh sách các bệnh phòng ngừa và từng mũi tiêm của thành viên theo các trạng thái: Đã tiêm (`completed`), Sắp tới (`upcoming`), Quá hạn (`overdue`) và Theo lịch (`scheduled`). Cho phép ghi nhận ngày tiêm thực tế, cơ sở tiêm, số lô vắc-xin, thêm mũi tiêm mới cho từng bệnh hoặc xóa mũi tiêm.
+- Tự động lập lịch tiêm chuẩn theo ngày sinh (`BirthDateInputModal`): Khi người dùng nhập hoặc cập nhật ngày sinh của thành viên, hệ thống tự động đối chiếu với danh mục mốc lịch tiêm chuẩn trong cơ sở dữ liệu (theo Thông tư 52/2025/TT-BYT và khuyến nghị WHO) để sinh lịch hẹn các mũi tiêm phù hợp với độ tuổi.
+- Tra cứu thông tin bệnh học & Quản trị danh mục tiêm chủng (`VaccineDiseaseDetailsScreen` & `VaccineDiseaseAdminView`): Trên Mobile và Website, người dùng có thể xem chi tiết tác nhân gây bệnh, đường lây truyền, mức độ nguy hiểm, độ tuổi khuyến nghị và phác đồ các mũi tiêm của từng bệnh. Trên Website Portal, tài khoản quản trị được cung cấp thêm giao diện cập nhật danh mục bệnh học và mốc lịch tiêm chuẩn.
 
-1.4.7 Phân hệ trợ lý AI Y tế thế hệ 4.0
-- Trò chuyện hỏi - đáp y tế thông minh (GPT-4.0 RAG): Trò chuyện tự nhiên bằng tiếng Việt về kiến thức y khoa dựa trên cơ chế RAG đối soát cơ sở tri thức y học chuẩn.
-- Sàng lọc triệu chứng lâm sàng thông minh (Smart Symptom Triage): Dẫn dắt quy trình hỏi bệnh lâm sàng tương tác (chuẩn Ada Health) qua việc chọn cơ quan đau, triệu chứng cụ thể, thời gian và mức độ; AI tự động phân cấp rủi ro 3 mức: 🔴 Khẩn cấp (gọi 115), 🟡 Khám chuyên khoa, 🟢 Tự chăm sóc tại nhà.
-- Tương tác nhập liệu bằng giọng nói (Voice AI Assistant): Tích hợp công nghệ nhận diện giọng nói tiếng Việt cho phép người cao tuổi hoặc người dùng bận rộn nói trực tiếp câu hỏi hoặc chỉ số sinh hiệu vào micro mà không cần gõ bàn phím.
-- Bóc tách và phân tích kết quả xét nghiệm: Tiếp nhận các chỉ số xét nghiệm cận lâm sàng (ALT/AST, Mỡ máu, Acid Uric, HbA1c,...), so sánh với khoảng tham chiếu chuẩn và đưa ra khuyến nghị chế độ ăn uống.
-- Tóm tắt bệnh án: AI tự động tổng hợp lịch sử bệnh lý, các đợt khám và đơn thuốc thành đoạn tóm tắt ngắn gọn phục vụ tái khám.
-- Phân tích xu hướng sức khỏe đa biến: Kết nối trực tiếp chuỗi số liệu sinh hiệu để nhận định xu hướng ổn định hay dao động của sức khỏe.
-- Quy tắc an toàn y tế và Tuyên bố miễn trừ trách nhiệm (Medical Disclaimer): Luôn đính kèm khuyến cáo y khoa bắt buộc trong mọi phản hồi của Trợ lý AI.
-- Hàng rào bảo vệ chuyên môn y tế (Medical Domain Guardrail): Hệ thống áp dụng bộ quy tắc kiểm soát ngữ cảnh nghiêm ngặt đối với mô hình ngôn ngữ lớn (LLM). Khi người dùng đưa ra các câu hỏi ngoài phạm vi y tế/sức khỏe (như lập trình, chính trị, giải trí, toán học,...), Trợ lý AI sẽ tự động kích hoạt cơ chế phòng vệ từ chối lịch sự và hướng dẫn người dùng quay trở lại các vấn đề sức khỏe gia đình, ngăn chặn triệt để nguy cơ sử dụng sai mục đích.
-- Thị giác máy tính nhận diện thiết bị đo y tế (Medical Device Screen Multimodal Vision OCR): Cho phép người dùng chụp ảnh trực tiếp màn hình máy đo huyết áp điện tử (Omron, Microlife), máy đo đường huyết (Accu-Chek, OneTouch) hoặc nhiệt kế điện tử. AI Multimodal sẽ tự động nhận diện, định vị và trích xuất chính xác các chỉ số (huyết áp tâm thu/tâm trương, nhịp tim, đường huyết) chuyển đổi thành dữ liệu sinh hiệu có cấu trúc.
-- Bản tin y tế gia đình chủ động buổi sáng (Autonomous Daily Family Health Briefing): Mỗi ngày, tác nhân AI tự động tổng hợp toàn bộ diễn biến sinh hiệu, nhật ký uống thuốc và lịch tiêm chủng của từng thành viên trong gia đình để phát hành bản tin dự báo sức khỏe cá nhân hóa, gợi ý chế độ dinh dưỡng và nhắc nhở nguy cơ sức khỏe trước khi người dùng bắt đầu ngày mới.
+1.4.7 Phân hệ quản lý chi phí y tế và thẻ Bảo hiểm Y tế (BHYT)
+- Quản lý thẻ Bảo hiểm Y tế (` <<CRUD>> ` - `InsuranceCardView`, `AddInsuranceModal`, `InsuranceCardCameraModal`): Lưu trữ mã số thẻ BHYT, nơi đăng ký khám chữa bệnh ban đầu, hạn sử dụng thẻ (chọn qua `CalendarPicker`) và hình ảnh thẻ BHYT. Ngay trên Trang chủ hoặc trang Hồ sơ cá nhân, người dùng có thể chạm vào nút `🪪 Thẻ BHYT` để mở xem nhanh ảnh thẻ khi đi khám, hoặc mở camera chuyên dụng có khung căn chỉnh để chụp và lưu ảnh thẻ BHYT mới.
+- Quản lý khoản chi phí khám chữa bệnh (` <<CRUD>> ` - `ExpensesScreen` & `AddExpenseModal`): Ghi nhận, chỉnh sửa và xóa các hóa đơn chi phí y tế theo 8 danh mục (`Khám bệnh`, `Mua thuốc`, `Xét nghiệm`, `Tiền viện phí`, `Tiêm phòng`, `Thiết bị y tế`, `Bảo hiểm`, `Khác`), tách rõ số tiền BHYT chi trả và chi phí thực tế tự chi trả, hỗ trợ đính kèm ảnh chụp hóa đơn.
+- Thống kê biểu đồ chi phí y tế gia đình (` <<Report>> ` - `ExpensesScreen` & `AIFinanceModal`): Trực quan hóa biểu đồ chi phí theo Năm (12 tháng) hoặc theo Tháng, hỗ trợ lọc theo toàn bộ gia đình hoặc từng thành viên, lọc theo tổng chi phí hoặc từng danh mục chi phí, kèm tính năng phân tích tài chính y tế thông minh bằng AI.
+- Xuất báo cáo y tế tổng hợp kèm mã QR cho bác sĩ (` <<Report>> ` - `DoctorReportModal`): Tổng hợp báo cáo sức khỏe của thành viên (thông tin hành chính, chỉ số sinh hiệu trung bình, bệnh án và đơn thuốc gần nhất) kèm mã QR để chia sẻ nhanh cho bác sĩ khi đi khám.
 
-1.4.8 Phân hệ quản lý lộ trình tiêm chủng quốc gia và cá nhân hóa (Thông tư 52/2025/TT-BYT & WHO)
-- Tự động sinh lịch tiêm chủng chuẩn Bộ Y Tế: Dựa trên ngày sinh và độ tuổi của thành viên (đặc biệt là trẻ sơ sinh và trẻ nhỏ), hệ thống tự động sinh toàn bộ lộ trình tiêm phòng tiêu chuẩn quốc gia theo Thông tư 52/2025/TT-BYT và khuyến nghị của Tổ chức Y tế Thế giới (WHO).
-- Phân nhóm mốc tuổi tiêm chủng trực quan: Cung cấp bộ lọc theo 6 mốc tuổi: Sơ sinh (trong 24h & 30 ngày đầu), 0 - 12 tháng tuổi, 1 - 6 tuổi, 7 - 18 tuổi, 19 - 49 tuổi và người cao tuổi (≥ 50 tuổi).
-- Quản lý trạng thái mũi tiêm đa cấp: Phân biệt rõ ràng 4 trạng thái: Đã hoàn thành (Completed - xanh lá), Sắp tới trong vòng 30 ngày (Upcoming - xanh dương), Đã lên lịch dài hạn (Scheduled - vàng cam) và Cần tiêm sớm / Trễ hạn (Overdue - đỏ cảnh báo).
-- Bách khoa thư bệnh học và vắc xin tích hợp: Cho phép người dùng chạm vào từng loại vắc xin để tra cứu tức thì thông tin bệnh lý dự phòng, đường lây truyền, mức độ nguy hiểm, độ tuổi khuyến nghị và phác đồ khoảng cách giữa các mũi tiêm chuẩn y khoa.
-- Quản lý mũi tiêm dịch vụ và nhắc lịch tự động: Hỗ trợ bổ sung các mũi vắc xin dịch vụ ngoài chương trình TCMR (như Phế cầu Synflorix/Prevenar 13, Cúm tứ giá, Não mô cầu Menactra, Thủy đậu Varivax, HPV Gardasil 9). Tự động đẩy thông báo nhắc lịch tiêm trước 7 ngày và tích hợp Widget nhắc mũi tiêm sắp đến trực tiếp trên Trang chủ.
-
-1.4.9 Phân hệ quản lý lộ trình đợt điều trị thuốc và tuân thủ y lệnh (Treatment Roadmap & Adherence Tracker)
-- Khởi tạo đợt điều trị theo phác đồ bác sĩ: Cho phép người chăm sóc tạo lập một đợt điều trị có thời hạn cụ thể (Start Date đến End Date) tương ứng với từng đơn thuốc sau mỗi đợt khám bệnh (ví dụ: 'Đợt điều trị Viêm phế quản cấp 7 ngày', 'Liệu trình kiểm soát Huyết áp tháng 10').
-- Thiết lập chu kỳ uống và nghỉ thuốc: Hỗ trợ cài đặt phác đồ uống thuốc liên tục hoặc theo chu kỳ ngắt quãng (uống N ngày, nghỉ M ngày) phù hợp với các đơn thuốc chuyên khoa như kháng sinh, corticoid hoặc phác đồ ung bướu.
-- Phân bổ chi tiết thuốc theo 4 khung giờ: Quản lý danh mục các loại thuốc trong đợt điều trị với liều lượng, hướng dẫn uống trước/sau ăn và phân bổ chính xác theo 4 buổi (Sáng, Trưa, Chiều, Tối).
-- Nhật ký tuân thủ và thanh tiến độ điều trị: Cho phép người dùng chạm check-in 'Đã uống' hoặc 'Bỏ qua' cho từng cữ thuốc mỗi ngày. Hệ thống tự động tính toán tỷ lệ tuân thủ điều trị (%) theo thời gian thực và trực quan hóa tiến độ lộ trình (ví dụ: 'Ngày 4/7 - Hoàn thành 57%'), giúp Bác sĩ đánh giá chính xác mức độ hợp tác điều trị của bệnh nhân trong các lần tái khám.
+1.4.8 Phân hệ tư vấn sức khỏe với Trợ lý AI
+- Hỏi đáp kiến thức y khoa tích hợp RAG & Hàng rào bảo vệ chuyên môn (`AIChatScreen` / `AIAssistantView`): Người dùng đặt câu hỏi bằng văn bản hoặc giọng nói tiếng Việt và nghe đọc phản hồi (Text-to-Speech). Hệ thống kết hợp kho tri thức y khoa chuẩn và hồ sơ sức khỏe của thành viên đang chọn để trả lời, đính kèm tuyên bố miễn trừ trách nhiệm y khoa và tự động từ chối các câu hỏi ngoài lĩnh vực y tế/sức khỏe (`Medical Guardrail`).
+- Sàng lọc triệu chứng lâm sàng thông minh (`SymptomCheckerModal`): Hỗ trợ người dùng chọn vùng cơ thể và các triệu chứng đang gặp phải để AI phân tích sơ bộ nguyên nhân có thể xảy ra, phân loại mức độ khẩn cấp (`Khẩn cấp`, `Cần khám chuyên khoa`, `Theo dõi tại nhà`) và gợi ý hướng xử trí an toàn.
+- Phân tích kết quả xét nghiệm cận lâm sàng: Người dùng gửi các chỉ số xét nghiệm máu, sinh hóa, nước tiểu hoặc quét OCR phiếu xét nghiệm để Trợ lý AI giải thích ý nghĩa từng chỉ số so với khoảng tham chiếu bình thường và gợi ý chế độ dinh dưỡng phù hợp.
+- Tổng hợp tóm tắt bệnh án phục vụ tái khám (` <<Report>> ` - `DoctorVisitSummaryModal`): Tự động tổng hợp diễn biến sinh hiệu 30 ngày gần nhất, lịch sử khám bệnh, các thuốc đang sử dụng và các lưu ý lâm sàng thành bản tóm tắt ngắn gọn để người bệnh trình bày với bác sĩ trong buổi tái khám.

@@ -508,7 +508,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           )}
         </View>
 
-        {/* 3. Lối tắt Thao tác nhanh (1 hàng 4 nút gọn gàng, không trùng lặp) */}
+        {/* 3. Lối tắt Thao tác nhanh (Gộp chung Đo sinh hiệu: Nhập tay / Nói / Chụp ảnh thành 1 nút duy nhất) */}
         <View style={styles.quickActionsRow}>
           <TouchableOpacity
             style={styles.quickActionBtn}
@@ -522,17 +522,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.quickActionEmoji}>🩸</Text>
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.quickActionBtn}
-            onPress={() => setShowVoiceLoggerModal(true)}
-            activeOpacity={0.8}
-          >
-            <View style={[styles.quickActionIcon, { backgroundColor: '#EEF2FF' }]}>
-              <Text style={styles.quickActionEmoji}>🎙️</Text>
-            </View>
-            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Nhập giọng nói</Text>
           </TouchableOpacity>
 
           <TouchableOpacity

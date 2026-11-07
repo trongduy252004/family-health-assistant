@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
@@ -11,13 +11,29 @@ import {
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
+  Image,
+  ActivityIndicator,
 } from 'react-native';
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+} from 'expo-audio';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { vitalsService, AddVitalSignPayload } from '../../api/vitals.service';
+import {
+  aiAutomationService,
+  extractVitalsFromTextLocal,
+  ParsedHealthLogResult,
+} from '../../api/aiAutomation.service';
+import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+
+export type VitalInputMode = 'manual' | 'voice' | 'camera';
 
 interface AddVitalModalProps {
   visible: boolean;
@@ -94,6 +110,19 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   const [loading, setLoading] = useState(false);
 
+  // 3 chế độ đo sinh hiệu: Nhập tay | Nói trực tiếp trên app | Chụp ảnh bóc tách
+  const [inputMode, setInputMode] = useState<VitalInputMode>('manual');
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [isListeningLive, setIsListeningLive] = useState(false);
+  const [listenSeconds, setListenSeconds] = useState(0);
+  const [aiExtracting, setAiExtracting] = useState(false);
+  const [aiStatusBanner, setAiStatusBanner] = useState<string | null>(null);
+  const [capturedImageUri, setCapturedImageUri] = useState<string | null>(null);
+
+  const webSpeechRef = useRef<any>(null);
+  const listenTimerRef = useRef<any>(null);
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+
   // Dropdown Picker Modals
   const [pickerType, setPickerType] = useState<
     'member' | 'vitalType' | 'glucose' | 'date' | 'time' | null
@@ -121,8 +150,353 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   useEffect(() => {
     if (!visible) {
       setLoading(false);
+      stopLiveListeningSilently();
     }
   }, [visible]);
+
+  const stopLiveListeningSilently = async () => {
+    if (listenTimerRef.current) {
+      clearInterval(listenTimerRef.current);
+      listenTimerRef.current = null;
+    }
+    if (webSpeechRef.current) {
+      try {
+        webSpeechRef.current.stop();
+      } catch {}
+      webSpeechRef.current = null;
+    }
+    try {
+      if (audioRecorder.isRecording) {
+        await audioRecorder.stop();
+      }
+    } catch {}
+    setIsListeningLive(false);
+    setListenSeconds(0);
+  };
+
+  // Tự động điền các chỉ số bóc tách được từ Giọng nói hoặc Ảnh chụp vào đúng ô nhập liệu
+  const applyExtractedVitalsToForm = (
+    extracted?: ParsedHealthLogResult['extractedVitals'],
+    clinicalNote?: string,
+    source: 'voice' | 'camera' = 'voice'
+  ) => {
+    if (!extracted) return false;
+
+    const hasBp = Boolean(extracted.systolicBp || extracted.diastolicBp);
+    const hasGlu = extracted.bloodGlucose !== undefined && extracted.bloodGlucose !== null;
+    const hasSpo2 = extracted.spO2 !== undefined && extracted.spO2 !== null;
+    const hasTemp = extracted.temperature !== undefined && extracted.temperature !== null;
+    const hasHr = extracted.heartRate !== undefined && extracted.heartRate !== null;
+    const hasWeight = extracted.weight !== undefined && extracted.weight !== null;
+    const hasHeight = extracted.height !== undefined && extracted.height !== null;
+
+    // Kiểm tra nếu server trả về mẫu tổng hợp khi chụp ảnh (có cả HA, Đường huyết, Nhiệt độ cùng lúc)
+    // thì ưu tiên điền đúng vào Loại chỉ số mà người dùng đang chọn
+    const distinctDeviceTypes = [hasBp, hasGlu, hasTemp, hasWeight].filter(Boolean).length;
+    const isFallbackMultiDevice = source === 'camera' && distinctDeviceTypes >= 3;
+
+    const filledSummary: string[] = [];
+
+    if (isFallbackMultiDevice) {
+      if (vitalType === 'blood_pressure') {
+        if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
+        if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
+        if (extracted.heartRate) setHeartRate(String(extracted.heartRate));
+        filledSummary.push(`Huyết áp ${extracted.systolicBp}/${extracted.diastolicBp} mmHg`);
+        if (extracted.heartRate) filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
+      } else if (vitalType === 'blood_glucose' && hasGlu) {
+        setBloodGlucose(String(extracted.bloodGlucose));
+        if (extracted.glucoseState) {
+          setGlucoseState(extracted.glucoseState === 'after_meal' ? 'after_meal' : 'fasting');
+        }
+        filledSummary.push(`Đường huyết ${extracted.bloodGlucose} mg/dL`);
+      } else if (vitalType === 'spo2' && hasSpo2) {
+        setSpo2(String(extracted.spO2));
+        filledSummary.push(`SpO2 ${extracted.spO2}%`);
+      } else if (vitalType === 'temperature' && hasTemp) {
+        setTemperature(String(extracted.temperature));
+        filledSummary.push(`Nhiệt độ ${extracted.temperature}°C`);
+      } else if (vitalType === 'heart_rate' && hasHr) {
+        setHeartRate(String(extracted.heartRate));
+        filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
+      } else if (vitalType === 'weight' && hasWeight) {
+        setWeight(String(extracted.weight));
+        filledSummary.push(`Cân nặng ${extracted.weight} kg`);
+      } else if (vitalType === 'height' && hasHeight) {
+        setHeight(String(extracted.height));
+        filledSummary.push(`Chiều cao ${extracted.height} cm`);
+      } else {
+        if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
+        if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
+        if (extracted.heartRate) setHeartRate(String(extracted.heartRate));
+        setVitalType('blood_pressure');
+        filledSummary.push(`Huyết áp ${extracted.systolicBp}/${extracted.diastolicBp} mmHg`);
+      }
+    } else {
+      if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
+      if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
+      if (hasBp) filledSummary.push(`Huyết áp ${extracted.systolicBp || '--'}/${extracted.diastolicBp || '--'} mmHg`);
+
+      if (hasHr) {
+        setHeartRate(String(extracted.heartRate));
+        filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
+      }
+      if (hasGlu) {
+        setBloodGlucose(String(extracted.bloodGlucose));
+        if (extracted.glucoseState) {
+          setGlucoseState(extracted.glucoseState === 'after_meal' ? 'after_meal' : 'fasting');
+        }
+        filledSummary.push(`Đường huyết ${extracted.bloodGlucose}`);
+      }
+      if (hasSpo2) {
+        setSpo2(String(extracted.spO2));
+        filledSummary.push(`SpO2 ${extracted.spO2}%`);
+      }
+      if (hasTemp) {
+        setTemperature(String(extracted.temperature));
+        filledSummary.push(`Nhiệt độ ${extracted.temperature}°C`);
+      }
+      if (hasWeight) {
+        setWeight(String(extracted.weight));
+        filledSummary.push(`Cân nặng ${extracted.weight} kg`);
+      }
+      if (hasHeight) {
+        setHeight(String(extracted.height));
+        filledSummary.push(`Chiều cao ${extracted.height} cm`);
+      }
+
+      // Tự động chuyển sang đúng phần Loại chỉ số tương ứng với dữ liệu vừa bóc tách
+      if (hasBp) {
+        setVitalType('blood_pressure');
+      } else if (hasGlu) {
+        setVitalType('blood_glucose');
+      } else if (hasSpo2) {
+        setVitalType('spo2');
+      } else if (hasTemp) {
+        setVitalType('temperature');
+      } else if (hasHr) {
+        setVitalType('heart_rate');
+      } else if (hasWeight) {
+        setVitalType('weight');
+      } else if (hasHeight) {
+        setVitalType('height');
+      }
+    }
+
+    if (clinicalNote && !notes) {
+      setNotes(clinicalNote.replace(/^[✅⚠️🚨ℹ️]\s*/, ''));
+    }
+
+    if (filledSummary.length > 0) {
+      setAiStatusBanner(`✅ Đã tự động điền: ${filledSummary.join(' • ')}`);
+      return true;
+    }
+    return false;
+  };
+
+  // Xử lý khi câu nói thay đổi (cập nhật tức thời trên app)
+  const handleVoiceTranscriptChange = (text: string) => {
+    setVoiceTranscript(text);
+    const localVitals = extractVitalsFromTextLocal(text);
+    if (localVitals && Object.keys(localVitals).length > 0) {
+      applyExtractedVitalsToForm(localVitals, undefined, 'voice');
+    }
+  };
+
+  // Phân tích câu nói bằng AI & điền vào form
+  const handleAnalyzeVoiceText = async (textToAnalyze?: string) => {
+    const targetText = (textToAnalyze ?? voiceTranscript).trim();
+    if (!targetText) return;
+
+    const localVitals = extractVitalsFromTextLocal(targetText);
+    const filledLocal = applyExtractedVitalsToForm(localVitals, undefined, 'voice');
+
+    setAiExtracting(true);
+    try {
+      const res = await aiAutomationService.parseVoiceOrTextHealthLog(
+        targetText,
+        selectedMember?.memberId
+      );
+      if (res?.extractedVitals) {
+        applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'voice');
+      }
+    } catch {
+      if (!filledLocal) {
+        setAiStatusBanner('⚠️ Chưa nhận diện được con số. Hãy nói rõ như: "Huyết áp 120 trên 80 nhịp tim 75".');
+      }
+    } finally {
+      setAiExtracting(false);
+    }
+  };
+
+  // Chuyển đổi file âm thanh sang base64
+  const readAudioUriAsBase64 = async (uri: string): Promise<string> => {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+    return await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+        resolve(base64);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  };
+
+  // Nút nói trực tiếp trên ứng dụng (Không mở trình ghi âm ngoài điện thoại)
+  const handleToggleLiveSpeech = async () => {
+    if (isListeningLive) {
+      // Dừng nghe & bóc tách chỉ số
+      if (listenTimerRef.current) {
+        clearInterval(listenTimerRef.current);
+        listenTimerRef.current = null;
+      }
+
+      if (webSpeechRef.current) {
+        try {
+          webSpeechRef.current.stop();
+        } catch {}
+        webSpeechRef.current = null;
+        setIsListeningLive(false);
+        if (voiceTranscript.trim()) {
+          await handleAnalyzeVoiceText(voiceTranscript);
+        }
+        return;
+      }
+
+      setIsListeningLive(false);
+      setAiExtracting(true);
+      setAiStatusBanner('⏳ Đang nhận diện lời nói trực tiếp và điền vào biểu mẫu...');
+      try {
+        if (audioRecorder.isRecording) {
+          await audioRecorder.stop();
+        }
+        const uri = audioRecorder.uri;
+        if (uri) {
+          const base64Audio = await readAudioUriAsBase64(uri);
+          const mimeType = Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4';
+          const res = await aiAutomationService.parseAudioHealthLog(
+            base64Audio,
+            mimeType,
+            selectedMember?.memberId
+          );
+          if (res?.transcript) {
+            setVoiceTranscript(res.transcript);
+          }
+          const filled = applyExtractedVitalsToForm(res?.extractedVitals, res?.clinicalNote, 'voice');
+          if (!filled && res?.transcript) {
+            const localV = extractVitalsFromTextLocal(res.transcript);
+            applyExtractedVitalsToForm(localV, res?.clinicalNote, 'voice');
+          }
+        }
+      } catch {
+        if (voiceTranscript.trim()) {
+          await handleAnalyzeVoiceText(voiceTranscript);
+        } else {
+          setAiStatusBanner('💡 Hãy đọc rõ chỉ số hoặc chạm vào các câu mẫu nhanh bên dưới để điền ngay.');
+        }
+      } finally {
+        setAiExtracting(false);
+      }
+      return;
+    }
+
+    // Bắt đầu nghe trực tiếp trên ứng dụng
+    setAiStatusBanner('🎙️ Đang nghe trực tiếp trên ứng dụng... Hãy đọc chỉ số của bạn (VD: "Huyết áp 120 trên 80 nhịp tim 75")');
+    setListenSeconds(0);
+    listenTimerRef.current = setInterval(() => {
+      setListenSeconds((prev) => prev + 1);
+    }, 1000);
+
+    // 1. Ưu tiên Web Speech API trực tiếp nếu có (trình duyệt Web / Mobile Web)
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        try {
+          const recognition = new SpeechRecognition();
+          recognition.lang = 'vi-VN';
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.onstart = () => setIsListeningLive(true);
+          recognition.onresult = (event: any) => {
+            let finalOrInterim = '';
+            for (let i = 0; i < event.results.length; i++) {
+              finalOrInterim += event.results[i][0].transcript + ' ';
+            }
+            const cleaned = finalOrInterim.trim();
+            if (cleaned) {
+              setVoiceTranscript(cleaned);
+              const localV = extractVitalsFromTextLocal(cleaned);
+              if (localV && Object.keys(localV).length > 0) {
+                applyExtractedVitalsToForm(localV, undefined, 'voice');
+              }
+            }
+          };
+          recognition.onerror = () => {
+            setIsListeningLive(false);
+            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+          };
+          recognition.onend = () => {
+            setIsListeningLive(false);
+            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+          };
+          webSpeechRef.current = recognition;
+          recognition.start();
+          return;
+        } catch {}
+      }
+    }
+
+    // 2. Thu giọng nói trực tiếp ngay trong ứng dụng qua Micro (Expo Go iOS/Android & fallback)
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+        setAiStatusBanner('⚠️ Vui lòng cấp quyền Micro cho ứng dụng để nói trực tiếp.');
+        return;
+      }
+      await setAudioModeAsync({
+        allowsRecording: true,
+        playsInSilentMode: true,
+      });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      setIsListeningLive(true);
+    } catch {
+      if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+      setIsListeningLive(false);
+      setAiStatusBanner('💡 Bạn có thể đọc hoặc nhập nhanh câu nói vào ô bên dưới để tự động điền.');
+    }
+  };
+
+  // Chụp ảnh hoặc chọn ảnh màn hình máy đo -> Tự động bóc tách và điền vào đúng phần
+  const handleProcessMeterPhoto = async (mode: 'camera' | 'gallery') => {
+    const photo = mode === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+    if (!photo || !photo.base64) return;
+
+    setCapturedImageUri(photo.uri);
+    setAiExtracting(true);
+    setAiStatusBanner('🔍 AI đang đọc màn hình máy đo và bóc tách dữ liệu vào biểu mẫu...');
+    try {
+      const res = await aiAutomationService.parseMeterImageHealthLog(
+        photo.base64,
+        selectedMember?.memberId
+      );
+      if (res?.extractedVitals) {
+        const ok = applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'camera');
+        if (!ok) {
+          setAiStatusBanner('⚠️ Không tìm thấy con số rõ ràng trên ảnh. Vui lòng chụp rõ màn hình máy đo.');
+        }
+      }
+    } catch {
+      setAiStatusBanner('⚠️ Không thể phân tích ảnh lúc này. Vui lòng kiểm tra kết nối và thử lại.');
+    } finally {
+      setAiExtracting(false);
+    }
+  };
 
   // Pre-fill initialData or reset on open
   useEffect(() => {
@@ -199,6 +573,10 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setNotes('');
         setMeasuredAt(new Date());
       }
+      setInputMode('manual');
+      setVoiceTranscript('');
+      setAiStatusBanner(null);
+      setCapturedImageUri(null);
     }
   }, [initialData, visible]);
 
@@ -292,15 +670,15 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       const payload: AddVitalSignPayload = {
         familyMemberId: selectedMember.memberId,
         vitalType,
-        weight: vitalType === 'weight' && weight ? Number(weight) : undefined,
-        height: vitalType === 'height' && height ? Number(height) : undefined,
-        systolicBp: vitalType === 'blood_pressure' && systolicBp ? Number(systolicBp) : undefined,
-        diastolicBp: vitalType === 'blood_pressure' && diastolicBp ? Number(diastolicBp) : undefined,
-        bloodGlucose: vitalType === 'blood_glucose' && bloodGlucose ? Number(bloodGlucose) : undefined,
-        glucoseState: vitalType === 'blood_glucose' ? glucoseState : undefined,
-        temperature: vitalType === 'temperature' && temperature ? Number(temperature) : undefined,
-        heartRate: (vitalType === 'heart_rate' || vitalType === 'blood_pressure') && heartRate ? Number(heartRate) : undefined,
-        spO2: vitalType === 'spo2' && spo2 ? Number(spo2) : undefined,
+        weight: weight ? Number(weight) : undefined,
+        height: height ? Number(height) : undefined,
+        systolicBp: systolicBp ? Number(systolicBp) : undefined,
+        diastolicBp: diastolicBp ? Number(diastolicBp) : undefined,
+        bloodGlucose: bloodGlucose ? Number(bloodGlucose) : undefined,
+        glucoseState: bloodGlucose ? glucoseState : undefined,
+        temperature: temperature ? Number(temperature) : undefined,
+        heartRate: heartRate ? Number(heartRate) : undefined,
+        spO2: spo2 ? Number(spo2) : undefined,
         customVitalName: vitalType === 'other' ? customVitalName.trim() : undefined,
         customVitalValue: vitalType === 'other' ? customVitalValue.trim() : undefined,
         notes: notes.trim() || undefined,
@@ -477,7 +855,178 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             </TouchableOpacity>
           </View>
 
+          {/* Thanh chọn 3 phương thức: Nhập tay | Nói | Chụp ảnh */}
+          <View style={styles.modeTabsBar}>
+            <TouchableOpacity
+              style={[styles.modeTabBtn, inputMode === 'manual' && styles.modeTabBtnActive]}
+              onPress={() => {
+                stopLiveListeningSilently();
+                setInputMode('manual');
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]}>
+                ✏️ Nhập tay
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.modeTabBtn, inputMode === 'voice' && styles.modeTabBtnActive]}
+              onPress={() => {
+                setInputMode('voice');
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]}>
+                🎙️ Nói
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.modeTabBtn, inputMode === 'camera' && styles.modeTabBtnActive]}
+              onPress={() => {
+                stopLiveListeningSilently();
+                setInputMode('camera');
+              }}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]}>
+                📷 Chụp ảnh
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+            {/* PHẦN 2: NÓI TRỰC TIẾP TRÊN ỨNG DỤNG */}
+            {inputMode === 'voice' && (
+              <View style={styles.smartModeCard}>
+                <Text style={styles.smartModeTitle}>🎙️ Nói trực tiếp trên ứng dụng</Text>
+                <Text style={styles.smartModeSub}>
+                  Bấm nút bên dưới và đọc chỉ số ngay trên ứng dụng (VD: &quot;Huyết áp 120 trên 80 nhịp tim 75&quot;). Hệ thống sẽ tự bóc tách và điền vào đúng phần bên dưới.
+                </Text>
+
+                <TouchableOpacity
+                  style={[
+                    styles.liveMicBtn,
+                    isListeningLive && styles.liveMicBtnRecording,
+                  ]}
+                  onPress={handleToggleLiveSpeech}
+                  activeOpacity={0.85}
+                  disabled={aiExtracting}
+                >
+                  <Text style={styles.liveMicEmoji}>{isListeningLive ? '⏹️' : '🎙️'}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.liveMicTitle}>
+                      {isListeningLive
+                        ? `Đang nghe trực tiếp (${String(Math.floor(listenSeconds / 60)).padStart(2, '0')}:${String(listenSeconds % 60).padStart(2, '0')})...`
+                        : 'Chạm để nói trực tiếp trên app'}
+                    </Text>
+                    <Text style={styles.liveMicDesc}>
+                      {isListeningLive
+                        ? 'Nói xong hãy chạm lần nữa để tự động điền chỉ số'
+                        : 'Không cần mở trình ghi âm ngoài của điện thoại'}
+                    </Text>
+                  </View>
+                  {aiExtracting && <ActivityIndicator size="small" color="#FFFFFF" />}
+                </TouchableOpacity>
+
+                <View style={styles.voiceInputBoxWrap}>
+                  <TextInput
+                    style={styles.voiceTranscriptInput}
+                    placeholder="Lời nói nhận diện trực tiếp sẽ hiện tại đây (có thể đọc hoặc sửa lại)..."
+                    placeholderTextColor="#94A3B8"
+                    value={voiceTranscript}
+                    onChangeText={handleVoiceTranscriptChange}
+                    multiline
+                  />
+                  {voiceTranscript.trim().length > 0 && (
+                    <TouchableOpacity
+                      style={styles.voiceApplyChip}
+                      onPress={() => handleAnalyzeVoiceText(voiceTranscript)}
+                      disabled={aiExtracting}
+                    >
+                      <Text style={styles.voiceApplyChipText}>
+                        {aiExtracting ? 'Đang điền...' : '⚡ Điền vào biểu mẫu'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                  {[
+                    'Huyết áp 120 trên 80 nhịp tim 75',
+                    'Đường huyết lúc đói 98',
+                    'SpO2 98 nhịp tim 72',
+                    'Nhiệt độ 36.7 độ',
+                    'Cân nặng 62 kg chiều cao 165 cm',
+                  ].map((sample, idx) => (
+                    <TouchableOpacity
+                      key={idx}
+                      style={styles.sampleVoiceTag}
+                      onPress={() => {
+                        setVoiceTranscript(sample);
+                        handleAnalyzeVoiceText(sample);
+                      }}
+                    >
+                      <Text style={styles.sampleVoiceTagText}>🗣️ &quot;{sample}&quot;</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            )}
+
+            {/* PHẦN 3: CHỤP ẢNH BÓC TÁCH DỮ LIỆU TỰ ĐỘNG */}
+            {inputMode === 'camera' && (
+              <View style={styles.smartModeCard}>
+                <Text style={styles.smartModeTitle}>📷 Chụp ảnh màn hình máy đo</Text>
+                <Text style={styles.smartModeSub}>
+                  Chụp trực tiếp màn hình máy đo huyết áp, máy đo đường huyết, nhiệt kế, SpO2 hoặc cân điện tử. AI sẽ tự bóc tách con số và điền vào đúng phần bên dưới.
+                </Text>
+
+                <View style={styles.cameraBtnRow}>
+                  <TouchableOpacity
+                    style={[styles.cameraActionBtn, { backgroundColor: '#129477' }]}
+                    onPress={() => handleProcessMeterPhoto('camera')}
+                    disabled={aiExtracting}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.cameraActionBtnText}>📸 Chụp ảnh máy đo</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.cameraActionBtn, { backgroundColor: '#0284C7' }]}
+                    onPress={() => handleProcessMeterPhoto('gallery')}
+                    disabled={aiExtracting}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={styles.cameraActionBtnText}>🖼️ Chọn từ thư viện</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {aiExtracting && (
+                  <View style={styles.extractingRow}>
+                    <ActivityIndicator size="small" color="#129477" />
+                    <Text style={styles.extractingText}>
+                      Đang bóc tách con số trên màn hình máy đo và điền vào biểu mẫu...
+                    </Text>
+                  </View>
+                )}
+
+                {capturedImageUri && (
+                  <View style={styles.capturedPreviewWrap}>
+                    <Image source={{ uri: capturedImageUri }} style={styles.capturedPreviewImg} resizeMode="cover" />
+                  </View>
+                )}
+              </View>
+            )}
+
+            {/* Thông báo trạng thái bóc tách & điền tự động */}
+            {aiStatusBanner && (
+              <View style={styles.aiStatusBannerBox}>
+                <Text style={styles.aiStatusBannerText}>{aiStatusBanner}</Text>
+              </View>
+            )}
+
             {/* SECTION 1: THÔNG TIN */}
             <View style={styles.sectionHeaderContainer}>
               <Text style={styles.sectionHeaderLabel}>THÔNG TIN</Text>
@@ -1379,5 +1928,183 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#166534',
     lineHeight: 17,
+  },
+  modeTabsBar: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    marginBottom: 4,
+    padding: 4,
+    borderRadius: 12,
+  },
+  modeTabBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeTabBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  modeTabText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  modeTabTextActive: {
+    color: '#129477',
+    fontWeight: '700',
+  },
+  smartModeCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    borderRadius: 16,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: '#CCFBF1',
+  },
+  smartModeTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 4,
+  },
+  smartModeSub: {
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  liveMicBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#129477',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    gap: 10,
+  },
+  liveMicBtnRecording: {
+    backgroundColor: '#DC2626',
+  },
+  liveMicEmoji: {
+    fontSize: 24,
+  },
+  liveMicTitle: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  liveMicDesc: {
+    color: '#E2E8F0',
+    fontSize: 11,
+    marginTop: 2,
+  },
+  voiceInputBoxWrap: {
+    marginTop: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 10,
+  },
+  voiceTranscriptInput: {
+    fontSize: 14,
+    color: '#0F172A',
+    minHeight: 42,
+    textAlignVertical: 'top',
+  },
+  voiceApplyChip: {
+    alignSelf: 'flex-end',
+    backgroundColor: '#0D9488',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginTop: 6,
+  },
+  voiceApplyChipText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  sampleVoiceTag: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 16,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginRight: 8,
+  },
+  sampleVoiceTagText: {
+    fontSize: 11,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  cameraBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  cameraActionBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  extractingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    backgroundColor: '#F0FDFA',
+    padding: 10,
+    borderRadius: 10,
+  },
+  extractingText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  capturedPreviewWrap: {
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+    height: 140,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  capturedPreviewImg: {
+    width: '100%',
+    height: '100%',
+  },
+  aiStatusBannerBox: {
+    backgroundColor: '#ECFDF5',
+    borderWidth: 1,
+    borderColor: '#6EE7B7',
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  aiStatusBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#065F46',
   },
 });

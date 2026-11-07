@@ -45,6 +45,7 @@ const callGemini = async (contents: any, config?: any) => {
 export interface ParsedHealthLog {
   logType: 'vitals' | 'medication_dose' | 'unknown';
   confidence: number;
+  transcript?: string;
   extractedVitals?: {
     systolicBp?: number;
     diastolicBp?: number;
@@ -66,6 +67,77 @@ export interface ParsedHealthLog {
   displayText: string;
   clinicalNote: string;
 }
+
+export const parseHealthLogFromAudioBase64 = async (
+  audioBase64: string,
+  mimeType: string = 'audio/mp4',
+  memberId?: string
+): Promise<ParsedHealthLog> => {
+  const cleanBase64 = audioBase64.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, '');
+
+  if (getAiClient()) {
+    try {
+      const prompt = `
+        Bạn là Hệ thống AI nhận diện giọng nói y tế trực tiếp (Medical Speech-to-Text & Vital Sign Extractor).
+        Hãy nghe đoạn giọng nói tiếng Việt đính kèm và thực hiện:
+        1. Chuyển đổi chính xác lời nói sang văn bản tiếng Việt vào trường "transcript".
+        2. Bóc tách TOÀN BỘ các chỉ số sinh hiệu được đọc trong câu nói (Huyết áp tâm thu/tâm trương, Nhịp tim, SpO2, Đường huyết, Nhiệt độ, Cân nặng, Chiều cao).
+
+        Trả về duy nhất 1 JSON hợp lệ:
+        {
+          "logType": "vitals",
+          "confidence": 0.96,
+          "transcript": "Câu nói tiếng Việt nguyên văn của người dùng",
+          "extractedVitals": {
+            "systolicBp": number | null,
+            "diastolicBp": number | null,
+            "heartRate": number | null,
+            "spO2": number | null,
+            "bloodGlucose": number | null,
+            "glucoseState": "fasting" | "after_meal" | "random" | null,
+            "temperature": number | null,
+            "weight": number | null,
+            "height": number | null,
+            "warningLevel": "normal" | "warning" | "danger"
+          },
+          "displayText": "Tóm tắt ngắn gọn các chỉ số vừa đọc bằng tiếng Việt",
+          "clinicalNote": "Nhận xét lâm sàng ngắn gọn"
+        }
+      `;
+
+      const response = await callGemini([
+        { text: prompt },
+        {
+          inlineData: {
+            mimeType: mimeType || 'audio/mp4',
+            data: cleanBase64,
+          },
+        },
+      ]);
+
+      const raw = response.text || '';
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (match) {
+        const parsed = JSON.parse(match[0]);
+        if (parsed.transcript && (!parsed.extractedVitals || Object.values(parsed.extractedVitals).every((v) => v === null))) {
+          const fallbackParsed = await parseHealthLogFromVoiceText(parsed.transcript, memberId);
+          return { ...fallbackParsed, transcript: parsed.transcript };
+        }
+        return parsed;
+      }
+    } catch (e) {
+      console.warn('AI Audio Parse error:', (e as Error).message);
+    }
+  }
+
+  return {
+    logType: 'unknown',
+    confidence: 0.2,
+    transcript: '',
+    displayText: 'Chưa nhận diện được giọng nói rõ ràng.',
+    clinicalNote: 'Vui lòng nói rõ hơn gần micro (VD: "Huyết áp 120 trên 80 nhịp tim 75").',
+  };
+};
 
 export const parseHealthLogFromVoiceText = async (
   text: string,

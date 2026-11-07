@@ -12,30 +12,23 @@ const getBaseUrl = (): string => {
     return process.env.EXPO_PUBLIC_API_URL;
   }
 
-  // 2. Khi chạy trên trình duyệt Web
+  // 2. Khi chạy trên trình duyệt Web public / Cloud deploy (cùng domain với backend)
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     const { hostname, origin } = window.location;
-    // Khi đang phát triển trên máy local (localhost hoặc 127.0.0.1) -> kết nối thẳng tới backend local port 5000
-    if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return `http://${hostname}:5000/api`;
-    }
-    // Nếu chạy trên web public / cloud deploy
-    if (origin && !origin.includes(':8081') && !origin.includes(':19006')) {
+    if (
+      origin &&
+      hostname !== 'localhost' &&
+      hostname !== '127.0.0.1' &&
+      !origin.includes(':8081') &&
+      !origin.includes(':19006')
+    ) {
       return `${origin}/api`;
     }
     return RAILWAY_PRODUCTION_API;
   }
 
-  // 3. Khi chạy trên thiết bị Mobile Expo trong chế độ Dev
-  if (__DEV__) {
-    const hostUri = Constants.expoConfig?.hostUri;
-    if (hostUri) {
-      const ip = hostUri.split(':')[0];
-      return `http://${ip}:5000/api`;
-    }
-  }
-
-  // 4. Mặc định gọi thẳng tới Railway Cloud 24/7 để điện thoại ở bất kỳ mạng nào cũng hoạt động
+  // 3. Mặc định kết nối thẳng tới Railway Cloud 24/7 trên cả Android, iOS và Local Web
+  // giúp mở app là chạy ngay tức thì mà không cần bật Backend trên máy tính
   return RAILWAY_PRODUCTION_API;
 };
 
@@ -110,10 +103,27 @@ export const setUnauthorizedHandler = (handler: UnauthorizedHandler) => {
   onUnauthorizedCallback = handler;
 };
 
-// Response Interceptor: Xử lý tập trung các lỗi HTTP 401
+// Response Interceptor: Xử lý tập trung lỗi HTTP 401 & tự động chuyển sang Railway Cloud nếu LAN bị chặn Firewall
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   async (error: AxiosError) => {
+    const originalConfig = error.config as (InternalAxiosRequestConfig & { _retriedCloud?: boolean }) | undefined;
+
+    // Nếu gọi LAN IP port 5000 trên điện thoại bị chặn bởi Firewall / mạng trường -> tự động chuyển sang Railway Cloud
+    if (
+      !error.response &&
+      originalConfig &&
+      !originalConfig._retriedCloud &&
+      apiClient.defaults.baseURL &&
+      apiClient.defaults.baseURL !== RAILWAY_PRODUCTION_API &&
+      apiClient.defaults.baseURL.includes(':5000/api')
+    ) {
+      originalConfig._retriedCloud = true;
+      apiClient.defaults.baseURL = RAILWAY_PRODUCTION_API;
+      originalConfig.baseURL = RAILWAY_PRODUCTION_API;
+      return apiClient.request(originalConfig);
+    }
+
     if (error.response && error.response.status === 401) {
       try {
         await storage.deleteItem(TOKEN_KEY);

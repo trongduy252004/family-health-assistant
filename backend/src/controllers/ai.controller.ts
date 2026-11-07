@@ -128,7 +128,19 @@ export const familyHealthScoreHandler = async (req: AuthRequest, res: Response):
 // 4. AUTONOMOUS AI ENDPOINTS (VOICE LOGGER, PROACTIVE BRIEFING & CLINICAL SUMMARY)
 // ==============================================================================
 export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { text, memberId } = req.body;
+  const { text, audioBase64, mimeType, memberId } = req.body;
+
+  if (audioBase64 && typeof audioBase64 === 'string') {
+    try {
+      const { parseHealthLogFromAudioBase64 } = await import('../services/aiAutomation.service');
+      const result = await parseHealthLogFromAudioBase64(audioBase64, mimeType || 'audio/mp4', memberId);
+      res.status(200).json({ success: true, data: result });
+      return;
+    } catch (error) {
+      res.status(500).json({ message: 'Lỗi khi nhận diện giọng nói bằng AI.', error: (error as Error).message });
+      return;
+    }
+  }
 
   if (!text || typeof text !== 'string') {
     res.status(400).json({ message: 'Vui lòng cung cấp chuỗi văn bản hoặc giọng nói cần phân tích.' });
