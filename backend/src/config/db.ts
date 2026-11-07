@@ -82,6 +82,7 @@ const initDbSchema = async () => {
       );
 
       ALTER TABLE family_members ADD COLUMN IF NOT EXISTS date_of_birth DATE;
+      ALTER TABLE family_members ADD COLUMN IF NOT EXISTS manager_ids UUID[] DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS vital_signs (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -638,11 +639,11 @@ const inMemoryStore = {
       id: 'mem-dad',
       family_id: DEFAULT_FAMILY_ID,
       user_id: DEFAULT_DAD_ID,
-      display_name: 'Đào Trọng Khương (Ba - Chủ hộ)',
+      display_name: 'Đào Trọng Khương (Ba - Trưởng nhóm)',
       role: 'owner',
       is_dependent: false,
       managed_by: null,
-      relationship: 'Ba (Chủ hộ)',
+      relationship: 'Ba (Trưởng nhóm)',
       date_of_birth: '1980-05-12',
       joined_at: new Date().toISOString(),
     },
@@ -650,11 +651,11 @@ const inMemoryStore = {
       id: 'mem-mom',
       family_id: DEFAULT_FAMILY_ID,
       user_id: 'user-mom-001',
-      display_name: 'Hoàng Thanh Tâm (Mẹ - Phó chủ)',
+      display_name: 'Hoàng Thanh Tâm (Mẹ - Phó nhóm)',
       role: 'deputy',
       is_dependent: false,
       managed_by: DEFAULT_DAD_ID,
-      relationship: 'Mẹ (Phó chủ)',
+      relationship: 'Mẹ (Phó nhóm)',
       date_of_birth: '1983-11-28',
       joined_at: new Date().toISOString(),
     },
@@ -950,7 +951,7 @@ const inMemoryStore = {
       measured_at: new Date(Date.now() - 180 * 86400000).toISOString(),
     },
 
-    // 3. Ba Đào Trọng Khương (Chủ hộ - Rối loạn mỡ máu, Gout - Chuỗi 12 tháng)
+    // 3. Ba Đào Trọng Khương (Trưởng nhóm - Rối loạn mỡ máu, Gout - Chuỗi 12 tháng)
     {
       id: 'vit-dad-1',
       family_member_id: 'mem-dad',
@@ -1020,7 +1021,7 @@ const inMemoryStore = {
       measured_at: new Date(Date.now() - 360 * 86400000).toISOString(),
     },
 
-    // 4. Mẹ Hoàng Thanh Tâm (Phó chủ - Viêm dạ dày, Thiếu máu nhẹ - Chuỗi 12 tháng)
+    // 4. Mẹ Hoàng Thanh Tâm (Phó nhóm - Viêm dạ dày, Thiếu máu nhẹ - Chuỗi 12 tháng)
     {
       id: 'vit-mom-1',
       family_member_id: 'mem-mom',
@@ -1652,7 +1653,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     };
     inMemoryStore.users.push(newUser);
 
-    // Không tự động tạo nhóm gia đình và không tự gán làm Chủ hộ khi mới đăng ký tài khoản.
+    // Không tự động tạo nhóm gia đình và không tự gán làm Trưởng nhóm khi mới đăng ký tài khoản.
     // Tạo bản ghi thành viên cá nhân độc lập với family_id = null để lưu trữ dữ liệu cá nhân an toàn.
     const personalMember = {
       id: crypto.randomUUID(),
@@ -1854,6 +1855,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         role: fm.role,
         is_dependent: fm.is_dependent || false,
         managed_by: fm.managed_by || null,
+        manager_ids: fm.manager_ids || (fm.managed_by ? [fm.managed_by] : []),
         relationship: fm.relationship,
         date_of_birth: fm.date_of_birth || null,
         joined_at: fm.joined_at,
@@ -1861,6 +1863,15 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       };
     });
     return { rows: result, rowCount: result.length };
+  }
+
+  if (sql.includes('SELECT user_id FROM family_members') && (sql.includes('ANY') || sql.includes('is_dependent = FALSE'))) {
+    const famId = params[0];
+    const targetIds = Array.isArray(params[1]) ? params[1] : [params[1]];
+    const matched = inMemoryStore.familyMembers.filter(
+      (m) => m.family_id === famId && !m.is_dependent && m.user_id && (targetIds.includes(m.user_id) || targetIds.includes(m.id))
+    );
+    return { rows: matched.map((m) => ({ user_id: m.user_id })), rowCount: matched.length };
   }
 
   if (sql.includes('INSERT INTO families')) {
@@ -1878,6 +1889,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('INSERT INTO family_members')) {
     const isDependent = sql.includes('TRUE') || sql.includes('true') || params[4] === true;
     const isOwner = sql.includes("'owner'") || params[3] === 'owner';
+    const mgrIds = sql.includes('manager_ids') ? params[3] : (isDependent && params[2] ? [params[2]] : []);
     const newMem = {
       id: crypto.randomUUID(),
       family_id: params[0],
@@ -1886,6 +1898,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       role: isOwner ? 'owner' : 'member',
       is_dependent: isDependent,
       managed_by: isDependent ? params[2] : null,
+      manager_ids: Array.isArray(mgrIds) ? mgrIds : (isDependent && params[2] ? [params[2]] : []),
       relationship: params[params.length - 1] || 'Thành viên',
       joined_at: new Date().toISOString(),
     };
@@ -2264,7 +2277,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     const list = inMemoryStore.reminders.filter((r) => r.family_member_id === memberId && r.is_active !== false);
     const result = list.map((r) => ({
       ...r,
-      creator_name: 'Chủ hộ',
+      creator_name: 'Trưởng nhóm',
       recent_logs: inMemoryStore.reminderLogs.filter((l) => l.reminder_id === r.id),
     }));
     return { rows: result, rowCount: result.length };

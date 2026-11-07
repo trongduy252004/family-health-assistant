@@ -44,12 +44,12 @@ const GUIDE_SECTIONS: GuideSection[] = [
     bgColor: '#E0F2FE',
     steps: [
       {
-        title: 'Chủ hộ (Owner)',
-        desc: 'Có toàn quyền khởi tạo nhóm gia đình, tạo hồ sơ phụ thuộc (cho Ông/Bà hoặc trẻ nhỏ chưa có điện thoại), phong/bãi nhiệm Phó chủ hộ, sinh mã mời QR và quản lý hồ sơ y tế của mọi thành viên.',
+        title: 'Trưởng nhóm (Owner)',
+        desc: 'Có toàn quyền khởi tạo nhóm gia đình, tạo hồ sơ phụ thuộc (cho Ông/Bà hoặc trẻ nhỏ chưa có điện thoại), phong/bãi nhiệm Phó nhóm, sinh mã mời QR và quản lý hồ sơ y tế của mọi thành viên.',
       },
       {
-        title: 'Phó chủ hộ (Deputy)',
-        desc: 'Hỗ trợ Chủ hộ chăm sóc gia đình: được phép thêm thành viên phụ thuộc, ghi nhận chỉ số sinh hiệu, tạo bệnh án, đơn thuốc, lịch nhắc và chi phí y tế cho các thành viên trong nhà.',
+        title: 'Phó nhóm (Deputy)',
+        desc: 'Hỗ trợ Trưởng nhóm chăm sóc gia đình: được phép thêm thành viên phụ thuộc, ghi nhận chỉ số sinh hiệu, tạo bệnh án, đơn thuốc, lịch nhắc và chi phí y tế cho các thành viên trong nhà.',
       },
       {
         title: 'Thành viên (Member)',

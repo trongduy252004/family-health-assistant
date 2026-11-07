@@ -66,8 +66,8 @@ export const SOSModal: React.FC<SOSModalProps> = ({
             { name: 'Aspirin 81mg', dosage: '1 viên/chiều' },
           ],
           emergencyContacts: [
-            { display_name: 'Chủ hộ (Bố/Mẹ)', phone: '0901234567', role: 'owner' },
-            { display_name: 'Phó chủ hộ (Người chăm sóc)', phone: '0987654321', role: 'deputy' },
+            { display_name: 'Trưởng nhóm (Bố/Mẹ)', phone: '0901234567', role: 'owner' },
+            { display_name: 'Phó nhóm (Người chăm sóc)', phone: '0987654321', role: 'deputy' },
           ],
         },
       });
@@ -219,7 +219,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                     >
                       <View>
                         <Text style={[styles.contactName, { fontSize: scaleFont(13) }]}>
-                          {c.display_name} ({c.role === 'owner' ? 'Chủ hộ' : 'Phó hộ'})
+                          {c.display_name} ({c.role === 'owner' ? 'Trưởng nhóm' : 'Phó nhóm'})
                         </Text>
                         <Text style={[styles.contactPhone, { fontSize: scaleFont(12) }]}>
                           {c.phone || '0901234567'}

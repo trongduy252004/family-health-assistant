@@ -228,7 +228,7 @@ function getStandardScheduleInfo(diseaseName: string, totalDoses: number): {
 
 const AGE_FILTER_OPTIONS = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'upcoming_year', label: 'Sắp tới trong năm' },
+  { id: 'upcoming_year', label: 'Đến hạn trong năm nay' },
   { id: 'infant', label: '0 - 12 tháng' },
   { id: 'toddler', label: '1 - 6 tuổi' },
   { id: 'teen', label: '7 - 18 tuổi' },
@@ -399,19 +399,61 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       return res.toISOString().slice(0, 10);
     };
 
+    // Helper tính ngày dự kiến từ ngày tiêm thực tế của mũi trước
+    const calcDateFromBase = (baseDateStr: string, months: number, days = 0) => {
+      if (!baseDateStr) return '';
+      const [y, m, d] = baseDateStr.slice(0, 10).split('-').map(Number);
+      const targetMonth = new Date(Date.UTC(y, m - 1 + months, 1));
+      const lastDay = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)).getUTCDate();
+      const dayOfMonth = Math.min(d, lastDay);
+      const res = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth(), dayOfMonth + days));
+      return res.toISOString().slice(0, 10);
+    };
+
     // Ánh xạ từng template trong catalog với trạng thái thực tế của thành viên
     const mappedCatalogItems: VaccineScheduleItem[] = catalogTemplates.map((t) => {
       const nonFixed = isNonFixedAgeDisease(t.disease_name || t.disease, t.target_age_group || t.ageGroup);
+      const tDis = (t.disease_name || t.disease || '').toLowerCase().trim();
+      const doseOrder = Number(t.dose_order || t.doseOrder || 1);
+
+      // Tìm xem mũi 1 của bệnh này đã được ghi nhận tiêm hoàn thành hay chưa
+      const dose1OfDisease = schedules.find((s) => {
+        const sDis = (s.disease_prevented || s.vaccine_name || '').toLowerCase().trim();
+        return (
+          (sDis === tDis || sDis.includes(tDis) || tDis.includes(sDis)) &&
+          Number(s.dose_order) === 1 &&
+          s.status === 'completed' &&
+          Boolean(s.administered_date)
+        );
+      });
+      const isDose1Completed = Boolean(dose1OfDisease);
+
+      // Tính ngày khuyến nghị:
+      // - Mũi 1: Tính dựa trên mốc tuổi/ngày sinh
+      // - Mũi tiếp theo (dose > 1): CHỈ CÓ ngày khuyến nghị khi mũi 1 ĐÃ TIÊM
+      let computedScheduledDate = '';
+      if (doseOrder === 1) {
+        computedScheduledDate = nonFixed ? '' : calcScheduledDate(t.target_age_months ?? t.ageMonths ?? 0, t.target_age_days ?? t.ageDays ?? 0);
+      } else if (isDose1Completed && dose1OfDisease?.administered_date) {
+        const dose1Months = dose1OfDisease.target_age_months ?? 0;
+        const currentMonths = t.target_age_months ?? t.ageMonths ?? 0;
+        const intervalMonths = Math.max(1, currentMonths - dose1Months);
+        computedScheduledDate = nonFixed ? '' : calcDateFromBase(dose1OfDisease.administered_date, intervalMonths, t.target_age_days ?? t.ageDays ?? 0);
+      }
 
       // Tìm xem thành viên đã có ghi nhận mũi này chưa
       const matched = schedules.find((s) => {
         if (s.catalog_template_id && s.catalog_template_id === t.id) return true;
         const sDis = (s.disease_prevented || s.vaccine_name || '').toLowerCase().trim();
-        const tDis = (t.disease_name || t.disease || '').toLowerCase().trim();
         return sDis === tDis && Number(s.dose_order) === Number(t.dose_order);
       });
 
       if (matched) {
+        const isMatchedDone = matched.status === 'completed';
+        const finalScheduledDate = isMatchedDone
+          ? (matched.scheduled_date || '')
+          : (nonFixed ? '' : (doseOrder > 1 && !isDose1Completed ? '' : (matched.scheduled_date || computedScheduledDate)));
+
         return {
           ...matched,
           disease_prevented: matched.disease_prevented || t.disease_name || t.disease,
@@ -419,7 +461,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           dose_name: matched.dose_name || t.dose_name || t.doseName,
           target_age_months: matched.target_age_months ?? t.target_age_months ?? t.ageMonths,
           target_age_group: matched.target_age_group || t.target_age_group || t.ageGroup,
-          scheduled_date: (nonFixed && matched.status !== 'completed') ? '' : (matched.scheduled_date || ''),
+          scheduled_date: finalScheduledDate,
           catalog_template_id: t.id,
         };
       }
@@ -430,11 +472,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         family_member_id: memberId,
         vaccine_name: t.disease_name || t.disease,
         disease_prevented: t.disease_name || t.disease,
-        dose_order: t.dose_order || t.doseOrder || 1,
-        dose_name: t.dose_name || t.doseName || `Mũi ${t.dose_order || 1}`,
+        dose_order: doseOrder,
+        dose_name: t.dose_name || t.doseName || `Mũi ${doseOrder}`,
         target_age_months: t.target_age_months ?? t.ageMonths ?? 0,
         target_age_group: t.target_age_group || t.ageGroup || '',
-        scheduled_date: nonFixed ? '' : calcScheduledDate(t.target_age_months ?? t.ageMonths ?? 0, t.target_age_days ?? t.ageDays ?? 0),
+        scheduled_date: computedScheduledDate,
         status: 'scheduled' as const,
         advance_alert_days: t.advance_alert_days ?? t.advanceAlertDays ?? 7,
         catalog_template_id: t.id,
@@ -566,8 +608,35 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   // Filter cards by selected filter in combobox
   const filteredCards = useMemo(() => {
-    if (selectedFilter === 'all' || selectedFilter === 'upcoming_year') return diseaseCards;
+    if (selectedFilter === 'all') return diseaseCards;
     return diseaseCards.filter((card) => {
+      if (selectedFilter === 'upcoming_year') {
+        const now = new Date();
+        const todayStr = now.toISOString().slice(0, 10);
+        const oneYearLaterStr = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const currentMonths = memberAgeInfo?.months ?? 0;
+
+        return card.items.some((item) => {
+          if (item.status === 'completed' || item.status === 'skipped') return false;
+          // Mũi tiếp theo nếu mũi 1 chưa tiêm thì chưa thể có lịch trong năm
+          if (Number(item.dose_order) > 1 && !item.scheduled_date) return false;
+
+          const targetMonths = item.target_age_months ?? -1;
+          const scheduled = item.scheduled_date ? item.scheduled_date.slice(0, 10) : '';
+
+          // 1. Thuộc mốc tuổi trong năm hiện tại (trong vòng 12 tháng tới)
+          const isAgeInYear = targetMonths >= currentMonths && targetMonths < currentMonths + 12;
+
+          // 2. Ngày khuyến nghị tiêm nằm trong vòng 12 tháng tới
+          const isDateInYear = Boolean(scheduled && scheduled >= todayStr && scheduled <= oneYearLaterStr);
+
+          // 3. Vắc xin Cúm mùa tiêm định kỳ hàng năm
+          const isFlu = /cúm/i.test(card.name);
+
+          return isAgeInYear || isDateInYear || isFlu;
+        });
+      }
+
       return card.items.some((item) => {
         const months = item.target_age_months ?? -1;
         const group = (item.target_age_group || '').toLowerCase();
@@ -589,7 +658,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         return true;
       });
     });
-  }, [diseaseCards, selectedFilter]);
+  }, [diseaseCards, selectedFilter, memberAgeInfo]);
 
   const fetchVaccines = useCallback(async (isInitial = false) => {
     if (!memberId) return;
@@ -1075,11 +1144,63 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         {/* ========================================================================= */}
         {/* DANH SÁCH CÁC BỆNH THEO BỘ LỌC ĐỘ TUỔI */}
         {/* ========================================================================= */}
-        {totalCount > 0 && selectedFilter !== 'upcoming_year' && (
+        {totalCount > 0 && (
           <>
+            {/* THẺ THÔNG TIN ĐỘ TUỔI & NHẮC CÚM KHI CHỌN LỌC TRONG NĂM */}
+            {selectedFilter === 'upcoming_year' && memberAgeInfo && (
+              <View style={styles.ageProfileCard}>
+                <View style={styles.ageProfileTop}>
+                  <View style={styles.ageProfileInfo}>
+                    <Text style={styles.ageProfileName}>{memberName}</Text>
+                    <TouchableOpacity
+                      onPress={() => setNeedsBirthDate(true)}
+                      activeOpacity={0.7}
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}
+                    >
+                      <Text style={styles.ageProfileDetail}>
+                        Sinh ngày: <Text style={{ fontWeight: '600', color: '#0F766E' }}>{memberAgeInfo.dobFormatted}</Text> (Chỉnh sửa)
+                      </Text>
+                    </TouchableOpacity>
+                    <View style={styles.ageBadgeRow}>
+                      <View style={styles.ageCurrentBadge}>
+                        <Text style={styles.ageCurrentBadgeText}>Tuổi hiện tại: {memberAgeInfo.ageDisplay}</Text>
+                      </View>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* NHẮC NHỞ TIÊM CÚM ĐỊNH KỲ HÀNG NĂM NẾU CẦN */}
+            {selectedFilter === 'upcoming_year' && upcomingYearAnalysis.annualBoosterNeeded && (
+              <View style={styles.annualFluCard}>
+                <View style={styles.annualFluHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.annualFluTitle}>Mũi nhắc định kỳ: Vắc xin Cúm mùa năm nay</Text>
+                    <Text style={styles.annualFluDesc}>
+                      Khuyến cáo WHO & Bộ Y tế: Người từ 6 tháng tuổi trở lên nên tiêm nhắc vắc xin Cúm 1 mũi mỗi năm để cập nhật chủng virus cúm mới nhất.
+                    </Text>
+                  </View>
+                </View>
+                {canEdit && (
+                  <TouchableOpacity
+                    style={styles.btnRecordFlu}
+                    onPress={handleQuickAddFluShot}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={styles.btnRecordFluText}>＋ Ghi nhận đã tiêm Cúm mùa năm nay</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
+
             {filteredCards.length === 0 ? (
               <View style={styles.noFilterCard}>
-                <Text style={styles.noFilterText}>Không có mũi tiêm nào trong nhóm tuổi này.</Text>
+                <Text style={styles.noFilterText}>
+                  {selectedFilter === 'upcoming_year'
+                    ? 'Không có mũi tiêm nào đến hạn trong năm nay.'
+                    : 'Không có mũi tiêm nào trong nhóm tuổi này.'}
+                </Text>
               </View>
             ) : (
               filteredCards.map((card) => {
@@ -1131,6 +1252,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                           const isSkipped = item.status === 'skipped';
                           const doseTitle = formatCleanDoseTitle(item);
                           const ageLabel = getAgeOnlyLabel(item.target_age_group, item.target_age_months);
+                          const doseOrder = Number(item.dose_order || 1);
+                          const dose1 = card.items.find((d) => Number(d.dose_order) === 1);
+                          const isDose1Done = dose1 && dose1.status === 'completed' && Boolean(dose1.administered_date);
+                          const isWaitingDose1 = !isDone && doseOrder > 1 && !isDose1Done;
+
                           return (
                             <TouchableOpacity
                               key={item.id || idx}
@@ -1150,22 +1276,33 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                                     Độ tuổi tiêm: <Text style={styles.doseItemDetailBold}>{ageLabel}</Text>
                                   </Text>
 
-                                  {/* Dòng 3: Khuyến nghị: 20/10/2024 (nếu có ngày khuyến nghị hoặc đã tiêm; để trống nếu bệnh không có lịch cố định) */}
-                                  {(isDone ? item.administered_date : item.scheduled_date) ? (
+                                  {/* Dòng 3: Khuyến nghị: hiển thị ngày khuyến nghị hoặc đã tiêm; nếu chưa tiêm mũi 1 thì chờ tiêm mũi 1 */}
+                                  {isDone && item.administered_date ? (
                                     <Text style={styles.doseItemDetailLine}>
-                                      {isDone ? 'Đã tiêm: ' : 'Khuyến nghị: '}
-                                      <Text style={[styles.doseItemDetailBold, isDone ? styles.dateDone : isSkipped ? styles.dateSkipped : styles.dateUpcoming]}>
-                                        {formatVNDate(isDone ? item.administered_date : item.scheduled_date)}
+                                      Đã tiêm:{' '}
+                                      <Text style={[styles.doseItemDetailBold, styles.dateDone]}>
+                                        {formatVNDate(item.administered_date)}
+                                      </Text>
+                                    </Text>
+                                  ) : isWaitingDose1 ? (
+                                    <Text style={styles.doseItemDetailLine}>
+                                      Khuyến nghị:{' '}
+                                      <Text style={{ color: '#64748B', fontWeight: '500', fontStyle: 'italic' }}>
+                                        Chờ tiêm mũi 1
+                                      </Text>
+                                    </Text>
+                                  ) : item.scheduled_date ? (
+                                    <Text style={styles.doseItemDetailLine}>
+                                      Khuyến nghị:{' '}
+                                      <Text style={[styles.doseItemDetailBold, isSkipped ? styles.dateSkipped : styles.dateUpcoming]}>
+                                        {formatVNDate(item.scheduled_date)}
                                       </Text>
                                     </Text>
                                   ) : null}
 
-                                  {/* Cơ sở tiêm & Số lô & Vắc-xin nếu có */}
-                                  {(item.vaccine_name && item.vaccine_name !== card.name) || item.administered_location || item.batch_number ? (
+                                  {/* Cơ sở tiêm & Số lô nếu có */}
+                                  {item.administered_location || item.batch_number ? (
                                     <View style={styles.doseMetaWrap}>
-                                      {item.vaccine_name && item.vaccine_name !== card.name ? (
-                                        <Text style={styles.doseMetaTag}>Vắc-xin: {item.vaccine_name}</Text>
-                                      ) : null}
                                       {item.administered_location ? (
                                         <Text style={styles.doseMetaTag}>Cơ sở: {item.administered_location}</Text>
                                       ) : null}
@@ -1278,302 +1415,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               </TouchableOpacity>
             )}
           </>
-        )}
-
-        {/* ========================================================================= */}
-        {/* PHẦN: MŨI TIÊM SẮP TỚI TRONG NĂM (DỰA VÀO TUỔI HIỆN TẠI) */}
-        {/* ========================================================================= */}
-        {totalCount > 0 && selectedFilter === 'upcoming_year' && (
-          <View style={styles.upcomingYearSection}>
-            {/* THẺ THÔNG TIN ĐỘ TUỔI THÀNH VIÊN */}
-            {memberAgeInfo && (
-              <View style={styles.ageProfileCard}>
-                <View style={styles.ageProfileTop}>
-                  <View style={styles.ageProfileInfo}>
-                    <Text style={styles.ageProfileName}>{memberName}</Text>
-                    <TouchableOpacity
-                      onPress={() => setNeedsBirthDate(true)}
-                      activeOpacity={0.7}
-                      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}
-                    >
-                      <Text style={styles.ageProfileDetail}>
-                        Sinh ngày: <Text style={{ fontWeight: '600', color: '#0F766E' }}>{memberAgeInfo.dobFormatted}</Text> (Chỉnh sửa)
-                      </Text>
-                    </TouchableOpacity>
-                    <View style={styles.ageBadgeRow}>
-                      <View style={styles.ageCurrentBadge}>
-                        <Text style={styles.ageCurrentBadgeText}>Tuổi hiện tại: {memberAgeInfo.ageDisplay}</Text>
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Tóm tắt tình trạng tiêm trong năm */}
-                <View style={styles.ageStatsRow}>
-                  <View style={styles.ageStatItem}>
-                    <Text style={[styles.ageStatNum, { color: upcomingYearAnalysis.overdue.length > 0 ? '#DC2626' : '#15803D' }]}>
-                      {upcomingYearAnalysis.overdue.length}
-                    </Text>
-                    <Text style={styles.ageStatLabel}>Cần tiêm bù</Text>
-                  </View>
-                  <View style={styles.ageStatDivider} />
-                  <View style={styles.ageStatItem}>
-                    <Text style={[styles.ageStatNum, { color: '#0284C7' }]}>
-                      {upcomingYearAnalysis.dueThisMonth.length + upcomingYearAnalysis.upcomingYear.length}
-                    </Text>
-                    <Text style={styles.ageStatLabel}>Đến hạn trong năm</Text>
-                  </View>
-                  <View style={styles.ageStatDivider} />
-                  <View style={styles.ageStatItem}>
-                    <Text style={[styles.ageStatNum, { color: '#16A34A' }]}>
-                      {upcomingYearAnalysis.completedThisYear.length}
-                    </Text>
-                    <Text style={styles.ageStatLabel}>Đã tiêm năm nay</Text>
-                  </View>
-                </View>
-              </View>
-            )}
-
-            {/* DANH SÁCH 1: CÁC MŨI QUÁ HẠN / CẦN TIÊM BÙ NGAY */}
-            {upcomingYearAnalysis.overdue.length > 0 && (
-              <View style={styles.upcomingGroup}>
-                <View style={[styles.groupHeadingRow, styles.groupHeadingOverdue]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleOverdue}>Mũi cần tiêm bù ({upcomingYearAnalysis.overdue.length})</Text>
-                    <Text style={styles.groupHeadingSubOverdue}>
-                      Đã qua mốc tuổi khuyến cáo nhưng chưa ghi nhận tiêm. Cần tiêm bù sớm để đảm bảo kháng thể.
-                    </Text>
-                  </View>
-                </View>
-
-                {upcomingYearAnalysis.overdue.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.upcomingCard, styles.upcomingCardOverdue]}
-                    activeOpacity={canEdit ? 0.7 : 1}
-                    onPress={() => canEdit && handleOpenDoseModal(item)}
-                  >
-                    <View style={styles.upcomingCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.upcomingStatusTagRow}>
-                          <View style={styles.tagOverdue}>
-                            <Text style={styles.tagOverdueText}>CẦN TIÊM BÙ</Text>
-                          </View>
-                          <Text style={styles.tagAgeGroup}>{item.target_age_group || 'Mốc tuổi chuẩn'}</Text>
-                        </View>
-                        <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
-                        <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
-                        </Text>
-                        <Text style={styles.upcomingDateText}>
-                          Khuyến nghị: <Text style={{ color: '#DC2626', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
-                        </Text>
-                      </View>
-
-                      {canEdit && (
-                        <View style={styles.upcomingActionCol}>
-                          <View style={styles.pendingBadge}>
-                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {/* DANH SÁCH 2: MŨI ĐẾN HẠN TRONG THÁNG (30 NGÀY TỚI) */}
-            {upcomingYearAnalysis.dueThisMonth.length > 0 && (
-              <View style={styles.upcomingGroup}>
-                <View style={[styles.groupHeadingRow, styles.groupHeadingThisMonth]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleThisMonth}>Đến hạn trong tháng ({upcomingYearAnalysis.dueThisMonth.length})</Text>
-                    <Text style={styles.groupHeadingSubThisMonth}>
-                      Đến hạn trong 30 ngày tới. Hãy chuẩn bị liên hệ trung tâm tiêm chủng.
-                    </Text>
-                  </View>
-                </View>
-
-                {upcomingYearAnalysis.dueThisMonth.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.upcomingCard, styles.upcomingCardThisMonth]}
-                    activeOpacity={canEdit ? 0.7 : 1}
-                    onPress={() => canEdit && handleOpenDoseModal(item)}
-                  >
-                    <View style={styles.upcomingCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.upcomingStatusTagRow}>
-                          <View style={styles.tagThisMonth}>
-                            <Text style={styles.tagThisMonthText}>TRONG THÁNG</Text>
-                          </View>
-                          <Text style={styles.tagAgeGroup}>{item.target_age_group}</Text>
-                        </View>
-                        <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
-                        <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
-                        </Text>
-                        <Text style={styles.upcomingDateText}>
-                          Khuyến nghị: <Text style={{ color: '#D97706', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
-                        </Text>
-                      </View>
-
-                      {canEdit && (
-                        <View style={styles.upcomingActionCol}>
-                          <View style={styles.pendingBadge}>
-                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {/* DANH SÁCH 3: CÁC MŨI SẮP TỚI TRONG NĂM TUỔI HIỆN TẠI */}
-            {upcomingYearAnalysis.upcomingYear.length > 0 && (
-              <View style={styles.upcomingGroup}>
-                <View style={[styles.groupHeadingRow, styles.groupHeadingUpcoming]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleUpcoming}>
-                      Lịch tiêm trong năm ({upcomingYearAnalysis.upcomingYear.length})
-                    </Text>
-                    <Text style={styles.groupHeadingSubUpcoming}>
-                      Các mũi theo phác đồ đến hạn trong vòng 12 tháng tới
-                    </Text>
-                  </View>
-                </View>
-
-                {upcomingYearAnalysis.upcomingYear.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={styles.upcomingCard}
-                    activeOpacity={canEdit ? 0.7 : 1}
-                    onPress={() => canEdit && handleOpenDoseModal(item)}
-                  >
-                    <View style={styles.upcomingCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <View style={styles.upcomingStatusTagRow}>
-                          <View style={styles.tagUpcoming}>
-                            <Text style={styles.tagUpcomingText}>TRONG NĂM</Text>
-                          </View>
-                          <Text style={styles.tagAgeGroup}>{item.target_age_group}</Text>
-                        </View>
-                        <Text style={styles.upcomingVaccineName}>{item.disease_prevented || item.vaccine_name}</Text>
-                        <Text style={styles.upcomingDoseName}>
-                          Liều tiêm: <Text style={{ fontWeight: '700' }}>{formatCleanDoseTitle(item)}</Text>
-                        </Text>
-                        <Text style={styles.upcomingDateText}>
-                          Khuyến nghị: <Text style={{ color: '#0284C7', fontWeight: '700' }}>{formatVNDate(item.scheduled_date)}</Text>
-                        </Text>
-                      </View>
-
-                      {canEdit && (
-                        <View style={styles.upcomingActionCol}>
-                          <View style={styles.pendingBadge}>
-                            <Text style={styles.pendingBadgeText}>Cập nhật ›</Text>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-
-            {/* NHẮC NHỞ TIÊM CÚM ĐỊNH KỲ HÀNG NĂM (CHO MỌI ĐỘ TUỔI TỪ 6 THÁNG) */}
-            {upcomingYearAnalysis.annualBoosterNeeded && (
-              <View style={styles.annualFluCard}>
-                <View style={styles.annualFluHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.annualFluTitle}>Mũi nhắc định kỳ: Vắc xin Cúm mùa năm nay</Text>
-                    <Text style={styles.annualFluDesc}>
-                      Khuyến cáo WHO & Bộ Y tế: Người từ 6 tháng tuổi trở lên nên tiêm nhắc vắc xin Cúm 1 mũi mỗi năm để cập nhật chủng virus cúm mới nhất.
-                    </Text>
-                  </View>
-                </View>
-                {canEdit && (
-                  <TouchableOpacity
-                    style={styles.btnRecordFlu}
-                    onPress={handleQuickAddFluShot}
-                    activeOpacity={0.8}
-                  >
-                    <Text style={styles.btnRecordFluText}>＋ Ghi nhận đã tiêm Cúm mùa năm nay</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            )}
-
-            {/* KHI NĂM NAY HOÀN TOÀN KHÔNG CÓ MŨI BẮT BUỘC NÀO (NGƯỜI LỚN HOẶC ĐÃ TIÊM ĐẦY ĐỦ) */}
-            {upcomingYearAnalysis.overdue.length === 0 &&
-              upcomingYearAnalysis.dueThisMonth.length === 0 &&
-              upcomingYearAnalysis.upcomingYear.length === 0 && (
-                <View style={styles.allClearCard}>
-                  <Text style={styles.allClearTitle}>Hồ sơ tiêm chủng năm nay đầy đủ</Text>
-                  <Text style={styles.allClearDesc}>
-                    Ở mốc {memberAgeInfo?.ageDisplay || 'tuổi hiện tại'}, {memberName} không có mũi tiêm phòng cơ bản nào bị quá hạn.
-                  </Text>
-                  <Text style={styles.allClearTip}>
-                    Lời khuyên sức khỏe: Duy trì tiêm nhắc Cúm mùa hàng năm và tiêm nhắc vắc xin Bạch hầu - Uốn ván (Tdap) mỗi 10 năm một lần.
-                  </Text>
-                  {canEdit && (
-                    <TouchableOpacity
-                      style={styles.btnAddCustomClear}
-                      onPress={() => setShowAddCustomModal(true)}
-                      activeOpacity={0.8}
-                    >
-                      <Text style={styles.btnAddCustomClearText}>＋ Thêm mũi tiêm ngoài phác đồ</Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              )}
-
-            {/* DANH SÁCH 4: CÁC MŨI ĐÃ HOÀN THÀNH TRONG NĂM NAY */}
-            {upcomingYearAnalysis.completedThisYear.length > 0 && (
-              <View style={styles.upcomingGroup}>
-                <View style={[styles.groupHeadingRow, styles.groupHeadingDone]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.groupHeadingTitleDone}>
-                      Đã hoàn thành trong năm ({upcomingYearAnalysis.completedThisYear.length})
-                    </Text>
-                    <Text style={styles.groupHeadingSubDone}>
-                      Các mũi tiêm đã được tiêm trong vòng 12 tháng qua
-                    </Text>
-                  </View>
-                </View>
-
-                {upcomingYearAnalysis.completedThisYear.map((item) => (
-                  <TouchableOpacity
-                    key={item.id}
-                    style={[styles.upcomingCard, styles.upcomingCardDone]}
-                    activeOpacity={canEdit ? 0.7 : 1}
-                    onPress={() => canEdit && handleOpenDoseModal(item)}
-                  >
-                    <View style={styles.upcomingCardHeader}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.upcomingVaccineNameDone}>{item.disease_prevented || item.vaccine_name}</Text>
-                        <Text style={styles.upcomingDoseName}>
-                          Liều: <Text style={{ fontWeight: '700' }}>{item.dose_name || `Mũi ${item.dose_order}`}</Text>
-                        </Text>
-                        <Text style={styles.upcomingDateDoneText}>
-                          Đã tiêm ngày: <Text style={{ fontWeight: '700', color: '#15803D' }}>{formatVNDate(item.administered_date)}</Text>
-                        </Text>
-                      </View>
-                      {canEdit && (
-                        <View style={styles.upcomingActionCol}>
-                          <View style={styles.doneBadge}>
-                            <Text style={styles.doneBadgeText}>✓ Đã tiêm</Text>
-                          </View>
-                        </View>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
-          </View>
         )}
 
         {/* THÔNG BÁO GHI CHÚ DUY NHẤT Ở CUỐI TRANG: NHẮC TRƯỚC 1 TUẦN */}

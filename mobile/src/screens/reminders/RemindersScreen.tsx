@@ -11,6 +11,7 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Header } from '../../components/common/Header';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
@@ -23,7 +24,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { remindersService } from '../../api/reminders.service';
 import { treatmentService } from '../../api/treatment.service';
-import { Reminder } from '../../types';
+import { Reminder, MainTabParamList } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
@@ -35,6 +36,8 @@ import { confirmDialog } from '../../utils/confirmDialog';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 export type StreamModule = 'daily' | 'treatment' | 'vaccine';
+
+type Props = BottomTabScreenProps<MainTabParamList, 'RemindersTab'>;
 
 const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
 const DAY_SHORT_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -125,17 +128,23 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   return dots;
 };
 
-export const RemindersScreen: React.FC = () => {
+export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const { refreshNotifications } = useNotifications();
-  const [activeStream, setActiveStream] = useState<StreamModule>('daily');
+  const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(() => {
+    if (route.params?.selectedDate) {
+      const parsed = new Date(route.params.selectedDate);
+      if (!isNaN(parsed.getTime())) return parsed;
+    }
+    return new Date();
+  });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
@@ -147,13 +156,25 @@ export const RemindersScreen: React.FC = () => {
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
   const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
-  const [hasLoadedVaccine, setHasLoadedVaccine] = useState(false);
+
+  const routeStream = route.params?.stream;
+  const routeSelectedDate = route.params?.selectedDate;
+
+  // Lắng nghe và đồng bộ ngay khi route params thay đổi từ ngoài chuyển vào
+  useEffect(() => {
+    if (routeStream) {
+      setActiveStream(routeStream);
+    }
+  }, [routeStream]);
 
   useEffect(() => {
-    if (activeStream === 'vaccine') {
-      setHasLoadedVaccine(true);
+    if (routeSelectedDate) {
+      const parsed = new Date(routeSelectedDate);
+      if (!isNaN(parsed.getTime())) {
+        setSelectedDate(parsed);
+      }
     }
-  }, [activeStream]);
+  }, [routeSelectedDate]);
 
   const fetchReminders = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -245,10 +266,19 @@ export const RemindersScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
+      if (route.params?.stream) {
+        setActiveStream(route.params.stream);
+      }
+      if (route.params?.selectedDate) {
+        const parsed = new Date(route.params.selectedDate);
+        if (!isNaN(parsed.getTime())) {
+          setSelectedDate(parsed);
+        }
+      }
       fetchReminders();
       fetchTreatmentCount();
       fetchVaccineCount();
-    }, [fetchReminders, fetchTreatmentCount, fetchVaccineCount])
+    }, [route.params?.stream, route.params?.selectedDate, fetchReminders, fetchTreatmentCount, fetchVaccineCount])
   );
 
   const onRefresh = async () => {
@@ -522,15 +552,10 @@ export const RemindersScreen: React.FC = () => {
     return isReminderActiveOnDate(r, selectedDate);
   });
 
-  // Lọc 2: Lịch khám bệnh (đúng ngày hoặc nhắc trước 1 ngày)
+  // Lọc 2: Lịch khám bệnh (chỉ hiển thị vào đúng ngày đặt lịch)
   const appointmentReminders = reminders.filter((r) => {
     if (r.reminder_type !== 'vaccination' && r.reminder_type !== 'appointment' && r.reminder_type !== 'checkup') return false;
-    const targetDate = getReminderTargetDate(r);
-    if ((r.frequency_type || 'daily') === 'none') {
-      return isReminderActiveOnDate(r, selectedDate) || isDueOrOneDayAdvance(targetDate, selectedDate);
-    }
-    if (!isReminderActiveOnDate(r, selectedDate)) return false;
-    return isDueOrOneDayAdvance(targetDate, selectedDate);
+    return isReminderActiveOnDate(r, selectedDate);
   });
 
   // Đếm số lượng lịch trong ngày hôm đó chưa xác nhận hoàn thành (Lịch ngày)
@@ -673,8 +698,8 @@ export const RemindersScreen: React.FC = () => {
       )}
 
       {/* STREAM 2: TIÊM CHỦNG CHUẨN Y TẾ THEO ĐỘ TUỔI (STANDARD VACCINE SCHEDULE) */}
-      {(hasLoadedVaccine || activeStream === 'vaccine') && (
-        <View style={[styles.streamContentWrapper, activeStream !== 'vaccine' && { display: 'none' }]}>
+      {activeStream === 'vaccine' && (
+        <View style={styles.streamContentWrapper}>
           <VaccineScheduleView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}

@@ -270,7 +270,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           <View style={styles.manualContainer}>
             <Text style={styles.manualTitle}>Nhập mã gia đình trực tiếp</Text>
             <Text style={styles.manualSub}>
-              Mã mời gồm 6 - 8 ký tự được chia sẻ bởi Chủ hộ gia đình (ví dụ: FH8888).
+              Mã mời gồm 6 - 8 ký tự được chia sẻ bởi Trưởng nhóm gia đình (ví dụ: FH8888).
             </Text>
 
             <TextInput

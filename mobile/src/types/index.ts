@@ -54,6 +54,8 @@ export interface FamilyMember {
   is_dependent?: boolean;
   managedBy?: string;
   managed_by?: string;
+  manager_ids?: string[];
+  managerIds?: string[];
   manager_name?: string;
   relationship?: string;
   date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
@@ -71,6 +73,8 @@ export interface MyFamilyItem {
   relationship: string;
   is_dependent?: boolean;
   managed_by?: string;
+  manager_ids?: string[];
+  managerIds?: string[];
   manager_name?: string;
   date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
 }
@@ -413,7 +417,7 @@ export type MainTabParamList = {
   HomeTab: undefined;
   VitalsTab: undefined;
   RecordsTab: undefined;
-  RemindersTab: undefined;
+  RemindersTab: { stream?: 'daily' | 'treatment' | 'vaccine'; selectedDate?: string } | undefined;
   ExpensesTab: undefined;
   AITab: undefined;
   ProfileTab: undefined;

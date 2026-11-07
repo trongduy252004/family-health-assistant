@@ -14,6 +14,27 @@ import {
 import { useNotifications, NotificationCategory, AppNotification } from '../../context/NotificationContext';
 import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { formatDateVN } from '../../utils/datetime';
+
+const cleanDisplayTime = (label?: string): string => {
+  if (!label) return '';
+  let cleaned = String(label).trim();
+  // Thay thế chuỗi ISO timestamp thành định dạng ngày VN: 2026-11-06T00:00:00.000Z -> 06/11/2026
+  cleaned = cleaned.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})/g, (iso) => {
+    return formatDateVN(iso);
+  });
+  // Xóa đuôi Z lẻ ở giờ như 08:00Z -> 08:00
+  cleaned = cleaned.replace(/(\b\d{1,2}:\d{2})Z\b/gi, '$1');
+  cleaned = cleaned.replace(/Z$/i, '');
+  return cleaned;
+};
+
+const cleanDisplayText = (text?: string): string => {
+  if (!text) return '';
+  return text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+(?:Z|[+-]\d{2}:\d{2})/g, (iso) => {
+    return formatDateVN(iso);
+  }).replace(/(\b\d{1,2}:\d{2})Z\b/gi, '$1');
+};
 
 export const NotificationModal: React.FC = () => {
   const {
@@ -81,8 +102,10 @@ export const NotificationModal: React.FC = () => {
       navigate('RecordsTab');
     } else if (item.type === 'new_member' || item.type === 'group_info' || item.category === 'group') {
       navigate('ProfileTab');
+    } else if (item.type === 'vaccine_schedule') {
+      navigate('RemindersTab', { stream: 'vaccine' });
     } else if (item.type === 'reminder_due' || item.category === 'reminders') {
-      navigate('RemindersTab');
+      navigate('RemindersTab', { stream: 'daily' });
     } else {
       navigate('HomeTab');
     }
@@ -184,11 +207,11 @@ export const NotificationModal: React.FC = () => {
                           <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
                             {item.title}
                           </Text>
-                          <Text style={styles.timeLabel}>{item.timeLabel}</Text>
+                          <Text style={styles.timeLabel}>{cleanDisplayTime(item.timeLabel)}</Text>
                         </View>
 
                         <Text style={styles.notifDesc} numberOfLines={2}>
-                          {item.description}
+                          {cleanDisplayText(item.description)}
                         </Text>
 
                         <View style={styles.notifActionsRow}>

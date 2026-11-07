@@ -143,7 +143,7 @@ export const FamilyManagementView: React.FC = () => {
             {family?.name || 'Nhóm Gia Đình'}
           </h2>
           <p style={{ fontSize: 13, color: '#94a3b8', marginTop: 4 }}>
-            Quản trị viên / Chủ hộ có toàn quyền phân quyền Phó chủ hộ và quản lý hồ sơ các thế hệ.
+            Quản trị viên / Trưởng nhóm có toàn quyền phân quyền Phó nhóm và quản lý hồ sơ các thế hệ.
           </p>
         </div>
 
@@ -281,11 +281,6 @@ export const FamilyManagementView: React.FC = () => {
                       </div>
                       <div style={{ fontSize: 12, color: '#94a3b8', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 2 }}>
                         <span>Vai vế: <strong style={{ color: '#38bdf8' }}>{member.relationship || 'Thành viên'}</strong></span>
-                        {formatAge(member.date_of_birth) && (
-                          <span style={{ color: '#34d399', background: 'rgba(16, 185, 129, 0.15)', padding: '1px 7px', borderRadius: 6, fontWeight: 600, fontSize: 11 }}>
-                            🎂 {formatAge(member.date_of_birth)}
-                          </span>
-                        )}
                         {member.gender ? <span>• {member.gender}</span> : null}
                       </div>
                     </div>
@@ -297,7 +292,7 @@ export const FamilyManagementView: React.FC = () => {
                       isMemberOwner ? 'badge-owner' : isCaregiver ? 'badge-caregiver' : 'badge-member'
                     }`}
                   >
-                    {isMemberOwner ? 'Chủ Hộ' : isCaregiver ? 'Phó Chủ Hộ' : 'Thành Viên'}
+                    {isMemberOwner ? 'Trưởng Nhóm' : isCaregiver ? 'Phó Nhóm' : 'Thành Viên'}
                   </span>
                 </div>
 
@@ -345,7 +340,7 @@ export const FamilyManagementView: React.FC = () => {
                         className="btn btn-secondary"
                         style={{ padding: '6px 12px', fontSize: 12 }}
                       >
-                        Bãi nhiệm Phó chủ hộ
+                        Bãi nhiệm Phó nhóm
                       </button>
                     ) : (
                       <button
@@ -354,7 +349,7 @@ export const FamilyManagementView: React.FC = () => {
                         style={{ padding: '6px 12px', fontSize: 12 }}
                       >
                         <ShieldCheck size={14} />
-                        Bổ nhiệm Phó chủ hộ
+                        Bổ nhiệm Phó nhóm
                       </button>
                     )}
                   </div>

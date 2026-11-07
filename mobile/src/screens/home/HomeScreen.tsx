@@ -466,7 +466,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
             <TouchableOpacity
               style={styles.metricBox}
-              onPress={() => navigation.navigate('RemindersTab')}
+              onPress={() => navigation.navigate('RemindersTab', { stream: 'daily' })}
               activeOpacity={0.75}
             >
               <Text style={styles.metricLabel}>Lịch hôm nay</Text>
@@ -563,7 +563,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={[styles.sectionTitle, { fontSize: scaleFont(15) }]}>
             Lịch nhắc hôm nay ({todayReminders.length})
           </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('RemindersTab')}>
+          <TouchableOpacity onPress={() => navigation.navigate('RemindersTab', { stream: 'daily' })}>
             <Text style={[styles.linkText, { fontSize: scaleFont(12) }]}>Quản lý lịch ›</Text>
           </TouchableOpacity>
         </View>
@@ -571,7 +571,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {todayReminders.length === 0 ? (
           <TouchableOpacity
             style={styles.emptyReminderCard}
-            onPress={() => navigation.navigate('RemindersTab')}
+            onPress={() => navigation.navigate('RemindersTab', { stream: 'daily' })}
             activeOpacity={0.8}
           >
             <Text style={styles.emptyReminderIcon}>⏰</Text>
@@ -596,7 +596,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 <TouchableOpacity
                   key={rem.id}
                   style={styles.todayReminderItem}
-                  onPress={() => navigation.navigate('RemindersTab')}
+                  onPress={() =>
+                    navigation.navigate('RemindersTab', {
+                      stream: rem.reminder_type === 'vaccination' ? 'vaccine' : 'daily',
+                    })
+                  }
                   activeOpacity={0.8}
                 >
                   <Text style={styles.todayReminderEmoji}>{typeIcon}</Text>
@@ -635,7 +639,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {upcomingVaccines.length > 0 && (
           <TouchableOpacity
             style={styles.vaccineCompactCard}
-            onPress={() => navigation.navigate('RemindersTab')}
+            onPress={() => navigation.navigate('RemindersTab', { stream: 'vaccine' })}
             activeOpacity={0.85}
           >
             <Text style={{ fontSize: 20 }}>💉</Text>
@@ -779,7 +783,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       <EmergencyMedicalIDModal
         visible={showMedicalIDModal}
         onClose={() => setShowMedicalIDModal(false)}
-        memberName={activeMember?.displayName || user?.full_name || 'Chủ hộ'}
+        memberName={activeMember?.displayName || user?.full_name || 'Trưởng nhóm'}
         relationship={activeMember?.relationship || activeMember?.role || 'Chủ tài khoản'}
         bloodType={user?.blood_type || 'O+'}
         allergies={user?.allergies || 'Không có tiền sử dị ứng thuốc nghiêm trọng'}

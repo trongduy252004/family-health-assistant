@@ -409,7 +409,7 @@ export const AuthScreen: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <span>👨‍👩‍👦 <strong>Bố Cường</strong> (Chủ hộ - Gia đình 3 thế hệ)</span>
+              <span>👨‍👩‍👦 <strong>Bố Cường</strong> (Trưởng nhóm - Gia đình 3 thế hệ)</span>
               <span style={{ color: '#10b981', fontSize: 11 }}>Chọn ➔</span>
             </button>
 
@@ -429,7 +429,7 @@ export const AuthScreen: React.FC = () => {
                 cursor: 'pointer',
               }}
             >
-              <span>👩‍⚕️ <strong>Mẹ Dung</strong> (Phó chủ hộ / Caregiver)</span>
+              <span>👩‍⚕️ <strong>Mẹ Dung</strong> (Phó nhóm / Caregiver)</span>
               <span style={{ color: '#38bdf8', fontSize: 11 }}>Chọn ➔</span>
             </button>
 

@@ -35,7 +35,7 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       [familyMemberId]
     );
 
-    // 3. Lấy số điện thoại khẩn cấp của Chủ hộ / Phó chủ hộ trong gia đình
+    // 3. Lấy số điện thoại khẩn cấp của Trưởng nhóm / Phó nhóm trong gia đình
     const contactsRes = await pool.query(
       `SELECT fm.display_name, u.phone, fm.role
        FROM family_members fm

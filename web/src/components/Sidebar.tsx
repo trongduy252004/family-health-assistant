@@ -181,7 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, onTabChange }) => 
             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
               <ShieldCheck size={11} color="#34d399" />
               <span style={{ fontSize: 11, color: '#94a3b8' }}>
-                {user?.role === 'OWNER' ? 'Chủ hộ' : user?.role === 'CAREGIVER' ? 'Phó chủ hộ' : 'Thành viên'}
+                {user?.role === 'OWNER' ? 'Trưởng nhóm' : user?.role === 'CAREGIVER' ? 'Phó nhóm' : 'Thành viên'}
               </span>
             </div>
           </div>

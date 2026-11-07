@@ -318,7 +318,16 @@ export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
   if (!rem) return false;
   if (rem.is_active === false) return false;
 
+  const isAppointment = rem.reminder_type === 'appointment' || rem.reminder_type === 'checkup';
   const { startDate, endDate } = getReminderDateRange(rem);
+
+  // Lịch khám bệnh: Luôn là sự kiện chỉ diễn ra vào đúng ngày đặt lịch (không lặp lại các ngày khác)
+  if (isAppointment) {
+    const oneDay = startDate || endDate;
+    if (!oneDay) return false;
+    return calendarKey(targetDate) === calendarKey(oneDay);
+  }
+
   const freq = rem.frequency_type || 'daily';
 
   if (freq === 'none') {

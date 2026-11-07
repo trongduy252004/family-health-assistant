@@ -295,8 +295,11 @@ export const generateVaccineSchedule = async (req: AuthRequest, res: Response): 
       if (preservedSet.has(key)) continue;
 
       const isNonRoutine = isNonFixedAgeDisease(t.disease, t.disease, t.ageGroup);
-      const scheduledDate = isNonRoutine ? null : addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
-      const status = isNonRoutine ? 'scheduled' : computeDynamicStatus(scheduledDate);
+      const isSubsequentDose = Number(t.doseOrder) > 1;
+      // Quy tắc y tế: Chỉ mũi đầu tiên (dose 1) mới có ngày khuyến nghị cố định ban đầu.
+      // Các mũi tiếp theo (dose > 1) chỉ có ngày khuyến nghị khi người dùng tiêm mũi đầu tiên.
+      const scheduledDate = (isNonRoutine || isSubsequentDose) ? null : addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
+      const status = (isNonRoutine || isSubsequentDose) ? 'scheduled' : computeDynamicStatus(scheduledDate);
 
       const resInsert = await pool.query(
         `INSERT INTO vaccine_schedules (
@@ -381,8 +384,38 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
     }
 
     const currentShot = shotRes.rows[0];
+    const nextDoseOrder = Number(currentShot.dose_order) + 1;
+
+    // Khi người dùng tiêm xong 1 mũi -> Tự động tính và cập nhật ngày khuyến nghị cho mũi tiếp theo
+    if (newStatus === 'completed' && actualAdministeredDate) {
+      const nextShotRes = await pool.query(
+        `SELECT id, target_age_months, status, scheduled_date
+         FROM vaccine_schedules
+         WHERE family_member_id = $1
+           AND (vaccine_name = $2 OR disease_prevented = $3)
+           AND dose_order = $4
+           AND status != 'completed'
+         ORDER BY id ASC LIMIT 1`,
+        [memberId, currentShot.vaccine_name, currentShot.disease_prevented, nextDoseOrder]
+      );
+
+      if (nextShotRes.rows.length > 0) {
+        const nextShot = nextShotRes.rows[0];
+        const currentMonths = Number(currentShot.target_age_months || 0);
+        const nextMonths = Number(nextShot.target_age_months || currentMonths + 1);
+        const diffMonths = Math.max(1, nextMonths - currentMonths);
+        const calculatedNextDate = addMonthsToIsoDate(actualAdministeredDate, diffMonths);
+
+        await pool.query(
+          `UPDATE vaccine_schedules
+           SET scheduled_date = $1, status = $2, updated_at = CURRENT_TIMESTAMP
+           WHERE id = $3`,
+          [calculatedNextDate, computeDynamicStatus(calculatedNextDate), nextShot.id]
+        );
+      }
+    }
+
     if (newStatus === 'completed' && currentShot.recurrence_months > 0) {
-      const nextDoseOrder = Number(currentShot.dose_order) + 1;
       const nextExists = await pool.query(
         `SELECT id FROM vaccine_schedules WHERE family_member_id = $1 AND vaccine_name = $2 AND dose_order = $3 AND target_age_group IS NOT DISTINCT FROM $4 LIMIT 1`,
         [memberId, currentShot.vaccine_name, nextDoseOrder, currentShot.target_age_group]

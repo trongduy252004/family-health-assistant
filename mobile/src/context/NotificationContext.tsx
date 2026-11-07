@@ -60,7 +60,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { activeMember, families } = useFamily();
+  const { activeMember, families, selfMember } = useFamily();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [completedNotifIds, setCompletedNotifIds] = useState<string[]>([]);
@@ -143,6 +143,25 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return rawDate.substring(0, 10);
     };
 
+    const cleanTimeLabel = (rawTime?: string): string => {
+      if (!rawTime) return '';
+      const s = String(rawTime).trim();
+      if (s.includes('T')) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          return `${hh}:${mm}`;
+        }
+      }
+      const stripped = s.replace(/z$/i, '').trim();
+      const m = stripped.match(/^(\d{1,2}):(\d{2})/);
+      if (m) {
+        return `${m[1].padStart(2, '0')}:${m[2]}`;
+      }
+      return stripped.substring(0, 5);
+    };
+
     try {
       // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
       const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
@@ -161,7 +180,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
 
         times.forEach((timeStr: string) => {
-          const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
+          const shortTime = cleanTimeLabel(timeStr);
+          if (!shortTime) return;
           const notifId = `rem_${rem.id}_${shortTime}`;
 
           // Nếu đã xác nhận hoàn thành/bỏ qua trong phiên này -> Bỏ thông báo
@@ -292,21 +312,29 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     try {
-      // 3. Thành viên mới thêm / Thông báo nhóm gia đình
+      // 3. Thông báo thành viên mới gia nhập nhóm gần đây (trong 24 giờ qua)
       if (families && families.length > 0) {
         families.forEach((mem) => {
-          const notifId = `mem_${mem.member_id}`;
+          const joinedAt = (mem as any).joined_at;
+          if (!joinedAt) return;
+          const memDate = new Date(joinedAt);
+          if (isNaN(memDate.getTime())) return;
+          const diffMs = now.getTime() - memDate.getTime();
+          // Chỉ thông báo nếu mới tham gia trong 24 giờ và không phải chính mình
+          if (diffMs > 24 * 60 * 60 * 1000 || diffMs < 0) return;
+          if (mem.member_id === selfMember?.member_id) return;
+
+          const notifId = `mem_joined_${mem.member_id}`;
           if (completedNotifIds.includes(notifId)) return;
 
-          const memDate = (mem as any).joined_at ? new Date((mem as any).joined_at) : new Date();
           aggregated.push({
             id: notifId,
             type: 'new_member',
             category: 'group',
-            title: `Thành viên nhóm: ${mem.display_name}`,
-            description: `Vai trò: ${mem.relationship || mem.role} thuộc nhóm ${mem.family_name}`,
+            title: `Thành viên mới: ${mem.display_name}`,
+            description: `${mem.display_name} vừa tham gia nhóm với vai trò ${mem.relationship || mem.role}.`,
             timeLabel: formatSmartRelativeTimeVN(memDate),
-            icon: '👥',
+            icon: '👋',
             memberName: mem.display_name || 'Gia đình',
             isRead: readIds.includes(notifId),
             rawDate: memDate,
@@ -319,11 +347,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
 
     try {
-      // 4. Cảnh báo sinh hiệu bất thường
+      // 4. Cảnh báo sinh hiệu bất thường trong ngày (24 giờ qua)
       const vitalList = await vitalsService.getMemberVitalSigns(activeMember.memberId);
-      const warningVitals = vitalList.filter(
-        (v: VitalSign) => (v.warning_level || v.warningLevel) === 'warning' || (v.warning_level || v.warningLevel) === 'danger'
-      );
+      const warningVitals = vitalList.filter((v: VitalSign) => {
+        const level = v.warning_level || v.warningLevel;
+        if (level !== 'warning' && level !== 'danger') return false;
+        const vitDate = new Date(v.measured_at || v.measuredAt || 0);
+        if (isNaN(vitDate.getTime())) return false;
+        // Chỉ cảnh báo sinh hiệu đo trong 24 giờ gần nhất
+        return (now.getTime() - vitDate.getTime()) <= 24 * 60 * 60 * 1000 && (now.getTime() - vitDate.getTime()) >= 0;
+      });
 
       warningVitals.slice(0, 3).forEach((v: VitalSign) => {
         const notifId = `vit_${v.id}`;
@@ -362,7 +395,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               type: 'treatment_roadmap',
               category: 'reminders',
               title: `🎉 [Bắt đầu đợt điều trị] ${rm.title}`,
-              description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${rm.start_date} - ${rm.end_date}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
+              description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${formatDateVN(rm.start_date)} - ${formatDateVN(rm.end_date)}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
               timeLabel: 'Hôm nay',
               icon: '🚀',
               memberName: activeMember.displayName || 'Thành viên',
@@ -393,7 +426,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           }
         }
 
-        // Chu kỳ uống / nghỉ ngắt quãng
+        // Chu kỳ uống mới bắt đầu
         if (rm.cycleStatus) {
           const cs = rm.cycleStatus;
           if (cs.phase === 'on' && cs.currentDayInCycle === 1) {
@@ -413,23 +446,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 data: { roadmapId: rm.id },
               });
             }
-          } else if (cs.phase === 'off') {
-            const notifId = `rm_cycle_off_${rm.id}_${todayStr}`;
-            if (!completedNotifIds.includes(notifId)) {
-              aggregated.push({
-                id: notifId,
-                type: 'treatment_roadmap',
-                category: 'reminders',
-                title: `⏸️ [Giai đoạn nghỉ ngắt quãng] ${rm.title}`,
-                description: `Hôm nay đang trong giai đoạn nghỉ ngắt quãng (${cs.currentDayInCycle}/${cs.totalCycleDays} ngày). Không cần uống liều hôm nay.`,
-                timeLabel: 'Hôm nay',
-                icon: '☕',
-                memberName: activeMember.displayName || 'Thành viên',
-                isRead: readIds.includes(notifId),
-                rawDate: new Date(),
-                data: { roadmapId: rm.id },
-              });
-            }
           }
         }
       }
@@ -441,25 +457,37 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       // 6. AUTOMATION ENGINE: SỔ TIÊM CHỦNG CHUẨN Y TẾ (VACCINE SCHEDULE ALERTS)
       const res = await vaccineService.getMemberSchedule(activeMember.memberId);
       const vaccines = res.vaccines || [];
+
+      // Mũi tiêm quá hạn: Chỉ lấy tối đa 2 mũi quá hạn gần nhất để tránh ngập lụt thông báo
+      const overdueList = vaccines
+        .filter((v: any) => v.status === 'overdue' && v.scheduled_date)
+        .slice(0, 2);
+
+      for (const v of overdueList) {
+        const notifId = `vac_overdue_${v.id}`;
+        if (!completedNotifIds.includes(notifId)) {
+          const dateDisplay = formatDateVN(v.scheduled_date);
+          aggregated.push({
+            id: notifId,
+            type: 'vaccine_schedule',
+            category: 'medical',
+            title: `🚨 [Quá hạn tiêm chủng] ${v.vaccine_name}`,
+            description: `Mũi tiêm ${v.dose_name}${dateDisplay ? ` (Khuyến nghị: ${dateDisplay})` : ''} đã quá hạn. Vui lòng cho ${activeMember.displayName} đi tiêm bổ sung.`,
+            timeLabel: dateDisplay ? `Quá hạn (${dateDisplay})` : 'Quá hạn',
+            icon: '💉',
+            memberName: activeMember.displayName || 'Thành viên',
+            isRead: readIds.includes(notifId),
+            rawDate: v.scheduled_date ? new Date(v.scheduled_date) : new Date(),
+            data: { vaccineId: v.id },
+          });
+        }
+      }
+
       for (const v of vaccines) {
-        if (v.status === 'overdue') {
-          const notifId = `vac_overdue_${v.id}`;
-          if (!completedNotifIds.includes(notifId)) {
-            aggregated.push({
-              id: notifId,
-              type: 'vaccine_schedule',
-              category: 'medical',
-              title: `🚨 [Cảnh báo quá hạn tiêm] ${v.vaccine_name}`,
-              description: `Mũi tiêm ${v.dose_name} (Hẹn: ${v.scheduled_date}) đã quá hạn! Vui lòng đưa ${activeMember.displayName} đến cơ sở y tế tiêm bổ sung sớm.`,
-              timeLabel: `Quá hạn từ ${v.scheduled_date}`,
-              icon: '💉',
-              memberName: activeMember.displayName || 'Thành viên',
-              isRead: readIds.includes(notifId),
-              rawDate: new Date(),
-              data: { vaccineId: v.id },
-            });
-          }
-        } else if (v.scheduled_date === tomorrowStr && v.status !== 'completed') {
+        if (v.status === 'completed' || v.status === 'overdue' || !v.scheduled_date) continue;
+        const vDateStr = String(v.scheduled_date).slice(0, 10);
+
+        if (vDateStr === tomorrowStr) {
           const notifId = `vac_tomorrow_${v.id}`;
           if (!completedNotifIds.includes(notifId)) {
             aggregated.push({
@@ -476,7 +504,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               data: { vaccineId: v.id },
             });
           }
-        } else if (v.scheduled_date === todayStr && v.status !== 'completed') {
+        } else if (vDateStr === todayStr) {
           const notifId = `vac_today_${v.id}`;
           if (!completedNotifIds.includes(notifId)) {
             aggregated.push({
@@ -484,7 +512,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               type: 'vaccine_schedule',
               category: 'medical',
               title: `💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
-              description: `Hôm nay là ngày khuyến nghị tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy ghi nhận chứng nhận trên ứng dụng.`,
+              description: `Hôm nay là ngày khuyến nghị tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy cập nhật sổ tiêm chủng.`,
               timeLabel: 'Hôm nay',
               icon: '🏥',
               memberName: activeMember.displayName || 'Thành viên',
@@ -587,9 +615,43 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       console.warn('Lỗi kiểm tra thông báo BHYT:', e);
     }
 
-    setNotifications(aggregated);
+    // Lọc trùng lặp id
+    const seenIds = new Set<string>();
+    const uniqueList = aggregated.filter((item) => {
+      if (seenIds.has(item.id)) return false;
+      seenIds.add(item.id);
+      return true;
+    });
+
+    // Sắp xếp thông minh & gọn gàng:
+    // 1. Chưa đọc lên trước đã đọc
+    // 2. Mức độ ưu tiên khẩn cấp
+    // 3. Thời gian mới nhất lên đầu
+    uniqueList.sort((a, b) => {
+      if (!a.isRead && b.isRead) return -1;
+      if (a.isRead && !b.isRead) return 1;
+
+      const getPriority = (item: AppNotification) => {
+        if (item.type === 'vitals_warning') return 4;
+        if (item.type === 'insurance_expiry' && item.timeLabel.includes('Hôm nay')) return 4;
+        if (item.type === 'reminder_due' && item.timeLabel.includes('Hôm nay')) return 3;
+        if (item.type === 'vaccine_schedule' && item.timeLabel.includes('Hôm nay')) return 3;
+        if (item.timeLabel.includes('Ngày mai')) return 2;
+        if (item.type === 'insurance_expiry') return 1;
+        return 0;
+      };
+
+      const prioDiff = getPriority(b) - getPriority(a);
+      if (prioDiff !== 0) return prioDiff;
+
+      const timeA = a.rawDate ? new Date(a.rawDate).getTime() : 0;
+      const timeB = b.rawDate ? new Date(b.rawDate).getTime() : 0;
+      return timeB - timeA;
+    });
+
+    setNotifications(uniqueList);
     setLoading(false);
-  }, [activeMember, families, readIds, completedNotifIds]);
+  }, [activeMember, families, selfMember, readIds, completedNotifIds]);
 
   useEffect(() => {
     refreshNotifications();

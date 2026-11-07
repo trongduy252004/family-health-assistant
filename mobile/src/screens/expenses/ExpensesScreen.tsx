@@ -783,7 +783,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
 
             {/* DÒNG CHỮ CHÂN TRANG */}
             <Text style={styles.footerNoteText}>
-              Theo dõi chi phí giúp chủ hộ chủ động ngân sách.
+              Theo dõi chi phí giúp trưởng nhóm chủ động ngân sách.
             </Text>
           </>
         )}

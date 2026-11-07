@@ -23,7 +23,7 @@
 
 | Phân hệ / Vai trò | Email đăng nhập | Mật khẩu | Họ và tên | Chức năng kiểm thử chính |
 | :--- | :--- | :---: | :--- | :--- |
-| **Chủ hộ (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền, cấp cứu SOS |
+| **Trưởng nhóm (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền, cấp cứu SOS |
 | **Phó chủ (Deputy)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Tạo đơn thuốc, ghi nhận sinh hiệu, theo dõi tuân thủ |
 | **Thành viên (Member)**| `trongduysv7@gmail.com` | `Password123!` | Đào Trọng Duy (Con) | Hồ sơ cá nhân, đo sinh hiệu, tư vấn Bác sĩ AI |
 
@@ -52,8 +52,8 @@ family-health-assistant/
 ```
 
 ### 2. Mô hình 4 Tác nhân (Actors) theo chuẩn phân quyền RBAC
-1. **Chủ hộ (Family Owner):** Người khởi tạo nhóm gia đình, nắm quyền quản trị tối cao. Bổ nhiệm/bãi nhiệm Phó chủ hộ, xóa thành viên thường, giải tán nhóm hoặc chuyển giao quyền trước khi rời nhóm. Quản lý toàn quyền dữ liệu của bản thân và các thành viên phụ thuộc (trẻ em, người cao tuổi không dùng smartphone).
-2. **Phó chủ hộ (Co-host / Caregiver):** Người được Chủ hộ phân quyền chia sẻ gánh nặng chăm sóc; có quyền tạo/sửa hồ sơ thành viên phụ thuộc, cập nhật sinh hiệu, đơn thuốc, lịch nhắc nhở; có quyền xóa thành viên thường. Tuyệt đối không có quyền phân quyền vai trò, không được xóa Chủ hộ/Phó chủ khác và không thể giải tán nhóm.
+1. **Trưởng nhóm (Family Owner):** Người khởi tạo nhóm gia đình, nắm quyền quản trị tối cao. Bổ nhiệm/bãi nhiệm Phó nhóm, xóa thành viên thường, giải tán nhóm hoặc chuyển giao quyền trước khi rời nhóm. Quản lý toàn quyền dữ liệu của bản thân và các thành viên phụ thuộc (trẻ em, người cao tuổi không dùng smartphone).
+2. **Phó nhóm (Co-host / Caregiver):** Người được Trưởng nhóm phân quyền chia sẻ gánh nặng chăm sóc; có quyền tạo/sửa hồ sơ thành viên phụ thuộc, cập nhật sinh hiệu, đơn thuốc, lịch nhắc nhở; có quyền xóa thành viên thường. Tuyệt đối không có quyền phân quyền vai trò, không được xóa Trưởng nhóm/Phó nhóm khác và không thể giải tán nhóm.
 3. **Thành viên gia đình (Family Member):** Tham gia qua mã QR hoặc chuỗi mã mời 6 ký tự; tự quản lý hồ sơ, sinh hiệu, lịch nhắc cá nhân và hỏi đáp với Trợ lý AI. Không can thiệp vào dữ liệu của thành viên khác.
 4. **Trợ lý AI Y tế (System AI Agent):** Tác nhân tự động hóa chủ động giám sát luồng sinh hiệu thời gian thực theo ngưỡng WHO, kích hoạt cảnh báo đỏ SOS, bóc tách OCR đơn thuốc và trả lời y khoa dựa trên RAG.
 
@@ -102,8 +102,8 @@ Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.exam
 
 | Vai trò | Email đăng nhập | Mật khẩu | Mô tả dữ liệu |
 | :--- | :--- | :---: | :--- |
-| **Chủ hộ (Ba)** | `ba.khuong@familyhealth.vn` | `123456` | Chủ hộ Đào Trọng Khương, quản lý toàn bộ gia đình 3 thế hệ. |
-| **Phó chủ hộ (Mẹ)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm, có quyền thêm/sửa thành viên phụ thuộc và sinh hiệu. |
+| **Trưởng nhóm (Ba)** | `ba.khuong@familyhealth.vn` | `123456` | Trưởng nhóm Đào Trọng Khương, quản lý toàn bộ gia đình 3 thế hệ. |
+| **Phó nhóm (Mẹ)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm, có quyền thêm/sửa thành viên phụ thuộc và sinh hiệu. |
 | **Thành viên (Con)**| `trongduysv7@gmail.com` | `Password123!` | Tài khoản Đào Trọng Duy đã xác thực OTP email. |
 
 ---

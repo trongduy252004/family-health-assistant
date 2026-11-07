@@ -46,7 +46,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
         {sortedFamilies.map((m) => {
           const isSelected = activeMember?.memberId === m.member_id;
           const isDependent = m.is_dependent;
-          const managerName = m.manager_name || 'Chủ hộ';
+          const managerName = m.manager_name || 'Trưởng nhóm';
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;
@@ -54,11 +54,13 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
           const avatarUri = (m as any).avatar_url || (m as any).avatarUrl || (m as any).avatar;
           const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
-          const roleOrRel = m.role === 'owner'
-            ? (m.relationship || 'Chủ hộ')
+          let roleOrRel = m.role === 'owner'
+            ? (m.relationship || 'Trưởng nhóm')
             : (m.relationship && m.relationship !== 'Thành viên'
               ? m.relationship
-              : (m.role === 'deputy' ? 'Phó chủ' : 'Thành viên'));
+              : (m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'));
+          if (roleOrRel === 'Chủ hộ') roleOrRel = 'Trưởng nhóm';
+          if (roleOrRel === 'Phó chủ' || roleOrRel === 'Phó chủ hộ') roleOrRel = 'Phó nhóm';
 
           return (
             <TouchableOpacity

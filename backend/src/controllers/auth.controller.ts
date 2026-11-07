@@ -126,7 +126,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
     ]);
 
     // Đảm bảo người dùng có bản ghi hồ sơ cá nhân độc lập (chưa thuộc gia đình nào: family_id = NULL)
-    // để có thể ghi nhận sinh hiệu, lịch tiêm, bệnh án của chính mình mà không tự động tạo gia đình hay tự gán Chủ hộ.
+    // để có thể ghi nhận sinh hiệu, lịch tiêm, bệnh án của chính mình mà không tự động tạo gia đình hay tự gán Trưởng nhóm.
     const checkMem = await pool.query('SELECT id FROM family_members WHERE user_id = $1', [user.id]);
     if (checkMem.rows.length === 0) {
       await pool.query(

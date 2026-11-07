@@ -203,8 +203,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           <>
           <View style={styles.detailCard}>
             <Text style={styles.doseTitle}>Mũi {selected.dose_order}</Text>
-            <Text style={styles.detailLine}>Tên mũi/vắc-xin: {selected.dose_name || selected.vaccine_name}</Text>
-            <Text style={styles.detailLine}>Loại vắc-xin: {selected.vaccine_name}</Text>
+            <Text style={styles.detailLine}>Liều tiêm: {selected.dose_name || `Mũi ${selected.dose_order}`}</Text>
             <Text style={styles.detailLine}>Độ tuổi: {ageLabel(selected)}</Text>
             {selected.target_age_group ? <Text style={styles.detailLine}>Ghi chú phác đồ: {selected.target_age_group}</Text> : null}
             <Text style={styles.detailLine}>Ngày khuyến nghị: {formatDate(selected.scheduled_date)}</Text>

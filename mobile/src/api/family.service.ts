@@ -18,6 +18,7 @@ export interface CreateDependentPayload {
   displayName: string;
   relationship?: string;
   dateOfBirth?: string; // YYYY-MM-DD — ngày sinh riêng cho trẻ phụ thuộc
+  managerIds?: string[]; // Danh sách ID các thành viên có tài khoản chịu trách nhiệm quản lý
 }
 
 export interface UpdateMemberPayload {
