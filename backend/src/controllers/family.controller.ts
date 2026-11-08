@@ -908,13 +908,17 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
 // 13. Tách tài khoản phụ thuộc thành 1 tài khoản riêng độc lập với tên đăng nhập và mật khẩu
 export const graduateDependentProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ message: 'Vui lòng đăng nhập để thực hiện chức năng này.' });
+    return;
+  }
   const { familyId, targetMemberId, account, password, fullName } = req.body;
 
   const memberId = targetMemberId || req.body.memberId;
 
-  if (!familyId || !memberId || !account || !password) {
+  if (!memberId || !account || !password) {
     res.status(400).json({
-      message: 'Vui lòng cung cấp đầy đủ thông tin: ID nhóm gia đình, ID thành viên, tài khoản đăng nhập và mật khẩu.',
+      message: 'Vui lòng cung cấp đầy đủ thông tin: ID thành viên, tài khoản đăng nhập và mật khẩu.',
     });
     return;
   }
@@ -939,36 +943,47 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
   const phone = isPhone ? trimmedAccount : null;
 
   try {
-    // 1. Kiểm tra thành viên mục tiêu trong nhóm gia đình
+    // 1. Kiểm tra thành viên mục tiêu trong nhóm gia đình (tìm theo id hoặc user_id)
     const memberRes = await pool.query(
       `SELECT id, family_id, user_id, display_name, role, is_dependent, managed_by, manager_ids, date_of_birth
-       FROM family_members WHERE id = $1 AND family_id = $2`,
-      [memberId, familyId]
+       FROM family_members WHERE id = $1 OR user_id = $1`,
+      [memberId]
     );
 
     if (memberRes.rows.length === 0) {
-      res.status(404).json({ message: 'Không tìm thấy hồ sơ thành viên trong gia đình này.' });
+      console.warn(`[graduateDependentProfile] 404: Không tìm thấy thành viên với ID: ${memberId}`);
+      res.status(404).json({ message: `Không tìm thấy hồ sơ thành viên trong hệ thống.` });
       return;
     }
 
     const member = memberRes.rows[0];
+    const actualFamilyId = member.family_id || familyId;
 
     if (!member.is_dependent || member.user_id) {
       res.status(400).json({ message: 'Thành viên này đã có tài khoản người dùng độc lập, không thể tách thêm.' });
       return;
     }
 
-    // 2. Quyền thực hiện: Chỉ Trưởng nhóm, Phó nhóm, hoặc Người chăm sóc/quản lý được chỉ định
+    // 2. Quyền thực hiện: Trưởng nhóm, Phó nhóm, Người tạo gia đình, hoặc Người chăm sóc/quản lý được chỉ định
     const requesterRes = await pool.query(
-      `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
-      [familyId, userId]
+      `SELECT id, role FROM family_members WHERE family_id = $1 AND user_id = $2`,
+      [actualFamilyId, userId]
     );
     const requesterRole = requesterRes.rows[0]?.role;
+    const requesterMemberId = requesterRes.rows[0]?.id;
+
+    // Kiểm tra thêm từ bảng families nếu là người tạo nhóm
+    const famRes = await pool.query(`SELECT created_by FROM families WHERE id = $1`, [actualFamilyId]);
+    const isCreator = famRes.rows[0]?.created_by === userId;
+
+    const mgrIds: string[] = Array.isArray(member.manager_ids) ? member.manager_ids : [];
     const isManager =
       member.managed_by === userId ||
-      (Array.isArray(member.manager_ids) && member.manager_ids.includes(userId));
+      (requesterMemberId && member.managed_by === requesterMemberId) ||
+      mgrIds.includes(userId) ||
+      (requesterMemberId && mgrIds.includes(requesterMemberId));
 
-    if (requesterRole !== 'owner' && requesterRole !== 'deputy' && !isManager) {
+    if (requesterRole !== 'owner' && requesterRole !== 'deputy' && !isCreator && !isManager) {
       res.status(403).json({
         message: 'Bạn không có quyền tách tài khoản này. Chỉ Trưởng nhóm, Phó nhóm hoặc Người chăm sóc được phân công mới có thể tạo tài khoản riêng cho thành viên phụ thuộc.',
       });
@@ -988,40 +1003,66 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
       return;
     }
 
-    // 4. Băm mật khẩu và tạo user mới trong bảng users
-    const passwordHash = await bcrypt.hash(password, 10);
-    const userFullName = fullName?.trim() || member.display_name;
+    // Định dạng ngày sinh an toàn cho kiểu DATE của PostgreSQL
+    let birthDateVal: string | null = null;
+    if (member.date_of_birth) {
+      const d = new Date(member.date_of_birth);
+      if (!isNaN(d.getTime())) {
+        birthDateVal = d.toISOString().slice(0, 10);
+      }
+    }
 
-    const newUserRes = await pool.query(
-      `INSERT INTO users (full_name, email, phone, password_hash, date_of_birth, is_verified)
-       VALUES ($1, $2, $3, $4, $5, TRUE)
-       RETURNING id, full_name, email, phone, date_of_birth, is_verified, created_at`,
-      [userFullName, email, phone, passwordHash, member.date_of_birth || null]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-    const newUser = newUserRes.rows[0];
+      // 4. Băm mật khẩu và tạo user mới trong bảng users
+      const passwordHash = await bcrypt.hash(password, 10);
+      const userFullName = fullName?.trim() || member.display_name;
 
-    // 5. Cập nhật bản ghi family_members hiện tại:
-    // Gán user_id = newUser.id, chuyển is_dependent = FALSE, role = 'member', gỡ bỏ managed_by & manager_ids
-    // Toàn bộ dữ liệu lịch sử sức khỏe (chỉ số sinh hiệu, tiêm chủng, lịch nhắc, bệnh án) giữ nguyên 100% vì đều liên kết qua family_member_id (member.id)
-    const updatedMemberRes = await pool.query(
-      `UPDATE family_members
-       SET user_id = $1, is_dependent = FALSE, role = 'member', managed_by = NULL, manager_ids = '{}'
-       WHERE id = $2
-       RETURNING id, family_id, user_id, display_name, role, is_dependent, relationship, date_of_birth`,
-      [newUser.id, memberId]
-    );
+      const newUserRes = await client.query(
+        `INSERT INTO users (full_name, email, phone, password_hash, date_of_birth, is_verified)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
+         RETURNING id, full_name, email, phone, date_of_birth, is_verified, created_at`,
+        [userFullName, email, phone, passwordHash, birthDateVal]
+      );
 
-    res.status(200).json({
-      message: `Tách tài khoản thành công! "${member.display_name}" hiện đã trở thành thành viên độc lập và có thể đăng nhập bằng ${trimmedAccount} với mật khẩu vừa tạo. Toàn bộ lịch sử sức khỏe đã được bảo lưu nguyên vẹn.`,
-      user: {
-        id: newUser.id,
-        fullName: newUser.full_name,
-        account: email || phone,
-      },
-      member: updatedMemberRes.rows[0],
-    });
+      const newUser = newUserRes.rows[0];
+
+      // 5. Cập nhật bản ghi family_members hiện tại:
+      // Gán user_id = newUser.id, chuyển is_dependent = FALSE, role = 'member', gỡ bỏ managed_by & manager_ids
+      // Dùng '{}'::uuid[] để tương thích 100% với kiểu dữ liệu UUID[] của PostgreSQL
+      // Toàn bộ dữ liệu lịch sử sức khỏe (chỉ số sinh hiệu, tiêm chủng, lịch nhắc, bệnh án) giữ nguyên 100% vì đều liên kết qua family_member_id (member.id)
+      const updatedMemberRes = await client.query(
+        `UPDATE family_members
+         SET user_id = $1, is_dependent = FALSE, role = 'member', managed_by = NULL, manager_ids = '{}'::uuid[]
+         WHERE id = $2
+         RETURNING id, family_id, user_id, display_name, role, is_dependent, relationship, date_of_birth`,
+        [newUser.id, member.id]
+      );
+
+      await client.query('COMMIT');
+
+      res.status(200).json({
+        message: `Tách tài khoản thành công! "${member.display_name}" hiện đã trở thành thành viên độc lập và có thể đăng nhập bằng ${trimmedAccount} với mật khẩu vừa tạo. Toàn bộ lịch sử sức khỏe đã được bảo lưu nguyên vẹn.`,
+        user: {
+          id: newUser.id,
+          fullName: newUser.full_name,
+          account: email || phone,
+        },
+        member: updatedMemberRes.rows[0] || { ...member, user_id: newUser.id, is_dependent: false, role: 'member' },
+      });
+    } catch (txErr) {
+      await client.query('ROLLBACK');
+      throw txErr;
+    } finally {
+      client.release();
+    }
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi tách tài khoản phụ thuộc.', error: (error as Error).message });
+    console.error('Lỗi khi tách tài khoản phụ thuộc:', error);
+    res.status(500).json({
+      message: (error as Error).message || 'Lỗi khi tách tài khoản phụ thuộc.',
+      error: (error as Error).message,
+    });
   }
 };

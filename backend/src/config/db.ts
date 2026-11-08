@@ -1736,7 +1736,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   // checkMemberAccess in vaccine.controller.ts: SELECT fm.id FROM family_members fm WHERE fm.id = $1 AND fm.family_id IN ...
   if (
     sql.includes('SELECT fm.id FROM family_members') ||
-    (sql.includes('FROM family_members fm') && sql.includes('family_id IN'))
+    (sql.includes('FROM family_members fm') && sql.includes('WHERE fm.id = $1') && sql.includes('family_id IN'))
   ) {
     const memberId = params[0];
     const userId = params[1];
@@ -2382,7 +2382,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [], rowCount: 1 };
   }
 
-  if (sql.includes('UPDATE family_members') && sql.includes('display_name')) {
+  if (sql.includes('UPDATE family_members') && sql.includes('SET display_name = $1')) {
     const dispName = params[0];
     const rel = params[1];
     let dob: any = undefined;
@@ -2443,7 +2443,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('UPDATE family_members SET role')) {
     const newRole = params[0];
     const memberId = params[1];
-    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId || (item as any).member_id === memberId);
     if (m) m.role = newRole;
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
@@ -2453,7 +2453,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     if (sql.includes('manager_ids')) {
       const newMgrIds = params[1];
       const memberId = params[2];
-      const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+      const m = inMemoryStore.familyMembers.find((item) => item.id === memberId || (item as any).member_id === memberId);
       if (m) {
         m.managed_by = newMgr;
         m.manager_ids = Array.isArray(newMgrIds) ? newMgrIds : [newMgr];
@@ -2461,7 +2461,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
     }
     const memberId = params[1];
-    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId || (item as any).member_id === memberId);
     if (m) {
       m.managed_by = newMgr;
       if (!m.manager_ids || !m.manager_ids.includes(newMgr)) {
@@ -2474,7 +2474,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('UPDATE family_members') && sql.includes('user_id = $1')) {
     const newUserId = params[0];
     const memberId = params[1];
-    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId || (item as any).member_id === memberId);
     if (m) {
       m.user_id = newUserId;
       m.is_dependent = false;
@@ -2489,11 +2489,11 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
 
-  if (sql.includes('FROM family_members WHERE id = $1')) {
+  if (sql.includes('FROM family_members WHERE id = $1') || sql.includes('FROM family_members WHERE id = $1 OR user_id = $1')) {
     const memberId = params[0];
     const familyId = params[1];
-    let m = inMemoryStore.familyMembers.find((item) => item.id === memberId && (!familyId || item.family_id === familyId));
-    if (!m) m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    let m = inMemoryStore.familyMembers.find((item) => (item.id === memberId || (item as any).member_id === memberId || item.user_id === memberId) && (!familyId || item.family_id === familyId));
+    if (!m) m = inMemoryStore.familyMembers.find((item) => item.id === memberId || (item as any).member_id === memberId || item.user_id === memberId);
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
 

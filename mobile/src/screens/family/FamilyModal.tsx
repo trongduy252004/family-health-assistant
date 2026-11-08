@@ -377,9 +377,21 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   };
 
   const handleSeparateDependent = async () => {
-    if (!activeMember?.familyId || !separateDependentTarget) return;
+    if (!separateDependentTarget) return;
 
     setSeparateError('');
+    const targetFamId =
+      separateDependentTarget.family_id ||
+      activeMember?.familyId ||
+      families.find((f) => Boolean(f.family_id))?.family_id ||
+      '';
+    const targetId = separateDependentTarget.member_id || separateDependentTarget.id;
+
+    if (!targetId) {
+      setSeparateError('Không xác định được ID thành viên cần tách.');
+      return;
+    }
+
     const targetName = separateFullName.trim() || separateDependentTarget.display_name;
     const account = separateAccount.trim();
     const password = separatePassword;
@@ -408,9 +420,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
     setIsSeparatingDependent(true);
     try {
-      const targetId = separateDependentTarget.member_id || separateDependentTarget.id;
-      await familyService.graduateDependent({
-        familyId: activeMember.familyId,
+      const res = await familyService.graduateDependent({
+        familyId: targetFamId,
         targetMemberId: targetId,
         account,
         password,
@@ -419,16 +430,30 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
       const memberName = separateDependentTarget.display_name;
       setSeparateDependentTarget(null);
+
+      // Cập nhật ngay activeMember nếu đang chọn đúng thành viên này
+      if (activeMember && (activeMember.memberId === targetId || (activeMember as any).id === targetId)) {
+        setActiveMember({
+          ...activeMember,
+          displayName: targetName,
+          role: 'member',
+          userId: res.user?.id,
+        });
+      }
+
+      // Làm mới danh sách gia đình và roster để cập nhật ngay trạng thái độc lập
+      await refreshFamilies();
+      await fetchRoster();
+
       Alert.alert(
         'Tách tài khoản thành công! 🎉',
-        `Thành viên "${memberName}" giờ đây đã trở thành thành viên độc lập trong gia đình.\n\nThông tin đăng nhập:\n• Tên đăng nhập: ${account}\n• Mật khẩu: ${password}\n\nToàn bộ lịch sử sức khỏe, bệnh án, chỉ số sinh hiệu và lịch nhắc được bảo toàn nguyên vẹn 100%!`,
-        [{ text: 'Đồng ý' }]
+        `Thành viên "${memberName}" giờ đây đã trở thành thành viên độc lập trong gia đình.\n\nThông tin đăng nhập:\n• Tên đăng nhập: ${account}\n• Mật khẩu: ${password}\n\nToàn bộ lịch sử sức khỏe, bệnh án, chỉ số sinh hiệu và lịch nhắc nhở đã được bảo toàn nguyên vẹn 100%! Trạng thái thành viên trong nhóm đã được cập nhật thành Thành viên độc lập.`
       );
-      await refreshFamilies();
-      fetchRoster();
     } catch (e: any) {
-      const errMsg = e?.response?.data?.message || 'Không thể tách tài khoản phụ thuộc. Vui lòng thử lại sau.';
+      const errMsg = e?.response?.data?.message || e?.message || 'Không thể tách tài khoản phụ thuộc. Vui lòng thử lại sau.';
+      console.error('Lỗi khi tách tài khoản phụ thuộc:', e);
       setSeparateError(errMsg);
+      Alert.alert('Không thể tách tài khoản', errMsg);
     } finally {
       setIsSeparatingDependent(false);
     }
