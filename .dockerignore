@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.git
+.github
+mobile
+web
+dist
+**/dist
+npm-debug.log
+yarn-error.log
+.DS_Store
+
