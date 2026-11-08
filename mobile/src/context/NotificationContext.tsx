@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { useFamily } from './FamilyContext';
+import { useAuth } from './AuthContext';
 import { remindersService } from '../api/reminders.service';
 import { recordsService } from '../api/records.service';
 import { vitalsService } from '../api/vitals.service';
@@ -60,6 +61,7 @@ interface NotificationContextType {
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
 
 export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
   const { activeMember, families, selfMember } = useFamily();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [readIds, setReadIds] = useState<string[]>([]);
@@ -99,6 +101,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const found = memberReminders.find((r) => r.id === data.reminderId);
         if (found) {
           const isMed = found.reminder_type === 'medication';
+          const targetFam = families?.find((f) => f.member_id === (found as any).family_member_id);
           setActiveAlarm({
             id: `rem_${found.id}`,
             reminderId: found.id,
@@ -106,7 +109,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             time: found.reminder_times?.[0] || '08:00',
             type: found.reminder_type || 'medication',
             dosage: found.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
-            memberName: activeMember?.displayName || 'Thành viên',
+            memberName: targetFam?.display_name || activeMember?.displayName || 'Thành viên',
           });
         }
       }
@@ -114,16 +117,58 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     return () => {
       unsubscribe();
     };
-  }, [memberReminders, activeMember]);
+  }, [memberReminders, activeMember, families]);
 
   const refreshNotifications = useCallback(async () => {
-    if (!activeMember?.memberId) {
+    // Thu thập danh sách các thành viên cần nhận thông báo:
+    // 1. Thành viên activeMember hiện tại (nếu có)
+    // 2. TẤT CẢ các thành viên phụ thuộc mà user đang quản lý / chăm sóc (managed_by hoặc nằm trong manager_ids)
+    const targets: { memberId: string; displayName: string; isDependent: boolean; isSelf: boolean }[] = [];
+    const addedIds = new Set<string>();
+
+    if (activeMember?.memberId) {
+      targets.push({
+        memberId: activeMember.memberId,
+        displayName: activeMember.displayName || 'Thành viên',
+        isDependent: Boolean((activeMember as any).isDependent || (activeMember as any).is_dependent),
+        isSelf: true,
+      });
+      addedIds.add(activeMember.memberId);
+    }
+
+    const myUserId = user?.id;
+    const myMemberId = selfMember?.member_id;
+
+    if (families && families.length > 0) {
+      families.forEach((fam) => {
+        if (!fam.is_dependent) return;
+        const mgrIds: string[] = fam.manager_ids || [];
+        const isManager =
+          (myUserId && fam.managed_by === myUserId) ||
+          (myMemberId && fam.managed_by === myMemberId) ||
+          (myUserId && mgrIds.includes(myUserId)) ||
+          (myMemberId && mgrIds.includes(myMemberId));
+
+        if (isManager && !addedIds.has(fam.member_id)) {
+          targets.push({
+            memberId: fam.member_id,
+            displayName: fam.display_name || 'Người phụ thuộc',
+            isDependent: true,
+            isSelf: false,
+          });
+          addedIds.add(fam.member_id);
+        }
+      });
+    }
+
+    if (targets.length === 0) {
       setNotifications([]);
       return;
     }
 
     setLoading(true);
     const aggregated: AppNotification[] = [];
+    const allReminders: Reminder[] = [];
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
@@ -162,157 +207,339 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return stripped.substring(0, 5);
     };
 
-    try {
-      // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
-      const reminderList = await remindersService.getMemberReminders(activeMember.memberId);
-      setMemberReminders(reminderList);
-      syncMemberRemindersToSystem(reminderList, activeMember.displayName || 'Thành viên');
-      reminderList.forEach((rem: Reminder) => {
-        if (rem.is_active === false) return;
+    for (const target of targets) {
+      const namePrefix = target.isSelf ? '' : `[${target.displayName}] `;
+      const targetMemberName = target.displayName;
 
-        const { startDate } = getReminderDateRange(rem);
-        const isTodayActive = isReminderActiveOnDate(rem, now);
+      try {
+        // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
+        const reminderList = await remindersService.getMemberReminders(target.memberId);
+        allReminders.push(...reminderList);
+        syncMemberRemindersToSystem(reminderList, targetMemberName);
 
-        const times = rem.reminder_times || [];
-        const remYMD = startDate
-          ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`
-          : normalizeDateStr(rem.start_date || (rem as any).startDate);
-        const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
+        reminderList.forEach((rem: Reminder) => {
+          if (rem.is_active === false) return;
 
-        times.forEach((timeStr: string) => {
-          const shortTime = cleanTimeLabel(timeStr);
-          if (!shortTime) return;
-          const notifId = `rem_${rem.id}_${shortTime}`;
+          const { startDate } = getReminderDateRange(rem);
+          const isTodayActive = isReminderActiveOnDate(rem, now);
 
-          // Nếu đã xác nhận hoàn thành/bỏ qua trong phiên này -> Bỏ thông báo
-          if (completedNotifIds.includes(notifId)) return;
+          const times = rem.reminder_times || [];
+          const remYMD = startDate
+            ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`
+            : normalizeDateStr(rem.start_date || (rem as any).startDate);
+          const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
 
-          // Kiểm tra xem lịch nhắc này hôm nay đã được ghi nhận hoàn tất ở backend chưa
-          const isDoneToday = (rem.recent_logs || []).some((log) => {
-            if (log.status !== 'completed' && log.status !== 'skipped') return false;
-            const logTime = log.scheduled_time || log.action_time || '';
-            if (!logTime) return false;
+          times.forEach((timeStr: string) => {
+            const shortTime = cleanTimeLabel(timeStr);
+            if (!shortTime) return;
+            const notifId = `rem_${rem.id}_${shortTime}`;
 
-            if (logTime.includes(todayStr) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))) {
-              return true;
-            }
+            // Nếu đã xác nhận hoàn thành/bỏ qua trong phiên này -> Bỏ thông báo
+            if (completedNotifIds.includes(notifId)) return;
 
-            const d = new Date(logTime);
-            if (!isNaN(d.getTime())) {
-              const logYMD = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-              const logHHmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-              if (logYMD === todayStr && (logHHmm === shortTime || shortTime.startsWith(logHHmm.substring(0, 2)))) {
+            // Kiểm tra xem lịch nhắc này hôm nay đã được ghi nhận hoàn tất ở backend chưa
+            const isDoneToday = (rem.recent_logs || []).some((log) => {
+              if (log.status !== 'completed' && log.status !== 'skipped') return false;
+              const logTime = log.scheduled_time || log.action_time || '';
+              if (!logTime) return false;
+
+              if (logTime.includes(todayStr) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))) {
                 return true;
               }
-            }
-            return false;
-          });
 
-          // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY
-          if (isDoneToday) return;
+              const d = new Date(logTime);
+              if (!isNaN(d.getTime())) {
+                const logYMD = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const logHHmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+                if (logYMD === todayStr && (logHHmm === shortTime || shortTime.startsWith(logHHmm.substring(0, 2)))) {
+                  return true;
+                }
+              }
+              return false;
+            });
 
-          if (isMedOrVital) {
-            // Lịch uống thuốc & đo chỉ số: Gửi thông báo vào ĐÚNG KHUNG GIỜ đã thiết lập trong ngày (nếu hoạt động ngày hôm nay theo tần suất)
-            if (!isTodayActive) return;
+            // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY
+            if (isDoneToday) return;
 
-            if (shortTime <= nowHHmm) {
-              const isMed = rem.reminder_type === 'medication';
-              aggregated.push({
-                id: notifId,
-                type: 'reminder_due',
-                category: 'reminders',
-                title: `${isMed ? 'Lịch uống thuốc' : 'Lịch đo sinh hiệu'}: ${rem.title}`,
-                description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
-                timeLabel: `Hôm nay ${shortTime}`,
-                icon: isMed ? '💊' : '📊',
-                memberName: activeMember.displayName || 'Thành viên',
-                isRead: readIds.includes(notifId),
-                data: { reminderId: rem.id, scheduledTime: shortTime },
-              });
-            }
-          } else {
-            // Lịch tái khám, khám bệnh, tiêm chủng, mua thuốc... -> Thông báo BÁO TRƯỚC 1 NGÀY & thông báo HÔM NAY
-            const isVaccine = rem.reminder_type === 'vaccination';
-            const isAppt = rem.reminder_type === 'appointment';
-            const isBuyMed = rem.reminder_type === 'buy_medicine';
-            const iconStr = isVaccine ? '💉' : isAppt ? '🏥' : isBuyMed ? '🛒' : '📌';
-            const typeLabel = isVaccine ? 'Lịch tiêm chủng' : isAppt ? 'Lịch tái khám' : isBuyMed ? 'Lịch mua thuốc' : 'Lịch nhắc';
+            if (isMedOrVital) {
+              // Lịch uống thuốc & đo chỉ số: Gửi thông báo vào ĐÚNG KHUNG GIỜ đã thiết lập trong ngày
+              if (!isTodayActive) return;
 
-            if (remYMD === tomorrowStr) {
-              // Thông báo trước 1 ngày!
-              aggregated.push({
-                id: notifId,
-                type: 'reminder_due',
-                category: 'reminders',
-                title: `[Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
-                description: `Sự kiện diễn ra vào NGÀY MAI (${tomorrowDisplay}) lúc ${shortTime}. ${rem.notes ? 'Ghi chú: ' + rem.notes : 'Vui lòng chuẩn bị trước.'}`,
-                timeLabel: `Ngày mai ${shortTime}`,
-                icon: iconStr,
-                memberName: activeMember.displayName || 'Thành viên',
-                isRead: readIds.includes(notifId),
-                rawDate: tomorrow,
-                data: { reminderId: rem.id, scheduledTime: shortTime },
-              });
-            } else if (isTodayActive && (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none')) {
-              // Thông báo trong ngày diễn ra sự kiện
               if (shortTime <= nowHHmm) {
-                const dueDateTime = new Date();
-                const [hh, mm] = shortTime.split(':').map(Number);
-                dueDateTime.setHours(hh || 8, mm || 0, 0, 0);
-
+                const isMed = rem.reminder_type === 'medication';
                 aggregated.push({
                   id: notifId,
                   type: 'reminder_due',
                   category: 'reminders',
-                  title: `${typeLabel} hôm nay: ${rem.title}`,
+                  title: `${namePrefix}${isMed ? 'Lịch uống thuốc' : 'Lịch đo sinh hiệu'}: ${rem.title}`,
                   description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
-                  timeLabel: formatSmartRelativeTimeVN(dueDateTime),
-                  icon: iconStr,
-                  memberName: activeMember.displayName || 'Thành viên',
+                  timeLabel: `Hôm nay ${shortTime}`,
+                  icon: isMed ? '💊' : '📊',
+                  memberName: targetMemberName,
                   isRead: readIds.includes(notifId),
-                  rawDate: dueDateTime,
                   data: { reminderId: rem.id, scheduledTime: shortTime },
+                });
+              }
+            } else {
+              // Lịch tái khám, khám bệnh, tiêm chủng, mua thuốc... -> Thông báo BÁO TRƯỚC 1 NGÀY & thông báo HÔM NAY
+              const isVaccine = rem.reminder_type === 'vaccination';
+              const isAppt = rem.reminder_type === 'appointment';
+              const isBuyMed = rem.reminder_type === 'buy_medicine';
+              const iconStr = isVaccine ? '💉' : isAppt ? '🏥' : isBuyMed ? '🛒' : '📌';
+              const typeLabel = isVaccine ? 'Lịch tiêm chủng' : isAppt ? 'Lịch tái khám' : isBuyMed ? 'Lịch mua thuốc' : 'Lịch nhắc';
+
+              if (remYMD === tomorrowStr) {
+                aggregated.push({
+                  id: notifId,
+                  type: 'reminder_due',
+                  category: 'reminders',
+                  title: `${namePrefix}[Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
+                  description: `Sự kiện diễn ra vào NGÀY MAI (${tomorrowDisplay}) lúc ${shortTime}. ${rem.notes ? 'Ghi chú: ' + rem.notes : 'Vui lòng chuẩn bị trước.'}`,
+                  timeLabel: `Ngày mai ${shortTime}`,
+                  icon: iconStr,
+                  memberName: targetMemberName,
+                  isRead: readIds.includes(notifId),
+                  rawDate: tomorrow,
+                  data: { reminderId: rem.id, scheduledTime: shortTime },
+                });
+              } else if (isTodayActive && (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none')) {
+                if (shortTime <= nowHHmm) {
+                  const dueDateTime = new Date();
+                  const [hh, mm] = shortTime.split(':').map(Number);
+                  dueDateTime.setHours(hh || 8, mm || 0, 0, 0);
+
+                  aggregated.push({
+                    id: notifId,
+                    type: 'reminder_due',
+                    category: 'reminders',
+                    title: `${namePrefix}${typeLabel} hôm nay: ${rem.title}`,
+                    description: `Khung giờ ${shortTime} - ${rem.notes || 'Vui lòng xác nhận sau khi thực hiện'}`,
+                    timeLabel: formatSmartRelativeTimeVN(dueDateTime),
+                    icon: iconStr,
+                    memberName: targetMemberName,
+                    isRead: readIds.includes(notifId),
+                    rawDate: dueDateTime,
+                    data: { reminderId: rem.id, scheduledTime: shortTime },
+                  });
+                }
+              }
+            }
+          });
+        });
+      } catch (e) {
+        console.warn('Lỗi tải thông báo lịch nhắc:', e);
+      }
+
+      try {
+        // 2. Lịch khám y tế
+        const recordList = await recordsService.getMemberRecords(target.memberId);
+        recordList.forEach((rec: MedicalRecord) => {
+          const examDate = rec.examination_date || rec.examinationDate || '';
+          if (examDate.startsWith(todayStr) || examDate === todayStr) {
+            const notifId = `rec_${rec.id}`;
+            if (completedNotifIds.includes(notifId)) return;
+
+            const recDate = new Date(examDate || new Date());
+            aggregated.push({
+              id: notifId,
+              type: 'medical_exam',
+              category: 'medical',
+              title: `${namePrefix}Lịch khám y tế hôm nay`,
+              description: `${rec.medical_facility || rec.medicalFacility} - Lý do: ${rec.reason_for_visit || rec.reasonForVisit}`,
+              timeLabel: formatSmartRelativeTimeVN(recDate),
+              icon: '🩺',
+              memberName: targetMemberName,
+              isRead: readIds.includes(notifId),
+              rawDate: recDate,
+              data: { recordId: rec.id },
+            });
+          }
+        });
+      } catch (e) {
+        console.warn('Lỗi tải thông báo bệnh án:', e);
+      }
+
+      try {
+        // 3. Cảnh báo sinh hiệu bất thường trong ngày (24 giờ qua)
+        const vitalList = await vitalsService.getMemberVitalSigns(target.memberId);
+        const warningVitals = vitalList.filter((v: VitalSign) => {
+          const level = v.warning_level || v.warningLevel;
+          if (level !== 'warning' && level !== 'danger') return false;
+          const vitDate = new Date(v.measured_at || v.measuredAt || 0);
+          if (isNaN(vitDate.getTime())) return false;
+          return now.getTime() - vitDate.getTime() <= 24 * 60 * 60 * 1000 && now.getTime() - vitDate.getTime() >= 0;
+        });
+
+        warningVitals.slice(0, 3).forEach((v: VitalSign) => {
+          const notifId = `vit_${v.id}`;
+          if (completedNotifIds.includes(notifId)) return;
+
+          const isDanger = (v.warning_level || v.warningLevel) === 'danger';
+          const vitDate = new Date(v.measured_at || v.measuredAt || new Date());
+          aggregated.push({
+            id: notifId,
+            type: 'vitals_warning',
+            category: 'group',
+            title: `${namePrefix}${isDanger ? 'Cảnh báo sinh hiệu nguy hiểm' : 'Cảnh báo sinh hiệu bất thường'}`,
+            description: `Chỉ số đo lúc ${formatDateTimeVN(vitDate)} cần được theo dõi sát sao.`,
+            timeLabel: formatSmartRelativeTimeVN(vitDate),
+            icon: isDanger ? '🚨' : '⚠️',
+            memberName: targetMemberName,
+            isRead: readIds.includes(notifId),
+            rawDate: vitDate,
+            data: { vitalId: v.id },
+          });
+        });
+      } catch (e) {
+        console.warn('Lỗi tải thông báo sinh hiệu:', e);
+      }
+
+      try {
+        // 4. Lộ trình điều trị thuốc (Treatment Roadmaps)
+        const roadmaps = await treatmentService.getMemberRoadmaps(target.memberId);
+        for (const rm of roadmaps) {
+          if (rm.start_date === todayStr) {
+            const notifId = `rm_start_${rm.id}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'treatment_roadmap',
+                category: 'reminders',
+                title: `${namePrefix}🎉 [Bắt đầu đợt điều trị] ${rm.title}`,
+                description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${formatDateVN(rm.start_date)} - ${formatDateVN(rm.end_date)}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
+                timeLabel: 'Hôm nay',
+                icon: '🚀',
+                memberName: targetMemberName,
+                isRead: readIds.includes(notifId),
+                rawDate: new Date(),
+                data: { roadmapId: rm.id },
+              });
+            }
+          }
+
+          if (rm.end_date === todayStr) {
+            const notifId = `rm_end_${rm.id}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'treatment_roadmap',
+                category: 'reminders',
+                title: `${namePrefix}🏁 [Hoàn thành lộ trình] ${rm.title}`,
+                description: `Đợt điều trị đã hoàn tất theo kế hoạch. Hãy kiểm tra lại sức khỏe và tái khám theo chỉ định bác sĩ.`,
+                timeLabel: 'Hôm nay',
+                icon: '🏆',
+                memberName: targetMemberName,
+                isRead: readIds.includes(notifId),
+                rawDate: new Date(),
+                data: { roadmapId: rm.id },
+              });
+            }
+          }
+
+          if (rm.cycleStatus) {
+            const cs = rm.cycleStatus;
+            if (cs.phase === 'on' && cs.currentDayInCycle === 1) {
+              const notifId = `rm_cycle_on_${rm.id}_${todayStr}`;
+              if (!completedNotifIds.includes(notifId)) {
+                aggregated.push({
+                  id: notifId,
+                  type: 'treatment_roadmap',
+                  category: 'reminders',
+                  title: `${namePrefix}🔄 [Kích hoạt chu kỳ mới] ${rm.title}`,
+                  description: `Bắt đầu chu kỳ uống thuốc mới: Uống liên tục ${rm.cycle_days_on || 7} ngày trước đợt nghỉ tiếp theo.`,
+                  timeLabel: 'Hôm nay',
+                  icon: '💊',
+                  memberName: targetMemberName,
+                  isRead: readIds.includes(notifId),
+                  rawDate: new Date(),
+                  data: { roadmapId: rm.id },
                 });
               }
             }
           }
-        });
-      });
-    } catch (e) {
-      console.warn('Lỗi tải thông báo lịch nhắc:', e);
-    }
-
-    try {
-      // 2. Lịch khám y tế
-      const recordList = await recordsService.getMemberRecords(activeMember.memberId);
-      recordList.forEach((rec: MedicalRecord) => {
-        const examDate = rec.examination_date || rec.examinationDate || '';
-        if (examDate.startsWith(todayStr) || examDate === todayStr) {
-          const notifId = `rec_${rec.id}`;
-          if (completedNotifIds.includes(notifId)) return;
-
-          const recDate = new Date(examDate || new Date());
-          aggregated.push({
-            id: notifId,
-            type: 'medical_exam',
-            category: 'medical',
-            title: `Lịch khám y tế hôm nay`,
-            description: `${rec.medical_facility || rec.medicalFacility} - Lý do: ${rec.reason_for_visit || rec.reasonForVisit}`,
-            timeLabel: formatSmartRelativeTimeVN(recDate),
-            icon: '🩺',
-            memberName: activeMember.displayName || 'Thành viên',
-            isRead: readIds.includes(notifId),
-            rawDate: recDate,
-            data: { recordId: rec.id },
-          });
         }
-      });
-    } catch (e) {
-      console.warn('Lỗi tải thông báo bệnh án:', e);
+      } catch (e) {
+        console.warn('Lỗi tải thông báo lộ trình điều trị:', e);
+      }
+
+      try {
+        // 5. Sổ tiêm chủng (Vaccine Schedules)
+        const res = await vaccineService.getMemberSchedule(target.memberId);
+        const vaccines = res.vaccines || [];
+
+        const overdueList = vaccines
+          .filter((v: any) => v.status === 'overdue' && v.scheduled_date)
+          .slice(0, 2);
+
+        for (const v of overdueList) {
+          const notifId = `vac_overdue_${v.id}`;
+          if (!completedNotifIds.includes(notifId)) {
+            const dateDisplay = formatDateVN(v.scheduled_date);
+            aggregated.push({
+              id: notifId,
+              type: 'vaccine_schedule',
+              category: 'medical',
+              title: `${namePrefix}🚨 [Quá hạn tiêm chủng] ${v.vaccine_name}`,
+              description: `Mũi tiêm ${v.dose_name}${dateDisplay ? ` (Khuyến nghị: ${dateDisplay})` : ''} đã quá hạn. Vui lòng cho ${targetMemberName} đi tiêm bổ sung.`,
+              timeLabel: dateDisplay ? `Quá hạn (${dateDisplay})` : 'Quá hạn',
+              icon: '💉',
+              memberName: targetMemberName,
+              isRead: readIds.includes(notifId),
+              rawDate: v.scheduled_date ? new Date(v.scheduled_date) : new Date(),
+              data: { vaccineId: v.id },
+            });
+          }
+        }
+
+        for (const v of vaccines) {
+          if (v.status === 'completed' || v.status === 'overdue' || !v.scheduled_date) continue;
+          const vDateStr = String(v.scheduled_date).slice(0, 10);
+
+          if (vDateStr === tomorrowStr) {
+            const notifId = `vac_tomorrow_${v.id}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'vaccine_schedule',
+                category: 'medical',
+                title: `${namePrefix}💉 [Nhắc trước 1 ngày] Lịch tiêm: ${v.vaccine_name}`,
+                description: `Ngày mai (${tomorrowDisplay}) có lịch tiêm mũi ${v.dose_name} phòng ${v.disease_prevented}. Hãy chuẩn bị sổ tiêm chủng.`,
+                timeLabel: 'Ngày mai',
+                icon: '🗓️',
+                memberName: targetMemberName,
+                isRead: readIds.includes(notifId),
+                rawDate: tomorrow,
+                data: { vaccineId: v.id },
+              });
+            }
+          } else if (vDateStr === todayStr) {
+            const notifId = `vac_today_${v.id}`;
+            if (!completedNotifIds.includes(notifId)) {
+              aggregated.push({
+                id: notifId,
+                type: 'vaccine_schedule',
+                category: 'medical',
+                title: `${namePrefix}💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
+                description: `Hôm nay là ngày khuyến nghị tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy cập nhật sổ tiêm chủng.`,
+                timeLabel: 'Hôm nay',
+                icon: '🏥',
+                memberName: targetMemberName,
+                isRead: readIds.includes(notifId),
+                rawDate: new Date(),
+                data: { vaccineId: v.id },
+              });
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Lỗi tải thông báo tiêm chủng:', e);
+      }
     }
 
+    setMemberReminders(allReminders);
+
     try {
-      // 3. Thông báo thành viên mới gia nhập nhóm gần đây (trong 24 giờ qua)
+      // 6. Thông báo thành viên mới gia nhập nhóm gần đây (trong 24 giờ qua)
       if (families && families.length > 0) {
         families.forEach((mem) => {
           const joinedAt = (mem as any).joined_at;
@@ -320,7 +547,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const memDate = new Date(joinedAt);
           if (isNaN(memDate.getTime())) return;
           const diffMs = now.getTime() - memDate.getTime();
-          // Chỉ thông báo nếu mới tham gia trong 24 giờ và không phải chính mình
           if (diffMs > 24 * 60 * 60 * 1000 || diffMs < 0) return;
           if (mem.member_id === selfMember?.member_id) return;
 
@@ -344,187 +570,6 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     } catch (e) {
       console.warn('Lỗi tải thông báo gia đình:', e);
-    }
-
-    try {
-      // 4. Cảnh báo sinh hiệu bất thường trong ngày (24 giờ qua)
-      const vitalList = await vitalsService.getMemberVitalSigns(activeMember.memberId);
-      const warningVitals = vitalList.filter((v: VitalSign) => {
-        const level = v.warning_level || v.warningLevel;
-        if (level !== 'warning' && level !== 'danger') return false;
-        const vitDate = new Date(v.measured_at || v.measuredAt || 0);
-        if (isNaN(vitDate.getTime())) return false;
-        // Chỉ cảnh báo sinh hiệu đo trong 24 giờ gần nhất
-        return (now.getTime() - vitDate.getTime()) <= 24 * 60 * 60 * 1000 && (now.getTime() - vitDate.getTime()) >= 0;
-      });
-
-      warningVitals.slice(0, 3).forEach((v: VitalSign) => {
-        const notifId = `vit_${v.id}`;
-        if (completedNotifIds.includes(notifId)) return;
-
-        const isDanger = (v.warning_level || v.warningLevel) === 'danger';
-        const vitDate = new Date(v.measured_at || v.measuredAt || new Date());
-        aggregated.push({
-          id: notifId,
-          type: 'vitals_warning',
-          category: 'group',
-          title: isDanger ? 'Cảnh báo sinh hiệu nguy hiểm' : 'Cảnh báo sinh hiệu bất thường',
-          description: `Chỉ số đo lúc ${formatDateTimeVN(vitDate)} cần được theo dõi sát sao.`,
-          timeLabel: formatSmartRelativeTimeVN(vitDate),
-          icon: isDanger ? '🚨' : '⚠️',
-          memberName: activeMember.displayName || 'Thành viên',
-          isRead: readIds.includes(notifId),
-          rawDate: vitDate,
-          data: { vitalId: v.id },
-        });
-      });
-    } catch (e) {
-      console.warn('Lỗi tải thông báo sinh hiệu:', e);
-    }
-
-    try {
-      // 5. AUTOMATION ENGINE: LỘ TRÌNH ĐIỀU TRỊ THUỐC (TREATMENT ROADMAP MILESTONES & CYCLES)
-      const roadmaps = await treatmentService.getMemberRoadmaps(activeMember.memberId);
-      for (const rm of roadmaps) {
-        // Cột mốc bắt đầu
-        if (rm.start_date === todayStr) {
-          const notifId = `rm_start_${rm.id}`;
-          if (!completedNotifIds.includes(notifId)) {
-            aggregated.push({
-              id: notifId,
-              type: 'treatment_roadmap',
-              category: 'reminders',
-              title: `🎉 [Bắt đầu đợt điều trị] ${rm.title}`,
-              description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${formatDateVN(rm.start_date)} - ${formatDateVN(rm.end_date)}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
-              timeLabel: 'Hôm nay',
-              icon: '🚀',
-              memberName: activeMember.displayName || 'Thành viên',
-              isRead: readIds.includes(notifId),
-              rawDate: new Date(),
-              data: { roadmapId: rm.id },
-            });
-          }
-        }
-
-        // Cột mốc kết thúc / hoàn thành
-        if (rm.end_date === todayStr) {
-          const notifId = `rm_end_${rm.id}`;
-          if (!completedNotifIds.includes(notifId)) {
-            aggregated.push({
-              id: notifId,
-              type: 'treatment_roadmap',
-              category: 'reminders',
-              title: `🏁 [Hoàn thành lộ trình] ${rm.title}`,
-              description: `Đợt điều trị đã hoàn tất theo kế hoạch. Hãy kiểm tra lại sức khỏe và tái khám theo chỉ định bác sĩ.`,
-              timeLabel: 'Hôm nay',
-              icon: '🏆',
-              memberName: activeMember.displayName || 'Thành viên',
-              isRead: readIds.includes(notifId),
-              rawDate: new Date(),
-              data: { roadmapId: rm.id },
-            });
-          }
-        }
-
-        // Chu kỳ uống mới bắt đầu
-        if (rm.cycleStatus) {
-          const cs = rm.cycleStatus;
-          if (cs.phase === 'on' && cs.currentDayInCycle === 1) {
-            const notifId = `rm_cycle_on_${rm.id}_${todayStr}`;
-            if (!completedNotifIds.includes(notifId)) {
-              aggregated.push({
-                id: notifId,
-                type: 'treatment_roadmap',
-                category: 'reminders',
-                title: `🔄 [Kích hoạt chu kỳ mới] ${rm.title}`,
-                description: `Bắt đầu chu kỳ uống thuốc mới: Uống liên tục ${rm.cycle_days_on || 7} ngày trước đợt nghỉ tiếp theo.`,
-                timeLabel: 'Hôm nay',
-                icon: '💊',
-                memberName: activeMember.displayName || 'Thành viên',
-                isRead: readIds.includes(notifId),
-                rawDate: new Date(),
-                data: { roadmapId: rm.id },
-              });
-            }
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Lỗi tải thông báo lộ trình điều trị:', e);
-    }
-
-    try {
-      // 6. AUTOMATION ENGINE: SỔ TIÊM CHỦNG CHUẨN Y TẾ (VACCINE SCHEDULE ALERTS)
-      const res = await vaccineService.getMemberSchedule(activeMember.memberId);
-      const vaccines = res.vaccines || [];
-
-      // Mũi tiêm quá hạn: Chỉ lấy tối đa 2 mũi quá hạn gần nhất để tránh ngập lụt thông báo
-      const overdueList = vaccines
-        .filter((v: any) => v.status === 'overdue' && v.scheduled_date)
-        .slice(0, 2);
-
-      for (const v of overdueList) {
-        const notifId = `vac_overdue_${v.id}`;
-        if (!completedNotifIds.includes(notifId)) {
-          const dateDisplay = formatDateVN(v.scheduled_date);
-          aggregated.push({
-            id: notifId,
-            type: 'vaccine_schedule',
-            category: 'medical',
-            title: `🚨 [Quá hạn tiêm chủng] ${v.vaccine_name}`,
-            description: `Mũi tiêm ${v.dose_name}${dateDisplay ? ` (Khuyến nghị: ${dateDisplay})` : ''} đã quá hạn. Vui lòng cho ${activeMember.displayName} đi tiêm bổ sung.`,
-            timeLabel: dateDisplay ? `Quá hạn (${dateDisplay})` : 'Quá hạn',
-            icon: '💉',
-            memberName: activeMember.displayName || 'Thành viên',
-            isRead: readIds.includes(notifId),
-            rawDate: v.scheduled_date ? new Date(v.scheduled_date) : new Date(),
-            data: { vaccineId: v.id },
-          });
-        }
-      }
-
-      for (const v of vaccines) {
-        if (v.status === 'completed' || v.status === 'overdue' || !v.scheduled_date) continue;
-        const vDateStr = String(v.scheduled_date).slice(0, 10);
-
-        if (vDateStr === tomorrowStr) {
-          const notifId = `vac_tomorrow_${v.id}`;
-          if (!completedNotifIds.includes(notifId)) {
-            aggregated.push({
-              id: notifId,
-              type: 'vaccine_schedule',
-              category: 'medical',
-              title: `💉 [Nhắc trước 1 ngày] Lịch tiêm: ${v.vaccine_name}`,
-              description: `Ngày mai (${tomorrowDisplay}) có lịch tiêm mũi ${v.dose_name} phòng ${v.disease_prevented}. Hãy chuẩn bị sổ tiêm chủng.`,
-              timeLabel: 'Ngày mai',
-              icon: '🗓️',
-              memberName: activeMember.displayName || 'Thành viên',
-              isRead: readIds.includes(notifId),
-              rawDate: tomorrow,
-              data: { vaccineId: v.id },
-            });
-          }
-        } else if (vDateStr === todayStr) {
-          const notifId = `vac_today_${v.id}`;
-          if (!completedNotifIds.includes(notifId)) {
-            aggregated.push({
-              id: notifId,
-              type: 'vaccine_schedule',
-              category: 'medical',
-              title: `💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
-              description: `Hôm nay là ngày khuyến nghị tiêm chủng mũi ${v.dose_name}. Sau khi tiêm xong hãy cập nhật sổ tiêm chủng.`,
-              timeLabel: 'Hôm nay',
-              icon: '🏥',
-              memberName: activeMember.displayName || 'Thành viên',
-              isRead: readIds.includes(notifId),
-              rawDate: new Date(),
-              data: { vaccineId: v.id },
-            });
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Lỗi tải thông báo tiêm chủng:', e);
     }
 
     try {
@@ -651,7 +696,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     setNotifications(uniqueList);
     setLoading(false);
-  }, [activeMember, families, selfMember, readIds, completedNotifIds]);
+  }, [activeMember, families, selfMember, user?.id, readIds, completedNotifIds]);
 
   useEffect(() => {
     refreshNotifications();

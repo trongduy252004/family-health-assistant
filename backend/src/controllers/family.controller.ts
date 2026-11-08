@@ -1,5 +1,6 @@
 import { Response } from 'express';
 import crypto from 'crypto';
+import bcrypt from 'bcrypt';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
@@ -190,6 +191,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.relationship,
         fm.is_dependent,
         fm.managed_by,
+        COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
         COALESCE(fm.date_of_birth, u_self.date_of_birth) AS date_of_birth,
         COALESCE(fm_mgr.display_name, u.full_name, 'Trưởng nhóm') AS manager_name
       FROM family_members fm
@@ -272,6 +274,7 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
         fm.role,
         fm.is_dependent,
         fm.managed_by,
+        COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
         COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
         fm.relationship,
         fm.joined_at,
@@ -424,29 +427,31 @@ export const removeMember = async (req: AuthRequest, res: Response): Promise<voi
 
     const isOwner = requesterRole === 'owner';
     const isDeputy = requesterRole === 'deputy';
-    const isManager = target.managed_by === userId || (Array.isArray(target.manager_ids) && target.manager_ids.includes(userId));
 
-    // Trưởng nhóm và Phó nhóm có thể xóa/tách thành viên (Phó nhóm không thể xóa Phó nhóm khác hoặc Trưởng nhóm).
-    // Thành viên thường CHỈ có quyền xóa hồ sơ phụ thuộc mà mình được phân công quản lý.
-    if (!isOwner && !isDeputy && !(target.is_dependent && isManager)) {
-      res.status(403).json({ message: 'Bạn không có quyền xóa thành viên này. Chỉ Trưởng nhóm, Phó nhóm hoặc người quản lý được phân công mới có quyền thực hiện.' });
-      return;
-    }
-
-    if (isDeputy && !isManager && target.role === 'deputy') {
-      res.status(403).json({ message: 'Phó nhóm không có quyền xóa Phó nhóm khác.' });
-      return;
-    }
-
-    // Bảo toàn dữ liệu y tế: Nếu là người phụ thuộc thì xóa bản ghi, nếu là tài khoản người dùng độc lập thì chỉ tách khỏi gia đình (family_id = NULL)
+    // QUY TẮC: CHỈ CÓ TRƯỞNG NHÓM MỚI CÓ QUYỀN XÓA TÀI KHOẢN PHỤ THUỘC
     if (target.is_dependent) {
+      if (!isOwner) {
+        res.status(403).json({ message: 'Chỉ có Trưởng nhóm mới có quyền xóa tài khoản phụ thuộc.' });
+        return;
+      }
       await pool.query('DELETE FROM family_members WHERE id = $1', [targetMemberId]);
-    } else {
-      await pool.query(
-        `UPDATE family_members SET family_id = NULL, role = 'member', relationship = 'Bản thân' WHERE id = $1`,
-        [targetMemberId]
-      );
+      res.status(200).json({ message: 'Đã xóa tài khoản phụ thuộc thành công.' });
+      return;
     }
+
+    // Đối với tài khoản người dùng độc lập:
+    // Trưởng nhóm xóa được thành viên thường & phó nhóm.
+    // Phó nhóm chỉ xóa được thành viên thường.
+    if (!isOwner && !(isDeputy && target.role === 'member')) {
+      res.status(403).json({ message: 'Bạn không có quyền xóa thành viên này. Chỉ Trưởng nhóm hoặc Phó nhóm mới có quyền thực hiện.' });
+      return;
+    }
+
+    // Bảo toàn dữ liệu y tế: tài khoản người dùng độc lập chỉ tách khỏi gia đình (family_id = NULL)
+    await pool.query(
+      `UPDATE family_members SET family_id = NULL, role = 'member', relationship = 'Bản thân' WHERE id = $1`,
+      [targetMemberId]
+    );
 
     res.status(200).json({ message: 'Đã xóa thành viên ra khỏi nhóm gia đình. Dữ liệu cá nhân của thành viên được bảo toàn.' });
   } catch (error) {
@@ -499,7 +504,7 @@ export const transferDependentManager = async (req: AuthRequest, res: Response):
     const requesterRole = requesterRes.rows[0]?.role;
 
     const targetRes = await pool.query(
-      'SELECT is_dependent, managed_by, display_name FROM family_members WHERE id = $1 AND family_id = $2',
+      'SELECT is_dependent, managed_by, manager_ids, display_name FROM family_members WHERE id = $1 AND family_id = $2',
       [targetMemberId, familyId]
     );
 
@@ -510,38 +515,59 @@ export const transferDependentManager = async (req: AuthRequest, res: Response):
 
     const target = targetRes.rows[0];
     if (!target.is_dependent) {
-      res.status(400).json({ message: 'Chức năng chuyển quyền chăm sóc chỉ áp dụng cho thành viên phụ thuộc.' });
+      res.status(400).json({ message: 'Chức năng chuyển quyền quản lý chỉ áp dụng cho thành viên phụ thuộc.' });
       return;
     }
 
     const isOwner = requesterRole === 'owner';
     const isDeputy = requesterRole === 'deputy';
-    const isCurrentManager = target.managed_by === userId;
+    const isCurrentManager =
+      target.managed_by === userId ||
+      (Array.isArray(target.manager_ids) && target.manager_ids.includes(userId));
 
     if (!isOwner && !isDeputy && !isCurrentManager) {
-      res.status(403).json({ message: 'Bạn không có quyền chuyển đổi người chăm sóc thành viên này.' });
+      res.status(403).json({ message: 'Bạn không có quyền chuyển đổi người quản lý thành viên này.' });
       return;
     }
 
     // Tìm user_id của người chăm sóc mới trong cùng gia đình
     const newManagerRes = await pool.query(
-      'SELECT user_id FROM family_members WHERE family_id = $1 AND (user_id = $2 OR id = $2) AND is_dependent = FALSE',
+      'SELECT user_id, display_name FROM family_members WHERE family_id = $1 AND (user_id = $2 OR id = $2) AND is_dependent = FALSE',
       [familyId, newManagerUserId]
     );
 
     if (newManagerRes.rows.length === 0 || !newManagerRes.rows[0].user_id) {
-      res.status(400).json({ message: 'Người chăm sóc mới phải là một thành viên sử dụng app độc lập trong gia đình.' });
+      res.status(400).json({ message: 'Người quản lý mới phải là một thành viên sử dụng app độc lập trong gia đình.' });
       return;
     }
 
     const targetNewManagerUserId = newManagerRes.rows[0].user_id;
 
+    // Cập nhật danh sách manager_ids:
+    let currentMgrs: string[] = Array.isArray(target.manager_ids) && target.manager_ids.length > 0
+      ? target.manager_ids
+      : (target.managed_by ? [target.managed_by] : []);
+
+    // Loại bỏ người cũ (nếu là người quản lý tự chuyển giao và không phải là owner)
+    if (isCurrentManager && !isOwner) {
+      currentMgrs = currentMgrs.filter((mId) => mId !== userId);
+    }
+    // Thêm người mới vào đầu danh sách nếu chưa có
+    if (!currentMgrs.includes(targetNewManagerUserId)) {
+      currentMgrs.unshift(targetNewManagerUserId);
+    }
+    if (currentMgrs.length === 0) {
+      currentMgrs = [targetNewManagerUserId];
+    }
+
     await pool.query(
-      'UPDATE family_members SET managed_by = $1 WHERE id = $2 AND family_id = $3',
-      [targetNewManagerUserId, targetMemberId, familyId]
+      'UPDATE family_members SET managed_by = $1, manager_ids = $2 WHERE id = $3 AND family_id = $4',
+      [targetNewManagerUserId, currentMgrs, targetMemberId, familyId]
     );
 
-    res.status(200).json({ message: `Đã chuyển quyền chăm sóc chính của thành viên phụ thuộc thành công.` });
+    res.status(200).json({
+      message: `Đã chuyển quyền quản lý "${target.display_name}" cho ${newManagerRes.rows[0].display_name} thành công.`,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi chuyển quyền chăm sóc thành viên phụ thuộc.', error: (error as Error).message });
   }
@@ -697,24 +723,49 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
       );
       if (successor.user_id) {
         await pool.query(`UPDATE families SET created_by = $1 WHERE id = $2`, [successor.user_id, familyId]);
-        // Chuyển quyền chăm sóc người phụ thuộc từ trưởng nhóm cũ sang trưởng nhóm mới
-        await pool.query(
-          `UPDATE family_members SET managed_by = $1 WHERE family_id = $2 AND managed_by = $3`,
-          [successor.user_id, familyId, userId]
-        );
       }
-    } else {
-      // 2. NẾU LÀ PHÓ NHÓM HOẶC THÀNH VIÊN THƯỜNG:
-      // Chuyển người phụ thuộc do user này chăm sóc sang cho Trưởng nhóm hiện tại
-      const ownerRes = await pool.query(
-        `SELECT user_id FROM family_members WHERE family_id = $1 AND role = 'owner' LIMIT 1`,
-        [familyId]
-      );
-      if (ownerRes.rows.length > 0 && ownerRes.rows[0].user_id) {
+    }
+
+    // 2. XỬ LÝ QUYỀN QUẢN LÝ THÀNH VIÊN PHỤ THUỘC KHI RỜI NHÓM:
+    // - Nếu có nhiều tài khoản quản lý: chuyển sang người quản lý tiếp theo trong danh sách
+    // - Nếu chỉ có 1 tài khoản quản lý: chuyển sang người kế nhiệm hoặc Trưởng nhóm
+    const managedDependentsRes = await pool.query(
+      `SELECT id, display_name, managed_by, manager_ids 
+       FROM family_members 
+       WHERE family_id = $1 AND is_dependent = TRUE 
+         AND (managed_by = $2 OR (manager_ids IS NOT NULL AND $2 = ANY(manager_ids)))`,
+      [familyId, userId]
+    );
+
+    for (const dep of managedDependentsRes.rows) {
+      const rawMgrs: string[] = Array.isArray(dep.manager_ids) && dep.manager_ids.length > 0
+        ? dep.manager_ids
+        : (dep.managed_by ? [dep.managed_by] : []);
+
+      // Lọc bỏ user đang rời nhóm
+      const remainingManagers = rawMgrs.filter((mId: string) => mId !== userId);
+
+      if (remainingManagers.length > 0) {
+        // Có nhiều hơn 1 người quản lý: chuyển cho người tiếp theo
+        const nextManager = remainingManagers[0];
         await pool.query(
-          `UPDATE family_members SET managed_by = $1 WHERE family_id = $2 AND managed_by = $3`,
-          [ownerRes.rows[0].user_id, familyId, userId]
+          `UPDATE family_members SET managed_by = $1, manager_ids = $2 WHERE id = $3`,
+          [nextManager, remainingManagers, dep.id]
         );
+      } else {
+        // Chỉ có 1 người quản lý duy nhất (chính user đang rời nhóm): chuyển sang người khác
+        let fallbackManagerUserId = successor?.user_id;
+        if (!fallbackManagerUserId) {
+          const ownerCandidate = otherMembers.find((m: any) => m.role === 'owner' && m.user_id !== userId);
+          fallbackManagerUserId = ownerCandidate?.user_id || otherMembers[0]?.user_id;
+        }
+
+        if (fallbackManagerUserId) {
+          await pool.query(
+            `UPDATE family_members SET managed_by = $1, manager_ids = $2 WHERE id = $3`,
+            [fallbackManagerUserId, [fallbackManagerUserId], dep.id]
+          );
+        }
       }
     }
 
@@ -851,5 +902,126 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi cập nhật thông tin thành viên.', error: (error as Error).message });
+  }
+};
+
+// 13. Tách tài khoản phụ thuộc thành 1 tài khoản riêng độc lập với tên đăng nhập và mật khẩu
+export const graduateDependentProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { familyId, targetMemberId, account, password, fullName } = req.body;
+
+  const memberId = targetMemberId || req.body.memberId;
+
+  if (!familyId || !memberId || !account || !password) {
+    res.status(400).json({
+      message: 'Vui lòng cung cấp đầy đủ thông tin: ID nhóm gia đình, ID thành viên, tài khoản đăng nhập và mật khẩu.',
+    });
+    return;
+  }
+
+  if (password.length < 6) {
+    res.status(400).json({ message: 'Mật khẩu phải có độ dài ít nhất 6 ký tự.' });
+    return;
+  }
+
+  const trimmedAccount = account.trim();
+  const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedAccount);
+  const isPhone = /^[0-9]{9,12}$/.test(trimmedAccount);
+
+  if (!isEmail && !isPhone) {
+    res.status(400).json({
+      message: 'Tên đăng nhập phải là một địa chỉ Email hợp lệ (ví dụ: user@example.com) hoặc Số điện thoại (9-12 chữ số).',
+    });
+    return;
+  }
+
+  const email = isEmail ? trimmedAccount.toLowerCase() : null;
+  const phone = isPhone ? trimmedAccount : null;
+
+  try {
+    // 1. Kiểm tra thành viên mục tiêu trong nhóm gia đình
+    const memberRes = await pool.query(
+      `SELECT id, family_id, user_id, display_name, role, is_dependent, managed_by, manager_ids, date_of_birth
+       FROM family_members WHERE id = $1 AND family_id = $2`,
+      [memberId, familyId]
+    );
+
+    if (memberRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy hồ sơ thành viên trong gia đình này.' });
+      return;
+    }
+
+    const member = memberRes.rows[0];
+
+    if (!member.is_dependent || member.user_id) {
+      res.status(400).json({ message: 'Thành viên này đã có tài khoản người dùng độc lập, không thể tách thêm.' });
+      return;
+    }
+
+    // 2. Quyền thực hiện: Chỉ Trưởng nhóm, Phó nhóm, hoặc Người chăm sóc/quản lý được chỉ định
+    const requesterRes = await pool.query(
+      `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
+      [familyId, userId]
+    );
+    const requesterRole = requesterRes.rows[0]?.role;
+    const isManager =
+      member.managed_by === userId ||
+      (Array.isArray(member.manager_ids) && member.manager_ids.includes(userId));
+
+    if (requesterRole !== 'owner' && requesterRole !== 'deputy' && !isManager) {
+      res.status(403).json({
+        message: 'Bạn không có quyền tách tài khoản này. Chỉ Trưởng nhóm, Phó nhóm hoặc Người chăm sóc được phân công mới có thể tạo tài khoản riêng cho thành viên phụ thuộc.',
+      });
+      return;
+    }
+
+    // 3. Kiểm tra xem tài khoản đăng nhập (Email / Số điện thoại) đã được người khác đăng ký chưa
+    const existingUser = await pool.query(
+      'SELECT id FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
+      [email || null, phone || null]
+    );
+
+    if (existingUser.rows.length > 0) {
+      res.status(409).json({
+        message: 'Email hoặc Số điện thoại này đã được sử dụng cho một tài khoản khác trong hệ thống. Vui lòng chọn tài khoản đăng nhập khác.',
+      });
+      return;
+    }
+
+    // 4. Băm mật khẩu và tạo user mới trong bảng users
+    const passwordHash = await bcrypt.hash(password, 10);
+    const userFullName = fullName?.trim() || member.display_name;
+
+    const newUserRes = await pool.query(
+      `INSERT INTO users (full_name, email, phone, password_hash, date_of_birth, is_verified)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
+       RETURNING id, full_name, email, phone, date_of_birth, is_verified, created_at`,
+      [userFullName, email, phone, passwordHash, member.date_of_birth || null]
+    );
+
+    const newUser = newUserRes.rows[0];
+
+    // 5. Cập nhật bản ghi family_members hiện tại:
+    // Gán user_id = newUser.id, chuyển is_dependent = FALSE, role = 'member', gỡ bỏ managed_by & manager_ids
+    // Toàn bộ dữ liệu lịch sử sức khỏe (chỉ số sinh hiệu, tiêm chủng, lịch nhắc, bệnh án) giữ nguyên 100% vì đều liên kết qua family_member_id (member.id)
+    const updatedMemberRes = await pool.query(
+      `UPDATE family_members
+       SET user_id = $1, is_dependent = FALSE, role = 'member', managed_by = NULL, manager_ids = '{}'
+       WHERE id = $2
+       RETURNING id, family_id, user_id, display_name, role, is_dependent, relationship, date_of_birth`,
+      [newUser.id, memberId]
+    );
+
+    res.status(200).json({
+      message: `Tách tài khoản thành công! "${member.display_name}" hiện đã trở thành thành viên độc lập và có thể đăng nhập bằng ${trimmedAccount} với mật khẩu vừa tạo. Toàn bộ lịch sử sức khỏe đã được bảo lưu nguyên vẹn.`,
+      user: {
+        id: newUser.id,
+        fullName: newUser.full_name,
+        account: email || phone,
+      },
+      member: updatedMemberRes.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi tách tài khoản phụ thuộc.', error: (error as Error).message });
   }
 };

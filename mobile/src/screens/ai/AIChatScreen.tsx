@@ -14,6 +14,7 @@ import {
   Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
 import { OCRScanModal } from '../../components/common/OCRScanModal';
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
@@ -41,7 +42,6 @@ export const AIChatScreen: React.FC = () => {
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
 
   // Trạng thái thu gọn/mở rộng thanh công cụ & banner (tránh che màn hình)
-  const [showToolsBar, setShowToolsBar] = useState(false);
   const [showToolsMenuModal, setShowToolsMenuModal] = useState(false);
   const [dismissGuardrail, setDismissGuardrail] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -111,8 +111,7 @@ export const AIChatScreen: React.FC = () => {
     const question = questionText.trim();
     if (!question || loading) return;
 
-    // Tự động thu gọn thanh công cụ khi bắt đầu chat để tối ưu diện tích
-    setShowToolsBar(false);
+    // Tự động thu gọn menu khi bắt đầu chat để tối ưu diện tích
     setShowToolsMenuModal(false);
 
     const userMsg: AIChatMessage = {
@@ -373,105 +372,13 @@ export const AIChatScreen: React.FC = () => {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
-      {/* HEADER SIÊU TINH GỌN (CHỈ 50PX, KHÔNG CHIẾM DIỆN TÍCH) */}
-      <View style={styles.compactHeader}>
-        <View style={styles.headerLeft}>
-          <View style={styles.doctorBadgeIcon}>
-            <Text style={{ fontSize: 16 }}>🩺</Text>
-            <View style={styles.onlineDot} />
-          </View>
-          <View>
-            <Text style={styles.headerTitleText}>Bác sĩ AI 4.0</Text>
-            <Text style={styles.headerStatusText}>Trực tuyến • RAG WHO</Text>
-          </View>
-        </View>
-
-        <View style={styles.headerRight}>
-          {/* Nút chọn thành viên gia đình */}
-          <TouchableOpacity
-            style={styles.memberPillBtn}
-            onPress={() => setShowFamilyModal(true)}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.memberPillText} numberOfLines={1}>
-              👤 {activeMember?.displayName || 'Thành viên'} ▾
-            </Text>
-          </TouchableOpacity>
-
-          {/* Nút mở rộng/thu gọn thanh công cụ nhanh */}
-          <TouchableOpacity
-            style={[styles.toolsToggleBtn, showToolsBar && styles.toolsToggleBtnActive]}
-            onPress={() => setShowToolsBar((prev) => !prev)}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.toolsToggleBtnText, showToolsBar && styles.toolsToggleBtnTextActive]}>
-              ✨ {showToolsBar ? 'Đóng' : 'Công cụ'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* THANH CÔNG CỤ NHANH XỔ XUỐNG KHI BẤM "CÔNG CỤ" (MẶC ĐỊNH ẨN ĐỂ MÀN HÌNH RỘNG RÃI) */}
-      {showToolsBar && (
-        <View style={styles.dropdownToolsBar}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.dropdownToolsScroll}>
-            <TouchableOpacity
-              style={styles.dropdownToolItem}
-              onPress={() => {
-                setShowToolsBar(false);
-                setShowOCRModal(true);
-              }}
-            >
-              <Text style={styles.dropdownToolEmoji}>📸</Text>
-              <Text style={styles.dropdownToolLabel}>Quét đơn</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dropdownToolItem}
-              onPress={() => {
-                setShowToolsBar(false);
-                setShowVoiceLoggerModal(true);
-              }}
-            >
-              <Text style={styles.dropdownToolEmoji}>🎙️</Text>
-              <Text style={styles.dropdownToolLabel}>Nói sinh hiệu</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dropdownToolItem}
-              onPress={() => {
-                setShowToolsBar(false);
-                setShowSymptomModal(true);
-              }}
-            >
-              <Text style={styles.dropdownToolEmoji}>🩺</Text>
-              <Text style={styles.dropdownToolLabel}>Khám Ada</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dropdownToolItem}
-              onPress={() => {
-                setShowToolsBar(false);
-                setShowDoctorVisitSummaryModal(true);
-              }}
-            >
-              <Text style={styles.dropdownToolEmoji}>📄</Text>
-              <Text style={styles.dropdownToolLabel}>Tóm tắt</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.dropdownToolItem}
-              onPress={() => {
-                setShowToolsBar(false);
-                handleSendPrompt('Kiểm tra giúp tôi các loại thuốc điều trị hiện tại có tương tác hay xung đột nào không?', 'general_qa');
-              }}
-            >
-              <Text style={styles.dropdownToolEmoji}>💊</Text>
-              <Text style={styles.dropdownToolLabel}>Đụng thuốc</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-      )}
+      {/* HEADER CHUẨN ĐỒNG BỘ TOÀN HỆ THỐNG */}
+      <Header
+        title="Trợ lý Bác sĩ AI"
+        subtitle="Hỏi đáp y tế chuẩn WHO & Khám đa phương thức"
+        showMemberSelector
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
+      />
 
       {/* TOÀN BỘ KHÔNG GIAN MÀN HÌNH DÀNH CHO KHUNG CHAT (RỘNG RÃI, THOÁNG ĐÃNG) */}
       <View style={styles.chatArea}>
@@ -675,124 +582,7 @@ export const AIChatScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F8FAFC',
-  },
-
-  // Header siêu tinh gọn
-  compactHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  doctorBadgeIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  onlineDot: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 9,
-    height: 9,
-    borderRadius: 4.5,
-    backgroundColor: '#10B981',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-  },
-  headerTitleText: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  headerStatusText: {
-    fontSize: 10.5,
-    color: '#0D9488',
-    fontWeight: '600',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  memberPillBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 12,
-    backgroundColor: '#F1F5F9',
-    maxWidth: 130,
-  },
-  memberPillText: {
-    fontSize: 11.5,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  toolsToggleBtn: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 12,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-  },
-  toolsToggleBtnActive: {
-    backgroundColor: '#0D9488',
-    borderColor: '#0D9488',
-  },
-  toolsToggleBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: '#0D9488',
-  },
-  toolsToggleBtnTextActive: {
-    color: '#FFFFFF',
-  },
-
-  // Dropdown Tools Bar (Khi mở)
-  dropdownToolsBar: {
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    paddingVertical: 8,
-  },
-  dropdownToolsScroll: {
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  dropdownToolItem: {
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    minWidth: 72,
-  },
-  dropdownToolEmoji: {
-    fontSize: 16,
-    marginBottom: 2,
-  },
-  dropdownToolLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
+    backgroundColor: colors.background,
   },
 
   // Chat Area (Rộng rãi 100%)

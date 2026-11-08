@@ -1642,13 +1642,14 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       email: params[1],
       phone: params[2],
       password_hash: params[3],
-      date_of_birth: null,
+      date_of_birth: params[4] || null,
       gender: null,
       blood_type: null,
       height: null,
       weight: null,
       allergies: null,
       underlying_conditions: null,
+      is_verified: true,
       created_at: new Date().toISOString(),
     };
     inMemoryStore.users.push(newUser);
@@ -1807,6 +1808,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
           relationship: fm.relationship,
           is_dependent: fm.is_dependent || false,
           managed_by: fm.managed_by || null,
+          manager_ids: fm.manager_ids || (fm.managed_by ? [fm.managed_by] : []),
           date_of_birth: fm.date_of_birth || null,
           manager_name: managerUser ? managerUser.full_name : null,
         };
@@ -2448,9 +2450,50 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
 
   if (sql.includes('UPDATE family_members SET managed_by')) {
     const newMgr = params[0];
+    if (sql.includes('manager_ids')) {
+      const newMgrIds = params[1];
+      const memberId = params[2];
+      const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+      if (m) {
+        m.managed_by = newMgr;
+        m.manager_ids = Array.isArray(newMgrIds) ? newMgrIds : [newMgr];
+      }
+      return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+    }
     const memberId = params[1];
     const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
-    if (m) m.managed_by = newMgr;
+    if (m) {
+      m.managed_by = newMgr;
+      if (!m.manager_ids || !m.manager_ids.includes(newMgr)) {
+        m.manager_ids = [newMgr];
+      }
+    }
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE family_members') && sql.includes('user_id = $1')) {
+    const newUserId = params[0];
+    const memberId = params[1];
+    const m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    if (m) {
+      m.user_id = newUserId;
+      m.is_dependent = false;
+      m.role = 'member';
+      m.managed_by = null;
+      m.manager_ids = [];
+    }
+    // Dọn dẹp bản ghi cá nhân thừa nếu có tạo từ lúc đăng ký user
+    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter(
+      (item) => !(item.user_id === newUserId && item.family_id === null)
+    );
+    return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM family_members WHERE id = $1')) {
+    const memberId = params[0];
+    const familyId = params[1];
+    let m = inMemoryStore.familyMembers.find((item) => item.id === memberId && (!familyId || item.family_id === familyId));
+    if (!m) m = inMemoryStore.familyMembers.find((item) => item.id === memberId);
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
 

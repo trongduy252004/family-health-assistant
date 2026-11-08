@@ -28,6 +28,14 @@ export interface UpdateMemberPayload {
   dateOfBirth?: string | null; // YYYY-MM-DD hoặc null để xóa
 }
 
+export interface GraduateDependentPayload {
+  familyId: string;
+  targetMemberId: string;
+  account: string; // Email hoặc số điện thoại
+  password: string;
+  fullName?: string;
+}
+
 export const familyService = {
   async updateMember(payload: UpdateMemberPayload): Promise<{ message: string; member: FamilyMember }> {
     const response = await apiClient.post('/family/update-member', payload);
@@ -91,6 +99,11 @@ export const familyService = {
 
   async getFamilyQRCode(familyId: string): Promise<{ family: any; inviteCode: string; qrPayload: string }> {
     const response = await apiClient.get(`/family/qr/${familyId}`);
+    return response.data;
+  },
+
+  async graduateDependent(payload: GraduateDependentPayload): Promise<{ message: string; user: any; member: FamilyMember }> {
+    const response = await apiClient.post('/family/graduate-dependent', payload);
     return response.data;
   },
 
