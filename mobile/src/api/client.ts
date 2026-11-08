@@ -6,6 +6,63 @@ import Constants from 'expo-constants';
 const TOKEN_KEY = 'user_token';
 const RAILWAY_PRODUCTION_API = 'https://family-health-assistant-production-5478.up.railway.app/api';
 
+export const getCandidateBaseUrls = (): string[] => {
+  const urls: string[] = [];
+  const addUrl = (u?: string | null) => {
+    if (!u) return;
+    const cleaned = u.replace(/\/+$/, '');
+    if (cleaned && !urls.includes(cleaned)) {
+      urls.push(cleaned);
+    }
+  };
+
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    addUrl(process.env.EXPO_PUBLIC_API_URL);
+  }
+
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    const { hostname, origin } = window.location;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      addUrl('http://localhost:5000/api');
+      if (origin) addUrl(`${origin}/api`);
+    } else if (origin) {
+      addUrl(`${origin}/api`);
+    }
+  } else {
+    // Trên điện thoại (Expo Go LAN hoặc Tunnel): lấy hostUri của Metro bundler
+    const hostUri =
+      Constants.expoConfig?.hostUri ||
+      (Constants as any).manifest2?.extra?.expoClient?.hostUri ||
+      (Constants as any).manifest?.debuggerHost ||
+      '';
+
+    if (hostUri) {
+      const cleanHost = hostUri.replace(/^https?:\/\//, '').replace(/^exp:\/\//, '').split('/')[0];
+      const hostOnly = cleanHost.split(':')[0];
+
+      // 1. Qua Metro Proxy (/api) - hoạt động xuyên cả mạng 4G/5G/Tunnel (.on.expo.app / .exp.direct / .ngrok) lẫn Wi-Fi LAN
+      if (
+        cleanHost.includes('.on.expo.app') ||
+        cleanHost.includes('.expo.app') ||
+        cleanHost.includes('.exp.direct') ||
+        cleanHost.includes('.ngrok') ||
+        cleanHost.includes('.loca.lt')
+      ) {
+        addUrl(`https://${hostOnly}/api`);
+        addUrl(`http://${cleanHost}/api`);
+      } else {
+        addUrl(`http://${cleanHost}/api`);
+        if (hostOnly) {
+          addUrl(`http://${hostOnly}:5000/api`);
+        }
+      }
+    }
+  }
+
+  addUrl(RAILWAY_PRODUCTION_API);
+  return urls;
+};
+
 const getBaseUrl = (): string => {
   // 1. Ưu tiên biến môi trường public nếu được cấu hình
   if (process.env.EXPO_PUBLIC_API_URL) {
@@ -15,10 +72,11 @@ const getBaseUrl = (): string => {
   // 2. Khi chạy trên trình duyệt Web public / Cloud deploy (cùng domain với backend)
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     const { hostname, origin } = window.location;
+    if (hostname === 'localhost' || hostname === '127.0.0.1') {
+      return 'http://localhost:5000/api';
+    }
     if (
       origin &&
-      hostname !== 'localhost' &&
-      hostname !== '127.0.0.1' &&
       !origin.includes(':8081') &&
       !origin.includes(':19006')
     ) {
@@ -27,9 +85,10 @@ const getBaseUrl = (): string => {
     return RAILWAY_PRODUCTION_API;
   }
 
-  // 3. Mặc định kết nối thẳng tới Railway Cloud 24/7 trên cả Android, iOS và Local Web
-  // giúp mở app là chạy ngay tức thì mà không cần bật Backend trên máy tính
-  return RAILWAY_PRODUCTION_API;
+  // 3. Trên điện thoại: nếu đang kết nối qua Metro (LAN hoặc Tunnel), ưu tiên Metro Proxy / Local Backend,
+  // tự động fallback sang Railway Cloud 24/7 nếu máy tính tắt
+  const candidates = getCandidateBaseUrls();
+  return candidates[0] || RAILWAY_PRODUCTION_API;
 };
 
 export const apiClient = axios.create({
@@ -103,25 +162,36 @@ export const setUnauthorizedHandler = (handler: UnauthorizedHandler) => {
   onUnauthorizedCallback = handler;
 };
 
-// Response Interceptor: Xử lý tập trung lỗi HTTP 401 & tự động chuyển sang Railway Cloud nếu LAN bị chặn Firewall
+// Response Interceptor: Xử lý tập trung lỗi HTTP 401 & tự động thử các máy chủ dự phòng (Metro Proxy -> Local Backend -> Railway Cloud)
 apiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   async (error: AxiosError) => {
-    const originalConfig = error.config as (InternalAxiosRequestConfig & { _retriedCloud?: boolean }) | undefined;
+    const originalConfig = error.config as
+      | (InternalAxiosRequestConfig & { _triedUrls?: string[] })
+      | undefined;
 
-    // Nếu gọi LAN IP port 5000 trên điện thoại bị chặn bởi Firewall / mạng trường -> tự động chuyển sang Railway Cloud
-    if (
-      !error.response &&
-      originalConfig &&
-      !originalConfig._retriedCloud &&
-      apiClient.defaults.baseURL &&
-      apiClient.defaults.baseURL !== RAILWAY_PRODUCTION_API &&
-      apiClient.defaults.baseURL.includes(':5000/api')
-    ) {
-      originalConfig._retriedCloud = true;
-      apiClient.defaults.baseURL = RAILWAY_PRODUCTION_API;
-      originalConfig.baseURL = RAILWAY_PRODUCTION_API;
-      return apiClient.request(originalConfig);
+    const status = error.response?.status;
+    const rawData =
+      typeof error.response?.data === 'string'
+        ? error.response.data
+        : JSON.stringify(error.response?.data || '');
+    const isRouteMissing404 =
+      status === 404 && /Cannot\s+(POST|GET|PUT|DELETE|PATCH)/i.test(rawData);
+    const isGatewayOrNetworkError =
+      !error.response || status === 502 || status === 503 || status === 504;
+
+    if (originalConfig && (isGatewayOrNetworkError || isRouteMissing404)) {
+      const currentBase = (originalConfig.baseURL || apiClient.defaults.baseURL || '').replace(/\/+$/, '');
+      const tried = originalConfig._triedUrls || (currentBase ? [currentBase] : []);
+      const candidates = getCandidateBaseUrls();
+      const nextBase = candidates.find((u) => !tried.includes(u));
+
+      if (nextBase) {
+        originalConfig._triedUrls = [...tried, nextBase];
+        originalConfig.baseURL = nextBase;
+        apiClient.defaults.baseURL = nextBase;
+        return apiClient.request(originalConfig);
+      }
     }
 
     if (error.response && error.response.status === 401) {

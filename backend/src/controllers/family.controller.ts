@@ -191,7 +191,11 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.relationship,
         fm.is_dependent,
         fm.managed_by,
-        COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
+        CASE
+          WHEN fm.manager_ids IS NOT NULL AND COALESCE(array_length(fm.manager_ids, 1), 0) > 0 THEN fm.manager_ids
+          WHEN fm.managed_by IS NOT NULL THEN ARRAY[fm.managed_by]::uuid[]
+          ELSE '{}'::uuid[]
+        END AS manager_ids,
         COALESCE(fm.date_of_birth, u_self.date_of_birth) AS date_of_birth,
         COALESCE(fm_mgr.display_name, u.full_name, 'Trưởng nhóm') AS manager_name
       FROM family_members fm
@@ -200,7 +204,9 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
       LEFT JOIN users u_self ON fm.user_id = u_self.id
       LEFT JOIN family_members fm_mgr ON fm.managed_by = fm_mgr.user_id AND fm_mgr.family_id = fm.family_id
       WHERE fm.family_id IN (
-        SELECT family_id FROM family_members WHERE (user_id = $1 OR managed_by = $1) AND family_id IS NOT NULL
+        SELECT family_id FROM family_members
+        WHERE (user_id = $1 OR managed_by = $1 OR $1 = ANY(COALESCE(manager_ids, '{}'::uuid[])))
+          AND family_id IS NOT NULL
       )
       ORDER BY 
         CASE WHEN fm.role = 'owner' THEN 1 WHEN fm.role = 'deputy' THEN 2 ELSE 3 END,
@@ -256,7 +262,7 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
   try {
     // Kiểm tra người yêu cầu có thuộc gia đình không
     const checkMembership = await pool.query(
-      'SELECT role FROM family_members WHERE family_id = $1 AND (user_id = $2 OR managed_by = $2)',
+      'SELECT role FROM family_members WHERE family_id = $1 AND (user_id = $2 OR managed_by = $2 OR $2 = ANY(COALESCE(manager_ids, \'{}\'::uuid[])))',
       [familyId, userId]
     );
 
@@ -274,8 +280,11 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
         fm.role,
         fm.is_dependent,
         fm.managed_by,
-        COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
-        COALESCE(fm.manager_ids, ARRAY[fm.managed_by]::uuid[]) AS manager_ids,
+        CASE
+          WHEN fm.manager_ids IS NOT NULL AND COALESCE(array_length(fm.manager_ids, 1), 0) > 0 THEN fm.manager_ids
+          WHEN fm.managed_by IS NOT NULL THEN ARRAY[fm.managed_by]::uuid[]
+          ELSE '{}'::uuid[]
+        END AS manager_ids,
         fm.relationship,
         fm.joined_at,
         COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
@@ -297,10 +306,10 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
   }
 };
 
-// 4. Tạo hồ sơ người phụ thuộc (Trẻ nhỏ, người lớn tuổi - Không có ứng dụng độc lập)
+// 4. Tạo hồ sơ người phụ thuộc (Trẻ nhỏ, người lớn tuổi - Không có ứng dụng độc lập hoặc tạo kèm tài khoản)
 export const createDependentProfile = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-  const { familyId, displayName, relationship, dateOfBirth, managerIds } = req.body;
+  const { familyId, displayName, relationship, dateOfBirth, managerIds, account, password } = req.body;
 
   if (!familyId || !displayName?.trim()) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã gia đình và tên người phụ thuộc.' });
@@ -331,12 +340,16 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
     // Xử lý danh sách người quản lý được chọn (cho phép 1 hoặc nhiều thành viên có tài khoản)
     let finalManagerIds: string[] = [];
     if (Array.isArray(managerIds) && managerIds.length > 0) {
-      const validMgrsRes = await pool.query(
-        `SELECT user_id FROM family_members 
-         WHERE family_id = $1 AND user_id IS NOT NULL AND is_dependent = FALSE AND (user_id = ANY($2) OR id = ANY($2))`,
-        [familyId, managerIds]
-      );
-      finalManagerIds = validMgrsRes.rows.map((r: any) => r.user_id).filter(Boolean);
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const validUuids = managerIds.filter((id: any) => typeof id === 'string' && uuidRegex.test(id));
+      if (validUuids.length > 0) {
+        const validMgrsRes = await pool.query(
+          `SELECT user_id FROM family_members 
+           WHERE family_id = $1 AND user_id IS NOT NULL AND is_dependent = FALSE AND (user_id = ANY($2::uuid[]) OR id = ANY($2::uuid[]))`,
+          [familyId, validUuids]
+        );
+        finalManagerIds = validMgrsRes.rows.map((r: any) => r.user_id).filter(Boolean);
+      }
     }
 
     // Mặc định nếu không chọn hoặc rỗng thì người tạo (userId) là người quản lý
@@ -346,9 +359,80 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
 
     const primaryManagerId = finalManagerIds[0] || userId;
 
+    // Nếu người dùng nhập kèm tài khoản đăng nhập & mật khẩu ngay khi tạo
+    if (account && String(account).trim()) {
+      const trimmedAccount = String(account).trim();
+      if (!password || String(password).length < 6) {
+        res.status(400).json({ message: 'Mật khẩu tài khoản phải có ít nhất 6 ký tự.' });
+        return;
+      }
+      const normalizedPhoneCandidate = trimmedAccount.replace(/[\s.-]/g, '');
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedAccount);
+      const isPhone = /^\+?[0-9]{8,15}$/.test(normalizedPhoneCandidate);
+      const isUsername = /^[a-zA-Z0-9._-]{3,50}$/.test(trimmedAccount);
+
+      if (!isEmail && !isPhone && !isUsername) {
+        res.status(400).json({
+          message: 'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).',
+        });
+        return;
+      }
+
+      const email = isPhone ? null : trimmedAccount.toLowerCase();
+      const phone = isPhone ? normalizedPhoneCandidate : null;
+
+      const existingUser = await pool.query(
+        'SELECT id FROM users WHERE (email IS NOT NULL AND LOWER(email) = LOWER($1)) OR (phone IS NOT NULL AND phone = $2)',
+        [email || null, phone || null]
+      );
+      if (existingUser.rows.length > 0) {
+        res.status(409).json({
+          message: 'Email, Số điện thoại hoặc Tên đăng nhập này đã được sử dụng. Vui lòng chọn tài khoản khác.',
+        });
+        return;
+      }
+
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        const passwordHash = await bcrypt.hash(String(password), 10);
+        const newUserRes = await client.query(
+          `INSERT INTO users (full_name, email, phone, password_hash, date_of_birth, is_verified)
+           VALUES ($1, $2, $3, $4, $5, TRUE)
+           RETURNING id, full_name, email, phone, date_of_birth, is_verified, created_at`,
+          [displayName.trim(), email, phone, passwordHash, validatedDob]
+        );
+        const newUser = newUserRes.rows[0];
+
+        const result = await client.query(
+          `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, manager_ids, relationship, date_of_birth)
+           VALUES ($1, $2, $3, 'member', FALSE, NULL, '{}'::uuid[], $4, $5)
+           RETURNING id, family_id, user_id, display_name, role, is_dependent, managed_by, manager_ids, relationship, date_of_birth, joined_at`,
+          [familyId, newUser.id, displayName.trim(), relationship?.trim() || 'Thành viên', validatedDob]
+        );
+        await client.query('COMMIT');
+
+        res.status(201).json({
+          message: `Tạo hồ sơ và tài khoản đăng nhập (${trimmedAccount}) thành công!`,
+          member: result.rows[0],
+          user: {
+            id: newUser.id,
+            fullName: newUser.full_name,
+            account: email || phone,
+          },
+        });
+        return;
+      } catch (txErr) {
+        await client.query('ROLLBACK');
+        throw txErr;
+      } finally {
+        client.release();
+      }
+    }
+
     const result = await pool.query(
       `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, manager_ids, relationship, date_of_birth)
-       VALUES ($1, NULL, $2, 'member', TRUE, $3, $4, $5, $6)
+       VALUES ($1, NULL, $2, 'member', TRUE, $3, $4::uuid[], $5, $6)
        RETURNING id, family_id, display_name, role, is_dependent, managed_by, manager_ids, relationship, date_of_birth, joined_at`,
       [familyId, displayName.trim(), primaryManagerId, finalManagerIds, relationship?.trim() || 'Người phụ thuộc', validatedDob]
     );
@@ -929,18 +1013,20 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
   }
 
   const trimmedAccount = account.trim();
+  const normalizedPhoneCandidate = trimmedAccount.replace(/[\s.-]/g, '');
   const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedAccount);
-  const isPhone = /^[0-9]{9,12}$/.test(trimmedAccount);
+  const isPhone = /^\+?[0-9]{8,15}$/.test(normalizedPhoneCandidate);
+  const isUsername = /^[a-zA-Z0-9._-]{3,50}$/.test(trimmedAccount);
 
-  if (!isEmail && !isPhone) {
+  if (!isEmail && !isPhone && !isUsername) {
     res.status(400).json({
-      message: 'Tên đăng nhập phải là một địa chỉ Email hợp lệ (ví dụ: user@example.com) hoặc Số điện thoại (9-12 chữ số).',
+      message: 'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).',
     });
     return;
   }
 
-  const email = isEmail ? trimmedAccount.toLowerCase() : null;
-  const phone = isPhone ? trimmedAccount : null;
+  const email = isPhone ? null : trimmedAccount.toLowerCase();
+  const phone = isPhone ? normalizedPhoneCandidate : null;
 
   try {
     // 1. Kiểm tra thành viên mục tiêu trong nhóm gia đình (tìm theo id hoặc user_id)

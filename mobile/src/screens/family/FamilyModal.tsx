@@ -53,6 +53,30 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [showDobPickerModal, setShowDobPickerModal] = useState(false);
   const [selectedManagerIds, setSelectedManagerIds] = useState<string[]>([]);
+  const [createWithAccount, setCreateWithAccount] = useState(false);
+  const [newDependentAccount, setNewDependentAccount] = useState('');
+  const [newDependentPassword, setNewDependentPassword] = useState('');
+  const [newDependentConfirmPassword, setNewDependentConfirmPassword] = useState('');
+
+  const showAlert = (title: string, message?: string, buttons?: any[]) => {
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      if (buttons && buttons.length > 1) {
+        const confirmBtn = buttons.find((b) => b.style !== 'cancel') || buttons[buttons.length - 1];
+        const cancelBtn = buttons.find((b) => b.style === 'cancel');
+        const ok = window.confirm(`${title}\n\n${message || ''}`);
+        if (ok) {
+          confirmBtn?.onPress?.();
+        } else {
+          cancelBtn?.onPress?.();
+        }
+        return;
+      }
+      window.alert(`${title}${message ? '\n\n' + message : ''}`);
+      buttons?.[0]?.onPress?.();
+      return;
+    }
+    Alert.alert(title, message, buttons);
+  };
 
   // Kiểm tra quyền thao tác trên tài khoản thành viên:
   // - Trưởng nhóm & Phó nhóm: được phép thao tác trên các tài khoản khác
@@ -242,36 +266,84 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   };
 
   const handleCreateDependent = async () => {
-    if (!activeMember?.familyId || !displayName.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng chọn không gian gia đình và nhập tên người phụ thuộc.');
+    const targetFamilyId =
+      activeMember?.familyId || families.find((f) => Boolean(f.family_id))?.family_id || '';
+    if (!targetFamilyId || !displayName.trim()) {
+      showAlert('Lỗi', 'Vui lòng chọn không gian gia đình và nhập tên người phụ thuộc.');
       return;
     }
-    if (selectedManagerIds.length === 0) {
-      Alert.alert('Lỗi', 'Vui lòng chọn ít nhất 1 thành viên có tài khoản để quản lý hồ sơ này.');
-      return;
+
+    const fallbackMgrId =
+      user?.id ||
+      selfMember?.user_id ||
+      eligibleManagers[0]?.user_id ||
+      eligibleManagers[0]?.member_id ||
+      '';
+    const effectiveManagerIds =
+      selectedManagerIds.length > 0
+        ? selectedManagerIds
+        : fallbackMgrId
+          ? [fallbackMgrId]
+          : [];
+
+    if (createWithAccount) {
+      const acc = newDependentAccount.trim();
+      if (!acc) {
+        showAlert('Lỗi', 'Vui lòng nhập Email, Số điện thoại hoặc Tên đăng nhập cho tài khoản.');
+        return;
+      }
+      const normPhone = acc.replace(/[\s.-]/g, '');
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(acc);
+      const isPhone = /^\+?[0-9]{8,15}$/.test(normPhone);
+      const isUsername = /^[a-zA-Z0-9._-]{3,50}$/.test(acc);
+      if (!isEmail && !isPhone && !isUsername) {
+        showAlert(
+          'Lỗi',
+          'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).'
+        );
+        return;
+      }
+      if (!newDependentPassword || newDependentPassword.length < 6) {
+        showAlert('Lỗi', 'Mật khẩu phải có độ dài ít nhất 6 ký tự.');
+        return;
+      }
+      if (newDependentPassword !== newDependentConfirmPassword) {
+        showAlert('Lỗi', 'Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.');
+        return;
+      }
     }
+
     setLoading(true);
     try {
       await familyService.createDependent({
-        familyId: activeMember.familyId,
+        familyId: targetFamilyId,
         displayName: displayName.trim(),
         relationship: relationship.trim() || 'Người phụ thuộc',
         dateOfBirth: memberDob.trim() || undefined,
-        managerIds: selectedManagerIds,
+        managerIds: effectiveManagerIds,
+        account: createWithAccount ? newDependentAccount.trim() : undefined,
+        password: createWithAccount ? newDependentPassword : undefined,
       });
-      Alert.alert(
-        'Thành công',
-        'Thêm hồ sơ thành viên phụ thuộc thành công! Các thành viên được chọn sẽ chịu trách nhiệm quản lý hồ sơ này.'
+      showAlert(
+        'Thành công 🎉',
+        createWithAccount
+          ? `Đã tạo thành viên "${displayName.trim()}" kèm tài khoản đăng nhập (${newDependentAccount.trim()}) thành công!`
+          : 'Thêm hồ sơ thành viên phụ thuộc thành công! Các thành viên được chọn sẽ chịu trách nhiệm quản lý hồ sơ này.'
       );
       await refreshFamilies();
-      fetchRoster();
+      await fetchRoster();
       setDisplayName('');
       setRelationship('');
       setMemberDob('');
-      setSelectedManagerIds([]);
+      setCreateWithAccount(false);
+      setNewDependentAccount('');
+      setNewDependentPassword('');
+      setNewDependentConfirmPassword('');
+      const myId = user?.id || selfMember?.user_id;
+      setSelectedManagerIds(myId ? [myId] : []);
       setTab('select');
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo hồ sơ phụ thuộc.');
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể tạo hồ sơ phụ thuộc.');
     } finally {
       setLoading(false);
     }
@@ -397,14 +469,18 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     const password = separatePassword;
 
     if (!account) {
-      setSeparateError('Vui lòng nhập Email hoặc Số điện thoại đăng nhập.');
+      setSeparateError('Vui lòng nhập Email, Số điện thoại hoặc Tên đăng nhập.');
       return;
     }
 
+    const normPhone = account.replace(/[\s.-]/g, '');
     const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(account);
-    const isPhone = /^[0-9]{9,12}$/.test(account);
-    if (!isEmail && !isPhone) {
-      setSeparateError('Tên đăng nhập phải là một địa chỉ Email hoặc Số điện thoại (9-12 chữ số) hợp lệ.');
+    const isPhone = /^\+?[0-9]{8,15}$/.test(normPhone);
+    const isUsername = /^[a-zA-Z0-9._-]{3,50}$/.test(account);
+    if (!isEmail && !isPhone && !isUsername) {
+      setSeparateError(
+        'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).'
+      );
       return;
     }
 
@@ -445,7 +521,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       await refreshFamilies();
       await fetchRoster();
 
-      Alert.alert(
+      showAlert(
         'Tách tài khoản thành công! 🎉',
         `Thành viên "${memberName}" giờ đây đã trở thành thành viên độc lập trong gia đình.\n\nThông tin đăng nhập:\n• Tên đăng nhập: ${account}\n• Mật khẩu: ${password}\n\nToàn bộ lịch sử sức khỏe, bệnh án, chỉ số sinh hiệu và lịch nhắc nhở đã được bảo toàn nguyên vẹn 100%! Trạng thái thành viên trong nhóm đã được cập nhật thành Thành viên độc lập.`
       );
@@ -453,7 +529,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       const errMsg = e?.response?.data?.message || e?.message || 'Không thể tách tài khoản phụ thuộc. Vui lòng thử lại sau.';
       console.error('Lỗi khi tách tài khoản phụ thuộc:', e);
       setSeparateError(errMsg);
-      Alert.alert('Không thể tách tài khoản', errMsg);
+      showAlert('Không thể tách tài khoản', errMsg);
     } finally {
       setIsSeparatingDependent(false);
     }
@@ -468,6 +544,14 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     // 1. Lấy danh sách thành viên trong nhóm gia đình hiện tại từ roster
     familyMembersRoster.forEach((r) => {
       const id = r.member_id || (r as any).id;
+      const rawMgrs =
+        Array.isArray(r.manager_ids) && r.manager_ids.length > 0
+          ? r.manager_ids
+          : Array.isArray((r as any).managerIds) && (r as any).managerIds.length > 0
+            ? (r as any).managerIds
+            : r.managed_by
+              ? [r.managed_by]
+              : [];
       map.set(id, {
         member_id: id,
         user_id: r.user_id || (r as any).userId,
@@ -478,7 +562,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         role: r.role,
         is_dependent: r.is_dependent,
         managed_by: r.managed_by,
-        manager_ids: r.manager_ids || (r as any).managerIds || (r.managed_by ? [r.managed_by] : []),
+        manager_ids: rawMgrs,
         relationship: r.relationship,
         manager_name: r.manager_name,
         joined_at: (r as any).joined_at,
@@ -490,12 +574,23 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     families
       .filter((f) => f.family_id === activeMember.familyId)
       .forEach((f) => {
+        const fMgrs =
+          Array.isArray(f.manager_ids) && f.manager_ids.length > 0
+            ? f.manager_ids
+            : f.managed_by
+              ? [f.managed_by]
+              : [];
         if (!map.has(f.member_id)) {
-          map.set(f.member_id, f);
+          map.set(f.member_id, {
+            ...f,
+            manager_ids: fMgrs,
+          });
         } else {
           const item = map.get(f.member_id);
           if (!item.user_id && f.user_id) item.user_id = f.user_id;
-          if (!item.manager_ids && f.manager_ids) item.manager_ids = f.manager_ids;
+          if ((!item.manager_ids || item.manager_ids.length === 0) && fMgrs.length > 0) {
+            item.manager_ids = fMgrs;
+          }
           if (!item.date_of_birth && f.date_of_birth) {
             item.date_of_birth = f.date_of_birth;
           }
@@ -1025,18 +1120,46 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             </View>
                           </View>
 
-                          {/* Nút 3 chấm tùy chọn & phân quyền thành viên (Chỉ Trưởng nhóm, Phó nhóm, chính bản thân hoặc người quản lý người phụ thuộc mới được thao tác) */}
+                          {/* Nút thao tác nhanh Tạo tài khoản riêng + 3 chấm tùy chọn & phân quyền thành viên */}
                           {canOperateMember(fam) ? (
-                            <TouchableOpacity
-                              style={styles.settingsRoleBtn}
-                              onPress={(e) => {
-                                e.stopPropagation();
-                                setSelectedMemberForRole(fam);
-                              }}
-                              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            >
-                              <Text style={styles.settingsRoleBtnText}>⋮</Text>
-                            </TouchableOpacity>
+                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              {isDependent && (
+                                <TouchableOpacity
+                                  style={{
+                                    backgroundColor: '#DBEAFE',
+                                    borderColor: '#60A5FA',
+                                    borderWidth: 1,
+                                    paddingHorizontal: 8,
+                                    paddingVertical: 5,
+                                    borderRadius: 8,
+                                  }}
+                                  onPress={(e) => {
+                                    e.stopPropagation();
+                                    setSeparateDependentTarget(fam);
+                                    setSeparateFullName(fam.display_name || '');
+                                    setSeparateAccount('');
+                                    setSeparatePassword('');
+                                    setSeparateConfirmPassword('');
+                                    setSeparateError('');
+                                  }}
+                                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                                >
+                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>
+                                    🚀 Tạo TK
+                                  </Text>
+                                </TouchableOpacity>
+                              )}
+                              <TouchableOpacity
+                                style={styles.settingsRoleBtn}
+                                onPress={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedMemberForRole(fam);
+                                }}
+                                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                              >
+                                <Text style={styles.settingsRoleBtnText}>⋮</Text>
+                              </TouchableOpacity>
+                            </View>
                           ) : (
                             <View style={styles.viewOnlyBadge}>
                               <Text style={styles.viewOnlyBadgeText}>👁️ Chỉ xem</Text>
@@ -1309,11 +1432,81 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
               {tab === 'dependent' && (
                 <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Thêm hồ sơ Thành viên phụ thuộc</Text>
+                  {/* Danh sách người phụ thuộc hiện có để cấp/tách tài khoản riêng ngay trong tab Người phụ thuộc */}
+                  {currentFamilyMembers.some((m) => m.is_dependent && canOperateMember(m)) && (
+                    <View
+                      style={{
+                        backgroundColor: '#EFF6FF',
+                        borderColor: '#93C5FD',
+                        borderWidth: 1,
+                        borderRadius: borderRadius.md,
+                        padding: spacing.sm + 4,
+                        marginBottom: spacing.md,
+                      }}
+                    >
+                      <Text style={{ fontSize: 14, fontWeight: '800', color: '#1E40AF', marginBottom: 4 }}>
+                        🚀 Tạo tài khoản riêng cho người phụ thuộc hiện có
+                      </Text>
+                      <Text style={{ fontSize: 12, color: '#1E3A8A', marginBottom: 10, lineHeight: 17 }}>
+                        Chọn thành viên phụ thuộc bên dưới để cấp tài khoản (Email/SĐT & mật khẩu) đăng nhập độc lập, giữ nguyên 100% lịch sử sức khỏe:
+                      </Text>
+                      <View style={{ gap: 8 }}>
+                        {currentFamilyMembers
+                          .filter((m) => m.is_dependent && canOperateMember(m))
+                          .map((dep) => (
+                            <View
+                              key={dep.member_id}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                backgroundColor: '#FFFFFF',
+                                borderRadius: 10,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderWidth: 1,
+                                borderColor: '#BFDBFE',
+                              }}
+                            >
+                              <View style={{ flex: 1, marginRight: 8 }}>
+                                <Text style={{ fontSize: 14, fontWeight: '700', color: '#0F172A' }} numberOfLines={1}>
+                                  {dep.display_name}
+                                </Text>
+                                <Text style={{ fontSize: 11, color: '#64748B' }}>
+                                  Quan hệ: {dep.relationship || 'Người phụ thuộc'}
+                                </Text>
+                              </View>
+                              <TouchableOpacity
+                                style={{
+                                  backgroundColor: colors.primary,
+                                  paddingHorizontal: 12,
+                                  paddingVertical: 7,
+                                  borderRadius: 8,
+                                }}
+                                onPress={() => {
+                                  setSeparateDependentTarget(dep);
+                                  setSeparateFullName(dep.display_name || '');
+                                  setSeparateAccount('');
+                                  setSeparatePassword('');
+                                  setSeparateConfirmPassword('');
+                                  setSeparateError('');
+                                }}
+                              >
+                                <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
+                                  🚀 Tạo tài khoản
+                                </Text>
+                              </TouchableOpacity>
+                            </View>
+                          ))}
+                      </View>
+                    </View>
+                  )}
+
+                  <Text style={styles.sectionTitle}>Thêm hồ sơ Thành viên phụ thuộc mới</Text>
                   <View style={styles.infoBox}>
                     <Text style={styles.infoBoxTitle}>ℹ️ Quy định Thành viên phụ thuộc:</Text>
                     <Text style={styles.infoBoxText}>
-                      • Thành viên phụ thuộc (Trẻ em, Người cao tuổi) không cần tài khoản riêng.{'\n'}
+                      • Thành viên phụ thuộc (Trẻ em, Người cao tuổi) không bắt buộc có tài khoản riêng (hoặc có thể bật tạo kèm tài khoản ngay bên dưới).{'\n'}
                       • Bạn có thể chọn 1 hoặc nhiều thành viên có tài khoản để cùng quản lý và theo dõi sức khỏe cho hồ sơ này.
                     </Text>
                   </View>
@@ -1323,6 +1516,67 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     'VD: Bé Bông / Ông Nội',
                     'VD: Con trai, Mẹ ruột (để trống mặc định: Người phụ thuộc)'
                   )}
+
+                  {/* TÙY CHỌN: TẠO KÈM TÀI KHOẢN ĐĂNG NHẬP NGAY KHI THÊM */}
+                  <View
+                    style={{
+                      backgroundColor: createWithAccount ? '#F0FDF4' : '#F8FAFC',
+                      borderColor: createWithAccount ? '#86EFAC' : '#E2E8F0',
+                      borderWidth: 1,
+                      borderRadius: borderRadius.md,
+                      padding: spacing.sm + 2,
+                      marginBottom: spacing.md,
+                    }}
+                  >
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                      activeOpacity={0.7}
+                      onPress={() => setCreateWithAccount(!createWithAccount)}
+                    >
+                      <View style={{ flex: 1, marginRight: 8 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
+                          🔑 Tạo kèm tài khoản đăng nhập riêng (Tùy chọn)
+                        </Text>
+                        <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
+                          Bật nếu muốn cấp ngay Email/SĐT và mật khẩu để thành viên này tự đăng nhập
+                        </Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.checkboxBox,
+                          createWithAccount && styles.checkboxBoxSelected,
+                        ]}
+                      >
+                        {createWithAccount && <Text style={styles.checkboxTick}>✓</Text>}
+                      </View>
+                    </TouchableOpacity>
+
+                    {createWithAccount && (
+                      <View style={{ marginTop: 12 }}>
+                        <InputField
+                          label="Tên đăng nhập (Email / SĐT / Username) *"
+                          placeholder="VD: quynhanh@gmail.com hoặc 0912345678"
+                          value={newDependentAccount}
+                          onChangeText={setNewDependentAccount}
+                          autoCapitalize="none"
+                        />
+                        <InputField
+                          label="Mật khẩu đăng nhập *"
+                          placeholder="Tối thiểu 6 ký tự"
+                          value={newDependentPassword}
+                          onChangeText={setNewDependentPassword}
+                          secureTextEntry
+                        />
+                        <InputField
+                          label="Xác nhận mật khẩu *"
+                          placeholder="Nhập lại mật khẩu"
+                          value={newDependentConfirmPassword}
+                          onChangeText={setNewDependentConfirmPassword}
+                          secureTextEntry
+                        />
+                      </View>
+                    )}
+                  </View>
 
                   {/* CHỌN NGƯỜI QUẢN LÝ (CHỌN 1 HOẶC NHIỀU THÀNH VIÊN CÓ TÀI KHOẢN) */}
                   <View style={styles.managerSelectionSection}>
@@ -1458,14 +1712,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         </TouchableWithoutFeedback>
       </TouchableOpacity>
 
-      {/* MODAL CÀI ĐẶT VAI TRÒ & PHÂN QUYỀN TRỰC TIẾP INLINE */}
+      {/* OVERLAY CÀI ĐẶT VAI TRÒ & PHÂN QUYỀN TRỰC TIẾP INLINE */}
       {selectedMemberForRole && (
-        <Modal
-          visible={Boolean(selectedMemberForRole)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setSelectedMemberForRole(null)}
-        >
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
           <TouchableOpacity
             style={styles.roleModalOverlay}
             activeOpacity={1}
@@ -1649,9 +1898,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     </TouchableOpacity>
                   )}
 
-                  {/* Xóa thành viên:
-                      - Tài khoản phụ thuộc: CHỈ CÓ Trưởng nhóm mới có quyền xóa.
-                      - Tài khoản độc lập: Trưởng nhóm xóa được tất cả, Phó nhóm xóa được thành viên thường. */}
+                  {/* Xóa thành viên */}
                   {((selectedMemberForRole.is_dependent && currentUserRole === 'owner') ||
                     (!selectedMemberForRole.is_dependent && (
                       (currentUserRole === 'owner' && selectedMemberForRole.role !== 'owner') ||
@@ -1690,17 +1937,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               </View>
             </TouchableWithoutFeedback>
           </TouchableOpacity>
-        </Modal>
+        </View>
       )}
 
-      {/* MODAL CHỌN NGƯỜI CHĂM SÓC CHÍNH MỚI */}
+      {/* OVERLAY CHỌN NGƯỜI CHĂM SÓC CHÍNH MỚI */}
       {transferDependentTarget && (
-        <Modal
-          visible={Boolean(transferDependentTarget)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setTransferDependentTarget(null)}
-        >
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
           <TouchableOpacity
             style={styles.roleModalOverlay}
             activeOpacity={1}
@@ -1734,7 +1976,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           ]}
                           disabled={isCurrentManager}
                           onPress={() => {
-                            Alert.alert(
+                            showAlert(
                               'Xác nhận chuyển quyền',
                               `Bạn có chắc chắn muốn chuyển quyền chăm sóc "${transferDependentTarget.display_name}" cho ${m.display_name}?`,
                               [
@@ -1769,19 +2011,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               </View>
             </TouchableWithoutFeedback>
           </TouchableOpacity>
-        </Modal>
+        </View>
       )}
 
-      {/* MODAL TÁCH THÀNH VIÊN PHỤ THUỘC THÀNH TÀI KHOẢN ĐỘC LẬP */}
+      {/* OVERLAY TÁCH THÀNH VIÊN PHỤ THUỘC THÀNH TÀI KHOẢN ĐỘC LẬP */}
       {separateDependentTarget && (
-        <Modal
-          visible={Boolean(separateDependentTarget)}
-          transparent
-          animationType="fade"
-          onRequestClose={() => {
-            if (!isSeparatingDependent) setSeparateDependentTarget(null);
-          }}
-        >
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
           <TouchableOpacity
             style={styles.roleModalOverlay}
             activeOpacity={1}
@@ -1837,7 +2072,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   />
 
                   <InputField
-                    label="Tên đăng nhập (Email hoặc SĐT) (*)"
+                    label="Tên đăng nhập (Email / SĐT / Username) (*)"
                     placeholder="VD: nguyenvanan@gmail.com hoặc 0912345678"
                     value={separateAccount}
                     onChangeText={(val) => {
@@ -1906,17 +2141,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               </KeyboardAvoidingView>
             </TouchableWithoutFeedback>
           </TouchableOpacity>
-        </Modal>
+        </View>
       )}
 
-      {/* MODAL CHỌN NGƯỜI KẾ NHIỆM TRƯỞNG NHÓM TRƯỚC KHI RỜI NHÓM */}
+      {/* OVERLAY CHỌN NGƯỜI KẾ NHIỆM TRƯỞNG NHÓM TRƯỚC KHI RỜI NHÓM */}
       {showTransferSuccessorModal && (
-        <Modal
-          visible={showTransferSuccessorModal}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setShowTransferSuccessorModal(false)}
-        >
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
           <TouchableOpacity
             style={styles.roleModalOverlay}
             activeOpacity={1}
@@ -1948,7 +2178,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     marginBottom: spacing.sm,
                   }}
                   onPress={() => {
-                    Alert.alert(
+                    showAlert(
                       'Tự động phân quyền & Rời nhóm',
                       'Hệ thống sẽ tự động chuyển quyền Trưởng nhóm theo thứ tự ưu tiên:\n1. Phó nhóm (nếu có)\n2. Thành viên tham gia sớm nhất\n\nToàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn.',
                       [
@@ -1961,13 +2191,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             setLoading(true);
                             try {
                               const res = await familyService.leaveFamily(activeMember.familyId);
-                              Alert.alert('Thành công', res.message || 'Hệ thống đã tự động chuyển quyền Trưởng nhóm và bạn đã rời nhóm thành công.');
+                              showAlert('Thành công', res.message || 'Hệ thống đã tự động chuyển quyền Trưởng nhóm và bạn đã rời nhóm thành công.');
                               setShowTransferSuccessorModal(false);
                               setActiveMember(null);
                               await refreshFamilies();
                               onClose();
                             } catch (e: any) {
-                              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
+                              showAlert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
                             } finally {
                               setLoading(false);
                             }
@@ -2005,7 +2235,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         key={m.member_id}
                         style={[styles.roleActionBtn, { marginBottom: spacing.xs }]}
                         onPress={() => {
-                          Alert.alert(
+                          showAlert(
                             'Xác nhận chuyển giao & Rời nhóm',
                             `Chuyển quyền Trưởng nhóm cho "${m.display_name}" và rời khỏi nhóm ngay lập tức?`,
                             [
@@ -2043,61 +2273,63 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               </View>
             </TouchableWithoutFeedback>
           </TouchableOpacity>
-        </Modal>
+        </View>
       )}
 
-      {/* Modal Nhập Mã Nhóm Tham Gia */}
-      <Modal visible={showJoinCodeModal} transparent animationType="fade" onRequestClose={() => { setShowJoinCodeModal(false); setJoinCodeInput(''); }}>
-        <TouchableOpacity
-          style={styles.roleModalOverlay}
-          activeOpacity={1}
-          onPress={() => {
-            setShowJoinCodeModal(false);
-            setJoinCodeInput('');
-          }}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.joinDialogContainer}>
-              <Text style={styles.joinDialogTitle}>✍️ Nhập Mã Nhóm Gia Đình</Text>
-              <Text style={styles.joinDialogDesc}>
-                Nhập mã nhóm (6 ký tự) được Trưởng nhóm hoặc Phó nhóm cung cấp để gửi yêu cầu gia nhập:
-              </Text>
-              <InputField
-                label="Mã mời gia đình (*)"
-                placeholder="Ví dụ: FH8888"
-                value={joinCodeInput}
-                onChangeText={(t) => setJoinCodeInput(t.toUpperCase())}
-                autoCapitalize="characters"
-              />
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-                <Button
-                  title="Hủy"
-                  variant="outline"
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    setShowJoinCodeModal(false);
-                    setJoinCodeInput('');
-                  }}
+      {/* Overlay Nhập Mã Nhóm Tham Gia */}
+      {showJoinCodeModal && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
+          <TouchableOpacity
+            style={styles.roleModalOverlay}
+            activeOpacity={1}
+            onPress={() => {
+              setShowJoinCodeModal(false);
+              setJoinCodeInput('');
+            }}
+          >
+            <TouchableWithoutFeedback>
+              <View style={styles.joinDialogContainer}>
+                <Text style={styles.joinDialogTitle}>✍️ Nhập Mã Nhóm Gia Đình</Text>
+                <Text style={styles.joinDialogDesc}>
+                  Nhập mã nhóm (6 ký tự) được Trưởng nhóm hoặc Phó nhóm cung cấp để gửi yêu cầu gia nhập:
+                </Text>
+                <InputField
+                  label="Mã mời gia đình (*)"
+                  placeholder="Ví dụ: FH8888"
+                  value={joinCodeInput}
+                  onChangeText={(t) => setJoinCodeInput(t.toUpperCase())}
+                  autoCapitalize="characters"
                 />
-                <Button
-                  title="Gia nhập"
-                  style={{ flex: 1 }}
-                  loading={loading}
-                  onPress={async () => {
-                    if (!joinCodeInput.trim()) {
-                      Alert.alert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
-                      return;
-                    }
-                    await handleJoinFamily(joinCodeInput.trim());
-                    setShowJoinCodeModal(false);
-                    setJoinCodeInput('');
-                  }}
-                />
+                <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                  <Button
+                    title="Hủy"
+                    variant="outline"
+                    style={{ flex: 1 }}
+                    onPress={() => {
+                      setShowJoinCodeModal(false);
+                      setJoinCodeInput('');
+                    }}
+                  />
+                  <Button
+                    title="Gia nhập"
+                    style={{ flex: 1 }}
+                    loading={loading}
+                    onPress={async () => {
+                      if (!joinCodeInput.trim()) {
+                        showAlert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
+                        return;
+                      }
+                      await handleJoinFamily(joinCodeInput.trim());
+                      setShowJoinCodeModal(false);
+                      setJoinCodeInput('');
+                    }}
+                  />
+                </View>
               </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
+            </TouchableWithoutFeedback>
+          </TouchableOpacity>
+        </View>
+      )}
 
       <QRCodeModal
         visible={qrModalVisible}
@@ -2118,46 +2350,43 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         }}
       />
 
-      {/* MODAL CHỌN NGÀY SINH BẰNG CALENDAR MATRIX (TÁI SỬ DỤNG NHƯ TRANG TẠO LỊCH) */}
-      <Modal
-        visible={showDobPickerModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDobPickerModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.calendarModalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowDobPickerModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.calendarModalCard}>
-              <View style={styles.calendarModalHeader}>
-                <View>
-                  <Text style={styles.calendarModalTitle}>📅 Chọn ngày sinh</Text>
-                  <Text style={styles.calendarModalSub}>Chạm để chọn ngày hoặc chuyển tháng/năm</Text>
+      {/* OVERLAY CHỌN NGÀY SINH BẰNG CALENDAR MATRIX */}
+      {showDobPickerModal && (
+        <View style={[StyleSheet.absoluteFill, { zIndex: 9999, elevation: 30 }]}>
+          <TouchableOpacity
+            style={styles.calendarModalOverlay}
+            activeOpacity={1}
+            onPress={() => setShowDobPickerModal(false)}
+          >
+            <TouchableWithoutFeedback>
+              <View style={styles.calendarModalCard}>
+                <View style={styles.calendarModalHeader}>
+                  <View>
+                    <Text style={styles.calendarModalTitle}>📅 Chọn ngày sinh</Text>
+                    <Text style={styles.calendarModalSub}>Chạm để chọn ngày hoặc chuyển tháng/năm</Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setShowDobPickerModal(false)}
+                    style={styles.calendarCloseBtn}
+                  >
+                    <Text style={styles.calendarCloseText}>✕</Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  onPress={() => setShowDobPickerModal(false)}
-                  style={styles.calendarCloseBtn}
-                >
-                  <Text style={styles.calendarCloseText}>✕</Text>
-                </TouchableOpacity>
-              </View>
 
-              <CalendarPicker
-                value={memberDob || new Date().toISOString().split('T')[0]}
-                locale="vi"
-                maxDate={new Date().toISOString().split('T')[0]}
-                onDateChange={(selectedDateStr) => {
-                  setMemberDob(selectedDateStr);
-                  setShowDobPickerModal(false);
-                }}
-              />
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
+                <CalendarPicker
+                  value={memberDob || new Date().toISOString().split('T')[0]}
+                  locale="vi"
+                  maxDate={new Date().toISOString().split('T')[0]}
+                  onDateChange={(selectedDateStr) => {
+                    setMemberDob(selectedDateStr);
+                    setShowDobPickerModal(false);
+                  }}
+                />
+              </View>
+            </TouchableWithoutFeedback>
+          </TouchableOpacity>
+        </View>
+      )}
     </Modal>
   );
 };

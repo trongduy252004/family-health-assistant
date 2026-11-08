@@ -275,7 +275,11 @@ export const login = async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
-    const result = await pool.query('SELECT * FROM users WHERE email = $1 OR phone = $1', [account]);
+    const trimmedAcc = String(account).trim();
+    const result = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR phone = $1',
+      [trimmedAcc]
+    );
 
     if (result.rows.length === 0) {
       res.status(401).json({ message: 'Tài khoản hoặc mật khẩu không chính xác.' });
