@@ -403,7 +403,13 @@ export type RootStackParamList = {
   Auth: undefined;
   ProfileSetup: undefined;
   Main: undefined;
-  VaccineDiseaseDetails: { memberId: string; memberName: string; diseaseName: string; canEdit: boolean };
+  VaccineDiseaseDetails: {
+    memberId: string;
+    memberName: string;
+    diseaseName: string;
+    canEdit?: boolean;
+    initialItems?: VaccineScheduleItem[];
+  };
   UserGuide: undefined;
 };
 

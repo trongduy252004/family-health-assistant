@@ -463,9 +463,10 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     applyToAll,
   } = req.body;
   const userId = req.user?.userId;
+  const finalScheduledDate = scheduledDate || administeredDate || new Date().toISOString().slice(0, 10);
 
-  if (!familyMemberId || !vaccineName || !scheduledDate) {
-    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên, tên vắc-xin và ngày khuyến nghị tiêm.' });
+  if (!familyMemberId || !vaccineName) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên và tên vắc-xin/phác đồ.' });
     return;
   }
 
@@ -498,7 +499,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
       const isTargetMember = member.id === familyMemberId;
       const memberStatus = isTargetMember
         ? (status || (administeredDate ? 'completed' : 'scheduled'))
-        : computeDynamicStatus(scheduledDate);
+        : computeDynamicStatus(finalScheduledDate);
       const memberAdminDate = isTargetMember ? (administeredDate || null) : null;
       const memberLocation = isTargetMember ? (administeredLocation?.trim() || null) : null;
       const memberBatch = isTargetMember ? (batchNumber?.trim() || null) : null;
@@ -533,7 +534,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
           finalDoseOrder,
           targetDoseName,
           finalAgeGroup,
-          scheduledDate,
+          finalScheduledDate,
           memberStatus,
           memberAdminDate,
           memberLocation,

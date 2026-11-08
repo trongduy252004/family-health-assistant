@@ -508,7 +508,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           )}
         </View>
 
-        {/* 3. Lối tắt Thao tác nhanh (Gộp chung Đo sinh hiệu: Nhập tay / Nói / Chụp ảnh thành 1 nút duy nhất) */}
+        {/* 3. Lối tắt Thao tác nhanh */}
         <View style={styles.quickActionsRow}>
           <TouchableOpacity
             style={styles.quickActionBtn}
@@ -521,7 +521,22 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.quickActionIcon, { backgroundColor: '#DCFCE7' }]}>
               <Text style={styles.quickActionEmoji}>🩸</Text>
             </View>
-            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Đo sinh hiệu</Text>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Đo sinh hiệu
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => navigation.navigate('RemindersTab')}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#FEF3C7' }]}>
+              <Text style={styles.quickActionEmoji}>⏰</Text>
+            </View>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Lịch nhắc
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -532,7 +547,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.quickActionIcon, { backgroundColor: '#FEE2E2' }]}>
               <Text style={styles.quickActionEmoji}>🩺</Text>
             </View>
-            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Khám bệnh AI</Text>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Khám bệnh AI
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -543,7 +560,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             <View style={[styles.quickActionIcon, { backgroundColor: '#E0F2FE' }]}>
               <Text style={styles.quickActionEmoji}>💳</Text>
             </View>
-            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]}>Chi phí & BHYT</Text>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Chi phí & BHYT
+            </Text>
           </TouchableOpacity>
         </View>
 
@@ -1098,14 +1117,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: spacing.md,
-    gap: 8,
+    gap: 6,
   },
   quickActionBtn: {
     flex: 1,
     backgroundColor: colors.surface,
     borderRadius: 12,
     paddingVertical: 12,
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,

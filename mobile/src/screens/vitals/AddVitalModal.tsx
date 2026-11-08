@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -19,9 +19,8 @@ import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
-} from 'expo-audio';
+} from '../../utils/audioRecorder';
 import { useFamily } from '../../context/FamilyContext';
-import { useToast } from '../../context/ToastContext';
 import { vitalsService, AddVitalSignPayload } from '../../api/vitals.service';
 import {
   aiAutomationService,
@@ -30,7 +29,6 @@ import {
 } from '../../api/aiAutomation.service';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
-import { colors, typography, spacing, borderRadius } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 export type VitalInputMode = 'manual' | 'voice' | 'camera';
@@ -55,26 +53,28 @@ export type VitalType =
 interface VitalTypeOption {
   key: VitalType;
   label: string;
+  shortLabel: string;
+  icon: string;
   unit: string;
 }
 
 const VITAL_TYPES: VitalTypeOption[] = [
-  { key: 'blood_pressure', label: '1. Huyết áp (Tâm thu / Tâm trương)', unit: 'mmHg' },
-  { key: 'heart_rate', label: '2. Nhịp tim (BPM)', unit: 'bpm' },
-  { key: 'blood_glucose', label: '3. Đường huyết', unit: 'mg/dL' },
-  { key: 'spo2', label: '4. Nồng độ Oxy trong máu (SpO2)', unit: '%' },
-  { key: 'temperature', label: '5. Nhiệt độ', unit: '°C' },
-  { key: 'weight', label: '6. Cân nặng', unit: 'kg' },
-  { key: 'height', label: '7. Chiều cao', unit: 'cm' },
-  { key: 'other', label: '8. Khác (Tùy chỉnh)', unit: '' },
+  { key: 'blood_pressure', label: 'Huyết áp', shortLabel: 'Huyết áp', icon: '🩺', unit: 'mmHg' },
+  { key: 'heart_rate', label: 'Nhịp tim', shortLabel: 'Nhịp tim', icon: '💓', unit: 'bpm' },
+  { key: 'blood_glucose', label: 'Đường huyết', shortLabel: 'Đường huyết', icon: '🩸', unit: 'mg/dL' },
+  { key: 'spo2', label: 'Oxy máu (SpO2)', shortLabel: 'SpO2', icon: '🫁', unit: '%' },
+  { key: 'temperature', label: 'Nhiệt độ', shortLabel: 'Nhiệt độ', icon: '🌡️', unit: '°C' },
+  { key: 'weight', label: 'Cân nặng', shortLabel: 'Cân nặng', icon: '⚖️', unit: 'kg' },
+  { key: 'height', label: 'Chiều cao', shortLabel: 'Chiều cao', icon: '📏', unit: 'cm' },
+  { key: 'other', label: 'Chỉ số khác', shortLabel: 'Khác', icon: '📋', unit: '' },
 ];
 
-const GLUCOSE_OPTIONS: { key: GlucoseState; label: string }[] = [
-  { key: 'fasting', label: 'Lúc đói' },
-  { key: 'before_meal', label: 'Trước ăn' },
-  { key: 'after_meal', label: 'Sau ăn' },
-  { key: 'before_sleep', label: 'Trước khi ngủ' },
-  { key: 'other', label: 'Khác' },
+const GLUCOSE_OPTIONS: { key: GlucoseState; label: string; icon: string }[] = [
+  { key: 'fasting', label: 'Lúc đói', icon: '🌅' },
+  { key: 'before_meal', label: 'Trước ăn', icon: '🍽️' },
+  { key: 'after_meal', label: 'Sau ăn (2h)', icon: '🕒' },
+  { key: 'before_sleep', label: 'Trước khi ngủ', icon: '🌙' },
+  { key: 'other', label: 'Khác', icon: '📌' },
 ];
 
 export const AddVitalModal: React.FC<AddVitalModalProps> = ({
@@ -85,16 +85,17 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 }) => {
   const { families, activeMember, setActiveMember } = useFamily();
 
-  // Selected state
+  // Selected member & type
   const [selectedMember, setSelectedMember] = useState<{
     memberId: string;
     displayName: string;
+    relationship?: string;
   } | null>(null);
 
   const [vitalType, setVitalType] = useState<VitalType>('blood_pressure');
   const [measuredAt, setMeasuredAt] = useState<Date>(new Date());
 
-  // Values
+  // Input Values
   const [weight, setWeight] = useState('');
   const [height, setHeight] = useState('');
   const [systolicBp, setSystolicBp] = useState('');
@@ -110,7 +111,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   const [loading, setLoading] = useState(false);
 
-  // 3 chế độ đo sinh hiệu: Nhập tay | Nói trực tiếp trên app | Chụp ảnh bóc tách
+  // 3 phương thức: Nhập tay | Nói AI | Chụp ảnh AI
   const [inputMode, setInputMode] = useState<VitalInputMode>('manual');
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [isListeningLive, setIsListeningLive] = useState(false);
@@ -123,30 +124,29 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   const listenTimerRef = useRef<any>(null);
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
 
-  // Dropdown Picker Modals
-  const [pickerType, setPickerType] = useState<
-    'member' | 'vitalType' | 'glucose' | 'date' | 'time' | null
-  >(null);
-
-  // Wheel time picker state
+  // Pickers
+  const [pickerType, setPickerType] = useState<'member' | 'date' | 'time' | null>(null);
   const [tempHour, setTempHour] = useState('08');
   const [tempMinute, setTempMinute] = useState('00');
 
-  // Synchronize active member
+  // Sync active member
   useEffect(() => {
     if (activeMember) {
       setSelectedMember({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
+        relationship: activeMember.relationship || activeMember.role,
       });
     } else if (families && families.length > 0) {
       setSelectedMember({
         memberId: families[0].member_id,
         displayName: families[0].display_name,
+        relationship: families[0].relationship || families[0].role,
       });
     }
   }, [activeMember, families, visible]);
 
+  // Clean-up voice recorder when modal hides
   useEffect(() => {
     if (!visible) {
       setLoading(false);
@@ -172,330 +172,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     } catch {}
     setIsListeningLive(false);
     setListenSeconds(0);
-  };
-
-  // Tự động điền các chỉ số bóc tách được từ Giọng nói hoặc Ảnh chụp vào đúng ô nhập liệu
-  const applyExtractedVitalsToForm = (
-    extracted?: ParsedHealthLogResult['extractedVitals'],
-    clinicalNote?: string,
-    source: 'voice' | 'camera' = 'voice'
-  ) => {
-    if (!extracted) return false;
-
-    const hasBp = Boolean(extracted.systolicBp || extracted.diastolicBp);
-    const hasGlu = extracted.bloodGlucose !== undefined && extracted.bloodGlucose !== null;
-    const hasSpo2 = extracted.spO2 !== undefined && extracted.spO2 !== null;
-    const hasTemp = extracted.temperature !== undefined && extracted.temperature !== null;
-    const hasHr = extracted.heartRate !== undefined && extracted.heartRate !== null;
-    const hasWeight = extracted.weight !== undefined && extracted.weight !== null;
-    const hasHeight = extracted.height !== undefined && extracted.height !== null;
-
-    // Kiểm tra nếu server trả về mẫu tổng hợp khi chụp ảnh (có cả HA, Đường huyết, Nhiệt độ cùng lúc)
-    // thì ưu tiên điền đúng vào Loại chỉ số mà người dùng đang chọn
-    const distinctDeviceTypes = [hasBp, hasGlu, hasTemp, hasWeight].filter(Boolean).length;
-    const isFallbackMultiDevice = source === 'camera' && distinctDeviceTypes >= 3;
-
-    const filledSummary: string[] = [];
-
-    if (isFallbackMultiDevice) {
-      if (vitalType === 'blood_pressure') {
-        if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
-        if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
-        if (extracted.heartRate) setHeartRate(String(extracted.heartRate));
-        filledSummary.push(`Huyết áp ${extracted.systolicBp}/${extracted.diastolicBp} mmHg`);
-        if (extracted.heartRate) filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
-      } else if (vitalType === 'blood_glucose' && hasGlu) {
-        setBloodGlucose(String(extracted.bloodGlucose));
-        if (extracted.glucoseState) {
-          setGlucoseState(extracted.glucoseState === 'after_meal' ? 'after_meal' : 'fasting');
-        }
-        filledSummary.push(`Đường huyết ${extracted.bloodGlucose} mg/dL`);
-      } else if (vitalType === 'spo2' && hasSpo2) {
-        setSpo2(String(extracted.spO2));
-        filledSummary.push(`SpO2 ${extracted.spO2}%`);
-      } else if (vitalType === 'temperature' && hasTemp) {
-        setTemperature(String(extracted.temperature));
-        filledSummary.push(`Nhiệt độ ${extracted.temperature}°C`);
-      } else if (vitalType === 'heart_rate' && hasHr) {
-        setHeartRate(String(extracted.heartRate));
-        filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
-      } else if (vitalType === 'weight' && hasWeight) {
-        setWeight(String(extracted.weight));
-        filledSummary.push(`Cân nặng ${extracted.weight} kg`);
-      } else if (vitalType === 'height' && hasHeight) {
-        setHeight(String(extracted.height));
-        filledSummary.push(`Chiều cao ${extracted.height} cm`);
-      } else {
-        if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
-        if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
-        if (extracted.heartRate) setHeartRate(String(extracted.heartRate));
-        setVitalType('blood_pressure');
-        filledSummary.push(`Huyết áp ${extracted.systolicBp}/${extracted.diastolicBp} mmHg`);
-      }
-    } else {
-      if (extracted.systolicBp) setSystolicBp(String(extracted.systolicBp));
-      if (extracted.diastolicBp) setDiastolicBp(String(extracted.diastolicBp));
-      if (hasBp) filledSummary.push(`Huyết áp ${extracted.systolicBp || '--'}/${extracted.diastolicBp || '--'} mmHg`);
-
-      if (hasHr) {
-        setHeartRate(String(extracted.heartRate));
-        filledSummary.push(`Nhịp tim ${extracted.heartRate} bpm`);
-      }
-      if (hasGlu) {
-        setBloodGlucose(String(extracted.bloodGlucose));
-        if (extracted.glucoseState) {
-          setGlucoseState(extracted.glucoseState === 'after_meal' ? 'after_meal' : 'fasting');
-        }
-        filledSummary.push(`Đường huyết ${extracted.bloodGlucose}`);
-      }
-      if (hasSpo2) {
-        setSpo2(String(extracted.spO2));
-        filledSummary.push(`SpO2 ${extracted.spO2}%`);
-      }
-      if (hasTemp) {
-        setTemperature(String(extracted.temperature));
-        filledSummary.push(`Nhiệt độ ${extracted.temperature}°C`);
-      }
-      if (hasWeight) {
-        setWeight(String(extracted.weight));
-        filledSummary.push(`Cân nặng ${extracted.weight} kg`);
-      }
-      if (hasHeight) {
-        setHeight(String(extracted.height));
-        filledSummary.push(`Chiều cao ${extracted.height} cm`);
-      }
-
-      // Tự động chuyển sang đúng phần Loại chỉ số tương ứng với dữ liệu vừa bóc tách
-      if (hasBp) {
-        setVitalType('blood_pressure');
-      } else if (hasGlu) {
-        setVitalType('blood_glucose');
-      } else if (hasSpo2) {
-        setVitalType('spo2');
-      } else if (hasTemp) {
-        setVitalType('temperature');
-      } else if (hasHr) {
-        setVitalType('heart_rate');
-      } else if (hasWeight) {
-        setVitalType('weight');
-      } else if (hasHeight) {
-        setVitalType('height');
-      }
-    }
-
-    if (clinicalNote && !notes) {
-      setNotes(clinicalNote.replace(/^[✅⚠️🚨ℹ️]\s*/, ''));
-    }
-
-    if (filledSummary.length > 0) {
-      setAiStatusBanner(`✅ Đã tự động điền: ${filledSummary.join(' • ')}`);
-      return true;
-    }
-    return false;
-  };
-
-  // Xử lý khi câu nói thay đổi (cập nhật tức thời trên app)
-  const handleVoiceTranscriptChange = (text: string) => {
-    setVoiceTranscript(text);
-    const localVitals = extractVitalsFromTextLocal(text);
-    if (localVitals && Object.keys(localVitals).length > 0) {
-      applyExtractedVitalsToForm(localVitals, undefined, 'voice');
-    }
-  };
-
-  // Phân tích câu nói bằng AI & điền vào form
-  const handleAnalyzeVoiceText = async (textToAnalyze?: string) => {
-    const targetText = (textToAnalyze ?? voiceTranscript).trim();
-    if (!targetText) return;
-
-    const localVitals = extractVitalsFromTextLocal(targetText);
-    const filledLocal = applyExtractedVitalsToForm(localVitals, undefined, 'voice');
-
-    setAiExtracting(true);
-    try {
-      const res = await aiAutomationService.parseVoiceOrTextHealthLog(
-        targetText,
-        selectedMember?.memberId
-      );
-      if (res?.extractedVitals) {
-        applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'voice');
-      }
-    } catch {
-      if (!filledLocal) {
-        setAiStatusBanner('⚠️ Chưa nhận diện được con số. Hãy nói rõ như: "Huyết áp 120 trên 80 nhịp tim 75".');
-      }
-    } finally {
-      setAiExtracting(false);
-    }
-  };
-
-  // Chuyển đổi file âm thanh sang base64
-  const readAudioUriAsBase64 = async (uri: string): Promise<string> => {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-    return await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-        const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-        resolve(base64);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  };
-
-  // Nút nói trực tiếp trên ứng dụng (Không mở trình ghi âm ngoài điện thoại)
-  const handleToggleLiveSpeech = async () => {
-    if (isListeningLive) {
-      // Dừng nghe & bóc tách chỉ số
-      if (listenTimerRef.current) {
-        clearInterval(listenTimerRef.current);
-        listenTimerRef.current = null;
-      }
-
-      if (webSpeechRef.current) {
-        try {
-          webSpeechRef.current.stop();
-        } catch {}
-        webSpeechRef.current = null;
-        setIsListeningLive(false);
-        if (voiceTranscript.trim()) {
-          await handleAnalyzeVoiceText(voiceTranscript);
-        }
-        return;
-      }
-
-      setIsListeningLive(false);
-      setAiExtracting(true);
-      setAiStatusBanner('⏳ Đang nhận diện lời nói trực tiếp và điền vào biểu mẫu...');
-      try {
-        if (audioRecorder.isRecording) {
-          await audioRecorder.stop();
-        }
-        const uri = audioRecorder.uri;
-        if (uri) {
-          const base64Audio = await readAudioUriAsBase64(uri);
-          const mimeType = Platform.OS === 'web' ? 'audio/webm' : 'audio/mp4';
-          const res = await aiAutomationService.parseAudioHealthLog(
-            base64Audio,
-            mimeType,
-            selectedMember?.memberId
-          );
-          if (res?.transcript) {
-            setVoiceTranscript(res.transcript);
-          }
-          const filled = applyExtractedVitalsToForm(res?.extractedVitals, res?.clinicalNote, 'voice');
-          if (!filled && res?.transcript) {
-            const localV = extractVitalsFromTextLocal(res.transcript);
-            applyExtractedVitalsToForm(localV, res?.clinicalNote, 'voice');
-          }
-        }
-      } catch {
-        if (voiceTranscript.trim()) {
-          await handleAnalyzeVoiceText(voiceTranscript);
-        } else {
-          setAiStatusBanner('💡 Hãy đọc rõ chỉ số hoặc chạm vào các câu mẫu nhanh bên dưới để điền ngay.');
-        }
-      } finally {
-        setAiExtracting(false);
-      }
-      return;
-    }
-
-    // Bắt đầu nghe trực tiếp trên ứng dụng
-    setAiStatusBanner('🎙️ Đang nghe trực tiếp trên ứng dụng... Hãy đọc chỉ số của bạn (VD: "Huyết áp 120 trên 80 nhịp tim 75")');
-    setListenSeconds(0);
-    listenTimerRef.current = setInterval(() => {
-      setListenSeconds((prev) => prev + 1);
-    }, 1000);
-
-    // 1. Ưu tiên Web Speech API trực tiếp nếu có (trình duyệt Web / Mobile Web)
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        try {
-          const recognition = new SpeechRecognition();
-          recognition.lang = 'vi-VN';
-          recognition.continuous = true;
-          recognition.interimResults = true;
-          recognition.onstart = () => setIsListeningLive(true);
-          recognition.onresult = (event: any) => {
-            let finalOrInterim = '';
-            for (let i = 0; i < event.results.length; i++) {
-              finalOrInterim += event.results[i][0].transcript + ' ';
-            }
-            const cleaned = finalOrInterim.trim();
-            if (cleaned) {
-              setVoiceTranscript(cleaned);
-              const localV = extractVitalsFromTextLocal(cleaned);
-              if (localV && Object.keys(localV).length > 0) {
-                applyExtractedVitalsToForm(localV, undefined, 'voice');
-              }
-            }
-          };
-          recognition.onerror = () => {
-            setIsListeningLive(false);
-            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
-          };
-          recognition.onend = () => {
-            setIsListeningLive(false);
-            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
-          };
-          webSpeechRef.current = recognition;
-          recognition.start();
-          return;
-        } catch {}
-      }
-    }
-
-    // 2. Thu giọng nói trực tiếp ngay trong ứng dụng qua Micro (Expo Go iOS/Android & fallback)
-    try {
-      const perm = await requestRecordingPermissionsAsync();
-      if (!perm.granted) {
-        if (listenTimerRef.current) clearInterval(listenTimerRef.current);
-        setAiStatusBanner('⚠️ Vui lòng cấp quyền Micro cho ứng dụng để nói trực tiếp.');
-        return;
-      }
-      await setAudioModeAsync({
-        allowsRecording: true,
-        playsInSilentMode: true,
-      });
-      await audioRecorder.prepareToRecordAsync();
-      audioRecorder.record();
-      setIsListeningLive(true);
-    } catch {
-      if (listenTimerRef.current) clearInterval(listenTimerRef.current);
-      setIsListeningLive(false);
-      setAiStatusBanner('💡 Bạn có thể đọc hoặc nhập nhanh câu nói vào ô bên dưới để tự động điền.');
-    }
-  };
-
-  // Chụp ảnh hoặc chọn ảnh màn hình máy đo -> Tự động bóc tách và điền vào đúng phần
-  const handleProcessMeterPhoto = async (mode: 'camera' | 'gallery') => {
-    const photo = mode === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
-    if (!photo || !photo.base64) return;
-
-    setCapturedImageUri(photo.uri);
-    setAiExtracting(true);
-    setAiStatusBanner('🔍 AI đang đọc màn hình máy đo và bóc tách dữ liệu vào biểu mẫu...');
-    try {
-      const res = await aiAutomationService.parseMeterImageHealthLog(
-        photo.base64,
-        selectedMember?.memberId
-      );
-      if (res?.extractedVitals) {
-        const ok = applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'camera');
-        if (!ok) {
-          setAiStatusBanner('⚠️ Không tìm thấy con số rõ ràng trên ảnh. Vui lòng chụp rõ màn hình máy đo.');
-        }
-      }
-    } catch {
-      setAiStatusBanner('⚠️ Không thể phân tích ảnh lúc này. Vui lòng kiểm tra kết nối và thử lại.');
-    } finally {
-      setAiExtracting(false);
-    }
   };
 
   // Pre-fill initialData or reset on open
@@ -525,11 +201,16 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setWeight(w ? String(w) : '');
         setHeight(h ? String(h) : '');
         setTemperature(t ? String(t) : '');
+
         const memId = initialData.family_member_id || (initialData as any).familyMemberId;
         if (memId && families.length > 0) {
           const foundMem = families.find((f) => f.member_id === memId);
           if (foundMem) {
-            setSelectedMember({ memberId: foundMem.member_id, displayName: foundMem.display_name });
+            setSelectedMember({
+              memberId: foundMem.member_id,
+              displayName: foundMem.display_name,
+              relationship: foundMem.relationship || foundMem.role,
+            });
           }
         }
         setCustomVitalName(cName || '');
@@ -580,90 +261,246 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   }, [initialData, visible]);
 
-  // Formatters
-  const formatDateISO = (d: Date): string => {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+  // BMI calculation
+  const bmiCalculation = useMemo(() => {
+    const w = parseFloat(weight);
+    const h = parseFloat(height);
+    if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
+      const hM = h / 100;
+      const bmiVal = Math.round((w / (hM * hM)) * 10) / 10;
+      let label = 'Bình thường';
+      let color = '#15803D';
+      if (bmiVal < 18.5) {
+        label = 'Nhẹ cân';
+        color = '#0284C7';
+      } else if (bmiVal >= 25 && bmiVal < 30) {
+        label = 'Thừa cân';
+        color = '#D97706';
+      } else if (bmiVal >= 30) {
+        label = 'Béo phì';
+        color = '#DC2626';
+      }
+      return { value: bmiVal, label, color };
+    }
+    return null;
+  }, [weight, height]);
+
+  // AI Voice & Camera extraction handler
+  const applyExtractedVitalsToForm = (
+    extracted?: ParsedHealthLogResult['extractedVitals'],
+    clinicalNote?: string,
+    source: 'voice' | 'camera' = 'voice'
+  ) => {
+    if (!extracted) return false;
+
+    let filledCount = 0;
+    if (extracted.systolicBp) {
+      setSystolicBp(String(extracted.systolicBp));
+      filledCount++;
+    }
+    if (extracted.diastolicBp) {
+      setDiastolicBp(String(extracted.diastolicBp));
+      filledCount++;
+    }
+    if (extracted.heartRate) {
+      setHeartRate(String(extracted.heartRate));
+      filledCount++;
+    }
+    if (extracted.bloodGlucose !== undefined && extracted.bloodGlucose !== null) {
+      setBloodGlucose(String(extracted.bloodGlucose));
+      if (extracted.glucoseState) {
+        setGlucoseState(extracted.glucoseState === 'after_meal' ? 'after_meal' : 'fasting');
+      }
+      filledCount++;
+    }
+    if (extracted.spO2 !== undefined && extracted.spO2 !== null) {
+      setSpo2(String(extracted.spO2));
+      filledCount++;
+    }
+    if (extracted.temperature !== undefined && extracted.temperature !== null) {
+      setTemperature(String(extracted.temperature));
+      filledCount++;
+    }
+    if (extracted.weight !== undefined && extracted.weight !== null) {
+      setWeight(String(extracted.weight));
+      filledCount++;
+    }
+    if (extracted.height !== undefined && extracted.height !== null) {
+      setHeight(String(extracted.height));
+      filledCount++;
+    }
+
+    if (filledCount > 0) {
+      setAiStatusBanner(`✅ Đã bóc tách thành công ${filledCount} chỉ số vào biểu mẫu!`);
+      return true;
+    }
+    return false;
   };
 
-  const formatDateOnly = (d: Date) => {
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+  const handleToggleLiveSpeech = async () => {
+    if (isListeningLive) {
+      if (listenTimerRef.current) {
+        clearInterval(listenTimerRef.current);
+        listenTimerRef.current = null;
+      }
+      if (webSpeechRef.current) {
+        try {
+          webSpeechRef.current.stop();
+        } catch {}
+        webSpeechRef.current = null;
+        setIsListeningLive(false);
+        if (voiceTranscript.trim()) {
+          const localV = extractVitalsFromTextLocal(voiceTranscript);
+          applyExtractedVitalsToForm(localV, undefined, 'voice');
+        }
+        return;
+      }
+      setIsListeningLive(false);
+      return;
+    }
+
+    // Start listening
+    setAiStatusBanner('🎙️ Đang lắng nghe... Hãy nói chỉ số của bạn (VD: "Huyết áp 120 trên 80 nhịp tim 75")');
+    setListenSeconds(0);
+    listenTimerRef.current = setInterval(() => {
+      setListenSeconds((prev) => prev + 1);
+    }, 1000);
+
+    // Web Speech API check
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (SpeechRecognition) {
+        try {
+          const recognition = new SpeechRecognition();
+          recognition.lang = 'vi-VN';
+          recognition.continuous = true;
+          recognition.interimResults = true;
+          recognition.onstart = () => setIsListeningLive(true);
+          recognition.onresult = (event: any) => {
+            let finalOrInterim = '';
+            for (let i = 0; i < event.results.length; i++) {
+              finalOrInterim += event.results[i][0].transcript + ' ';
+            }
+            const cleaned = finalOrInterim.trim();
+            if (cleaned) {
+              setVoiceTranscript(cleaned);
+              const localV = extractVitalsFromTextLocal(cleaned);
+              if (localV && Object.keys(localV).length > 0) {
+                applyExtractedVitalsToForm(localV, undefined, 'voice');
+              }
+            }
+          };
+          recognition.onerror = () => {
+            setIsListeningLive(false);
+            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+          };
+          recognition.onend = () => {
+            setIsListeningLive(false);
+            if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+          };
+          webSpeechRef.current = recognition;
+          recognition.start();
+          return;
+        } catch {}
+      }
+    }
+
+    // Mobile mic recording fallback
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+        setAiStatusBanner('⚠️ Vui lòng cấp quyền Micro để dùng tính năng nhận diện giọng nói.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await audioRecorder.prepareToRecordAsync();
+      audioRecorder.record();
+      setIsListeningLive(true);
+    } catch {
+      if (listenTimerRef.current) clearInterval(listenTimerRef.current);
+      setIsListeningLive(false);
+      setAiStatusBanner('💡 Bạn có thể nhập nhanh vào ô bên dưới để AI tự động điền.');
+    }
   };
 
-  const formatTimeOnly = (d: Date) => {
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const handleProcessMeterPhoto = async (mode: 'camera' | 'gallery') => {
+    const photo = mode === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+    if (!photo || !photo.base64) return;
+
+    setCapturedImageUri(photo.uri);
+    setAiExtracting(true);
+    setAiStatusBanner('🔍 AI đang đọc màn hình máy đo và bóc tách dữ liệu...');
+    try {
+      const res = await aiAutomationService.parseMeterImageHealthLog(
+        photo.base64,
+        selectedMember?.memberId
+      );
+      if (res?.extractedVitals) {
+        const ok = applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'camera');
+        if (!ok) {
+          setAiStatusBanner('⚠️ Không tìm thấy con số rõ ràng. Hãy chụp vuông góc và đủ sáng.');
+        }
+      }
+    } catch {
+      setAiStatusBanner('⚠️ Không thể phân tích ảnh lúc này. Vui lòng thử lại.');
+    } finally {
+      setAiExtracting(false);
+    }
   };
 
-  const openDatePicker = () => {
-    setPickerType('date');
-  };
-
-  const openTimePicker = () => {
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    setTempHour(pad(measuredAt.getHours()));
-    setTempMinute(pad(measuredAt.getMinutes()));
-    setPickerType('time');
-  };
-
-  const currentVitalOption = VITAL_TYPES.find((v) => v.key === vitalType) || VITAL_TYPES[0];
-  const currentGlucoseOption = GLUCOSE_OPTIONS.find((g) => g.key === glucoseState) || GLUCOSE_OPTIONS[0];
-
+  // Submit Handler
   const handleSubmit = async () => {
     if (!selectedMember?.memberId) {
-      Alert.alert('Thông báo', 'Vui lòng chọn thành viên cần đo sinh hiệu.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng chọn thành viên cần đo sinh hiệu.');
       return;
     }
 
     if (vitalType === 'weight' && !weight) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số cân nặng.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số cân nặng.');
       return;
     }
     if (vitalType === 'height' && !height) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số chiều cao.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số chiều cao.');
       return;
     }
     if (vitalType === 'blood_pressure' && (!systolicBp || !diastolicBp)) {
-      Alert.alert('Thông báo', 'Vui lòng nhập đầy đủ chỉ số Tâm thu và Tâm trương.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập đầy đủ chỉ số Tâm thu và Tâm trương.');
       return;
     }
     if (vitalType === 'blood_glucose' && !bloodGlucose) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số đường huyết.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số đường huyết.');
       return;
     }
     if (vitalType === 'temperature' && !temperature) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nhiệt độ.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số nhiệt độ.');
       return;
     }
     if (vitalType === 'heart_rate' && !heartRate) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nhịp tim.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số nhịp tim.');
       return;
     }
     if (vitalType === 'spo2' && !spo2) {
-      Alert.alert('Thông báo', 'Vui lòng nhập chỉ số nồng độ Oxy (SpO2).');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập chỉ số SpO2.');
       return;
     }
     if (vitalType === 'other') {
       if (!customVitalName.trim()) {
-        Alert.alert('Thông báo', 'Vui lòng nhập tên loại đo.');
+        Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên loại chỉ số đo.');
         return;
       }
       if (!customVitalValue.trim()) {
-        Alert.alert('Thông báo', 'Vui lòng nhập kết quả / chỉ số đo.');
+        Alert.alert('Thiếu thông tin', 'Vui lòng nhập kết quả / chỉ số đo.');
         return;
       }
     }
 
     const now = new Date();
     if (measuredAt.getTime() > now.getTime() + 60000) {
-      Alert.alert('Thời gian không hợp lệ', 'Không thể ghi nhận chỉ số sinh hiệu vào ngày hoặc giờ trong tương lai.');
+      Alert.alert('Thời gian không hợp lệ', 'Không thể ghi nhận chỉ số sinh hiệu vào ngày giờ trong tương lai.');
       return;
     }
-
-    if (loading) return;
 
     setLoading(true);
     try {
@@ -687,23 +524,12 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
       if (initialData?.id) {
         await vitalsService.updateVitalSign(initialData.id, payload);
-        Alert.alert('Thành công', 'Đã cập nhật chỉ số sinh hiệu!');
+        Alert.alert('Thành công', 'Đã cập nhật chỉ số sinh hiệu thành công!');
       } else {
         await vitalsService.addVitalSign(payload);
-        Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu!');
+        Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu thành công!');
       }
 
-      setWeight('');
-      setHeight('');
-      setSystolicBp('');
-      setDiastolicBp('');
-      setBloodGlucose('');
-      setTemperature('');
-      setHeartRate('');
-      setSpo2('');
-      setCustomVitalName('');
-      setCustomVitalValue('');
-      setNotes('');
       onSuccess();
       onClose();
     } catch (e: any) {
@@ -717,6 +543,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     setSelectedMember({
       memberId: item.member_id,
       displayName: item.display_name,
+      relationship: item.relationship || item.role,
     });
     setActiveMember({
       memberId: item.member_id,
@@ -729,111 +556,199 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     setPickerType(null);
   };
 
-  // iPhone Alarm Wheel Scroll Time Picker (Same as AddReminderModal)
+  // Formatters
+  const formatDateISO = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const formatDateDisplay = (d: Date) => {
+    const today = new Date();
+    if (
+      d.getDate() === today.getDate() &&
+      d.getMonth() === today.getMonth() &&
+      d.getFullYear() === today.getFullYear()
+    ) {
+      return `Hôm nay, ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  };
+
+  const formatTimeDisplay = (d: Date) => {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  // Wheel time picker constants
   const ITEM_HEIGHT = 44;
-  const hoursArray = Array.from({ length: 24 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
-  const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
+  const hoursArray = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
+  const minutesArray = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
-  const renderiOSAlarmWheel = () => {
-    const handleHourScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempHour(hoursArray[idx]);
-    };
-
-    const handleMinuteScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempMinute(minutesArray[idx]);
-    };
-
-    const handleConfirm = () => {
-      const newDate = new Date(measuredAt);
-      newDate.setHours(parseInt(tempHour, 10), parseInt(tempMinute, 10), 0, 0);
-      const now = new Date();
-      if (newDate.getTime() > now.getTime()) {
-        Alert.alert('Giờ không hợp lệ', 'Không thể chọn thời gian trong tương lai.');
-        return;
+  // Clinical Guidance Banner
+  const renderClinicalBanner = () => {
+    if (vitalType === 'blood_pressure') {
+      const s = parseFloat(systolicBp);
+      const d = parseFloat(diastolicBp);
+      if (!isNaN(s) && !isNaN(d)) {
+        if (s >= 180 || d >= 120) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Tăng huyết áp cấp cứu ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
+                Chỉ số nguy kịch. Hãy ngồi nghỉ ngơi ngay tại chỗ và liên hệ cơ sở y tế gần nhất!
+              </Text>
+            </View>
+          );
+        }
+        if (s >= 140 || d >= 90) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FFF7ED', borderColor: '#F97316' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}>⚠️ Tăng huyết áp độ 2 ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#9A3412' }]}>
+                Huyết áp ở mức cao. Cần uống thuốc theo chỉ định của bác sĩ và đo lại sau 30 phút.
+              </Text>
+            </View>
+          );
+        }
+        if (s >= 130 || d >= 80) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚡ Tiền tăng huyết áp ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
+                Hơi cao hơn mức tối ưu. Nên hạn chế muối, tránh căng thẳng và vận động vừa sức.
+              </Text>
+            </View>
+          );
+        }
+        if (s >= 90 && d >= 60) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Huyết áp lý tưởng ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
+                Chỉ số hoàn toàn an toàn và tối ưu cho hệ tim mạch theo chuẩn WHO.
+              </Text>
+            </View>
+          );
+        }
+        if (s < 90 || d < 60) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#F0F9FF', borderColor: '#0284C7' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#0369A1' }]}>ℹ️ Huyết áp thấp ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#075985' }]}>
+                Nên uống một ly nước ấm/trà gừng và nằm nghỉ ngơi kê cao chân.
+              </Text>
+            </View>
+          );
+        }
       }
-      setMeasuredAt(newDate);
-      setPickerType(null);
-    };
+    }
 
-    return (
-      <View style={styles.alarmWheelContainer}>
-        <Text style={styles.alarmWheelTitle}>Chọn giờ đo (Kiểu iPhone)</Text>
-
-        <View style={styles.alarmWheelBox}>
-          <View style={styles.alarmWheelHighlight} pointerEvents="none" />
-
-          <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              onMomentumScrollEnd={handleHourScroll}
-              onScrollEndDrag={handleHourScroll}
-              contentContainerStyle={{
-                paddingVertical: ITEM_HEIGHT * 2,
-              }}
-            >
-              {hoursArray.map((h) => (
-                <TouchableOpacity
-                  key={h}
-                  style={styles.alarmWheelItem}
-                  onPress={() => setTempHour(h)}
-                >
-                  <Text
-                    style={[
-                      styles.alarmWheelItemText,
-                      tempHour === h && styles.alarmWheelItemTextSelected,
-                    ]}
-                  >
-                    {h}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+    if (vitalType === 'heart_rate') {
+      const hr = parseFloat(heartRate);
+      if (!isNaN(hr)) {
+        if (hr > 130 || hr < 48) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Nhịp tim bất thường ({hr} bpm)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
+                Tần số nhịp tim quá nhanh hoặc quá chậm lúc nghỉ. Cần chú ý theo dõi kỹ.
+              </Text>
+            </View>
+          );
+        }
+        if (hr > 100 || hr < 60) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚠️ Nhịp tim ngoài khoảng chuẩn ({hr} bpm)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
+                Khoảng nhịp xoang chuẩn lúc nghỉ là 60 - 100 bpm. Nghỉ ngơi và đo lại sau 5 phút.
+              </Text>
+            </View>
+          );
+        }
+        return (
+          <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
+            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Nhịp tim bình thường ({hr} bpm)</Text>
+            <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
+              Nhịp tim đập đều đặn và khỏe mạnh lúc nghỉ ngơi.
+            </Text>
           </View>
+        );
+      }
+    }
 
-          <Text style={styles.alarmWheelSeparator}>:</Text>
-
-          <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              onMomentumScrollEnd={handleMinuteScroll}
-              onScrollEndDrag={handleMinuteScroll}
-              contentContainerStyle={{
-                paddingVertical: ITEM_HEIGHT * 2,
-              }}
-            >
-              {minutesArray.map((m) => (
-                <TouchableOpacity
-                  key={m}
-                  style={styles.alarmWheelItem}
-                  onPress={() => setTempMinute(m)}
-                >
-                  <Text
-                    style={[
-                      styles.alarmWheelItemText,
-                      tempMinute === m && styles.alarmWheelItemTextSelected,
-                    ]}
-                  >
-                    {m}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+    if (vitalType === 'spo2') {
+      const o2 = parseFloat(spo2);
+      if (!isNaN(o2)) {
+        if (o2 < 90) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 SpO2 nguy hiểm: {o2}%</Text>
+              <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
+                Cảnh báo suy hô hấp nặng. Cần cho bệnh nhân thở oxy và đưa đến cơ sở y tế ngay!
+              </Text>
+            </View>
+          );
+        }
+        if (o2 <= 94) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚠️ Thiếu oxy nhẹ/vừa: {o2}%</Text>
+              <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
+                Ngồi thẳng, hít thở sâu, làm ấm bàn tay và kiểm tra lại vị trí kẹp cảm biến.
+              </Text>
+            </View>
+          );
+        }
+        return (
+          <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
+            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Nồng độ oxy tối ưu ({o2}%)</Text>
+            <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
+              Hàm lượng oxy hòa tan trong máu rất tốt (chuẩn 95% - 100%).
+            </Text>
           </View>
-        </View>
+        );
+      }
+    }
 
-        <TouchableOpacity style={styles.confirmAlarmBtn} onPress={handleConfirm}>
-          <Text style={styles.confirmAlarmBtnText}>Xác nhận ({tempHour}:{tempMinute})</Text>
-        </TouchableOpacity>
-      </View>
-    );
+    if (vitalType === 'temperature') {
+      const t = parseFloat(temperature);
+      if (!isNaN(t)) {
+        if (t >= 39.0) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Sốt cao nguy hiểm ({t}°C)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
+                Chườm ấm, uống hạ sốt theo đơn và bù đủ nước/oresol.
+              </Text>
+            </View>
+          );
+        }
+        if (t >= 37.5) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#FFF7ED', borderColor: '#F97316' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}>⚠️ Sốt nhẹ / Thân nhiệt tăng ({t}°C)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#9A3412' }]}>
+                Mặc đồ thoáng mát, uống nhiều nước và theo dõi lại sau 30 - 60 phút.
+              </Text>
+            </View>
+          );
+        }
+        if (t >= 36.1 && t <= 37.2) {
+          return (
+            <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
+              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Thân nhiệt bình thường ({t}°C)</Text>
+              <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
+                Nhiệt độ cơ thể hoàn toàn khỏe mạnh và ổn định.
+              </Text>
+            </View>
+          );
+        }
+      }
+    }
+
+    return null;
   };
 
   return (
@@ -845,71 +760,136 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         <TouchableOpacity style={styles.backdrop} activeOpacity={1} onPress={onClose} />
 
         <View style={styles.modalContainer}>
-          {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.headerTitle}>
-              {initialData ? 'Chỉnh sửa sinh hiệu' : 'Đo sinh hiệu'}
+          {/* Top Navbar */}
+          <View style={styles.navBar}>
+            <TouchableOpacity onPress={onClose} style={styles.navBarBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <Text style={styles.navBarCancel}>Hủy</Text>
+            </TouchableOpacity>
+            <Text style={styles.navBarTitle}>
+              {initialData ? 'Chỉnh sửa sinh hiệu' : 'Ghi nhận sinh hiệu'}
             </Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <Text style={styles.closeIcon}>✕</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Thanh chọn 3 phương thức: Nhập tay | Nói | Chụp ảnh */}
-          <View style={styles.modeTabsBar}>
             <TouchableOpacity
-              style={[styles.modeTabBtn, inputMode === 'manual' && styles.modeTabBtnActive]}
-              onPress={() => {
-                stopLiveListeningSilently();
-                setInputMode('manual');
-              }}
-              activeOpacity={0.8}
+              onPress={handleSubmit}
+              disabled={loading}
+              style={styles.navBarBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Text style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]}>
-                ✏️ Nhập tay
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.modeTabBtn, inputMode === 'voice' && styles.modeTabBtnActive]}
-              onPress={() => {
-                setInputMode('voice');
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]}>
-                🎙️ Nói
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.modeTabBtn, inputMode === 'camera' && styles.modeTabBtnActive]}
-              onPress={() => {
-                stopLiveListeningSilently();
-                setInputMode('camera');
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]}>
-                📷 Chụp ảnh
-              </Text>
+              {loading ? (
+                <ActivityIndicator size="small" color="#0D9488" />
+              ) : (
+                <Text style={styles.navBarSave}>{initialData ? 'Cập nhật' : 'Lưu'}</Text>
+              )}
             </TouchableOpacity>
           </View>
 
           <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {/* PHẦN 2: NÓI TRỰC TIẾP TRÊN ỨNG DỤNG */}
+            {/* THÀNH VIÊN ĐANG ĐO */}
+            <View style={styles.card}>
+              <TouchableOpacity
+                style={styles.memberSelectorRow}
+                activeOpacity={0.7}
+                onPress={() => setPickerType('member')}
+              >
+                <View style={styles.memberAvatarCircle}>
+                  <Text style={styles.memberAvatarText}>
+                    {selectedMember?.displayName ? selectedMember.displayName.slice(0, 1).toUpperCase() : '👤'}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.fieldSubTitle}>Thành viên đo</Text>
+                  <Text style={styles.memberDisplayName} numberOfLines={1}>
+                    {selectedMember?.displayName || 'Chọn thành viên'}
+                  </Text>
+                </View>
+                <View style={styles.memberChangeBadge}>
+                  <Text style={styles.memberChangeText}>Đổi ▾</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
+
+            {/* CHỌN LOẠI CHỈ SỐ ĐO (Thanh cuộn ngang trực quan) */}
+            <View style={styles.vitalTypeSection}>
+              <Text style={styles.sectionTitle}>Chọn chỉ số cần đo</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.vitalTypeScroll}
+              >
+                {VITAL_TYPES.map((item) => {
+                  const isActive = vitalType === item.key;
+                  return (
+                    <TouchableOpacity
+                      key={item.key}
+                      style={[styles.vitalPill, isActive && styles.vitalPillActive]}
+                      onPress={() => setVitalType(item.key)}
+                      activeOpacity={0.7}
+                    >
+                      <Text style={styles.vitalPillIcon}>{item.icon}</Text>
+                      <Text style={[styles.vitalPillLabel, isActive && styles.vitalPillLabelActive]}>
+                        {item.shortLabel}
+                      </Text>
+                      {item.unit ? (
+                        <Text style={[styles.vitalPillUnit, isActive && styles.vitalPillUnitActive]}>
+                          {item.unit}
+                        </Text>
+                      ) : null}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* PHƯƠNG THỨC NHẬP (Nhập tay | Nói AI | Chụp ảnh) */}
+            <View style={styles.modeTabsBar}>
+              <TouchableOpacity
+                style={[styles.modeTabBtn, inputMode === 'manual' && styles.modeTabBtnActive]}
+                onPress={() => {
+                  stopLiveListeningSilently();
+                  setInputMode('manual');
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]}>
+                  ✏️ Nhập tay
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modeTabBtn, inputMode === 'voice' && styles.modeTabBtnActive]}
+                onPress={() => setInputMode('voice')}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]}>
+                  🎙️ Nói AI
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.modeTabBtn, inputMode === 'camera' && styles.modeTabBtnActive]}
+                onPress={() => {
+                  stopLiveListeningSilently();
+                  setInputMode('camera');
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]}>
+                  📷 Chụp ảnh
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* CHẾ ĐỘ NÓI AI */}
             {inputMode === 'voice' && (
               <View style={styles.smartModeCard}>
-                <Text style={styles.smartModeTitle}>🎙️ Nói trực tiếp trên ứng dụng</Text>
-                <Text style={styles.smartModeSub}>
-                  Bấm nút bên dưới và đọc chỉ số ngay trên ứng dụng (VD: &quot;Huyết áp 120 trên 80 nhịp tim 75&quot;). Hệ thống sẽ tự bóc tách và điền vào đúng phần bên dưới.
-                </Text>
+                <View style={styles.smartModeHeader}>
+                  <Text style={styles.smartModeTitle}>🎙️ Trợ lý giọng nói</Text>
+                  <Text style={styles.smartModeSub}>
+                    Chạm nút micro và đọc chỉ số (VD: &quot;Huyết áp 120 trên 80 nhịp tim 75&quot;).
+                  </Text>
+                </View>
 
                 <TouchableOpacity
-                  style={[
-                    styles.liveMicBtn,
-                    isListeningLive && styles.liveMicBtnRecording,
-                  ]}
+                  style={[styles.liveMicBtn, isListeningLive && styles.liveMicBtnRecording]}
                   onPress={handleToggleLiveSpeech}
                   activeOpacity={0.85}
                   disabled={aiExtracting}
@@ -918,41 +898,24 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={{ flex: 1 }}>
                     <Text style={styles.liveMicTitle}>
                       {isListeningLive
-                        ? `Đang nghe trực tiếp (${String(Math.floor(listenSeconds / 60)).padStart(2, '0')}:${String(listenSeconds % 60).padStart(2, '0')})...`
-                        : 'Chạm để nói trực tiếp trên app'}
+                        ? `Đang nghe (${String(Math.floor(listenSeconds / 60)).padStart(2, '0')}:${String(listenSeconds % 60).padStart(2, '0')})... Bấm để dừng`
+                        : 'Chạm để đọc chỉ số ngay'}
                     </Text>
                     <Text style={styles.liveMicDesc}>
-                      {isListeningLive
-                        ? 'Nói xong hãy chạm lần nữa để tự động điền chỉ số'
-                        : 'Không cần mở trình ghi âm ngoài của điện thoại'}
+                      {isListeningLive ? 'Nói xong bấm để AI tự động điền' : 'Nhận diện tự động tiếng Việt'}
                     </Text>
                   </View>
-                  {aiExtracting && <ActivityIndicator size="small" color="#FFFFFF" />}
                 </TouchableOpacity>
 
-                <View style={styles.voiceInputBoxWrap}>
-                  <TextInput
-                    style={styles.voiceTranscriptInput}
-                    placeholder="Lời nói nhận diện trực tiếp sẽ hiện tại đây (có thể đọc hoặc sửa lại)..."
-                    placeholderTextColor="#94A3B8"
-                    value={voiceTranscript}
-                    onChangeText={handleVoiceTranscriptChange}
-                    multiline
-                  />
-                  {voiceTranscript.trim().length > 0 && (
-                    <TouchableOpacity
-                      style={styles.voiceApplyChip}
-                      onPress={() => handleAnalyzeVoiceText(voiceTranscript)}
-                      disabled={aiExtracting}
-                    >
-                      <Text style={styles.voiceApplyChipText}>
-                        {aiExtracting ? 'Đang điền...' : '⚡ Điền vào biểu mẫu'}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
+                {voiceTranscript.trim().length > 0 && (
+                  <View style={styles.voiceResultBox}>
+                    <Text style={styles.voiceResultLabel}>Nội dung đã nghe:</Text>
+                    <Text style={styles.voiceResultText}>{voiceTranscript}</Text>
+                  </View>
+                )}
 
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                {/* Câu mẫu đọc nhanh */}
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>
                   {[
                     'Huyết áp 120 trên 80 nhịp tim 75',
                     'Đường huyết lúc đói 98',
@@ -965,7 +928,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       style={styles.sampleVoiceTag}
                       onPress={() => {
                         setVoiceTranscript(sample);
-                        handleAnalyzeVoiceText(sample);
+                        const localV = extractVitalsFromTextLocal(sample);
+                        applyExtractedVitalsToForm(localV, undefined, 'voice');
                       }}
                     >
                       <Text style={styles.sampleVoiceTagText}>🗣️ &quot;{sample}&quot;</Text>
@@ -975,17 +939,19 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               </View>
             )}
 
-            {/* PHẦN 3: CHỤP ẢNH BÓC TÁCH DỮ LIỆU TỰ ĐỘNG */}
+            {/* CHẾ ĐỘ CHỤP ẢNH AI */}
             {inputMode === 'camera' && (
               <View style={styles.smartModeCard}>
-                <Text style={styles.smartModeTitle}>📷 Chụp ảnh màn hình máy đo</Text>
-                <Text style={styles.smartModeSub}>
-                  Chụp trực tiếp màn hình máy đo huyết áp, máy đo đường huyết, nhiệt kế, SpO2 hoặc cân điện tử. AI sẽ tự bóc tách con số và điền vào đúng phần bên dưới.
-                </Text>
+                <View style={styles.smartModeHeader}>
+                  <Text style={styles.smartModeTitle}>📷 Quét màn hình máy đo</Text>
+                  <Text style={styles.smartModeSub}>
+                    Chụp trực tiếp màn hình máy đo huyết áp, đường huyết, SpO2 hoặc nhiệt kế.
+                  </Text>
+                </View>
 
                 <View style={styles.cameraBtnRow}>
                   <TouchableOpacity
-                    style={[styles.cameraActionBtn, { backgroundColor: '#129477' }]}
+                    style={[styles.cameraActionBtn, { backgroundColor: '#0D9488' }]}
                     onPress={() => handleProcessMeterPhoto('camera')}
                     disabled={aiExtracting}
                     activeOpacity={0.85}
@@ -999,16 +965,14 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     disabled={aiExtracting}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.cameraActionBtnText}>🖼️ Chọn từ thư viện</Text>
+                    <Text style={styles.cameraActionBtnText}>🖼️ Thư viện ảnh</Text>
                   </TouchableOpacity>
                 </View>
 
                 {aiExtracting && (
                   <View style={styles.extractingRow}>
-                    <ActivityIndicator size="small" color="#129477" />
-                    <Text style={styles.extractingText}>
-                      Đang bóc tách con số trên màn hình máy đo và điền vào biểu mẫu...
-                    </Text>
+                    <ActivityIndicator size="small" color="#0D9488" />
+                    <Text style={styles.extractingText}>AI đang bóc tách số liệu từ ảnh...</Text>
                   </View>
                 )}
 
@@ -1020,589 +984,472 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               </View>
             )}
 
-            {/* Thông báo trạng thái bóc tách & điền tự động */}
+            {/* Banner trạng thái bóc tách AI */}
             {aiStatusBanner && (
               <View style={styles.aiStatusBannerBox}>
                 <Text style={styles.aiStatusBannerText}>{aiStatusBanner}</Text>
               </View>
             )}
 
-            {/* SECTION 1: THÔNG TIN */}
-            <View style={styles.sectionHeaderContainer}>
-              <Text style={styles.sectionHeaderLabel}>THÔNG TIN</Text>
-            </View>
+            {/* KHUNG NHẬP CHỈ SỐ CHÍNH (THEO LOẠI ĐÃ CHỌN) */}
+            <View style={styles.card}>
+              <Text style={styles.cardHeading}>
+                {VITAL_TYPES.find((v) => v.key === vitalType)?.icon} Nhập kết quả đo ({VITAL_TYPES.find((v) => v.key === vitalType)?.label})
+              </Text>
 
-            <View style={styles.infoCard}>
-              {/* Thành viên */}
-              <TouchableOpacity
-                style={styles.infoRow}
-                activeOpacity={0.7}
-                onPress={() => setPickerType('member')}
-              >
-                <Text style={styles.infoLabel}>
-                  Thành viên <Text style={styles.requiredStar}>*</Text>
-                </Text>
-                <View style={styles.infoValueContainer}>
-                  <Text style={styles.infoValueText} numberOfLines={1}>
-                    {selectedMember?.displayName || 'Chọn thành viên'}
-                  </Text>
-                  <Text style={styles.dropdownChevron}>▾</Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.hairlineDivider} />
-
-              {/* Loại chỉ số */}
-              <TouchableOpacity
-                style={styles.infoRow}
-                activeOpacity={0.7}
-                onPress={() => setPickerType('vitalType')}
-              >
-                <Text style={styles.infoLabel}>
-                  Loại chỉ số <Text style={styles.requiredStar}>*</Text>
-                </Text>
-                <View style={styles.infoValueContainer}>
-                  <Text style={styles.infoValueText}>{currentVitalOption.label}</Text>
-                  <Text style={styles.dropdownChevron}>▾</Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.hairlineDivider} />
-
-              {/* Ngày đo (Lịch trực quan) */}
-              <TouchableOpacity
-                style={styles.infoRow}
-                activeOpacity={0.7}
-                onPress={openDatePicker}
-              >
-                <Text style={styles.infoLabel}>Ngày đo</Text>
-                <View style={styles.infoValueContainer}>
-                  <Text style={styles.infoValueHighlight}>{formatDateOnly(measuredAt)}</Text>
-                  <Text style={styles.dropdownChevron}>›</Text>
-                </View>
-              </TouchableOpacity>
-
-              <View style={styles.hairlineDivider} />
-
-              {/* Giờ đo (Kéo kiểu iPhone) */}
-              <TouchableOpacity
-                style={styles.infoRow}
-                activeOpacity={0.7}
-                onPress={openTimePicker}
-              >
-                <Text style={styles.infoLabel}>Giờ đo</Text>
-                <View style={styles.infoValueContainer}>
-                  <Text style={styles.infoValueHighlight}>⏰ {formatTimeOnly(measuredAt)}</Text>
-                  <Text style={styles.dropdownChevron}>›</Text>
-                </View>
-              </TouchableOpacity>
-            </View>
-
-            {/* SECTION 2: GIÁ TRỊ */}
-            <View style={styles.sectionHeaderContainer}>
-              <Text style={styles.sectionHeaderLabel}>GIÁ TRỊ</Text>
-            </View>
-
-            <View style={styles.valueCard}>
-              {/* Dynamic Inputs */}
-              {vitalType === 'weight' && (
-                <View style={styles.inputRow}>
-                  <Text style={styles.inputSubLabel}>Cân nặng</Text>
-                  <View style={styles.underlineInputContainer}>
-                    <TextInput
-                      style={styles.underlineInput}
-                      placeholder="Nhập cân nặng"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="decimal-pad"
-                      value={weight}
-                      onChangeText={setWeight}
-                    />
-                    <Text style={styles.unitSuffix}>kg</Text>
-                  </View>
-                </View>
-              )}
-
-              {vitalType === 'height' && (
-                <View style={styles.inputRow}>
-                  <Text style={styles.inputSubLabel}>Chiều cao</Text>
-                  <View style={styles.underlineInputContainer}>
-                    <TextInput
-                      style={styles.underlineInput}
-                      placeholder="Nhập chiều cao"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="decimal-pad"
-                      value={height}
-                      onChangeText={setHeight}
-                    />
-                    <Text style={styles.unitSuffix}>cm</Text>
-                  </View>
-                </View>
-              )}
-
+              {/* 1. HUYẾT ÁP */}
               {vitalType === 'blood_pressure' && (
                 <View>
-                  <View style={styles.dualInputRow}>
-                    <View style={[styles.inputRow, { flex: 1, marginRight: spacing.sm }]}>
-                      <Text style={styles.inputSubLabel}>Tâm thu</Text>
-                      <View style={styles.underlineInputContainer}>
+                  <View style={styles.bpDualRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>Tâm thu (SYS) *</Text>
+                      <View style={styles.inputBoxWrap}>
                         <TextInput
-                          style={styles.underlineInput}
-                          placeholder="VD: 120"
-                          placeholderTextColor={colors.textMuted}
+                          style={styles.inputBox}
+                          placeholder="120"
+                          placeholderTextColor="#94A3B8"
                           keyboardType="number-pad"
                           value={systolicBp}
                           onChangeText={setSystolicBp}
                         />
-                        <Text style={styles.unitSuffix}>mmHg</Text>
+                        <Text style={styles.inputUnitBadge}>mmHg</Text>
                       </View>
                     </View>
 
-                    <View style={[styles.inputRow, { flex: 1, marginLeft: spacing.sm }]}>
-                      <Text style={styles.inputSubLabel}>Tâm trương</Text>
-                      <View style={styles.underlineInputContainer}>
+                    <Text style={styles.bpSlash}>/</Text>
+
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.inputLabel}>Tâm trương (DIA) *</Text>
+                      <View style={styles.inputBoxWrap}>
                         <TextInput
-                          style={styles.underlineInput}
-                          placeholder="VD: 80"
-                          placeholderTextColor={colors.textMuted}
+                          style={styles.inputBox}
+                          placeholder="80"
+                          placeholderTextColor="#94A3B8"
                           keyboardType="number-pad"
                           value={diastolicBp}
                           onChangeText={setDiastolicBp}
                         />
-                        <Text style={styles.unitSuffix}>mmHg</Text>
+                        <Text style={styles.inputUnitBadge}>mmHg</Text>
                       </View>
                     </View>
                   </View>
 
-                  <View style={[styles.inputRow, { marginTop: spacing.sm }]}>
-                    <Text style={styles.inputSubLabel}>Nhịp tim lúc đo (tùy chọn)</Text>
-                    <View style={styles.underlineInputContainer}>
+                  {/* Nhịp tim kèm theo khi đo huyết áp */}
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={styles.inputLabel}>Nhịp tim lúc đo (PULSE - tùy chọn)</Text>
+                    <View style={styles.inputBoxWrap}>
                       <TextInput
-                        style={styles.underlineInput}
-                        placeholder="VD: 75 (nhịp tim hiển thị trên máy đo)"
-                        placeholderTextColor={colors.textMuted}
+                        style={styles.inputBox}
+                        placeholder="75 (nếu có trên màn hình máy đo)"
+                        placeholderTextColor="#94A3B8"
                         keyboardType="number-pad"
                         value={heartRate}
                         onChangeText={setHeartRate}
                       />
-                      <Text style={styles.unitSuffix}>bpm</Text>
+                      <Text style={styles.inputUnitBadge}>bpm</Text>
                     </View>
                   </View>
                 </View>
               )}
 
-              {vitalType === 'blood_glucose' && (
-                <View>
-                  <View style={styles.inputRow}>
-                    <Text style={styles.inputSubLabel}>Đường huyết</Text>
-                    <View style={styles.underlineInputContainer}>
-                      <TextInput
-                        style={styles.underlineInput}
-                        placeholder="Nhập chỉ số đường huyết"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="decimal-pad"
-                        value={bloodGlucose}
-                        onChangeText={setBloodGlucose}
-                      />
-                      <Text style={styles.unitSuffix}>mg/dL</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.hairlineDivider} />
-
-                  <TouchableOpacity
-                    style={styles.infoRow}
-                    activeOpacity={0.7}
-                    onPress={() => setPickerType('glucose')}
-                  >
-                    <Text style={styles.infoLabel}>Loại đo</Text>
-                    <View style={styles.infoValueContainer}>
-                      <Text style={styles.infoValueText}>{currentGlucoseOption.label}</Text>
-                      <Text style={styles.dropdownChevron}>▾</Text>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {vitalType === 'temperature' && (
-                <View>
-                  <View style={styles.inputRow}>
-                    <Text style={styles.inputSubLabel}>Nhiệt độ</Text>
-                    <View style={styles.underlineInputContainer}>
-                      <TextInput
-                        style={styles.underlineInput}
-                        placeholder="Nhập nhiệt độ"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="decimal-pad"
-                        value={temperature}
-                        onChangeText={setTemperature}
-                      />
-                      <Text style={styles.unitSuffix}>°C</Text>
-                    </View>
-                  </View>
-                </View>
-              )}
-
+              {/* 2. NHỊP TIM */}
               {vitalType === 'heart_rate' && (
-                <View style={styles.inputRow}>
-                  <Text style={styles.inputSubLabel}>Nhịp tim</Text>
-                  <View style={styles.underlineInputContainer}>
+                <View>
+                  <Text style={styles.inputLabel}>Tần số nhịp tim *</Text>
+                  <View style={styles.inputBoxWrap}>
                     <TextInput
-                      style={styles.underlineInput}
-                      placeholder="Nhập tần số nhịp tim (VD: 75)"
-                      placeholderTextColor={colors.textMuted}
+                      style={styles.inputBox}
+                      placeholder="VD: 75 (khoảng bình thường: 60 - 100)"
+                      placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                       value={heartRate}
                       onChangeText={setHeartRate}
                     />
-                    <Text style={styles.unitSuffix}>bpm</Text>
+                    <Text style={styles.inputUnitBadge}>bpm</Text>
                   </View>
                 </View>
               )}
 
-              {vitalType === 'spo2' && (
-                <View style={styles.inputRow}>
-                  <Text style={styles.inputSubLabel}>Nồng độ Oxy trong máu (SpO2)</Text>
-                  <View style={styles.underlineInputContainer}>
+              {/* 3. ĐƯỜNG HUYẾT */}
+              {vitalType === 'blood_glucose' && (
+                <View>
+                  <Text style={styles.inputLabel}>Chỉ số đường huyết *</Text>
+                  <View style={styles.inputBoxWrap}>
                     <TextInput
-                      style={styles.underlineInput}
-                      placeholder="VD: 98 (chuẩn 95 - 100%)"
-                      placeholderTextColor={colors.textMuted}
+                      style={styles.inputBox}
+                      placeholder="VD: 98 (lúc đói: 70 - 100)"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      value={bloodGlucose}
+                      onChangeText={setBloodGlucose}
+                    />
+                    <Text style={styles.inputUnitBadge}>mg/dL</Text>
+                  </View>
+
+                  <Text style={[styles.inputLabel, { marginTop: 14 }]}>Thời điểm đo:</Text>
+                  <View style={styles.glucoseOptionsRow}>
+                    {GLUCOSE_OPTIONS.map((g) => {
+                      const isGActive = glucoseState === g.key;
+                      return (
+                        <TouchableOpacity
+                          key={g.key}
+                          style={[styles.glucosePill, isGActive && styles.glucosePillActive]}
+                          onPress={() => setGlucoseState(g.key)}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.glucosePillIcon}>{g.icon}</Text>
+                          <Text style={[styles.glucosePillText, isGActive && styles.glucosePillTextActive]}>
+                            {g.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+
+              {/* 4. SPO2 */}
+              {vitalType === 'spo2' && (
+                <View>
+                  <Text style={styles.inputLabel}>Nồng độ Oxy trong máu (SpO2) *</Text>
+                  <View style={styles.inputBoxWrap}>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="VD: 98 (khoảng tối ưu: 95 - 100)"
+                      placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                       value={spo2}
                       onChangeText={setSpo2}
                     />
-                    <Text style={styles.unitSuffix}>%</Text>
+                    <Text style={styles.inputUnitBadge}>%</Text>
                   </View>
                 </View>
               )}
 
+              {/* 5. NHIỆT ĐỘ */}
+              {vitalType === 'temperature' && (
+                <View>
+                  <Text style={styles.inputLabel}>Thân nhiệt đo được *</Text>
+                  <View style={styles.inputBoxWrap}>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="VD: 36.5 (chuẩn 36.1 - 37.2)"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      value={temperature}
+                      onChangeText={setTemperature}
+                    />
+                    <Text style={styles.inputUnitBadge}>°C</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* 6. CÂN NẶNG & CHIỀU CAO */}
+              {vitalType === 'weight' && (
+                <View>
+                  <Text style={styles.inputLabel}>Cân nặng cơ thể *</Text>
+                  <View style={styles.inputBoxWrap}>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="VD: 65.5"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      value={weight}
+                      onChangeText={setWeight}
+                    />
+                    <Text style={styles.inputUnitBadge}>kg</Text>
+                  </View>
+
+                  <Text style={[styles.inputLabel, { marginTop: 12 }]}>Chiều cao (kết hợp tính chỉ số BMI)</Text>
+                  <View style={styles.inputBoxWrap}>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="VD: 168 (tùy chọn)"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      value={height}
+                      onChangeText={setHeight}
+                    />
+                    <Text style={styles.inputUnitBadge}>cm</Text>
+                  </View>
+
+                  {bmiCalculation && (
+                    <View style={styles.bmiPreviewCard}>
+                      <Text style={styles.bmiPreviewLabel}>Chỉ số BMI tính được:</Text>
+                      <Text style={[styles.bmiPreviewVal, { color: bmiCalculation.color }]}>
+                        {bmiCalculation.value} ({bmiCalculation.label})
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {vitalType === 'height' && (
+                <View>
+                  <Text style={styles.inputLabel}>Chiều cao *</Text>
+                  <View style={styles.inputBoxWrap}>
+                    <TextInput
+                      style={styles.inputBox}
+                      placeholder="VD: 168"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="decimal-pad"
+                      value={height}
+                      onChangeText={setHeight}
+                    />
+                    <Text style={styles.inputUnitBadge}>cm</Text>
+                  </View>
+                </View>
+              )}
+
+              {/* 7. KHÁC / TÙY CHỈNH */}
               {vitalType === 'other' && (
                 <View>
-                  <View style={styles.inputRow}>
-                    <Text style={styles.inputSubLabel}>Tên loại đo (*)</Text>
-                    <View style={styles.underlineInputContainer}>
-                      <TextInput
-                        style={[styles.underlineInput, { flex: 1 }]}
-                        placeholder="VD: Chu vi vòng eo, Axit Uric, Cholesterol..."
-                        placeholderTextColor={colors.textMuted}
-                        value={customVitalName}
-                        onChangeText={setCustomVitalName}
-                      />
-                    </View>
-                  </View>
+                  <Text style={styles.inputLabel}>Tên loại chỉ số đo (*)</Text>
+                  <TextInput
+                    style={[styles.inputBoxWrap, styles.inputBox, { paddingHorizontal: 12 }]}
+                    placeholder="VD: Chu vi vòng eo, Axit Uric, Cholesterol..."
+                    placeholderTextColor="#94A3B8"
+                    value={customVitalName}
+                    onChangeText={setCustomVitalName}
+                  />
 
-                  <View style={styles.hairlineDivider} />
-
-                  <View style={styles.inputRow}>
-                    <Text style={styles.inputSubLabel}>Kết quả / Chỉ số (*)</Text>
-                    <View style={styles.underlineInputContainer}>
-                      <TextInput
-                        style={[styles.underlineInput, { flex: 1 }]}
-                        placeholder="VD: 75 cm, 360 µmol/L, 5.2 mmol/L..."
-                        placeholderTextColor={colors.textMuted}
-                        value={customVitalValue}
-                        onChangeText={setCustomVitalValue}
-                      />
-                    </View>
-                  </View>
-
-                  <View style={styles.customNoticeBox}>
-                    <Text style={styles.customNoticeText}>
-                      ℹ️ Loại chỉ số tùy chỉnh này được lưu và hiển thị chi tiết trong danh sách Lịch sử ghi nhận.
-                    </Text>
-                  </View>
+                  <Text style={[styles.inputLabel, { marginTop: 12 }]}>Kết quả / Giá trị đo (*)</Text>
+                  <TextInput
+                    style={[styles.inputBoxWrap, styles.inputBox, { paddingHorizontal: 12 }]}
+                    placeholder="VD: 75 cm, 360 µmol/L, 5.2 mmol/L..."
+                    placeholderTextColor="#94A3B8"
+                    value={customVitalValue}
+                    onChangeText={setCustomVitalValue}
+                  />
                 </View>
               )}
 
-              <View style={styles.hairlineDivider} />
+              {/* CẢNH BÁO SỨC KHỎE CHUẨN WHO */}
+              {renderClinicalBanner()}
+            </View>
 
-              <View style={styles.inputRow}>
-                <Text style={styles.inputSubLabel}>Ghi chú</Text>
-                <View style={styles.underlineInputContainer}>
-                  <TextInput
-                    style={[styles.underlineInput, { flex: 1 }]}
-                    placeholder="Nhập ghi chú thêm..."
-                    placeholderTextColor={colors.textMuted}
-                    value={notes}
-                    onChangeText={setNotes}
-                  />
-                </View>
+            {/* THỜI GIAN & GHI CHÚ */}
+            <View style={styles.card}>
+              <Text style={styles.cardHeading}>⏰ Thời gian & Ghi chú</Text>
+
+              {/* Hàng chọn ngày & giờ */}
+              <View style={styles.dateTimeRow}>
+                <TouchableOpacity
+                  style={styles.dateTimeBtn}
+                  activeOpacity={0.7}
+                  onPress={() => setPickerType('date')}
+                >
+                  <Text style={styles.dateTimeLabel}>Ngày đo</Text>
+                  <Text style={styles.dateTimeValue}>📅 {formatDateDisplay(measuredAt)}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.dateTimeBtn}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    const pad = (n: number) => String(n).padStart(2, '0');
+                    setTempHour(pad(measuredAt.getHours()));
+                    setTempMinute(pad(measuredAt.getMinutes()));
+                    setPickerType('time');
+                  }}
+                >
+                  <Text style={styles.dateTimeLabel}>Giờ đo</Text>
+                  <Text style={styles.dateTimeValue}>⏰ {formatTimeDisplay(measuredAt)}</Text>
+                </TouchableOpacity>
               </View>
+
+              {/* Ghi chú */}
+              <Text style={[styles.inputLabel, { marginTop: 14 }]}>Ghi chú thêm (tùy chọn)</Text>
+              <TextInput
+                style={[styles.inputBoxWrap, styles.notesInput]}
+                placeholder="Cảm giác mệt, vừa tập thể dục, đo sau khi uống thuốc..."
+                placeholderTextColor="#94A3B8"
+                multiline
+                numberOfLines={2}
+                value={notes}
+                onChangeText={setNotes}
+              />
             </View>
 
-            {/* LIVE EARLY WARNING VALIDATION BANNER (Cảnh báo sớm chuẩn WHO) */}
-            {(() => {
-              if (vitalType === 'blood_pressure') {
-                const s = parseFloat(systolicBp);
-                const d = parseFloat(diastolicBp);
-                if (!isNaN(s) && !isNaN(d)) {
-                  if (s >= 180 || d >= 120) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 CẢNH BÁO KHẨN CẤP: TĂNG HUYẾT ÁP CẤP CỨU!</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
-                          Chỉ số {s}/{d} mmHg rơi vào ngưỡng nguy kịch. Hãy ngồi nghỉ ngơi ngay tại chỗ và liên hệ cơ sở y tế hoặc cấp cứu 115 ngay!
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (s >= 140 || d >= 90) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FFEDD5', borderColor: '#F97316' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#C2410C' }]}>⚠️ CẢNH BÁO SỚM: Tăng Huyết Áp Độ 2</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#7C2D12' }]}>
-                          Huyết áp {s}/{d} mmHg ở mức cao báo động. Cần uống thuốc hạ áp theo đúng đơn và theo dõi lại sau 30 phút.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (s >= 130 || d >= 80) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚡ Tiền Tăng Huyết Áp (Cảnh báo nhẹ)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
-                          Chỉ số {s}/{d} mmHg chớm vượt ngưỡng tối ưu. Nên hạn chế muối, tránh căng thẳng và vận động vừa sức.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (s >= 90 && d >= 60) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ Huyết Áp Lý Tưởng (Chuẩn WHO)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
-                          Chỉ số {s}/{d} mmHg hoàn toàn nằm trong khoảng an toàn tối ưu cho tim mạch.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (s < 90 || d < 60) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#E0F2FE', borderColor: '#0284C7' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#0369A1' }]}>ℹ️ Huyết Áp Thấp / Tụt Huyết Áp</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#075985' }]}>
-                          Chỉ số {s}/{d} mmHg dưới mức bình thường. Uống một ly nước ấm/trà gừng, nằm nghỉ kê chân cao hơn đầu.
-                        </Text>
-                      </View>
-                    );
-                  }
-                }
-              }
-
-              if (vitalType === 'heart_rate') {
-                const hr = parseFloat(heartRate);
-                if (!isNaN(hr)) {
-                  if (hr > 130 || hr < 48) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 Nhịp Tim Bất Thường Nguy Hiểm ({hr} BPM)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
-                          Tần số nhịp tim lúc nghỉ quá nhanh hoặc quá chậm nguy hiểm. Cần nằm nghỉ và đi khám tim mạch nếu triệu chứng kéo dài.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (hr > 100 || hr < 60) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚠️ Nhịp Tim Ngoài Ngưỡng Chuẩn ({hr} BPM)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
-                          Khoảng nhịp xoang chuẩn lúc nghỉ là 60 - 100 BPM. Tránh chất kích thích và đo lại sau 5 phút.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  return (
-                    <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
-                      <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ Nhịp Tim Bình Thường ({hr} BPM)</Text>
-                      <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
-                        Nhịp đập tim đều đặn và khỏe mạnh (60 - 100 nhịp/phút).
-                      </Text>
-                    </View>
-                  );
-                }
-              }
-
-              if (vitalType === 'spo2') {
-                const o2 = parseFloat(spo2);
-                if (!isNaN(o2)) {
-                  if (o2 < 90) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEE2E2', borderColor: '#EF4444' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#B91C1C' }]}>🚨 NGUY HIỂM: SpO2 Dưới 90% (Suy Hô Hấp)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#7F1D1D' }]}>
-                          Mức oxy máu nghiêm trọng. Cần cho bệnh nhân thở oxy và đưa đến phòng cấp cứu gần nhất!
-                        </Text>
-                      </View>
-                    );
-                  }
-                  if (o2 <= 94) {
-                    return (
-                      <View style={[styles.earlyWarningCard, { backgroundColor: '#FEF9C3', borderColor: '#EAB308' }]}>
-                        <Text style={[styles.earlyWarningTitle, { color: '#A16207' }]}>⚠️ Cảnh Báo: Thiếu Oxy Nhẹ/Vừa (SpO2 {o2}%)</Text>
-                        <Text style={[styles.earlyWarningDesc, { color: '#713F12' }]}>
-                          Ngồi thẳng, hít thở sâu, làm ấm bàn tay và kiểm tra lại vị trí kẹp máy đo.
-                        </Text>
-                      </View>
-                    );
-                  }
-                  return (
-                    <View style={[styles.earlyWarningCard, { backgroundColor: '#DCFCE7', borderColor: '#22C55E' }]}>
-                      <Text style={[styles.earlyWarningTitle, { color: '#15803D' }]}>✅ SpO2 Tối Ưu ({o2}%)</Text>
-                      <Text style={[styles.earlyWarningDesc, { color: '#14532D' }]}>
-                        Nồng độ oxy hòa tan trong máu rất tốt (chuẩn 95 - 100%).
-                      </Text>
-                    </View>
-                  );
-                }
-              }
-
-              return null;
-            })()}
-
-            <View style={styles.actionButtonContainer}>
-              <TouchableOpacity
-                style={[styles.saveButton, loading && styles.disabledButton]}
-                onPress={handleSubmit}
-                activeOpacity={0.8}
-                disabled={loading}
-              >
-                <Text style={styles.saveButtonText}>
-                  {loading ? 'Đang lưu...' : initialData ? 'Cập nhật' : 'Lưu'}
+            {/* Nút lưu lớn ở chân form */}
+            <TouchableOpacity
+              style={[styles.bottomSaveBtn, loading && styles.disabledBtn]}
+              onPress={handleSubmit}
+              disabled={loading}
+              activeOpacity={0.8}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.bottomSaveBtnText}>
+                  {initialData ? 'Cập nhật chỉ số sinh hiệu' : 'Lưu chỉ số sinh hiệu'}
                 </Text>
-              </TouchableOpacity>
-            </View>
+              )}
+            </TouchableOpacity>
           </ScrollView>
         </View>
       </KeyboardAvoidingView>
 
-      {/* DROPDOWN & PICKER MODAL */}
-      {pickerType !== null && (
-        <Modal transparent animationType="fade" visible={true} onRequestClose={() => setPickerType(null)}>
-          <TouchableOpacity
-            style={styles.pickerOverlay}
-            activeOpacity={1}
-            onPress={() => setPickerType(null)}
-          >
-            <TouchableWithoutFeedback>
-              <View style={styles.pickerSheet}>
-                <View style={styles.pickerHeader}>
-                  <Text style={styles.pickerTitle}>
-                    {pickerType === 'member' && 'Chọn thành viên'}
-                    {pickerType === 'vitalType' && 'Chọn loại chỉ số'}
-                    {pickerType === 'glucose' && 'Chọn loại đo đường huyết'}
-                    {pickerType === 'date' && 'Chọn ngày đo (Lịch trực quan)'}
-                    {pickerType === 'time' && 'Chọn giờ đo (Kiểu iPhone)'}
-                  </Text>
-                  <TouchableOpacity onPress={() => setPickerType(null)}>
-                    <Text style={styles.pickerCloseText}>Đóng</Text>
-                  </TouchableOpacity>
+      {/* MODAL CHỌN THÀNH VIÊN */}
+      <Modal visible={pickerType === 'member'} transparent animationType="fade" onRequestClose={() => setPickerType(null)}>
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setPickerType(null)}>
+          <TouchableWithoutFeedback>
+            <View style={styles.pickerSheet}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>Chọn thành viên đo</Text>
+                <TouchableOpacity onPress={() => setPickerType(null)}>
+                  <Text style={styles.pickerCloseText}>Đóng</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={{ maxHeight: 320 }}>
+                {families.map((item) => {
+                  const isSelected = selectedMember?.memberId === item.member_id;
+                  return (
+                    <TouchableOpacity
+                      key={item.member_id}
+                      style={[styles.memberPickerOption, isSelected && styles.memberPickerOptionActive]}
+                      onPress={() => handleSelectMember(item)}
+                    >
+                      <View style={styles.memberPickerAvatar}>
+                        <Text style={styles.memberPickerAvatarText}>
+                          {item.display_name.slice(0, 1).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.memberPickerName, isSelected && styles.memberPickerNameActive]}>
+                          {item.display_name}
+                        </Text>
+                        <Text style={styles.memberPickerRole}>
+                          {item.relationship || item.role}
+                        </Text>
+                      </View>
+                      {isSelected && <Text style={styles.checkmarkIcon}>✓</Text>}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* MODAL LỊCH CHỌN NGÀY ĐO */}
+      <Modal visible={pickerType === 'date'} transparent animationType="slide" onRequestClose={() => setPickerType(null)}>
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setPickerType(null)}>
+          <TouchableWithoutFeedback>
+            <View style={styles.pickerSheet}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>Chọn ngày đo sinh hiệu</Text>
+                <TouchableOpacity onPress={() => setPickerType(null)}>
+                  <Text style={styles.pickerCloseText}>Đóng</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={formatDateISO(measuredAt)}
+                maxDate={formatDateISO(new Date())}
+                locale="vi"
+                onDateChange={(dateStr) => {
+                  const todayStr = formatDateISO(new Date());
+                  if (dateStr > todayStr) {
+                    Alert.alert('Ngày không hợp lệ', 'Không thể chọn ngày trong tương lai.');
+                    return;
+                  }
+                  const parts = dateStr.split('-').map(Number);
+                  const updated = new Date(parts[0], parts[1] - 1, parts[2], measuredAt.getHours(), measuredAt.getMinutes());
+                  const now = new Date();
+                  if (updated.getTime() > now.getTime()) {
+                    updated.setHours(now.getHours(), now.getMinutes(), 0, 0);
+                  }
+                  setMeasuredAt(updated);
+                  setPickerType(null);
+                }}
+              />
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* MODAL CHỌN GIỜ ĐO (iPHONE WHEEL) */}
+      <Modal visible={pickerType === 'time'} transparent animationType="slide" onRequestClose={() => setPickerType(null)}>
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setPickerType(null)}>
+          <TouchableWithoutFeedback>
+            <View style={styles.pickerSheet}>
+              <View style={styles.pickerHeader}>
+                <Text style={styles.pickerTitle}>Chọn giờ đo</Text>
+                <TouchableOpacity onPress={() => setPickerType(null)}>
+                  <Text style={styles.pickerCloseText}>Hủy</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.alarmWheelBox}>
+                <View style={styles.alarmWheelHighlight} pointerEvents="none" />
+                <View style={styles.alarmWheelColumn}>
+                  <ScrollView
+                    snapToInterval={ITEM_HEIGHT}
+                    decelerationRate="fast"
+                    showsVerticalScrollIndicator={false}
+                    contentOffset={{ y: (parseInt(tempHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
+                    onMomentumScrollEnd={(e) => {
+                      const idx = Math.min(23, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ITEM_HEIGHT)));
+                      setTempHour(hoursArray[idx]);
+                    }}
+                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
+                  >
+                    {hoursArray.map((h) => (
+                      <TouchableOpacity key={h} style={styles.alarmWheelItem} onPress={() => setTempHour(h)}>
+                        <Text style={[styles.alarmWheelItemText, tempHour === h && styles.alarmWheelItemTextSelected]}>
+                          {h}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </ScrollView>
                 </View>
 
-                <ScrollView style={{ maxHeight: 380 }}>
-                  {pickerType === 'member' &&
-                    families.map((item) => (
-                      <TouchableOpacity
-                        key={item.member_id}
-                        style={[
-                          styles.pickerOption,
-                          selectedMember?.memberId === item.member_id && styles.pickerOptionActive,
-                        ]}
-                        onPress={() => handleSelectMember(item)}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerOptionText,
-                            selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
-                          ]}
-                        >
-                          {item.display_name} ({item.relationship || item.role})
+                <Text style={styles.alarmWheelSeparator}>:</Text>
+
+                <View style={styles.alarmWheelColumn}>
+                  <ScrollView
+                    snapToInterval={ITEM_HEIGHT}
+                    decelerationRate="fast"
+                    showsVerticalScrollIndicator={false}
+                    contentOffset={{ y: (parseInt(tempMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
+                    onMomentumScrollEnd={(e) => {
+                      const idx = Math.min(59, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ITEM_HEIGHT)));
+                      setTempMinute(minutesArray[idx]);
+                    }}
+                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
+                  >
+                    {minutesArray.map((m) => (
+                      <TouchableOpacity key={m} style={styles.alarmWheelItem} onPress={() => setTempMinute(m)}>
+                        <Text style={[styles.alarmWheelItemText, tempMinute === m && styles.alarmWheelItemTextSelected]}>
+                          {m}
                         </Text>
-                        {selectedMember?.memberId === item.member_id && (
-                          <Text style={styles.checkmarkIcon}>✓</Text>
-                        )}
                       </TouchableOpacity>
                     ))}
-
-                  {pickerType === 'vitalType' &&
-                    VITAL_TYPES.map((v) => (
-                      <TouchableOpacity
-                        key={v.key}
-                        style={[
-                          styles.pickerOption,
-                          vitalType === v.key && styles.pickerOptionActive,
-                        ]}
-                        onPress={() => {
-                          setVitalType(v.key);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerOptionText,
-                            vitalType === v.key && styles.pickerOptionTextActive,
-                          ]}
-                        >
-                          {v.label} ({v.unit})
-                        </Text>
-                        {vitalType === v.key && <Text style={styles.checkmarkIcon}>✓</Text>}
-                      </TouchableOpacity>
-                    ))}
-
-                  {pickerType === 'glucose' &&
-                    GLUCOSE_OPTIONS.map((g) => (
-                      <TouchableOpacity
-                        key={g.key}
-                        style={[
-                          styles.pickerOption,
-                          glucoseState === g.key && styles.pickerOptionActive,
-                        ]}
-                        onPress={() => {
-                          setGlucoseState(g.key);
-                          setPickerType(null);
-                        }}
-                      >
-                        <Text
-                          style={[
-                            styles.pickerOptionText,
-                            glucoseState === g.key && styles.pickerOptionTextActive,
-                          ]}
-                        >
-                          {g.label}
-                        </Text>
-                        {glucoseState === g.key && <Text style={styles.checkmarkIcon}>✓</Text>}
-                      </TouchableOpacity>
-                    ))}
-
-                  {pickerType === 'date' && (
-                    <CalendarPicker
-                      value={formatDateISO(measuredAt)}
-                      maxDate={formatDateISO(new Date())}
-                      onDateChange={(dateStr) => {
-                        const todayStr = formatDateISO(new Date());
-                        if (dateStr > todayStr) {
-                          Alert.alert('Ngày không hợp lệ', 'Không thể chọn ngày trong tương lai.');
-                          return;
-                        }
-                        const parts = dateStr.split('-').map(Number);
-                        const updated = new Date(parts[0], parts[1] - 1, parts[2], measuredAt.getHours(), measuredAt.getMinutes());
-                        const now = new Date();
-                        if (updated.getTime() > now.getTime()) {
-                          updated.setHours(now.getHours(), now.getMinutes(), 0, 0);
-                        }
-                        setMeasuredAt(updated);
-                        setPickerType(null);
-                      }}
-                    />
-                  )}
-
-                  {pickerType === 'time' && renderiOSAlarmWheel()}
-                </ScrollView>
+                  </ScrollView>
+                </View>
               </View>
-            </TouchableWithoutFeedback>
-          </TouchableOpacity>
-        </Modal>
-      )}
+
+              <TouchableOpacity
+                style={styles.confirmAlarmBtn}
+                onPress={() => {
+                  const updated = new Date(measuredAt);
+                  updated.setHours(Number(tempHour), Number(tempMinute), 0, 0);
+                  const now = new Date();
+                  if (updated.getTime() > now.getTime()) {
+                    Alert.alert('Giờ không hợp lệ', 'Không thể chọn giờ trong tương lai cho ngày hôm nay.');
+                    return;
+                  }
+                  setMeasuredAt(updated);
+                  setPickerType(null);
+                }}
+              >
+                <Text style={styles.confirmAlarmBtnText}>Xác nhận ({tempHour}:{tempMinute})</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
     </Modal>
   );
 };
@@ -1610,232 +1457,570 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)',
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   backdrop: {
     ...StyleSheet.absoluteFill,
   },
   modalContainer: {
     backgroundColor: '#F8FAFC',
-    borderTopLeftRadius: borderRadius.xl,
-    borderTopRightRadius: borderRadius.xl,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     maxHeight: '92%',
     paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    overflow: 'hidden',
   },
-  header: {
+  navBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.sm,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: borderRadius.xl,
-    borderTopRightRadius: borderRadius.xl,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
+  navBarBtn: {
+    minWidth: 48,
+    alignItems: 'center',
+  },
+  navBarTitle: {
+    fontSize: 16,
+    fontWeight: '800',
     color: '#0F172A',
   },
-  closeButton: {
-    padding: spacing.xs,
-  },
-  closeIcon: {
-    fontSize: 18,
+  navBarCancel: {
+    fontSize: 15,
+    fontWeight: '600',
     color: '#64748B',
+  },
+  navBarSave: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#0D9488',
   },
   scrollView: {
     flexGrow: 0,
   },
   scrollContent: {
-    paddingBottom: spacing.xl,
+    padding: 16,
+    paddingBottom: 24,
+    gap: 14,
   },
-  sectionHeaderContainer: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-  },
-  sectionHeaderLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.5,
-  },
-  infoCard: {
+
+  // Cards
+  card: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: spacing.lg,
     borderRadius: 16,
-    paddingHorizontal: spacing.md,
+    padding: 16,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
-    minHeight: 48,
-  },
-  infoLabel: {
-    fontSize: 15,
-    color: '#0F172A',
-    fontWeight: '500',
-  },
-  requiredStar: {
-    color: '#EF4444',
-  },
-  infoValueContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  infoValueText: {
-    fontSize: 15,
-    color: '#129477',
-    fontWeight: '600',
-  },
-  infoValueHighlight: {
-    fontSize: 15,
-    color: '#129477',
-    fontWeight: '700',
-  },
-  dropdownChevron: {
+  cardHeading: {
     fontSize: 14,
-    color: '#94A3B8',
-    marginLeft: spacing.xs,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 12,
   },
-  hairlineDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#E2E8F0',
+
+  // Member Row
+  memberSelectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  valueCard: {
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: spacing.lg,
-    borderRadius: 16,
-    paddingHorizontal: spacing.md,
+  memberAvatarCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#F0FDFA',
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  inputRow: {
-    paddingVertical: spacing.md,
-  },
-  dualInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  inputSubLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    marginBottom: spacing.xs,
-    fontWeight: '500',
-  },
-  underlineInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  underlineInput: {
-    fontSize: 16,
-    color: '#0F172A',
-    fontWeight: '600',
-    paddingVertical: spacing.xs,
-    flex: 1,
-  },
-  unitSuffix: {
-    fontSize: 14,
-    color: '#94A3B8',
-    marginLeft: spacing.xs,
-    fontWeight: '500',
-  },
-  actionButtonContainer: {
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.lg,
-  },
-  saveButton: {
-    backgroundColor: '#129477',
-    height: 48,
-    borderRadius: 12,
+    borderColor: '#99F6E4',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  disabledButton: {
-    opacity: 0.6,
+  memberAvatarText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0D9488',
   },
-  saveButtonText: {
-    color: '#FFFFFF',
+  fieldSubTitle: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  memberDisplayName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  memberChangeBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+  },
+  memberChangeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0D9488',
+  },
+
+  // Vital Type Horizontal Scroll
+  vitalTypeSection: {
+    marginTop: -2,
+  },
+  sectionTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+    marginBottom: 8,
+    paddingHorizontal: 2,
+  },
+  vitalTypeScroll: {
+    gap: 8,
+    paddingRight: 10,
+  },
+  vitalPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  vitalPillActive: {
+    backgroundColor: '#F0FDFA',
+    borderColor: '#0D9488',
+    borderWidth: 1.5,
+  },
+  vitalPillIcon: {
     fontSize: 16,
+  },
+  vitalPillLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#334155',
+  },
+  vitalPillLabelActive: {
+    color: '#0D9488',
+    fontWeight: '800',
+  },
+  vitalPillUnit: {
+    fontSize: 11,
+    color: '#94A3B8',
+  },
+  vitalPillUnitActive: {
+    color: '#0D9488',
+  },
+
+  // Mode Tabs Bar
+  modeTabsBar: {
+    flexDirection: 'row',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 3,
+  },
+  modeTabBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modeTabBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 2,
+  },
+  modeTabText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  modeTabTextActive: {
+    color: '#0D9488',
+    fontWeight: '800',
+  },
+
+  // Smart Mode Cards (Voice & Camera)
+  smartModeCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+  },
+  smartModeHeader: {
+    marginBottom: 10,
+  },
+  smartModeTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  smartModeSub: {
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
+  },
+  liveMicBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0D9488',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    gap: 10,
+  },
+  liveMicBtnRecording: {
+    backgroundColor: '#DC2626',
+  },
+  liveMicEmoji: {
+    fontSize: 22,
+  },
+  liveMicTitle: {
+    color: '#FFFFFF',
+    fontSize: 13,
     fontWeight: '700',
   },
+  liveMicDesc: {
+    color: '#E0F2FE',
+    fontSize: 11,
+    marginTop: 1,
+  },
+  voiceResultBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  voiceResultLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    marginBottom: 2,
+  },
+  voiceResultText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  sampleVoiceTag: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 14,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginRight: 6,
+  },
+  sampleVoiceTagText: {
+    fontSize: 11,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  cameraBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  cameraActionBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraActionBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  extractingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 10,
+    backgroundColor: '#F0FDFA',
+    padding: 10,
+    borderRadius: 10,
+  },
+  extractingText: {
+    fontSize: 12,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  capturedPreviewWrap: {
+    marginTop: 10,
+    borderRadius: 12,
+    overflow: 'hidden',
+    height: 120,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  capturedPreviewImg: {
+    width: '100%',
+    height: '100%',
+  },
+  aiStatusBannerBox: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+  },
+  aiStatusBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
+
+  // Input Fields Styling
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#334155',
+    marginBottom: 6,
+  },
+  inputBoxWrap: {
+    minHeight: 46,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  inputBox: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0F172A',
+    paddingVertical: 8,
+  },
+  inputUnitBadge: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+    marginLeft: 6,
+  },
+  bpDualRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bpSlash: {
+    fontSize: 26,
+    fontWeight: '300',
+    color: '#94A3B8',
+    marginTop: 18,
+  },
+  glucoseOptionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  glucosePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  glucosePillActive: {
+    borderColor: '#0D9488',
+    backgroundColor: '#F0FDFA',
+  },
+  glucosePillIcon: {
+    fontSize: 12,
+  },
+  glucosePillText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  glucosePillTextActive: {
+    color: '#0D9488',
+    fontWeight: '700',
+  },
+  bmiPreviewCard: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  bmiPreviewLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  bmiPreviewVal: {
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  // Date Time Row
+  dateTimeRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dateTimeBtn: {
+    flex: 1,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  dateTimeLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 4,
+  },
+  dateTimeValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  notesInput: {
+    minHeight: 64,
+    textAlignVertical: 'top',
+    paddingTop: 8,
+  },
+
+  // Clinical Guidance Banner
+  clinicalCard: {
+    marginTop: 14,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  clinicalTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    marginBottom: 3,
+  },
+  clinicalDesc: {
+    fontSize: 11,
+    lineHeight: 16,
+  },
+
+  // Bottom Save Button
+  bottomSaveBtn: {
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: '#0D9488',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 4,
+  },
+  disabledBtn: {
+    opacity: 0.6,
+  },
+  bottomSaveBtnText: {
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+
+  // Pickers Modal Sheet
   pickerOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.4)',
     justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
   },
   pickerSheet: {
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    padding: spacing.md,
-    maxHeight: '75%',
+    padding: 16,
+    maxHeight: '80%',
   },
   pickerHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
     borderBottomColor: '#E2E8F0',
-    marginBottom: spacing.xs,
+    marginBottom: 10,
   },
   pickerTitle: {
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '800',
     color: '#0F172A',
   },
   pickerCloseText: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#129477',
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
   },
-  pickerOption: {
+  memberPickerOption: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F1F5F9',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 10,
   },
-  pickerOptionActive: {
-    backgroundColor: '#E8F5E9',
-    borderRadius: 8,
+  memberPickerOptionActive: {
+    backgroundColor: '#F0FDFA',
   },
-  pickerOptionText: {
+  memberPickerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#E2E8F0',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  memberPickerAvatarText: {
     fontSize: 15,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  memberPickerName: {
+    fontSize: 14,
+    fontWeight: '700',
     color: '#0F172A',
   },
-  pickerOptionTextActive: {
-    color: '#129477',
-    fontWeight: '700',
+  memberPickerNameActive: {
+    color: '#0D9488',
+  },
+  memberPickerRole: {
+    fontSize: 12,
+    color: '#64748B',
   },
   checkmarkIcon: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#129477',
+    fontWeight: '800',
+    color: '#0D9488',
   },
-  // Wheel Time Picker Styles
-  alarmWheelContainer: {
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  alarmWheelTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 12,
-  },
+
+  // Wheel Time Picker
   alarmWheelBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1853,10 +2038,10 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     height: 44,
-    backgroundColor: '#E8F5E9',
+    backgroundColor: '#E0F2FE',
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#C8E6C9',
+    borderColor: '#BAE6FD',
   },
   alarmWheelColumn: {
     flex: 1,
@@ -1864,9 +2049,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   alarmWheelSeparator: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#129477',
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#0D9488',
     marginHorizontal: 8,
     zIndex: 10,
   },
@@ -1877,234 +2062,26 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   alarmWheelItemText: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '400',
     color: '#94A3B8',
   },
   alarmWheelItemTextSelected: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#129477',
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#0D9488',
   },
   confirmAlarmBtn: {
-    backgroundColor: '#129477',
-    borderRadius: 14,
-    height: 48,
-    width: '100%',
+    backgroundColor: '#0D9488',
+    borderRadius: 12,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    marginTop: 14,
   },
   confirmAlarmBtnText: {
     color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  earlyWarningCard: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  earlyWarningTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 4,
-  },
-  earlyWarningDesc: {
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  customNoticeBox: {
-    backgroundColor: '#F0FDF4',
-    borderWidth: 1,
-    borderColor: '#BBF7D0',
-    borderRadius: 10,
-    padding: 10,
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  customNoticeText: {
-    fontSize: 12,
-    color: '#166534',
-    lineHeight: 17,
-  },
-  modeTabsBar: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    marginBottom: 4,
-    padding: 4,
-    borderRadius: 12,
-  },
-  modeTabBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modeTabBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 1 },
-    elevation: 2,
-  },
-  modeTabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  modeTabTextActive: {
-    color: '#129477',
-    fontWeight: '700',
-  },
-  smartModeCard: {
-    backgroundColor: '#FFFFFF',
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    borderRadius: 16,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-  },
-  smartModeTitle: {
     fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  smartModeSub: {
-    fontSize: 12,
-    color: '#475569',
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  liveMicBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#129477',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    gap: 10,
-  },
-  liveMicBtnRecording: {
-    backgroundColor: '#DC2626',
-  },
-  liveMicEmoji: {
-    fontSize: 24,
-  },
-  liveMicTitle: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  liveMicDesc: {
-    color: '#E2E8F0',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  voiceInputBoxWrap: {
-    marginTop: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 10,
-  },
-  voiceTranscriptInput: {
-    fontSize: 14,
-    color: '#0F172A',
-    minHeight: 42,
-    textAlignVertical: 'top',
-  },
-  voiceApplyChip: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#0D9488',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    marginTop: 6,
-  },
-  voiceApplyChipText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  sampleVoiceTag: {
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginRight: 8,
-  },
-  sampleVoiceTagText: {
-    fontSize: 11,
-    color: '#0F766E',
-    fontWeight: '600',
-  },
-  cameraBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  cameraActionBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cameraActionBtnText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  extractingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 12,
-    backgroundColor: '#F0FDFA',
-    padding: 10,
-    borderRadius: 10,
-  },
-  extractingText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#0F766E',
-    fontWeight: '600',
-  },
-  capturedPreviewWrap: {
-    marginTop: 10,
-    borderRadius: 12,
-    overflow: 'hidden',
-    height: 140,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  capturedPreviewImg: {
-    width: '100%',
-    height: '100%',
-  },
-  aiStatusBannerBox: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#6EE7B7',
-    marginHorizontal: spacing.lg,
-    marginTop: spacing.sm,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-  },
-  aiStatusBannerText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#065F46',
+    fontWeight: '800',
   },
 });

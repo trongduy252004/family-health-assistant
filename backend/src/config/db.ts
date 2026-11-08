@@ -2501,28 +2501,63 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: info ? [{ disease_key: diseaseKey, ...info }] : [], rowCount: info ? 1 : 0 };
   }
 
+  if (sql.includes('SELECT COALESCE(MAX(dose_order)')) {
+    const memberId = params[0];
+    const diseasePattern = (params[1] || '').toString().replace(/%/g, '').toLowerCase();
+    const matches = inMemoryStore.vaccineSchedules.filter(
+      (s) =>
+        s.family_member_id === memberId &&
+        ((s.disease_prevented && s.disease_prevented.toLowerCase().includes(diseasePattern)) ||
+          (s.vaccine_name && s.vaccine_name.toLowerCase().includes(diseasePattern)))
+    );
+    const maxOrder = matches.reduce((max, s) => Math.max(max, Number(s.dose_order) || 0), 0);
+    return { rows: [{ next_order: maxOrder + 1 }], rowCount: 1 };
+  }
+
   // Vaccine Schedules CRUD
   if (sql.includes('INSERT INTO vaccine_schedules')) {
-    const newShot = {
-      id: `vac-${crypto.randomUUID()}`,
-      family_member_id: params[0],
-      vaccine_name: params[1],
-      disease_prevented: params[2],
-      dose_order: Number(params[3]),
-      dose_name: params[4],
-      target_age_months: Number(params[5]),
-      target_age_group: params[6],
-      scheduled_date: params[7],
-      status: params[8] || 'scheduled',
-      advance_alert_days: Number(params[9]) || 7,
-      recurrence_months: params[10] || null,
-      catalog_template_id: params[11] || null,
-      administered_date: null,
-      administered_location: null,
-      batch_number: null,
-      notes: null,
-      created_at: new Date().toISOString(),
-    };
+    const isCustomInsert = sql.includes('administered_date');
+    const newShot = isCustomInsert
+      ? {
+          id: `vac-${crypto.randomUUID()}`,
+          family_member_id: params[0],
+          vaccine_name: params[1],
+          disease_prevented: params[2],
+          dose_order: Number(params[3]) || 1,
+          dose_name: params[4] || 'Mũi 1',
+          target_age_group: params[5] || 'Theo chỉ định',
+          scheduled_date: params[6],
+          status: params[7] || (params[8] ? 'completed' : 'scheduled'),
+          administered_date: params[8] || null,
+          administered_location: params[9] || null,
+          batch_number: params[10] || null,
+          notes: params[11] || null,
+          target_age_months: null,
+          advance_alert_days: 7,
+          recurrence_months: null,
+          catalog_template_id: null,
+          created_at: new Date().toISOString(),
+        }
+      : {
+          id: `vac-${crypto.randomUUID()}`,
+          family_member_id: params[0],
+          vaccine_name: params[1],
+          disease_prevented: params[2],
+          dose_order: Number(params[3]),
+          dose_name: params[4],
+          target_age_months: Number(params[5]),
+          target_age_group: params[6],
+          scheduled_date: params[7],
+          status: params[8] || 'scheduled',
+          advance_alert_days: Number(params[9]) || 7,
+          recurrence_months: params[10] || null,
+          catalog_template_id: params[11] || null,
+          administered_date: null,
+          administered_location: null,
+          batch_number: null,
+          notes: null,
+          created_at: new Date().toISOString(),
+        };
     inMemoryStore.vaccineSchedules.push(newShot);
     return { rows: [newShot], rowCount: 1 };
   }
