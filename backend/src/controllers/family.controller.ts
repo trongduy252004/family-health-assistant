@@ -950,7 +950,7 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
       return (
         dep.managed_by === userId ||
         dep.managed_by === member.id ||
-        rawMgrs.includes(userId) ||
+        (Boolean(userId) && rawMgrs.includes(userId as string)) ||
         (member.id && rawMgrs.includes(member.id))
       );
     });
