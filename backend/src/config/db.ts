@@ -59,6 +59,8 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_phone VARCHAR(20);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(100);
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -1683,6 +1685,42 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
   }
 
+  if (sql.includes('UPDATE users SET is_deleted = TRUE')) {
+    const userId = params[0];
+    const user = inMemoryStore.users.find((u) => u.id === userId);
+    if (user) {
+      user.is_deleted = true;
+      user.deleted_at = new Date().toISOString();
+      user.otp_code = null;
+      user.otp_expires_at = null;
+    }
+    return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE users SET is_deleted = FALSE')) {
+    const userId = params[0];
+    const user = inMemoryStore.users.find((u) => u.id === userId);
+    if (user) {
+      user.is_deleted = false;
+      user.deleted_at = null;
+      user.otp_code = null;
+      user.otp_expires_at = null;
+    }
+    return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE users SET otp_code = $1')) {
+    const otp = params[0];
+    const exp = params[1];
+    const userId = params[2];
+    const user = inMemoryStore.users.find((u) => u.id === userId);
+    if (user) {
+      user.otp_code = otp;
+      user.otp_expires_at = exp;
+    }
+    return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+  }
+
   if (sql.includes('UPDATE users')) {
     const userId = params[10] || params[8] || params[1];
     const user = inMemoryStore.users.find((u) => u.id === userId);
@@ -1704,10 +1742,23 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [], rowCount: 0 };
   }
 
-  if (sql.includes('SELECT id, name FROM families WHERE invite_code = $1')) {
+  if (sql.includes('FROM families') && (sql.includes('invite_code') || sql.includes('inviteCode'))) {
     const code = (params[0] || '').toString().trim().toUpperCase();
-    const found = inMemoryStore.families.find((f) => (f.invite_code || '').toUpperCase() === code);
-    return { rows: found ? [{ id: found.id, name: found.name }] : [], rowCount: found ? 1 : 0 };
+    const found = inMemoryStore.families.find((f) => (f.invite_code || '').trim().toUpperCase() === code);
+    return { rows: found ? [{ id: found.id, name: found.name, invite_code: found.invite_code }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('FROM family_members') && sql.includes('WHERE fm.user_id = $1 AND fm.family_id != $2')) {
+    const uId = params[0];
+    const excludeFamId = params[1];
+    const found = inMemoryStore.familyMembers.filter(
+      (m) => m.user_id === uId && m.family_id && m.family_id !== excludeFamId
+    );
+    const mapped = found.map((fm) => {
+      const fam = inMemoryStore.families.find((f) => f.id === fm.family_id);
+      return { id: fm.id, family_id: fm.family_id, family_name: fam ? fam.name : 'Gia đình' };
+    });
+    return { rows: mapped, rowCount: mapped.length };
   }
 
   if (sql.includes('SELECT id FROM family_members WHERE family_id = $1 AND user_id = $2')) {
@@ -2338,14 +2389,18 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   if (sql.includes('DELETE FROM family_members')) {
     const memberId = params[0];
     const prevLen = inMemoryStore.familyMembers.length;
-    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter((m) => m.id !== memberId);
+    inMemoryStore.familyMembers = inMemoryStore.familyMembers.filter(
+      (m) => m.id !== memberId && (m as any).member_id !== memberId && m.user_id !== memberId
+    );
     return { rows: [], rowCount: prevLen - inMemoryStore.familyMembers.length };
   }
 
   if (sql.includes('UPDATE family_members') && (sql.includes('family_id = NULL') || sql.includes('family_id = $1'))) {
     if (sql.includes('WHERE id = $1') || sql.includes('WHERE id = $4')) {
       const memId = sql.includes('WHERE id = $4') ? params[3] : params[0];
-      const m = inMemoryStore.familyMembers.find((item) => item.id === memId);
+      const m = inMemoryStore.familyMembers.find(
+        (item) => item.id === memId || (item as any).member_id === memId || item.user_id === memId
+      );
       if (m) {
         if (sql.includes('family_id = NULL')) {
           m.family_id = null;

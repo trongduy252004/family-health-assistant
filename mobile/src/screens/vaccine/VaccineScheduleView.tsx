@@ -259,6 +259,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [catalogTemplates, setCatalogTemplates] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [generating, setGenerating] = useState<boolean>(false);
+  const [hasProfile, setHasProfile] = useState<boolean>(false);
+  const [showBirthDateModal, setShowBirthDateModal] = useState<boolean>(false);
   const [needsBirthDate, setNeedsBirthDate] = useState<boolean>(false);
   const [suggestedBirthDate, setSuggestedBirthDate] = useState<string | undefined>();
   const [diseaseInfoMap, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
@@ -401,6 +403,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   // Toàn bộ danh mục mũi tiêm trọn đời đồng nhất từ database catalog cho mọi thành viên
   const lifetimeVaccines = useMemo(() => {
+    // Nếu thành viên chưa tạo hồ sơ tiêm chủng, không hiển thị danh sách các mũi tiêm mẫu
+    if (!hasProfile) {
+      return [];
+    }
+
     if (!catalogTemplates || catalogTemplates.length === 0) {
       return schedules;
     }
@@ -502,7 +509,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     });
 
     return [...mappedCatalogItems, ...customItems];
-  }, [catalogTemplates, schedules, suggestedBirthDate, memberId]);
+  }, [catalogTemplates, schedules, suggestedBirthDate, memberId, hasProfile]);
 
   // Phân tích các mũi tiêm trong năm dựa vào tuổi hiện tại từ danh mục trọn đời
   const upcomingYearAnalysis = useMemo(() => {
@@ -677,10 +684,13 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         vaccineService.getMemberSchedule(memberId),
       ]);
       setCatalogTemplates(catalogRes || []);
-      setSchedules(memberRes.vaccines || []);
-      setNeedsBirthDate(memberRes.needsBirthDate);
-      setSuggestedBirthDate(memberRes.birthDate);
-      syncVaccineReminders(memberRes.vaccines || [], memberName, memberId).catch(() => { });
+      const memberVaccines = memberRes?.vaccines || [];
+      setSchedules(memberVaccines);
+      const isProfileCreated = Boolean(memberRes?.hasProfile ?? (memberVaccines.length > 0));
+      setHasProfile(isProfileCreated);
+      setNeedsBirthDate(Boolean(memberRes?.needsBirthDate));
+      setSuggestedBirthDate(memberRes?.birthDate);
+      syncVaccineReminders(memberVaccines, memberName, memberId).catch(() => { });
     } catch (e) {
       console.warn('Lỗi lấy lịch tiêm chủng:', e);
     } finally {
@@ -698,9 +708,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       await familyService.updateMemberBirthDate(memberId, memberName, birthDate);
       await requestLocalNotificationPermission();
       await vaccineService.generateSchedule(memberId, birthDate);
+      setHasProfile(true);
       setNeedsBirthDate(false);
+      setShowBirthDateModal(false);
       await fetchVaccines(false);
-      showAppAlert('Thành công', `Đã tạo hồ sơ tiêm chủng cho ${memberName}!`);
+      showAppAlert('Thành công', `Đã tạo hồ sơ tiêm chủng cho ${memberName}! 🎉`);
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.message || 'Không thể tạo lịch tiêm chủng.';
       showAppAlert('Lỗi', msg);
@@ -1096,18 +1108,76 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Modal xác nhận ngày sinh */}
+      {/* Modal xác nhận/chọn ngày sinh tạo hồ sơ tiêm chủng */}
       <BirthDateInputModal
-        visible={needsBirthDate}
+        visible={showBirthDateModal}
         memberName={memberName}
         initialBirthDate={suggestedBirthDate}
+        isCreatingProfile={!hasProfile}
         onConfirm={handleBirthDateConfirm}
-        onCancel={() => setNeedsBirthDate(false)}
+        onCancel={() => setShowBirthDateModal(false)}
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        {/* BANNER NHẮC NHẬP NGÀY SINH NẾU CHƯA CÓ */}
-        {(needsBirthDate || !suggestedBirthDate) && (
+        {/* ========================================================================= */}
+        {/* KHI CHƯA CÓ HỒ SƠ TIÊM CHỦNG: HIỆN NÚT TẠO HỒ SƠ THAY VÌ DANH SÁCH MŨI TIÊM */}
+        {/* ========================================================================= */}
+        {!hasProfile && (
+          <View style={styles.createProfileCard}>
+            <View style={styles.createProfileIconWrap}>
+              <Text style={styles.createProfileIcon}>💉</Text>
+            </View>
+            <Text style={styles.createProfileTitle}>Hồ sơ tiêm chủng của {memberName}</Text>
+            <Text style={styles.createProfileSubtitle}>
+              {suggestedBirthDate
+                ? `Hồ sơ đã ghi nhận ngày sinh (${formatVNDate(suggestedBirthDate)}). Hãy nhấn nút bên dưới để xác nhận và thiết lập lộ trình tiêm phòng chuẩn cho ${memberName}.`
+                : `Thành viên ${memberName} chưa có hồ sơ tiêm chủng. Hãy tạo hồ sơ để theo dõi đầy đủ các mũi tiêm phòng cần thiết trong đời theo khuyến cáo Bộ Y Tế & WHO.`}
+            </Text>
+
+            {suggestedBirthDate ? (
+              <View style={styles.existingDobBadge}>
+                <Text style={styles.existingDobLabel}>🎂 Ngày sinh đã lưu:</Text>
+                <Text style={styles.existingDobValue}>{formatVNDate(suggestedBirthDate)}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.profileFeatureList}>
+              <View style={styles.profileFeatureItem}>
+                <Text style={styles.profileFeatureIcon}>🛡️</Text>
+                <Text style={styles.profileFeatureText}>Lộ trình chuẩn từ sơ sinh, trẻ nhỏ, phụ nữ mang thai đến người cao tuổi</Text>
+              </View>
+              <View style={styles.profileFeatureItem}>
+                <Text style={styles.profileFeatureIcon}>🔔</Text>
+                <Text style={styles.profileFeatureText}>Tự động tính toán mốc tuổi và nhắc hẹn tiêm chính xác hàng năm</Text>
+              </View>
+              <View style={styles.profileFeatureItem}>
+                <Text style={styles.profileFeatureIcon}>📋</Text>
+                <Text style={styles.profileFeatureText}>Ghi nhận cơ sở y tế, ngày tiêm và số lô vắc xin chi tiết</Text>
+              </View>
+            </View>
+
+            {canEdit && (
+              <TouchableOpacity
+                style={styles.btnCreateProfileSubmit}
+                onPress={() => setShowBirthDateModal(true)}
+                disabled={generating}
+                activeOpacity={0.8}
+              >
+                {generating ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <Text style={styles.btnCreateProfileSubmitIcon}>✨</Text>
+                    <Text style={styles.btnCreateProfileSubmitText}>Tạo hồ sơ tiêm chủng</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+
+        {/* KHI ĐÃ CÓ HỒ SƠ NHƯNG CHƯA CÓ NGÀY SINH CỤ THỂ */}
+        {hasProfile && (needsBirthDate || !suggestedBirthDate) && (
           <View style={styles.birthDateNoticeCard}>
             <View style={{ flex: 1 }}>
               <Text style={styles.birthDateNoticeTitle}>Chưa có ngày sinh của {memberName}</Text>
@@ -1118,7 +1188,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {canEdit && (
               <TouchableOpacity
                 style={styles.btnSetBirthDate}
-                onPress={() => setNeedsBirthDate(true)}
+                onPress={() => setShowBirthDateModal(true)}
                 activeOpacity={0.8}
               >
                 <Text style={styles.btnSetBirthDateText}>Nhập ngày sinh</Text>
@@ -1127,8 +1197,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           </View>
         )}
 
-        {/* KHI CHƯA CÓ LỊCH TIÊM */}
-        {!needsBirthDate && totalCount === 0 && (
+        {/* KHI ĐÃ CÓ HỒ SƠ VÀ TRỐNG LỊCH */}
+        {hasProfile && !needsBirthDate && totalCount === 0 && (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Chưa có lịch tiêm chủng</Text>
             <Text style={styles.emptyDesc}>
@@ -1137,7 +1207,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             {canEdit && (
               <TouchableOpacity
                 style={styles.btnGenerateLarge}
-                onPress={() => setNeedsBirthDate(true)}
+                onPress={() => setShowBirthDateModal(true)}
                 disabled={generating}
               >
                 {generating ? (
@@ -1179,7 +1249,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   <View style={styles.ageProfileInfo}>
                     <Text style={styles.ageProfileName}>{memberName}</Text>
                     <TouchableOpacity
-                      onPress={() => setNeedsBirthDate(true)}
+                      onPress={() => setShowBirthDateModal(true)}
                       activeOpacity={0.7}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 }}
                     >
@@ -1989,6 +2059,125 @@ const styles = StyleSheet.create({
   ageTabChipTextActive: {
     color: '#FFFFFF',
     fontWeight: '700',
+  },
+
+  // Màn hình chào mừng tạo hồ sơ tiêm chủng lần đầu
+  createProfileCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    padding: 24,
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: '#CCFBF1',
+    marginVertical: 14,
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  createProfileIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1.5,
+    borderColor: '#99F6E4',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  createProfileIcon: {
+    fontSize: 32,
+  },
+  createProfileTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#0F172A',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  createProfileSubtitle: {
+    fontSize: 13,
+    color: '#64748B',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 16,
+    paddingHorizontal: 8,
+  },
+  existingDobBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDF4',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    marginBottom: 16,
+  },
+  existingDobLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#15803D',
+  },
+  existingDobValue: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#166534',
+  },
+  profileFeatureList: {
+    width: '100%',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 14,
+    padding: 14,
+    gap: 10,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  profileFeatureItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  profileFeatureIcon: {
+    fontSize: 16,
+  },
+  profileFeatureText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#334155',
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  btnCreateProfileSubmit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0D9488',
+    paddingVertical: 14,
+    paddingHorizontal: 28,
+    borderRadius: 14,
+    gap: 8,
+    width: '100%',
+    shadowColor: '#0D9488',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  btnCreateProfileSubmitIcon: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  btnCreateProfileSubmitText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
 
   // Empty state

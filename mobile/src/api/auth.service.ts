@@ -19,9 +19,13 @@ export interface AuthResponse {
   user?: UserProfile;
   requiresOtp?: boolean;
   requireOtp?: boolean;
+  requiresRestore?: boolean;
+  daysRemaining?: number;
   account?: string;
   otpCode?: string;
   previewOtp?: string;
+  isPermanentlyDeleted?: boolean;
+  deletedAt?: string;
 }
 
 export const authService = {
@@ -88,6 +92,29 @@ export const authService = {
 
   async logout(): Promise<void> {
     await storage.deleteItem(TOKEN_KEY);
+  },
+
+  async requestDeleteAccount(): Promise<{ message: string; account?: string; previewOtp?: string }> {
+    const response = await apiClient.post<{ message: string; account?: string; previewOtp?: string }>('/auth/request-delete-account');
+    return response.data;
+  },
+
+  async confirmDeleteAccount(otpCode: string): Promise<{ message: string; deletedAt: string }> {
+    const response = await apiClient.post<{ message: string; deletedAt: string }>('/auth/confirm-delete-account', {
+      otpCode,
+    });
+    return response.data;
+  },
+
+  async restoreAccount(account: string, otpCode: string): Promise<AuthResponse> {
+    const response = await apiClient.post<AuthResponse>('/auth/restore-account', {
+      account,
+      otpCode,
+    });
+    if (response.data.token) {
+      await storage.setItem(TOKEN_KEY, response.data.token);
+    }
+    return response.data;
   },
 
   async getToken(): Promise<string | null> {

@@ -13,6 +13,33 @@ export interface AskAssistantResponseData {
   disclaimer?: string;
 }
 
+export interface ExtractedPrescriptionMedication {
+  name: string;
+  dosage: string;
+  frequency: string;
+  timing: { morning: boolean; noon: boolean; evening: boolean };
+  instructions: 'before_meal' | 'after_meal' | 'with_meal' | 'before_sleep' | 'other';
+  days?: number;
+  reminderTimes?: string[];
+  notes?: string;
+}
+
+export interface PrescriptionScanResult {
+  prescriptionName?: string;
+  doctorName?: string;
+  facility?: string;
+  diagnosis?: string;
+  examinationDate?: string;
+  medications: ExtractedPrescriptionMedication[];
+  interactionWarning?: {
+    hasInteraction: boolean;
+    severity: 'none' | 'moderate' | 'severe' | 'critical';
+    conflictingDrugs: string[];
+    warningMessage: string;
+    clinicalAdvice: string;
+  };
+}
+
 export const aiService = {
   async chatWithAssistant(payload: AskAssistantPayload): Promise<AskAssistantResponseData> {
     const response = await apiClient.post<{ success: boolean; data: AskAssistantResponseData }>('/ai/chat', payload);
@@ -24,6 +51,17 @@ export const aiService = {
       timeout: 60000,
     });
     return response.data.extractedData;
+  },
+
+  async scanPrescription(payload: { imageBase64?: string; imageUrl?: string }): Promise<PrescriptionScanResult> {
+    const response = await apiClient.post<{ success: boolean; message: string; data: PrescriptionScanResult }>(
+      '/ai/scan-prescription',
+      payload,
+      {
+        timeout: 60000,
+      }
+    );
+    return response.data.data;
   },
 
   async getChatHistory(): Promise<AIChatMessage[]> {

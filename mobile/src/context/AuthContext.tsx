@@ -8,12 +8,13 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   needsProfileSetup: boolean;
-  login: (payload: LoginPayload) => Promise<void>;
+  login: (payload: LoginPayload) => Promise<any>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   skipProfileSetup: () => Promise<void>;
   completeProfileSetup: (payload: Partial<UserProfile>) => Promise<void>;
+  loginWithResponse: (authRes: any) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -80,7 +81,25 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setIsLoading(true);
     try {
       const res = await authService.login(payload);
+      if (res.requiresRestore) {
+        return res;
+      }
       let profile = res.user;
+      if (!profile) {
+        profile = await authService.getProfile();
+      }
+      setUser(profile);
+      await checkNeedsProfileSetup(profile);
+      return res;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const loginWithResponse = async (authRes: any) => {
+    setIsLoading(true);
+    try {
+      let profile = authRes.user;
       if (!profile) {
         profile = await authService.getProfile();
       }
@@ -161,6 +180,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         refreshProfile,
         skipProfileSetup,
         completeProfileSetup,
+        loginWithResponse,
       }}
     >
       {children}

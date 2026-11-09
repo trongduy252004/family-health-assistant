@@ -72,6 +72,7 @@ export const vaccineService = {
     const res = await apiClient.get<VaccineScheduleResponse>(`/vaccine/schedule/${memberId}`);
     const data: VaccineScheduleResponse = {
       vaccines: res.data.vaccines || [],
+      hasProfile: res.data.hasProfile ?? ((res.data.vaccines || []).length > 0),
       needsBirthDate: res.data.needsBirthDate ?? false,
       memberName: res.data.memberName,
       birthDate: res.data.birthDate,

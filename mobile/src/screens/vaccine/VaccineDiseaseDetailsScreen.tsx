@@ -405,13 +405,13 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             </View>
           ) : (
             items.map((item) => {
-              const isCurrentSelected = selected?.id === item.id;
+              const isDone = item.status === 'completed';
               return (
                 <TouchableOpacity
                   key={item.id}
-                  style={[styles.doseRow, isCurrentSelected && styles.doseRowSelected]}
+                  style={[styles.doseRow, isDone && styles.doseRowDone]}
                   activeOpacity={0.7}
-                  onPress={() => (isCurrentSelected ? setSelected(null) : startRecording(item))}
+                  onPress={() => startRecording(item)}
                 >
                   <View style={{ flex: 1 }}>
                     <View style={styles.doseRowTop}>
@@ -421,16 +421,19 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                           ? ` (${item.dose_name.replace(/\((.*?)\)/, '$1')})`
                           : ''}
                       </Text>
-                      <Text style={[styles.doseStatus, item.status === 'completed' && styles.done]}>
-                        {item.status === 'completed' ? '✓ Đã tiêm' : 'Chưa tiêm'}
-                      </Text>
+                      <View style={[styles.statusBadge, isDone ? styles.statusBadgeDone : styles.statusBadgePending]}>
+                        <Text style={[styles.doseStatus, isDone && styles.done]}>
+                          {isDone ? '✓ Đã tiêm' : 'Chưa tiêm'}
+                        </Text>
+                      </View>
                     </View>
                     <Text style={styles.detailLine}>Độ tuổi: {ageLabel(item)}</Text>
                     <Text style={styles.detailLine}>{getDoseScheduleLabel(item)}</Text>
+                    {isDone && item.administered_location ? (
+                      <Text style={styles.detailLineSub}>📍 Nơi tiêm: {item.administered_location}</Text>
+                    ) : null}
                   </View>
-                  <Text style={[styles.chevron, isCurrentSelected && styles.chevronSelected]}>
-                    {isCurrentSelected ? '▼' : '›'}
-                  </Text>
+                  <Text style={styles.chevron}>›</Text>
                 </TouchableOpacity>
               );
             })
@@ -457,109 +460,6 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             </TouchableOpacity>
           )}
         </View>
-
-        {/* 2. PHẦN THÔNG TIN CHI TIẾT & GHI NHẬN MŨI TIÊM (ĐẶT Ở DƯỚI CÁC MŨI TIÊM) */}
-        {selected && (
-          <View style={styles.selectedDoseContainer}>
-            <View style={styles.detailCard}>
-              <View style={styles.detailCardHeader}>
-                <Text style={styles.doseTitle}>
-                  Thông tin mũi {selected.dose_order}
-                  {selected.dose_name && !/mũi\s*\d+/i.test(selected.dose_name)
-                    ? ` (${selected.dose_name.replace(/\((.*?)\)/, '$1')})`
-                    : ''}
-                </Text>
-                <Text style={[styles.doseStatus, selected.status === 'completed' && styles.done]}>
-                  {selected.status === 'completed' ? '✓ Đã tiêm' : 'Chưa tiêm'}
-                </Text>
-              </View>
-              <Text style={styles.detailLine}>Độ tuổi tiêm: {ageLabel(selected)}</Text>
-              <Text style={styles.detailLine}>{getDoseScheduleLabel(selected)}</Text>
-              {selected.administered_location ? (
-                <Text style={styles.detailLine}>Nơi tiêm: {selected.administered_location}</Text>
-              ) : null}
-              {selected.batch_number ? (
-                <Text style={styles.detailLine}>Số lô: {selected.batch_number}</Text>
-              ) : null}
-              {selected.notes ? (
-                <Text style={styles.detailLine}>Ghi chú: {selected.notes}</Text>
-              ) : null}
-            </View>
-
-            {canEdit && (
-              <View style={styles.formCard}>
-                <Text style={styles.formCardTitle}>
-                  {selected.status === 'completed' ? 'Cập nhật mũi đã tiêm' : 'Ghi nhận mũi đã tiêm'}
-                </Text>
-
-                <Text style={styles.fieldLabel}>Ngày tiêm thực tế</Text>
-                <TouchableOpacity style={styles.dateField} onPress={() => setShowCalendar(true)}>
-                  <Text style={administeredDate ? styles.dateValue : styles.datePlaceholder}>
-                    {administeredDate ? formatDate(administeredDate) : 'Chọn ngày tiêm'}
-                  </Text>
-                  <Text style={styles.calendarIcon}>▦</Text>
-                </TouchableOpacity>
-
-                <Text style={styles.fieldLabel}>Cơ sở tiêm chủng (tùy chọn)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={location}
-                  onChangeText={setLocation}
-                  placeholder="Ví dụ: VNVC, Trạm Y tế Phường..."
-                />
-
-                <Text style={styles.fieldLabel}>Số lô vắc-xin (tùy chọn)</Text>
-                <TextInput
-                  style={styles.input}
-                  value={batchNumber}
-                  onChangeText={setBatchNumber}
-                  placeholder="Nhập số lô ghi trên phiếu/sổ tiêm"
-                />
-
-                <Text style={styles.fieldLabel}>Ghi chú (tùy chọn)</Text>
-                <TextInput
-                  style={[styles.input, styles.notesInput]}
-                  value={notes}
-                  onChangeText={setNotes}
-                  placeholder="Phản ứng sau tiêm, chỉ định bổ sung..."
-                  multiline
-                />
-
-                <TouchableOpacity
-                  style={[styles.saveButton, saving && styles.disabled]}
-                  onPress={saveRecord}
-                  disabled={saving}
-                >
-                  {saving ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.saveButtonText}>
-                      {selected.status === 'completed' ? 'Cập nhật thông tin' : 'Lưu mũi đã tiêm'}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-
-                {selected.status === 'completed' && !selected.id.startsWith('catalog-') && (
-                  <TouchableOpacity
-                    style={[styles.revertButton, saving && styles.disabled]}
-                    onPress={handleRevertShot}
-                    disabled={saving}
-                  >
-                    <Text style={styles.revertButtonText}>Hoàn tác đưa về chưa tiêm</Text>
-                  </TouchableOpacity>
-                )}
-
-                <TouchableOpacity
-                  style={styles.cancelButton}
-                  onPress={() => setSelected(null)}
-                  disabled={saving}
-                >
-                  <Text style={styles.cancelButtonText}>Đóng thông tin mũi tiêm</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
 
         {/* 3. THÔNG TIN THAM KHẢO TINH GỌN, ĐỒNG BỘ */}
         <View style={styles.referenceCard}>
@@ -625,6 +525,128 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           )}
         </View>
       </ScrollView>
+
+      {/* MODAL FORM ĐIỀN THÔNG TIN / CẬP NHẬT MŨI TIÊM */}
+      <Modal
+        visible={Boolean(selected)}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSelected(null)}
+      >
+        <TouchableOpacity
+          style={styles.calendarOverlay}
+          activeOpacity={1}
+          onPress={() => setSelected(null)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.calendarCard, { maxHeight: '90%' }]}>
+              <View style={styles.calendarHeader}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.calendarTitle}>
+                    {selected?.status === 'completed'
+                      ? `Thông tin Mũi ${selected.dose_order}`
+                      : `Ghi nhận Mũi ${selected?.dose_order || ''}`}
+                  </Text>
+                  <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
+                    {diseaseName} • {selected ? ageLabel(selected) : ''}
+                    {selected?.scheduled_date ? ` • Khuyến nghị: ${formatDate(selected.scheduled_date)}` : ''}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setSelected(null)}>
+                  <Text style={styles.closeText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {/* Trạng thái hiện tại */}
+                <View style={styles.modalStatusRow}>
+                  <Text style={styles.modalStatusLabel}>Trạng thái hiện tại:</Text>
+                  <View style={[styles.statusBadge, selected?.status === 'completed' ? styles.statusBadgeDone : styles.statusBadgePending]}>
+                    <Text style={[styles.doseStatus, selected?.status === 'completed' && styles.done]}>
+                      {selected?.status === 'completed' ? '✓ Đã tiêm' : '⏳ Chưa tiêm'}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Ngày tiêm thực tế */}
+                <Text style={styles.fieldLabel}>
+                  {selected?.status === 'completed' ? 'Ngày đã tiêm (*)' : 'Ngày tiêm thực tế (*)'}
+                </Text>
+                <TouchableOpacity style={styles.dateField} onPress={() => setShowCalendar(true)}>
+                  <Text style={administeredDate ? styles.dateValue : styles.datePlaceholder}>
+                    {administeredDate ? formatDate(administeredDate) : 'Chọn ngày tiêm'}
+                  </Text>
+                  <Text style={styles.calendarIcon}>▦</Text>
+                </TouchableOpacity>
+
+                {/* Cơ sở tiêm chủng */}
+                <Text style={styles.fieldLabel}>Cơ sở tiêm chủng (tùy chọn)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={location}
+                  onChangeText={setLocation}
+                  placeholder="Ví dụ: VNVC, Trạm Y tế Phường..."
+                />
+
+                {/* Số lô vắc-xin */}
+                <Text style={styles.fieldLabel}>Số lô vắc-xin (tùy chọn)</Text>
+                <TextInput
+                  style={styles.input}
+                  value={batchNumber}
+                  onChangeText={setBatchNumber}
+                  placeholder="Nhập số lô ghi trên phiếu/sổ tiêm"
+                />
+
+                {/* Ghi chú */}
+                <Text style={styles.fieldLabel}>Ghi chú (tùy chọn)</Text>
+                <TextInput
+                  style={[styles.input, styles.notesInput]}
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="Phản ứng sau tiêm, chỉ định bổ sung..."
+                  multiline
+                />
+
+                {/* Các nút hành động */}
+                {canEdit && (
+                  <TouchableOpacity
+                    style={[styles.saveButton, saving && styles.disabled]}
+                    onPress={saveRecord}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.saveButtonText}>
+                        {selected?.status === 'completed' ? 'Lưu chỉnh sửa' : 'Xác nhận đã tiêm'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                )}
+
+                {/* Nút đổi lại chưa tiêm nếu mũi đã tiêm */}
+                {canEdit && selected?.status === 'completed' && !selected.id.startsWith('catalog-') && (
+                  <TouchableOpacity
+                    style={[styles.revertButton, saving && styles.disabled]}
+                    onPress={handleRevertShot}
+                    disabled={saving}
+                  >
+                    <Text style={styles.revertButtonText}>🔄 Đổi lại chưa tiêm</Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => setSelected(null)}
+                  disabled={saving}
+                >
+                  <Text style={styles.cancelButtonText}>Đóng</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Modal chọn ngày tiêm cho form ghi nhận mũi đã chọn */}
       <Modal visible={showCalendar} transparent animationType="slide" onRequestClose={() => setShowCalendar(false)}>
@@ -875,18 +897,46 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
-  doseRowSelected: {
-    borderColor: '#0D9488',
-    borderWidth: 2,
-    backgroundColor: '#F0FDFA',
+  doseRowDone: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#86EFAC',
   },
   doseRowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   doseTitle: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
-  detailLine: { fontSize: 12, color: '#64748B', marginTop: 3 },
+  statusBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statusBadgeDone: {
+    backgroundColor: '#DCFCE7',
+  },
+  statusBadgePending: {
+    backgroundColor: '#FEF3C7',
+  },
   doseStatus: { fontSize: 11, fontWeight: '700', color: '#B45309' },
   done: { color: '#15803D' },
-  chevron: { fontSize: 24, color: '#94A3B8', paddingLeft: 4 },
-  chevronSelected: { color: '#0D9488' },
+  detailLine: { fontSize: 12, color: '#64748B', marginTop: 3 },
+  detailLineSub: { fontSize: 12, color: '#0D9488', marginTop: 3, fontWeight: '500' },
+  chevron: { fontSize: 22, color: '#94A3B8', paddingLeft: 6 },
+  modalStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  modalStatusLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
 
   btnAddDose: {
     flexDirection: 'row',

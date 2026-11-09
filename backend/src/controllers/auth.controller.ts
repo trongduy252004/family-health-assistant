@@ -294,6 +294,46 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    // Kiểm tra xem tài khoản có đang ở trạng thái đã xóa / chờ xóa hay không
+    if (user.is_deleted) {
+      const deletedTime = user.deleted_at ? new Date(user.deleted_at).getTime() : Date.now();
+      const daysPassed = (Date.now() - deletedTime) / (1000 * 60 * 60 * 24);
+
+      if (daysPassed > 30) {
+        res.status(403).json({
+          message: 'Tài khoản này đã bị xóa vĩnh viễn do đã quá thời hạn 30 ngày khôi phục.',
+          isPermanentlyDeleted: true,
+        });
+        return;
+      }
+
+      // Đang trong vòng 30 ngày: Sinh mã OTP và yêu cầu người dùng xác nhận khôi phục
+      const daysRemaining = Math.max(1, Math.ceil(30 - daysPassed));
+      const otpCode = generateOtpCode();
+      const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+      await pool.query('UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3', [
+        otpCode,
+        otpExpiresAt,
+        user.id,
+      ]);
+
+      if (user.email) {
+        await emailService.sendOtpEmail(user.email, otpCode, 'restore_account');
+      }
+
+      console.log(`🔑 [OTP RESTORE ACCOUNT]: Mã OTP khôi phục của ${user.email || user.phone} là: ${otpCode}`);
+
+      res.status(200).json({
+        requiresRestore: true,
+        message: `Tài khoản của bạn đã bị yêu cầu xóa và đang trong thời gian chờ xóa hoàn toàn (còn ${daysRemaining} ngày). Bạn có muốn khôi phục lại tài khoản không?`,
+        daysRemaining,
+        account: user.email || user.phone,
+        previewOtp: otpCode,
+      });
+      return;
+    }
+
     const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
     const { password_hash, otp_code, ...userProfile } = user;
 
@@ -497,5 +537,156 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
     res.status(200).json({ message: 'Đổi mật khẩu thành công.' });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi đổi mật khẩu.', error: (error as Error).message });
+  }
+};
+
+// 10. Yêu cầu xóa tài khoản: Gửi mã OTP xác nhận về Email / SĐT
+export const requestDeleteAccount = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  if (!userId) {
+    res.status(401).json({ message: 'Vui lòng đăng nhập để thực hiện chức năng này.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query('SELECT id, email, phone FROM users WHERE id = $1', [userId]);
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy thông tin tài khoản.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+    const otpCode = generateOtpCode();
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 phút
+
+    await pool.query('UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3', [
+      otpCode,
+      otpExpiresAt,
+      userId,
+    ]);
+
+    if (user.email) {
+      await emailService.sendOtpEmail(user.email, otpCode, 'delete_account');
+    }
+
+    console.log(`🔑 [OTP DELETE ACCOUNT]: Mã OTP xóa tài khoản của ${user.email || user.phone} là: ${otpCode}`);
+
+    res.status(200).json({
+      message: user.email
+        ? `Mã xác thực OTP đã được gửi đến email ${user.email}. Vui lòng nhập mã để xác nhận xóa tài khoản.`
+        : 'Mã xác thực OTP đã được tạo. Vui lòng nhập mã để xác nhận xóa tài khoản.',
+      account: user.email || user.phone,
+      previewOtp: otpCode,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi gửi yêu cầu xóa tài khoản.', error: (error as Error).message });
+  }
+};
+
+// 11. Xác nhận mã OTP xóa tài khoản: Đưa vào trạng thái chờ xóa 30 ngày (soft delete)
+export const confirmDeleteAccount = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { otpCode } = req.body;
+
+  if (!userId) {
+    res.status(401).json({ message: 'Vui lòng đăng nhập để thực hiện chức năng này.' });
+    return;
+  }
+
+  if (!otpCode) {
+    res.status(400).json({ message: 'Vui lòng nhập mã xác thực OTP.' });
+    return;
+  }
+
+  try {
+    const userRes = await pool.query(
+      `SELECT id, email, phone, otp_code, otp_expires_at FROM users WHERE id = $1`,
+      [userId]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy tài khoản.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+    if (user.otp_code !== String(otpCode).trim()) {
+      res.status(400).json({ message: 'Mã OTP không chính xác.' });
+      return;
+    }
+
+    if (user.otp_expires_at && new Date(user.otp_expires_at).getTime() < Date.now()) {
+      res.status(400).json({ message: 'Mã OTP đã hết hạn. Vui lòng yêu cầu gửi lại mã mới.' });
+      return;
+    }
+
+    // Đưa tài khoản vào trạng thái chờ xóa (soft delete trong 30 ngày)
+    await pool.query(
+      `UPDATE users SET is_deleted = TRUE, deleted_at = NOW(), otp_code = NULL, otp_expires_at = NULL WHERE id = $1`,
+      [userId]
+    );
+
+    res.status(200).json({
+      message: 'Tài khoản của bạn đã được đưa vào trạng thái chờ xóa và sẽ bị xóa hoàn toàn sau 30 ngày. Trong vòng 30 ngày này, nếu bạn đăng nhập lại hệ thống sẽ cho phép khôi phục tài khoản.',
+      deletedAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi xác nhận xóa tài khoản.', error: (error as Error).message });
+  }
+};
+
+// 12. Khôi phục tài khoản đã bị yêu cầu xóa (trong vòng 30 ngày) bằng mã OTP
+export const restoreAccount = async (req: Request, res: Response): Promise<void> => {
+  const account = req.body.account || req.body.email || req.body.phone;
+  const otpCode = req.body.otpCode || req.body.code;
+
+  if (!account || !otpCode) {
+    res.status(400).json({ message: 'Vui lòng nhập tài khoản và mã OTP.' });
+    return;
+  }
+
+  try {
+    const trimmedAcc = String(account).trim();
+    const userRes = await pool.query(
+      `SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND is_deleted = TRUE`,
+      [trimmedAcc]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy tài khoản trong trạng thái chờ xóa.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+    if (user.otp_code !== String(otpCode).trim()) {
+      res.status(400).json({ message: 'Mã OTP không chính xác.' });
+      return;
+    }
+
+    if (user.otp_expires_at && new Date(user.otp_expires_at).getTime() < Date.now()) {
+      res.status(400).json({ message: 'Mã OTP đã hết hạn. Vui lòng đăng nhập lại để nhận mã mới.' });
+      return;
+    }
+
+    // Khôi phục tài khoản
+    await pool.query(
+      `UPDATE users SET is_deleted = FALSE, deleted_at = NULL, otp_code = NULL, otp_expires_at = NULL WHERE id = $1`,
+      [user.id]
+    );
+
+    const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });
+    const { password_hash, otp_code, ...userProfile } = user;
+
+    res.status(200).json({
+      message: 'Khôi phục tài khoản thành công! Chào mừng bạn quay trở lại.',
+      token,
+      user: {
+        ...userProfile,
+        is_deleted: false,
+        deleted_at: null,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi khôi phục tài khoản.', error: (error as Error).message });
   }
 };

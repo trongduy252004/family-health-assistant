@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   askAssistant,
   ocrScanDocument,
+  prescriptionScanHandler,
   getConversationHistory,
   symptomTriageHandler,
   drugInteractionHandler,
@@ -21,6 +22,8 @@ router.post('/chat', askAssistant);
 router.post('/ask', askAssistant);
 router.post('/ocr-scan', ocrScanDocument);
 router.post('/ocr', ocrScanDocument);
+router.post('/scan-prescription', prescriptionScanHandler);
+router.post('/ocr-prescription', prescriptionScanHandler);
 router.get('/history', getConversationHistory);
 
 // Health AI Modules

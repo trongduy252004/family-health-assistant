@@ -8,9 +8,13 @@ import {
   Platform,
   Alert,
   TouchableOpacity,
+  Modal,
+  TouchableWithoutFeedback,
+  TextInput,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { authService } from '../../api/auth.service';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';
 import { colors, typography, spacing, borderRadius } from '../../theme';
@@ -20,12 +24,21 @@ import { AuthStackParamList } from '../../types';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
-  const { login } = useAuth();
+  const { login, loginWithResponse } = useAuth();
   const { showError, showSuccess } = useToast();
   const [account, setAccount] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Trạng thái khôi phục tài khoản đang chờ xóa
+  const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [restoreAccount, setRestoreAccount] = useState('');
+  const [restoreDaysRemaining, setRestoreDaysRemaining] = useState(30);
+  const [restoreOtpCode, setRestoreOtpCode] = useState('');
+  const [restoreOtpPreview, setRestoreOtpPreview] = useState('');
+  const [isRestoring, setIsRestoring] = useState(false);
+  const [restoreStep, setRestoreStep] = useState<'prompt' | 'otp'>('prompt');
 
   const handleLogin = async () => {
     if (!account.trim() || !password.trim()) {
@@ -37,7 +50,16 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     setErrorMsg('');
     setLoading(true);
     try {
-      await login({ account: account.trim(), password: password.trim() });
+      const res = await login({ account: account.trim(), password: password.trim() });
+      if (res?.requiresRestore) {
+        setRestoreAccount(res.account || account.trim());
+        setRestoreDaysRemaining(res.daysRemaining || 30);
+        setRestoreOtpPreview(res.previewOtp || '');
+        setRestoreOtpCode('');
+        setRestoreStep('prompt');
+        setShowRestoreModal(true);
+        return;
+      }
       showSuccess('Đăng nhập thành công!');
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.';
@@ -45,6 +67,29 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       showError(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!restoreOtpCode.trim()) {
+      showError('Vui lòng nhập mã OTP.');
+      return;
+    }
+
+    setIsRestoring(true);
+    try {
+      const res = await authService.restoreAccount(restoreAccount, restoreOtpCode.trim());
+      setShowRestoreModal(false);
+      await loginWithResponse(res);
+      Alert.alert(
+        'Khôi phục thành công! 🎉',
+        'Tài khoản của bạn đã được kích hoạt lại bình thường. Chào mừng bạn quay trở lại!',
+        [{ text: 'Đồng ý' }]
+      );
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
+    } finally {
+      setIsRestoring(false);
     }
   };
 
@@ -113,6 +158,101 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         </View>
       </ScrollView>
+
+      {/* Modal Khôi phục tài khoản đang trong trạng thái chờ xóa (30 ngày) */}
+      <Modal visible={showRestoreModal} animationType="fade" transparent onRequestClose={() => !isRestoring && setShowRestoreModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => !isRestoring && setShowRestoreModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.restoreModalCard}>
+              {restoreStep === 'prompt' ? (
+                <>
+                  <View style={styles.restoreIconBadge}>
+                    <Text style={{ fontSize: 32 }}>⏳</Text>
+                  </View>
+                  <Text style={styles.restoreTitle}>Tài khoản đang chờ xóa</Text>
+                  <Text style={styles.restoreSubtitle}>
+                    Tài khoản <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text> đã được yêu cầu xóa và đang trong trạng thái chờ xóa hoàn toàn.
+                  </Text>
+
+                  <View style={styles.restoreDaysBox}>
+                    <Text style={styles.restoreDaysNumber}>{restoreDaysRemaining}</Text>
+                    <Text style={styles.restoreDaysLabel}>ngày còn lại để khôi phục tài khoản</Text>
+                  </View>
+
+                  <Text style={styles.restoreDesc}>
+                    Nếu không khôi phục, sau {restoreDaysRemaining} ngày toàn bộ dữ liệu sức khỏe và thông tin cá nhân sẽ bị xóa vĩnh viễn khỏi hệ thống.
+                  </Text>
+
+                  <View style={styles.modalActionRow}>
+                    <Button
+                      title="Hủy"
+                      variant="outline"
+                      onPress={() => setShowRestoreModal(false)}
+                      style={{ flex: 1, marginRight: spacing.xs }}
+                    />
+                    <Button
+                      title="Khôi phục tài khoản 🛡️"
+                      onPress={() => setRestoreStep('otp')}
+                      style={{ flex: 1.5, marginLeft: spacing.xs }}
+                    />
+                  </View>
+                </>
+              ) : (
+                <>
+                  <View style={[styles.restoreIconBadge, { backgroundColor: '#ECFDF5' }]}>
+                    <Text style={{ fontSize: 32 }}>🔐</Text>
+                  </View>
+                  <Text style={styles.restoreTitle}>Nhập mã OTP khôi phục</Text>
+                  <Text style={styles.restoreSubtitle}>
+                    Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text>
+                  </Text>
+
+                  {restoreOtpPreview ? (
+                    <View style={styles.otpPreviewBadge}>
+                      <Text style={styles.otpPreviewText}>Mã thử nghiệm (Dev): <Text style={{ fontWeight: '800' }}>{restoreOtpPreview}</Text></Text>
+                    </View>
+                  ) : null}
+
+                  <TextInput
+                    style={styles.otpInput}
+                    placeholder="Nhập 6 số OTP"
+                    placeholderTextColor={colors.textSecondary}
+                    value={restoreOtpCode}
+                    onChangeText={setRestoreOtpCode}
+                    keyboardType="numeric"
+                    maxLength={6}
+                    autoFocus
+                  />
+
+                  <Text style={styles.otpNoticeSmall}>
+                    Nhập đúng mã OTP để hủy trạng thái chờ xóa và kích hoạt lại tài khoản ngay lập tức.
+                  </Text>
+
+                  <View style={styles.modalActionRow}>
+                    <Button
+                      title="Quay lại"
+                      variant="outline"
+                      onPress={() => setRestoreStep('prompt')}
+                      disabled={isRestoring}
+                      style={{ flex: 1, marginRight: spacing.xs }}
+                    />
+                    <Button
+                      title={isRestoring ? 'Đang khôi phục...' : 'Xác nhận khôi phục 🚀'}
+                      onPress={handleConfirmRestore}
+                      loading={isRestoring}
+                      style={{ flex: 1.6, marginLeft: spacing.xs }}
+                    />
+                  </View>
+                </>
+              )}
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -201,5 +341,116 @@ const styles = StyleSheet.create({
   registerLink: {
     ...typography.bodyBold,
     color: colors.primary,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  restoreModalCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.xl,
+    padding: spacing.xl,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  restoreIconBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  restoreTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    marginBottom: spacing.xs,
+    textAlign: 'center',
+  },
+  restoreSubtitle: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginBottom: spacing.md,
+    lineHeight: 20,
+  },
+  restoreDaysBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1.5,
+    borderColor: '#FECACA',
+    borderRadius: borderRadius.lg,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    marginBottom: spacing.md,
+    width: '100%',
+  },
+  restoreDaysNumber: {
+    fontSize: 28,
+    fontWeight: '900',
+    color: colors.error,
+  },
+  restoreDaysLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.error,
+    marginTop: 2,
+  },
+  restoreDesc: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginBottom: spacing.lg,
+  },
+  modalActionRow: {
+    flexDirection: 'row',
+    width: '100%',
+  },
+  otpPreviewBadge: {
+    backgroundColor: '#ECFDF5',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginBottom: spacing.sm,
+    alignSelf: 'center',
+  },
+  otpPreviewText: {
+    fontSize: 12,
+    color: '#065F46',
+  },
+  otpInput: {
+    width: '100%',
+    height: 52,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: borderRadius.md,
+    fontSize: 24,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: 6,
+    color: '#0F172A',
+    marginBottom: spacing.xs,
+  },
+  otpNoticeSmall: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: spacing.lg,
   },
 });

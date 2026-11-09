@@ -13,6 +13,7 @@ import {
   Switch,
   Linking,
   Platform,
+  Alert,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
@@ -54,6 +55,14 @@ export const ProfileScreen: React.FC = () => {
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
+
+  // Trạng thái xóa tài khoản
+  const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
+  const [showDeleteOtpModal, setShowDeleteOtpModal] = useState(false);
+  const [deleteOtpCode, setDeleteOtpCode] = useState('');
+  const [deleteOtpPreview, setDeleteOtpPreview] = useState('');
+  const [deleteAccountTarget, setDeleteAccountTarget] = useState('');
+  const [isDeletingLoading, setIsDeletingLoading] = useState(false);
 
   // Form fields
   const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
@@ -226,6 +235,52 @@ export const ProfileScreen: React.FC = () => {
   const confirmLogout = async () => {
     setShowLogoutModal(false);
     await logout();
+  };
+
+  const handleRequestDeleteAccount = async () => {
+    setIsDeletingLoading(true);
+    try {
+      const res = await authService.requestDeleteAccount();
+      setShowDeleteConfirmModal(false);
+      setDeleteAccountTarget(res.account || user?.email || user?.phone || '');
+      setDeleteOtpPreview(res.previewOtp || '');
+      setDeleteOtpCode('');
+      setShowDeleteOtpModal(true);
+      showSuccess('Mã xác thực OTP đã được gửi!');
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không thể gửi yêu cầu xóa tài khoản.');
+    } finally {
+      setIsDeletingLoading(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    if (!deleteOtpCode.trim()) {
+      showError('Vui lòng nhập mã OTP xác thực.');
+      return;
+    }
+
+    setIsDeletingLoading(true);
+    try {
+      const res = await authService.confirmDeleteAccount(deleteOtpCode.trim());
+      setShowDeleteOtpModal(false);
+      Alert.alert(
+        'Tài khoản đang chờ xóa',
+        res.message || 'Tài khoản của bạn đã được đưa vào trạng thái chờ xóa và sẽ bị xóa hoàn toàn sau 30 ngày. Trong vòng 30 ngày này, bạn có thể đăng nhập lại bất kỳ lúc nào để khôi phục tài khoản.',
+        [
+          {
+            text: 'Đã hiểu',
+            onPress: async () => {
+              await logout();
+            },
+          },
+        ]
+      );
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Mã OTP không chính xác hoặc đã hết hạn.');
+    } finally {
+      setIsDeletingLoading(false);
+    }
   };
 
   // Visual Calendar Matrix Generator with Fast Year Selection
@@ -761,6 +816,17 @@ export const ProfileScreen: React.FC = () => {
               <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🚪 Đăng xuất</Text>
               <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
             </TouchableOpacity>
+
+            <View style={styles.hairlineDivider} />
+
+            <TouchableOpacity
+              style={styles.actionRow}
+              onPress={() => setShowDeleteConfirmModal(true)}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🗑️ Xóa tài khoản</Text>
+              <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
+            </TouchableOpacity>
           </View>
       </ScrollView>
 
@@ -829,6 +895,108 @@ export const ProfileScreen: React.FC = () => {
                   title="Đăng xuất"
                   onPress={confirmLogout}
                   style={{ flex: 1, marginLeft: spacing.xs, backgroundColor: colors.error }}
+                />
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Modal Cảnh báo yêu cầu Xóa tài khoản */}
+      <Modal visible={showDeleteConfirmModal} animationType="fade" transparent onRequestClose={() => !isDeletingLoading && setShowDeleteConfirmModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => !isDeletingLoading && setShowDeleteConfirmModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.logoutModalCard, shadows.medium]}>
+              <View style={styles.deleteModalIconBadge}>
+                <Text style={{ fontSize: 28 }}>⚠️</Text>
+              </View>
+              <Text style={[styles.logoutTitle, { color: colors.error }]}>Xóa tài khoản cá nhân</Text>
+              <Text style={styles.logoutSub}>
+                Tài khoản của bạn sẽ được đưa vào trạng thái <Text style={{ fontWeight: '700', color: colors.textPrimary }}>chờ xóa và sẽ bị xóa hoàn toàn sau 30 ngày</Text>.
+              </Text>
+              <View style={styles.deleteWarningBox}>
+                <Text style={styles.deleteWarningText}>
+                  🛡️ <Text style={{ fontWeight: '700' }}>Khôi phục an toàn:</Text> Trong vòng 30 ngày này, bạn có thể đăng nhập lại bất kỳ lúc nào để khôi phục tài khoản nguyên vẹn.
+                </Text>
+                <Text style={[styles.deleteWarningText, { marginTop: 6 }]}>
+                  📩 Hệ thống sẽ gửi một <Text style={{ fontWeight: '700' }}>mã xác thực OTP</Text> đến email/số điện thoại của bạn để xác nhận yêu cầu này.
+                </Text>
+              </View>
+              <View style={styles.logoutActions}>
+                <Button
+                  title="Hủy"
+                  variant="outline"
+                  onPress={() => setShowDeleteConfirmModal(false)}
+                  disabled={isDeletingLoading}
+                  style={{ flex: 1, marginRight: spacing.xs }}
+                />
+                <Button
+                  title={isDeletingLoading ? 'Đang gửi...' : 'Gửi mã OTP'}
+                  onPress={handleRequestDeleteAccount}
+                  loading={isDeletingLoading}
+                  style={{ flex: 1.3, marginLeft: spacing.xs, backgroundColor: colors.error }}
+                />
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
+
+      {/* Modal Nhập mã OTP Xác nhận Xóa tài khoản */}
+      <Modal visible={showDeleteOtpModal} animationType="fade" transparent onRequestClose={() => !isDeletingLoading && setShowDeleteOtpModal(false)}>
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => !isDeletingLoading && setShowDeleteOtpModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={[styles.logoutModalCard, shadows.medium]}>
+              <View style={[styles.deleteModalIconBadge, { backgroundColor: '#FEE2E2' }]}>
+                <Text style={{ fontSize: 28 }}>🔐</Text>
+              </View>
+              <Text style={[styles.logoutTitle, { color: colors.error }]}>Xác nhận OTP xóa tài khoản</Text>
+              <Text style={styles.logoutSub}>
+                Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{deleteAccountTarget}</Text>.
+              </Text>
+
+              {deleteOtpPreview ? (
+                <View style={styles.otpPreviewBadge}>
+                  <Text style={styles.otpPreviewText}>Mã thử nghiệm (Dev): <Text style={{ fontWeight: '800' }}>{deleteOtpPreview}</Text></Text>
+                </View>
+              ) : null}
+
+              <TextInput
+                style={styles.otpInput}
+                placeholder="Nhập 6 số OTP"
+                placeholderTextColor={colors.textSecondary}
+                value={deleteOtpCode}
+                onChangeText={setDeleteOtpCode}
+                keyboardType="numeric"
+                maxLength={6}
+                autoFocus
+              />
+
+              <Text style={styles.otpNoticeSmall}>
+                ⏳ Sau khi xác nhận, tài khoản sẽ được chuyển sang trạng thái chờ xóa hoàn toàn sau 30 ngày.
+              </Text>
+
+              <View style={styles.logoutActions}>
+                <Button
+                  title="Hủy"
+                  variant="outline"
+                  onPress={() => setShowDeleteOtpModal(false)}
+                  disabled={isDeletingLoading}
+                  style={{ flex: 1, marginRight: spacing.xs }}
+                />
+                <Button
+                  title={isDeletingLoading ? 'Đang xác nhận...' : 'Xác nhận xóa 🗑️'}
+                  onPress={handleConfirmDeleteAccount}
+                  loading={isDeletingLoading}
+                  style={{ flex: 1.4, marginLeft: spacing.xs, backgroundColor: colors.error }}
                 />
               </View>
             </View>
@@ -1471,6 +1639,65 @@ const styles = StyleSheet.create({
   logoutActions: {
     flexDirection: 'row',
     width: '100%',
+  },
+  deleteModalIconBadge: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#FEF3C7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.sm,
+    alignSelf: 'center',
+  },
+  deleteWarningBox: {
+    backgroundColor: '#FFFBEB',
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    marginBottom: spacing.md,
+    width: '100%',
+  },
+  deleteWarningText: {
+    fontSize: 12,
+    color: '#92400E',
+    lineHeight: 18,
+  },
+  otpPreviewBadge: {
+    backgroundColor: '#ECFDF5',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    marginBottom: spacing.sm,
+    alignSelf: 'center',
+  },
+  otpPreviewText: {
+    fontSize: 12,
+    color: '#065F46',
+  },
+  otpInput: {
+    width: '100%',
+    height: 50,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1.5,
+    borderColor: '#CBD5E1',
+    borderRadius: borderRadius.md,
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+    letterSpacing: 6,
+    color: '#0F172A',
+    marginBottom: spacing.xs,
+  },
+  otpNoticeSmall: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: spacing.md,
   },
   settingActionRow: {
     flexDirection: 'row',

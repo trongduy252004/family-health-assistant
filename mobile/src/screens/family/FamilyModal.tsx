@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Modal,
   View,
@@ -78,12 +78,32 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     Alert.alert(title, message, buttons);
   };
 
+  // Xác định chính xác vai trò Trưởng nhóm / Phó nhóm / Thành viên của tài khoản người dùng đang đăng nhập
+  const effectiveUserRole: 'owner' | 'deputy' | 'member' = useMemo(() => {
+    // 1. Tìm bản thân người dùng trong gia đình hiện tại
+    const currentFamId = activeMember?.familyId || families.find((f) => Boolean(f.family_id))?.family_id;
+    const currentSelf = Array.isArray(families)
+      ? families.find(
+          (f) =>
+            f &&
+            f.family_id === currentFamId &&
+            ((user?.id && (f as any).user_id === user.id) ||
+              f.member_id === selfMember?.member_id)
+        )
+      : null;
+
+    const myRole = currentSelf?.role || selfMember?.role || currentUserRole;
+    if (myRole === 'owner') return 'owner';
+    if (myRole === 'deputy') return 'deputy';
+    return 'member';
+  }, [currentUserRole, selfMember, activeMember?.familyId, user?.id, families]);
+
   // Kiểm tra quyền thao tác trên tài khoản thành viên:
   // - Trưởng nhóm & Phó nhóm: được phép thao tác trên các tài khoản khác
   // - Thành viên thường: CHỈ được xem các tài khoản khác, chỉ được chỉnh sửa bản thân hoặc người phụ thuộc được phân công quản lý
   const canOperateMember = (fam: any): boolean => {
     if (!fam) return false;
-    if (currentUserRole === 'owner' || currentUserRole === 'deputy') {
+    if (effectiveUserRole === 'owner' || effectiveUserRole === 'deputy') {
       return true;
     }
     const isSelf = fam.user_id === user?.id || fam.member_id === selfMember?.member_id;
@@ -232,8 +252,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const handleJoinFamily = async (codeToJoin?: string) => {
     const code = codeToJoin || inviteCode;
     const nameToUse = displayName.trim() || user?.fullName || user?.full_name || 'Thành viên';
-    if (!code.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
+    if (!code || !code.trim()) {
+      showAlert('Lỗi', 'Vui lòng nhập mã mời gia đình.');
       return;
     }
     setLoading(true);
@@ -241,9 +261,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       const res = await familyService.joinFamily({
         inviteCode: code.trim().toUpperCase(),
         displayName: nameToUse,
-        relationship: relationship.trim() || 'Thành viên độc lập',
+        relationship: relationship.trim() || 'Thành viên',
       });
-      Alert.alert('Thành công', 'Gia nhập gia đình thành công với tư cách Thành viên!');
+      showAlert('Thành công', 'Gia nhập gia đình thành công với tư cách Thành viên!');
       if (res.membership && res.family) {
         setActiveMember({
           memberId: res.membership.member_id || res.membership.id,
@@ -251,15 +271,27 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           familyId: res.family.id,
           familyName: res.family.name,
           role: 'member',
-          relationship: res.membership.relationship || 'Thành viên độc lập',
+          relationship: res.membership.relationship || 'Thành viên',
         });
       }
       await refreshFamilies();
-      if (activeMember?.familyId) fetchRoster();
+      if (res.family?.id) {
+        setLoadingRoster(true);
+        try {
+          const roster = await familyService.getFamilyMembers(res.family.id);
+          setFamilyMembersRoster(roster);
+        } catch (err) {
+          console.warn('Lỗi lấy danh sách thành viên sau khi gia nhập:', err);
+        } finally {
+          setLoadingRoster(false);
+        }
+      }
       setTab('select');
       setInviteCode('');
+      setRelationship('');
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể gia nhập gia đình.');
+      console.error('Lỗi khi gia nhập nhóm gia đình:', e);
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể gia nhập gia đình.');
     } finally {
       setLoading(false);
     }
@@ -367,8 +399,17 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
   };
 
-  const handleRemoveMember = async (targetMemberId: string, name: string) => {
-    if (!activeMember?.familyId) return;
+  const handleRemoveMember = async (targetMemberId: string, name: string, targetFamId?: string) => {
+    const familyIdToUse =
+      targetFamId ||
+      activeMember?.familyId ||
+      families.find((f) => Boolean(f.family_id))?.family_id;
+
+    if (!familyIdToUse) {
+      Alert.alert('Lỗi', 'Không tìm thấy thông tin nhóm gia đình.');
+      return;
+    }
+
     Alert.alert(
       'Xóa thành viên',
       `Bạn có chắc chắn muốn xóa thành viên "${name}" khỏi không gian gia đình?`,
@@ -379,12 +420,30 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           style: 'destructive',
           onPress: async () => {
             try {
-              await familyService.removeMember(activeMember.familyId!, targetMemberId);
-              Alert.alert('Thành công', 'Đã xóa thành viên khỏi không gian gia đình.');
+              await familyService.removeMember(familyIdToUse, targetMemberId);
+              Alert.alert('Thành công', `Đã xóa thành viên "${name}" khỏi không gian gia đình.`);
               setSelectedMemberForRole(null);
+
+              // Nếu thành viên vừa bị xóa đang được chọn làm activeMember, chuyển activeMember về chính tài khoản hiện tại
+              if (activeMember && (activeMember.memberId === targetMemberId || (activeMember as any).id === targetMemberId)) {
+                if (selfMember) {
+                  setActiveMember({
+                    memberId: selfMember.member_id,
+                    displayName: selfMember.display_name,
+                    familyId: selfMember.family_id,
+                    familyName: selfMember.family_name,
+                    role: selfMember.role,
+                    relationship: selfMember.relationship,
+                    userId: (selfMember as any).user_id,
+                    dateOfBirth: (selfMember as any).date_of_birth,
+                  });
+                }
+              }
+
               await refreshFamilies();
               fetchRoster();
             } catch (e: any) {
+              console.error('Lỗi khi xóa thành viên:', e);
               Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa thành viên này.');
             }
           },
@@ -645,9 +704,16 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   const handleDissolveFamily = async () => {
     if (!activeMember?.familyId) return;
+
+    // Nếu thành viên hoặc phó nhóm nhấn giải tán nhóm: thông báo "Chỉ có trưởng nhóm mới giải tán nhóm"
+    if (effectiveUserRole !== 'owner') {
+      showAlert('Thông báo', 'Chỉ có trưởng nhóm mới giải tán nhóm');
+      return;
+    }
+
     const isSoleMember = eligibleSuccessors.length === 0;
 
-    Alert.alert(
+    showAlert(
       'Giải tán nhóm gia đình',
       isSoleMember
         ? `Bạn là thành viên duy nhất. Khi giải tán, nhóm gia đình "${currentFamilyName}" sẽ bị xóa hoàn toàn khỏi hệ thống. Toàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn.`
@@ -661,12 +727,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             setLoading(true);
             try {
               const res = await familyService.dissolveFamily(activeMember.familyId!);
-              Alert.alert('Thành công', res.message || 'Đã giải tán nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.');
+              showAlert('Thành công', res.message || 'Đã giải tán nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.');
               setActiveMember(null);
               await refreshFamilies();
               onClose();
             } catch (e: any) {
-              Alert.alert('Lỗi', e?.response?.data?.message || 'Chỉ Trưởng nhóm mới có quyền giải tán gia đình.');
+              showAlert('Lỗi', e?.response?.data?.message || 'Chỉ có trưởng nhóm mới giải tán nhóm');
             } finally {
               setLoading(false);
             }
@@ -677,11 +743,19 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   };
 
   const executeTransferAndLeave = async (successor: any) => {
-    if (!activeMember?.familyId) return;
+    const familyIdToLeave =
+      activeMember?.familyId ||
+      families.find((f) => Boolean(f.family_id))?.family_id;
+
+    if (!familyIdToLeave) {
+      showAlert('Lỗi', 'Không tìm thấy thông tin nhóm gia đình.');
+      return;
+    }
+    const successorId = successor.member_id || successor.id;
     setLoading(true);
     try {
-      const res = await familyService.leaveFamily(activeMember.familyId, successor.member_id);
-      Alert.alert(
+      const res = await familyService.leaveFamily(familyIdToLeave, successorId);
+      showAlert(
         'Thành công',
         res.message || `Đã chuyển giao quyền Trưởng nhóm cho "${successor.display_name}" và rời khỏi nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.`
       );
@@ -690,42 +764,44 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       await refreshFamilies();
       onClose();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể hoàn tất chuyển quyền và rời nhóm.');
+      console.error('Lỗi khi rời nhóm:', e);
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể hoàn tất chuyển quyền và rời nhóm.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleLeaveFamily = async () => {
-    if (!activeMember?.familyId || !activeMember?.memberId) return;
+    const familyIdToLeave =
+      activeMember?.familyId ||
+      families.find((f) => Boolean(f.family_id))?.family_id;
 
-    const isCurrentOwner = currentUserRole === 'owner' || activeMember.role === 'owner';
-    const managedDepsCount = myManagedDependents.length;
-    const managedDepsNotice =
-      managedDepsCount > 0
-        ? `\n\n🛡️ Về ${managedDepsCount} tài khoản phụ thuộc bạn đang quản lý:\n• Các hồ sơ có nhiều người cùng quản lý sẽ tự động chuyển sang người quản lý tiếp theo.\n• Các hồ sơ do bạn quản lý duy nhất sẽ tự động được bàn giao cho Trưởng nhóm/người kế nhiệm để bảo toàn việc chăm sóc.`
-        : '';
+    if (!familyIdToLeave) {
+      showAlert('Lỗi', 'Không tìm thấy thông tin nhóm gia đình để rời.');
+      return;
+    }
 
-    // 1. Nếu KHÔNG PHẢI là Trưởng nhóm (Thành viên hoặc Phó nhóm) -> Rời nhóm thông thường
-    if (!isCurrentOwner) {
-      Alert.alert(
-        'Rời khỏi gia đình',
-        `Bạn có chắc chắn muốn rời khỏi nhóm gia đình "${currentFamilyName}"? Toàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn trên hệ thống.${managedDepsNotice}`,
+    // 1. Nếu tài khoản có chức vụ Thành viên (hoặc Phó nhóm): Chỉ cần hiển thị thông báo xác nhận rời nhóm
+    if (effectiveUserRole !== 'owner') {
+      showAlert(
+        'Xác nhận rời nhóm',
+        `Bạn có chắc chắn muốn rời khỏi nhóm gia đình "${currentFamilyName || 'Gia đình'}" không?`,
         [
           { text: 'Hủy', style: 'cancel' },
           {
-            text: 'Rời nhóm',
+            text: 'Xác nhận rời',
             style: 'destructive',
             onPress: async () => {
               setLoading(true);
               try {
-                const res = await familyService.leaveFamily(activeMember.familyId!);
-                Alert.alert('Thành công', res.message || 'Đã rời khỏi nhóm gia đình thành công. Dữ liệu cá nhân của bạn được bảo toàn.');
+                const res = await familyService.leaveFamily(familyIdToLeave);
+                showAlert('Thành công', res.message || 'Đã rời khỏi nhóm gia đình thành công.');
                 setActiveMember(null);
                 await refreshFamilies();
                 onClose();
               } catch (e: any) {
-                Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời gia đình.');
+                console.error('Lỗi rời nhóm:', e);
+                showAlert('Lỗi', e?.response?.data?.message || 'Không thể rời gia đình.');
               } finally {
                 setLoading(false);
               }
@@ -739,9 +815,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     // 2. Nếu LÀ TRƯỞNG NHÓM:
     // Trường hợp 2A: Nhóm chỉ còn 1 mình Trưởng nhóm -> Tự động xóa/hủy nhóm hoàn toàn
     if (eligibleSuccessors.length === 0) {
-      Alert.alert(
+      showAlert(
         'Rời nhóm & Hủy nhóm gia đình',
-        `Bạn là thành viên duy nhất trong nhóm gia đình "${currentFamilyName}". Khi bạn rời nhóm, nhóm gia đình này sẽ TỰ ĐỘNG BỊ HỦY HOÀN TOÀN.\n\nToàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn trên hệ thống.`,
+        `Bạn là thành viên duy nhất trong nhóm gia đình "${currentFamilyName || 'Gia đình'}". Khi bạn rời nhóm, nhóm gia đình này sẽ TỰ ĐỘNG BỊ HỦY HOÀN TOÀN.\n\nToàn bộ dữ liệu cá nhân của bạn vẫn được bảo toàn nguyên vẹn trên hệ thống.`,
         [
           { text: 'Hủy', style: 'cancel' },
           {
@@ -750,13 +826,14 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             onPress: async () => {
               setLoading(true);
               try {
-                const res = await familyService.leaveFamily(activeMember.familyId!);
-                Alert.alert('Thành công', res.message || 'Đã rời và giải tán nhóm gia đình thành công. Dữ liệu của bạn được bảo toàn.');
+                const res = await familyService.leaveFamily(familyIdToLeave);
+                showAlert('Thành công', res.message || 'Đã rời và giải tán nhóm gia đình thành công. Dữ liệu của bạn được bảo toàn.');
                 setActiveMember(null);
                 await refreshFamilies();
                 onClose();
               } catch (e: any) {
-                Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
+                console.error('Lỗi rời nhóm:', e);
+                showAlert('Lỗi', e?.response?.data?.message || 'Không thể rời nhóm.');
               } finally {
                 setLoading(false);
               }
@@ -875,6 +952,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       </View>
     </>
   );
+
+  if (!visible) return null;
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -1172,7 +1251,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   {/* Thao tác Rời nhóm / Giải tán nhóm ở chân danh sách */}
                   <View style={styles.roleActionBox}>
-                    {currentUserRole === 'owner' ? (
+                    {effectiveUserRole === 'owner' ? (
                       eligibleSuccessors.length === 0 ? (
                         // Trưởng nhóm là thành viên độc lập duy nhất -> Chỉ hiển thị DUY NHẤT nút Giải tán nhóm
                         <View style={{ width: '100%' }}>
@@ -1210,12 +1289,23 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         </View>
                       )
                     ) : (
-                      // Thành viên thường hoặc Phó nhóm -> Chỉ có nút Rời khỏi gia đình
-                      <Button
-                        title="Rời khỏi gia đình này"
-                        variant="outline"
-                        onPress={handleLeaveFamily}
-                      />
+                      // Thành viên thường hoặc Phó nhóm
+                      <View style={{ width: '100%', gap: spacing.xs }}>
+                        <Button
+                          title="Rời khỏi gia đình này"
+                          variant="outline"
+                          onPress={handleLeaveFamily}
+                        />
+                        <View style={{ marginTop: spacing.xs }}>
+                          <Button
+                            title="Giải tán nhóm gia đình"
+                            variant="outline"
+                            onPress={handleDissolveFamily}
+                            style={{ borderColor: colors.error }}
+                            textStyle={{ color: colors.error }}
+                          />
+                        </View>
+                      </View>
                     )}
                   </View>
                 </View>
@@ -1318,23 +1408,23 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   />
                   <View style={{ marginBottom: 8 }}>
                     <Text style={{ fontSize: 13, fontWeight: '600', color: colors.textSecondary, marginBottom: 6 }}>
-                      Chọn quan hệ danh xưng với gia đình:
+                      Chọn mối quan hệ với gia đình (không bắt buộc):
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                      {['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt', 'Vợ', 'Chồng'].map((rel) => (
+                      {['Thành viên', 'Bố', 'Mẹ', 'Con', 'Vợ', 'Chồng', 'Ông', 'Bà', 'Cháu', 'Chắt'].map((rel) => (
                         <TouchableOpacity
                           key={rel}
-                          onPress={() => setRelationship(rel)}
+                          onPress={() => setRelationship(relationship === rel ? '' : rel)}
                           style={{
                             paddingHorizontal: 12,
                             paddingVertical: 6,
                             borderRadius: 16,
-                            backgroundColor: relationship === rel ? colors.primary : '#F3F4F6',
+                            backgroundColor: relationship === rel || (!relationship && rel === 'Thành viên') ? colors.primary : '#F3F4F6',
                             borderWidth: 1,
-                            borderColor: relationship === rel ? colors.primary : '#E5E7EB',
+                            borderColor: relationship === rel || (!relationship && rel === 'Thành viên') ? colors.primary : '#E5E7EB',
                           }}
                         >
-                          <Text style={{ fontSize: 13, fontWeight: relationship === rel ? '700' : '500', color: relationship === rel ? '#FFFFFF' : '#374151' }}>
+                          <Text style={{ fontSize: 13, fontWeight: relationship === rel || (!relationship && rel === 'Thành viên') ? '700' : '500', color: relationship === rel || (!relationship && rel === 'Thành viên') ? '#FFFFFF' : '#374151' }}>
                             {rel}
                           </Text>
                         </TouchableOpacity>
@@ -1342,8 +1432,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     </View>
                   </View>
                   <InputField
-                    label="Quan hệ với gia đình *"
-                    placeholder="VD: Mẹ / Con gái / Vợ"
+                    label="Mối quan hệ với gia đình (không bắt buộc)"
+                    placeholder="Mặc định: Thành viên"
                     value={relationship}
                     onChangeText={setRelationship}
                   />
@@ -1773,12 +1863,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   )}
 
                   {/* Chỉ Trưởng nhóm mới có thể phân quyền cấp bậc và chỉ áp dụng cho thành viên độc lập (không áp dụng cho người phụ thuộc) */}
-                  {currentUserRole === 'owner' && selectedMemberForRole.role !== 'owner' && !selectedMemberForRole.is_dependent && (
+                  {effectiveUserRole === 'owner' && selectedMemberForRole.role !== 'owner' && !selectedMemberForRole.is_dependent && (
                     <>
                       <TouchableOpacity
                         style={styles.roleActionBtn}
                         onPress={() => {
-                          const targetId = selectedMemberForRole.member_id;
+                          const targetId = selectedMemberForRole.member_id || selectedMemberForRole.id;
                           const newRole = selectedMemberForRole.role === 'deputy' ? 'member' : 'deputy';
                           setSelectedMemberForRole(null);
                           handleAssignRole(targetId, newRole);
@@ -1804,7 +1894,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                       <TouchableOpacity
                         style={styles.roleActionBtn}
                         onPress={() => {
-                          const targetId = selectedMemberForRole.member_id;
+                          const targetId = selectedMemberForRole.member_id || selectedMemberForRole.id;
                           const targetName = selectedMemberForRole.display_name;
                           setSelectedMemberForRole(null);
                           handleTransferOwner(targetId, targetName);
@@ -1823,8 +1913,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   {/* Đổi người chăm sóc chính cho thành viên phụ thuộc (Chỉ Trưởng nhóm, Phó nhóm hoặc người quản lý được phân công) */}
                   {selectedMemberForRole.is_dependent &&
-                    (currentUserRole === 'owner' ||
-                      currentUserRole === 'deputy' ||
+                    (effectiveUserRole === 'owner' ||
+                      effectiveUserRole === 'deputy' ||
                       selectedMemberForRole.managed_by === user?.id ||
                       selectedMemberForRole.managed_by === selfMember?.member_id ||
                       (selectedMemberForRole.manager_ids || []).includes(user?.id) ||
@@ -1849,8 +1939,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   {/* Tách tài khoản phụ thuộc thành tài khoản riêng độc lập (Trưởng nhóm, Phó nhóm hoặc Người chăm sóc) */}
                   {selectedMemberForRole.is_dependent &&
-                    (currentUserRole === 'owner' ||
-                      currentUserRole === 'deputy' ||
+                    (effectiveUserRole === 'owner' ||
+                      effectiveUserRole === 'deputy' ||
                       selectedMemberForRole.managed_by === user?.id ||
                       selectedMemberForRole.managed_by === selfMember?.member_id ||
                       (selectedMemberForRole.manager_ids || []).includes(user?.id) ||
@@ -1899,18 +1989,19 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   )}
 
                   {/* Xóa thành viên */}
-                  {((selectedMemberForRole.is_dependent && currentUserRole === 'owner') ||
+                  {((selectedMemberForRole.is_dependent && effectiveUserRole === 'owner') ||
                     (!selectedMemberForRole.is_dependent && (
-                      (currentUserRole === 'owner' && selectedMemberForRole.role !== 'owner') ||
-                      (currentUserRole === 'deputy' && selectedMemberForRole.role === 'member')
+                      (effectiveUserRole === 'owner' && selectedMemberForRole.role !== 'owner') ||
+                      (effectiveUserRole === 'deputy' && selectedMemberForRole.role === 'member')
                     ))) && (
                     <TouchableOpacity
                       style={[styles.roleActionBtn, styles.roleActionBtnDanger]}
                       onPress={() => {
-                        const targetId = selectedMemberForRole.member_id;
+                        const targetId = selectedMemberForRole.member_id || selectedMemberForRole.id;
                         const targetName = selectedMemberForRole.display_name;
+                        const targetFamId = selectedMemberForRole.family_id || activeMember?.familyId;
                         setSelectedMemberForRole(null);
-                        handleRemoveMember(targetId, targetName);
+                        handleRemoveMember(targetId, targetName, targetFamId);
                       }}
                     >
                       <Text style={styles.roleActionBtnIcon}>🗑️</Text>
@@ -2187,10 +2278,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           text: 'Đồng ý & Rời nhóm',
                           style: 'destructive',
                           onPress: async () => {
-                            if (!activeMember?.familyId) return;
+                            const familyIdToLeave =
+                              activeMember?.familyId ||
+                              families.find((f) => Boolean(f.family_id))?.family_id;
+                            if (!familyIdToLeave) return;
                             setLoading(true);
                             try {
-                              const res = await familyService.leaveFamily(activeMember.familyId);
+                              const res = await familyService.leaveFamily(familyIdToLeave);
                               showAlert('Thành công', res.message || 'Hệ thống đã tự động chuyển quyền Trưởng nhóm và bạn đã rời nhóm thành công.');
                               setShowTransferSuccessorModal(false);
                               setActiveMember(null);

@@ -18,6 +18,7 @@ interface BirthDateInputModalProps {
     visible: boolean;
     memberName: string;
     initialBirthDate?: string;
+    isCreatingProfile?: boolean;
     onConfirm: (birthDate: string) => Promise<void>;
     onCancel: () => void;
 }
@@ -50,6 +51,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
     visible,
     memberName,
     initialBirthDate,
+    isCreatingProfile = false,
     onConfirm,
     onCancel,
 }) => {
@@ -67,7 +69,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
 
   const handleConfirm = async () => {
     if (!selectedDate) {
-      showAppAlert('Chưa chọn ngày sinh', 'Vui lòng chọn ngày sinh hoặc nhấn "Để sau" nếu chưa muốn cập nhật.');
+      showAppAlert('Chưa chọn ngày sinh', 'Vui lòng chọn ngày sinh để thiết lập hồ sơ tiêm chủng.');
       return;
     }
 
@@ -83,11 +85,37 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
       return;
     }
 
-    setLoading(true);
-    try {
-      await onConfirm(selectedDate);
-    } finally {
-      setLoading(false);
+    const performConfirm = async () => {
+      setLoading(true);
+      try {
+        await onConfirm(selectedDate);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (isCreatingProfile) {
+      const formatted = formatVNDate(selectedDate);
+      const confirmMsg = `Bạn có chắc chắn muốn thiết lập hồ sơ tiêm chủng cho "${memberName}" với ngày sinh ${formatted}?`;
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        if (window.confirm(`Xác nhận tạo hồ sơ\n${confirmMsg}`)) {
+          await performConfirm();
+        }
+      } else {
+        Alert.alert(
+          'Xác nhận tạo hồ sơ',
+          confirmMsg,
+          [
+            { text: 'Kiểm tra lại', style: 'cancel' },
+            {
+              text: 'Xác nhận tạo 💉',
+              onPress: performConfirm,
+            },
+          ]
+        );
+      }
+    } else {
+      await performConfirm();
     }
   };
 
@@ -111,8 +139,14 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
               <View style={styles.titleWrap}>
                 <Text style={styles.icon}>🎂</Text>
                 <View>
-                  <Text style={styles.title}>Chọn ngày sinh</Text>
-                  <Text style={styles.optionalBadge}>Không bắt buộc • Tự động đồng bộ</Text>
+                  <Text style={styles.title}>
+                    {isCreatingProfile
+                      ? (initialBirthDate ? 'Xác nhận ngày sinh' : 'Chọn ngày sinh')
+                      : 'Chọn ngày sinh'}
+                  </Text>
+                  <Text style={styles.optionalBadge}>
+                    {isCreatingProfile ? 'Thiết lập hồ sơ tiêm chủng chuẩn Y tế' : 'Không bắt buộc • Tự động đồng bộ'}
+                  </Text>
                 </View>
               </View>
               <TouchableOpacity onPress={onCancel} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
@@ -123,9 +157,30 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
               <Text style={styles.subtitle}>
                 {initialBirthDate
-                  ? `Ngày sinh của ${memberName} được đồng bộ từ hồ sơ cá nhân. Bạn có thể xác nhận hoặc chọn lại ngày khác nếu cần.`
+                  ? `Hồ sơ của ${memberName} đã có ngày sinh ghi nhận bên dưới. Vui lòng kiểm tra và xác nhận để hệ thống thiết lập lộ trình tiêm phòng chuẩn.`
                   : `Ngày sinh của ${memberName} giúp hệ thống tính số tuổi hiện tại và gợi ý các mũi tiêm sắp tới trong năm.`}
               </Text>
+
+              {/* Nếu đã có ngày sinh trong hồ sơ: Hiện nổi bật để người dùng kiểm tra & xác nhận */}
+              {initialBirthDate ? (
+                <View style={styles.existingDateBox}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <Text style={{ fontSize: 16 }}>📋</Text>
+                    <Text style={styles.existingDateTitle}>Ngày sinh trong hồ sơ:</Text>
+                    <Text style={styles.existingDateHighlight}>{formatVNDate(initialBirthDate)}</Text>
+                  </View>
+                  <Text style={styles.existingDateNote}>
+                    Hệ thống sẽ dùng ngày này để tính mốc tuổi tiêm phòng. Bạn có thể bấm xác nhận ngay để tạo lịch tiêm hoặc chọn lại ngày khác ở lịch bên dưới.
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.noDateGuideBox}>
+                  <Text style={{ fontSize: 16 }}>📅</Text>
+                  <Text style={styles.noDateGuideText}>
+                    Chưa có ngày sinh trong hồ sơ. Vui lòng chọn ngày sinh bên dưới để tạo lộ trình tiêm phòng chuẩn.
+                  </Text>
+                </View>
+              )}
 
               {/* Ô hiển thị ngày đã chọn */}
               <View style={styles.selectedDateBadge}>
@@ -158,7 +213,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
             {/* Footer Buttons */}
             <View style={styles.footer}>
               <TouchableOpacity style={styles.btnCancel} onPress={onCancel} activeOpacity={0.8}>
-                <Text style={styles.btnCancelText}>Để sau</Text>
+                <Text style={styles.btnCancelText}>Hủy</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.btnConfirm, loading && styles.btnDisabled]}
@@ -169,7 +224,11 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
                 {loading ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.btnConfirmText}>Lưu & Cập nhật 💉</Text>
+                  <Text style={styles.btnConfirmText}>
+                    {isCreatingProfile
+                      ? (initialBirthDate ? 'Xác nhận & Tạo hồ sơ 💉' : 'Lưu & Tạo hồ sơ 💉')
+                      : 'Lưu & Cập nhật 💉'}
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -246,6 +305,48 @@ const styles = StyleSheet.create({
     color: '#64748B',
     lineHeight: 18,
     marginBottom: 12,
+  },
+  existingDateBox: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
+    marginBottom: 14,
+  },
+  existingDateTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#166534',
+  },
+  existingDateHighlight: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#15803D',
+  },
+  existingDateNote: {
+    fontSize: 11,
+    color: '#15803D',
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  noDateGuideBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    marginBottom: 14,
+  },
+  noDateGuideText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#92400E',
+    lineHeight: 16,
+    fontWeight: '500',
   },
   selectedDateBadge: {
     flexDirection: 'row',

@@ -294,6 +294,7 @@ export interface VaccineScheduleItem {
 // Response khi lấy lịch tiêm của thành viên
 export interface VaccineScheduleResponse {
   vaccines: VaccineScheduleItem[];
+  hasProfile?: boolean;
   needsBirthDate: boolean;
   memberName?: string;
   /** Ngày sinh từ hồ sơ tài khoản hoặc hồ sơ phụ thuộc, để người dùng xác nhận. */

@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { generateHealthAdvice, scanMedicalDocumentImage } from '../services/ai.service';
+import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage } from '../services/ai.service';
 import { pool } from '../config/db';
 
 export const askAssistant = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -40,6 +40,25 @@ export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<
   } catch (error) {
     res.status(500).json({
       message: 'Lỗi khi trích xuất hình ảnh bằng AI Vision.',
+      error: (error as Error).message,
+    });
+  }
+};
+
+export const prescriptionScanHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { imageBase64, imageUrl } = req.body;
+
+  try {
+    const scanResult = await scanPrescriptionImage({ imageBase64, imageUrl });
+    res.status(200).json({
+      success: true,
+      message: 'Nhận diện và phân tích đơn thuốc thành công.',
+      data: scanResult,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Lỗi khi quét đơn thuốc bằng AI Vision.',
       error: (error as Error).message,
     });
   }

@@ -13,6 +13,7 @@ import {
   Platform,
   KeyboardAvoidingView,
   TouchableWithoutFeedback,
+  ActivityIndicator,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
@@ -21,6 +22,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { recordsService } from '../../api/records.service';
 import { expensesService } from '../../api/expenses.service';
 import { remindersService } from '../../api/reminders.service';
+import { aiService } from '../../api/ai.service';
 import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType } from '../../types';
 import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
@@ -124,6 +126,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [tempMedHour, setTempMedHour] = useState('08');
   const [tempMedMinute, setTempMedMinute] = useState('00');
   const [medications, setMedications] = useState<MedicationItem[]>([]);
+  const [scanningPrescription, setScanningPrescription] = useState<boolean>(false);
+  const [prescriptionInteraction, setPrescriptionInteraction] = useState<{
+    hasInteraction: boolean;
+    severity: 'none' | 'moderate' | 'severe' | 'critical';
+    conflictingDrugs: string[];
+    warningMessage: string;
+    clinicalAdvice: string;
+  } | null>(null);
 
   // 6. Danh sách Chi phí y tế nhập kèm (Cho phép nhập nhiều khoản)
   const [expensesList, setExpensesList] = useState<MedicalExpenseInputItem[]>([]);
@@ -476,6 +486,88 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     const next = [...medications];
     next.splice(index, 1);
     setMedications(next);
+  };
+
+  const handleScanPrescription = async (source: 'camera' | 'gallery') => {
+    try {
+      setScanningPrescription(true);
+      const photoResult =
+        source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+
+      if (!photoResult) {
+        setScanningPrescription(false);
+        return;
+      }
+
+      // Tự động lưu ảnh chụp đơn thuốc vào tài liệu đính kèm của hồ sơ
+      if (photoResult.uri) {
+        setAttachments((prev) => {
+          if (!prev.includes(photoResult.uri)) {
+            return [...prev, photoResult.uri];
+          }
+          return prev;
+        });
+      }
+
+      toast.showInfo('Đang nhận diện đơn thuốc & phân tích bằng AI Vision...');
+
+      const scanData = await aiService.scanPrescription({
+        imageBase64: photoResult.base64,
+        imageUrl: photoResult.uri.startsWith('http') ? photoResult.uri : undefined,
+      });
+
+      if (!scanData || !scanData.medications || scanData.medications.length === 0) {
+        toast.showError('Không nhận diện được danh sách thuốc từ ảnh. Bạn có thể chụp lại rõ hơn hoặc nhập tay.');
+        setScanningPrescription(false);
+        return;
+      }
+
+      // Điền thông tin cơ sở khám hoặc chẩn đoán nếu form đang để trống
+      if (scanData.facility && !medicalFacility) {
+        setMedicalFacility(scanData.facility);
+      }
+      if (scanData.diagnosis && !preliminaryDiagnosis) {
+        setPreliminaryDiagnosis(scanData.diagnosis);
+      }
+
+      // Chuyển đổi danh sách thuốc được trích xuất thành MedicationItem
+      const examDateStr = formatDateISO(examDateObj);
+      const newMeds: MedicationItem[] = scanData.medications.map((m) => {
+        const days = m.days && m.days > 0 ? m.days : 7;
+        const endD = new Date(examDateObj);
+        endD.setDate(endD.getDate() + days);
+
+        return {
+          name: m.name,
+          dosage: m.dosage,
+          frequency: m.frequency || 'Hàng ngày',
+          instructions: (m.instructions as any) || 'after_meal',
+          startDate: examDateStr,
+          hasEndDate: true,
+          endDateDays: days,
+          endDate: formatDateISO(endD),
+          createReminder: true,
+          reminderTimes: m.reminderTimes && m.reminderTimes.length > 0 ? m.reminderTimes : ['08:00', '20:00'],
+          reminderFrequency: 'daily',
+          enableNotification: true,
+        };
+      });
+
+      setMedications((prev) => [...prev, ...newMeds]);
+
+      if (scanData.interactionWarning && scanData.interactionWarning.hasInteraction) {
+        setPrescriptionInteraction(scanData.interactionWarning);
+      } else {
+        setPrescriptionInteraction(null);
+      }
+
+      toast.showSuccess(`AI đã tự động trích xuất ${newMeds.length} loại thuốc & lên lịch nhắc!`);
+    } catch (err: any) {
+      console.warn('Lỗi quét đơn thuốc:', err);
+      toast.showError(err?.response?.data?.message || 'Không thể quét đơn thuốc bằng AI. Vui lòng thử lại.');
+    } finally {
+      setScanningPrescription(false);
+    }
   };
 
   const ITEM_HEIGHT = 44;
@@ -1212,6 +1304,84 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             </View>
             <View style={styles.cardGroup}>
               <View style={styles.prescriptionSectionCard}>
+                {/* BANNER SCAN ĐƠN THUỐC BẰNG AI */}
+                <View style={styles.aiScanPrescriptionBanner}>
+                  <View style={styles.aiScanHeaderRow}>
+                    <View style={styles.aiScanIconBadge}>
+                      <Text style={styles.aiScanIconText}>📸</Text>
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.aiScanTitle}>Quét đơn thuốc bằng AI</Text>
+                      <Text style={styles.aiScanSubtitle}>
+                        Chụp ảnh đơn thuốc để AI tự đọc tên thuốc, liều dùng & lên lịch nhắc tự động
+                      </Text>
+                    </View>
+                  </View>
+
+                  {scanningPrescription ? (
+                    <View style={styles.aiScanLoadingBox}>
+                      <ActivityIndicator size="small" color="#2B6CB0" />
+                      <Text style={styles.aiScanLoadingText}>AI đang phân tích đơn thuốc & kiểm tra tương tác...</Text>
+                    </View>
+                  ) : (
+                    <View style={styles.aiScanActionsRow}>
+                      <TouchableOpacity
+                        style={styles.aiScanBtnPrimary}
+                        activeOpacity={0.8}
+                        onPress={() => handleScanPrescription('camera')}
+                      >
+                        <Text style={styles.aiScanBtnPrimaryText}>📷 Chụp đơn thuốc</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        style={styles.aiScanBtnSecondary}
+                        activeOpacity={0.8}
+                        onPress={() => handleScanPrescription('gallery')}
+                      >
+                        <Text style={styles.aiScanBtnSecondaryText}>🖼️ Chọn ảnh đơn</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+
+                {/* CẢNH BÁO TƯƠNG TÁC THUỐC NẾU CÓ */}
+                {prescriptionInteraction && prescriptionInteraction.hasInteraction && (
+                  <View
+                    style={[
+                      styles.interactionWarningBox,
+                      prescriptionInteraction.severity === 'critical' || prescriptionInteraction.severity === 'severe'
+                        ? styles.interactionBoxCritical
+                        : styles.interactionBoxModerate,
+                    ]}
+                  >
+                    <View style={styles.interactionHeaderRow}>
+                      <Text style={styles.interactionWarningIcon}>⚠️</Text>
+                      <Text style={styles.interactionWarningTitle}>
+                        {prescriptionInteraction.severity === 'critical'
+                          ? 'CẢNH BÁO TƯƠNG TÁC THUỐC NGUY HIỂM'
+                          : prescriptionInteraction.severity === 'severe'
+                            ? 'CẢNH BÁO TƯƠNG TÁC THUỐC NGHIÊM TRỌNG'
+                            : 'CHÚ Ý TƯƠNG TÁC GIỮA CÁC THUỐC'}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setPrescriptionInteraction(null)}
+                        style={styles.closeInteractionBtn}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <Text style={styles.closeInteractionText}>✕</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.interactionWarningMsg}>
+                      {prescriptionInteraction.warningMessage}
+                    </Text>
+                    {prescriptionInteraction.clinicalAdvice ? (
+                      <Text style={styles.interactionAdviceMsg}>
+                        💡 Lời khuyên lâm sàng: {prescriptionInteraction.clinicalAdvice}
+                      </Text>
+                    ) : null}
+                  </View>
+                )}
+
                 {medications.map((med, index) => (
                   <View key={index} style={styles.medCard}>
                     <View style={styles.medMeta}>
@@ -2829,5 +2999,147 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 15,
     fontWeight: '700',
+  },
+
+  // AI Scan Prescription Banner Styles
+  aiScanPrescriptionBanner: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: '#BAE6FD',
+    padding: 14,
+    marginBottom: 16,
+  },
+  aiScanHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  aiScanIconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#E0F2FE',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  aiScanIconText: {
+    fontSize: 20,
+  },
+  aiScanTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#0369A1',
+  },
+  aiScanSubtitle: {
+    fontSize: 12,
+    color: '#0284C7',
+    marginTop: 2,
+    lineHeight: 16,
+  },
+  aiScanActionsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 12,
+  },
+  aiScanBtnPrimary: {
+    flex: 1,
+    backgroundColor: '#0284C7',
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0284C7',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  aiScanBtnPrimaryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  aiScanBtnSecondary: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aiScanBtnSecondaryText: {
+    color: '#0369A1',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  aiScanLoadingBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 12,
+    paddingVertical: 8,
+    backgroundColor: '#E0F2FE',
+    borderRadius: 8,
+  },
+  aiScanLoadingText: {
+    fontSize: 13,
+    color: '#0369A1',
+    fontWeight: '600',
+  },
+
+  // Drug Interaction Box Styles
+  interactionWarningBox: {
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 16,
+    borderWidth: 1.5,
+  },
+  interactionBoxCritical: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#F87171',
+  },
+  interactionBoxModerate: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FCD34D',
+  },
+  interactionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 6,
+  },
+  interactionWarningIcon: {
+    fontSize: 18,
+  },
+  interactionWarningTitle: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#991B1B',
+  },
+  closeInteractionBtn: {
+    padding: 4,
+  },
+  closeInteractionText: {
+    fontSize: 14,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  interactionWarningMsg: {
+    fontSize: 13,
+    color: '#7F1D1D',
+    lineHeight: 18,
+    fontWeight: '500',
+  },
+  interactionAdviceMsg: {
+    fontSize: 12,
+    color: '#9A3412',
+    lineHeight: 17,
+    marginTop: 6,
+    fontWeight: '600',
   },
 });

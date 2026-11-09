@@ -161,68 +161,21 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
         return row;
       });
 
-      res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
+      res.status(200).json({ vaccines: items, hasProfile: true, needsBirthDate: false, birthDate, memberName: member.display_name });
       return;
     }
 
-    // 2. Nếu chưa có lịch tiêm nhưng đã có ngày sinh -> Tự động khởi tạo theo phác đồ chuẩn 1 lần duy nhất
-    if (birthDate) {
-      const baseDob = new Date(birthDate);
-      if (!isNaN(baseDob.getTime())) {
-        const templates = await loadVaccineScheduleTemplates();
-        for (const t of templates) {
-          const isNonRoutine = isNonFixedAgeDisease(t.disease, t.disease, t.ageGroup);
-          const scheduledDate = isNonRoutine ? null : addMonthsToDate(baseDob, t.ageMonths, t.ageDays || 0);
-          const status = isNonRoutine ? 'scheduled' : computeDynamicStatus(scheduledDate);
-
-          await pool.query(
-            `INSERT INTO vaccine_schedules (
-              family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,
-              target_age_months, target_age_group, scheduled_date, status, advance_alert_days, recurrence_months, catalog_template_id
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-            [
-              memberId,
-              t.disease,
-              t.disease,
-              t.doseOrder,
-              t.doseName,
-              t.ageMonths,
-              t.ageGroup,
-              scheduledDate,
-              status,
-              t.advanceAlertDays,
-              t.recurrenceMonths || null,
-              t.catalog_template_id,
-            ]
-          );
-        }
-
-        const reloaded = await pool.query(
-          `SELECT vs.*, fm.display_name AS member_name
-           FROM vaccine_schedules vs
-           JOIN family_members fm ON vs.family_member_id = fm.id
-           WHERE vs.family_member_id = $1
-           ORDER BY vs.target_age_months ASC, vs.scheduled_date ASC`,
-          [memberId]
-        );
-        const items = reloaded.rows.map((row) => {
-          if (row.status !== 'completed' && row.status !== 'skipped') {
-            row.status = computeDynamicStatus(row.scheduled_date);
-          }
-          return row;
-        });
-        res.status(200).json({ vaccines: items, needsBirthDate: false, birthDate, memberName: member.display_name });
-        return;
-      }
-    }
-
-    // Chưa có ngày sinh: yêu cầu người dùng nhập/xác nhận ngày sinh.
+    // 2. Chưa có hồ sơ tiêm chủng trong DB:
+    // KHÔNG tự động khởi tạo ngầm khi chưa có xác nhận từ người dùng.
+    // Trả về hasProfile = false để ứng dụng hiển thị nút "Tạo hồ sơ tiêm chủng",
+    // đồng thời mang theo ngày sinh có sẵn (nếu người dùng đã nhập trước đó) để yêu cầu xác nhận.
     res.status(200).json({
       vaccines: [],
-      needsBirthDate: true,
+      hasProfile: false,
+      needsBirthDate: !birthDate,
       memberName: member.display_name,
       birthDate,
-      message: `Vui lòng nhập ngày sinh của ${member.display_name} để hiển thị lịch tiêm chủng.`,
+      message: `Thành viên ${member.display_name} chưa tạo hồ sơ tiêm chủng.`,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi truy vấn lộ trình tiêm chủng.', error: (error as Error).message });
