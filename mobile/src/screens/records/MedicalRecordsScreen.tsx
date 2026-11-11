@@ -30,7 +30,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { parseDocumentImages } from '../../utils/cameraHelper';
 
 export const MedicalRecordsScreen: React.FC = () => {
-  const { activeMember } = useFamily();
+  const { activeMember, canOperateActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { refreshNotifications } = useNotifications();
@@ -242,17 +242,19 @@ export const MedicalRecordsScreen: React.FC = () => {
             </View>
             <View style={styles.headerBadgesRow}>
               <Text style={styles.typeBadge}>{typeLabel}</Text>
-              <TouchableOpacity
-                style={styles.moreOptionsBtn}
-                onPress={(e) => {
-                  e?.stopPropagation?.();
-                  setSelectedRecordForAction(item);
-                  setShowActionModal(true);
-                }}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              >
-                <Text style={styles.moreOptionsText}>⋮</Text>
-              </TouchableOpacity>
+              {canOperateActiveMember && (
+                <TouchableOpacity
+                  style={styles.moreOptionsBtn}
+                  onPress={(e) => {
+                    e?.stopPropagation?.();
+                    setSelectedRecordForAction(item);
+                    setShowActionModal(true);
+                  }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                >
+                  <Text style={styles.moreOptionsText}>⋮</Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
 
@@ -456,9 +458,11 @@ export const MedicalRecordsScreen: React.FC = () => {
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
-          <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAddModal(true)}>
-            <Text style={styles.addIconText}>+</Text>
-          </TouchableOpacity>
+          canOperateActiveMember ? (
+            <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAddModal(true)}>
+              <Text style={styles.addIconText}>+</Text>
+            </TouchableOpacity>
+          ) : undefined
         }
       />
 
@@ -466,13 +470,24 @@ export const MedicalRecordsScreen: React.FC = () => {
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.xs }} />
 
+        {/* Thông báo chế độ chỉ xem khi không có quyền thao tác */}
+        {!canOperateActiveMember && (
+          <View style={styles.readOnlyBanner}>
+            <Text style={styles.readOnlyBannerText}>
+              👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem hồ sơ bệnh án của thành viên này.
+            </Text>
+          </View>
+        )}
+
         {/* Top Control Bar: AI OCR Scan */}
-        <View style={styles.topControlRow}>
-          <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>
-            <Text style={styles.ocrBtnIcon}>📸</Text>
-            <Text style={styles.ocrBtnText}>Chụp ảnh bệnh án (AI OCR)</Text>
-          </TouchableOpacity>
-        </View>
+        {canOperateActiveMember && (
+          <View style={styles.topControlRow}>
+            <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>
+              <Text style={styles.ocrBtnIcon}>📸</Text>
+              <Text style={styles.ocrBtnText}>Chụp ảnh bệnh án (AI OCR)</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Search & Filter Row */}
         <View style={styles.searchFilterRow}>
@@ -544,15 +559,23 @@ export const MedicalRecordsScreen: React.FC = () => {
                 ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại. Nhấn nút bên dưới để quay lại xem tất cả.`
                 : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."
             }
-            actionTitle={searchQuery || selectedRecordType !== 'all' ? "✕ Bỏ bộ lọc (Xem tất cả)" : "📸 Chụp ảnh bệnh án"}
-            onAction={() => {
-              if (searchQuery || selectedRecordType !== 'all') {
-                setSelectedRecordType('all');
-                setSearchQuery('');
-              } else {
-                setShowCameraModal(true);
-              }
-            }}
+            actionTitle={
+              searchQuery || selectedRecordType !== 'all'
+                ? "✕ Bỏ bộ lọc (Xem tất cả)"
+                : canOperateActiveMember
+                ? "📸 Chụp ảnh bệnh án"
+                : undefined
+            }
+            onAction={
+              searchQuery || selectedRecordType !== 'all'
+                ? () => {
+                    setSelectedRecordType('all');
+                    setSearchQuery('');
+                  }
+                : canOperateActiveMember
+                ? () => setShowCameraModal(true)
+                : undefined
+            }
           />
         ) : (
           <FlatList
@@ -1330,5 +1353,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#94A3B8',
     fontWeight: '500',
+  },
+  readOnlyBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: spacing.xs,
+  },
+  readOnlyBannerText: {
+    fontSize: 12,
+    color: '#92400E',
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

@@ -38,6 +38,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [restoreOtpCode, setRestoreOtpCode] = useState('');
   const [restoreOtpPreview, setRestoreOtpPreview] = useState('');
   const [isRestoring, setIsRestoring] = useState(false);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
   const [restoreStep, setRestoreStep] = useState<'prompt' | 'otp'>('prompt');
 
   const handleLogin = async () => {
@@ -52,12 +53,33 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const res = await login({ account: account.trim(), password: password.trim() });
       if (res?.requiresRestore) {
-        setRestoreAccount(res.account || account.trim());
-        setRestoreDaysRemaining(res.daysRemaining || 30);
+        const accTarget = res.account || account.trim();
+        const daysLeft = res.daysRemaining || 30;
+        setRestoreAccount(accTarget);
+        setRestoreDaysRemaining(daysLeft);
         setRestoreOtpPreview(res.previewOtp || '');
         setRestoreOtpCode('');
         setRestoreStep('prompt');
         setShowRestoreModal(true);
+
+        Alert.alert(
+          'Tài khoản này đã bị xoá',
+          `Tài khoản "${accTarget}" đã bị xoá trước đó và đang trong thời hạn 30 ngày khôi phục (còn ${daysLeft} ngày).\n\nBạn có muốn khôi phục lại tài khoản không? Hệ thống sẽ gửi mã OTP về để xác nhận.`,
+          [
+            {
+              text: 'Không / Hủy',
+              style: 'cancel',
+              onPress: () => setShowRestoreModal(false),
+            },
+            {
+              text: 'Khôi phục ngay',
+              onPress: () => {
+                setRestoreStep('otp');
+                setShowRestoreModal(true);
+              },
+            },
+          ]
+        );
         return;
       }
       showSuccess('Đăng nhập thành công!');
@@ -67,6 +89,21 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       showError(msg);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendRestoreOtp = async () => {
+    setIsResendingOtp(true);
+    try {
+      const res = await authService.sendRestoreOtp(restoreAccount);
+      if (res.previewOtp) {
+        setRestoreOtpPreview(res.previewOtp);
+      }
+      showSuccess('Mã OTP khôi phục mới đã được gửi thành công!');
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không thể gửi lại mã OTP.');
+    } finally {
+      setIsResendingOtp(false);
     }
   };
 
@@ -159,7 +196,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Modal Khôi phục tài khoản đang trong trạng thái chờ xóa (30 ngày) */}
+      {/* Modal Khôi phục tài khoản đã bị xóa (trong vòng 30 ngày) */}
       <Modal visible={showRestoreModal} animationType="fade" transparent onRequestClose={() => !isRestoring && setShowRestoreModal(false)}>
         <TouchableOpacity
           style={styles.modalOverlay}
@@ -171,25 +208,30 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               {restoreStep === 'prompt' ? (
                 <>
                   <View style={styles.restoreIconBadge}>
-                    <Text style={{ fontSize: 32 }}>⏳</Text>
+                    <Text style={{ fontSize: 32 }}>⚠️</Text>
                   </View>
-                  <Text style={styles.restoreTitle}>Tài khoản đang chờ xóa</Text>
+                  <Text style={styles.restoreTitle}>Tài khoản này đã bị xoá</Text>
                   <Text style={styles.restoreSubtitle}>
-                    Tài khoản <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text> đã được yêu cầu xóa và đang trong trạng thái chờ xóa hoàn toàn.
+                    Tài khoản <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text> đã được yêu cầu xoá trước đó.
                   </Text>
 
                   <View style={styles.restoreDaysBox}>
                     <Text style={styles.restoreDaysNumber}>{restoreDaysRemaining}</Text>
-                    <Text style={styles.restoreDaysLabel}>ngày còn lại để khôi phục tài khoản</Text>
+                    <Text style={styles.restoreDaysLabel}>ngày còn lại trong hạn 30 ngày để khôi phục</Text>
                   </View>
 
-                  <Text style={styles.restoreDesc}>
-                    Nếu không khôi phục, sau {restoreDaysRemaining} ngày toàn bộ dữ liệu sức khỏe và thông tin cá nhân sẽ bị xóa vĩnh viễn khỏi hệ thống.
-                  </Text>
+                  <View style={styles.restorePromptQuestionBox}>
+                    <Text style={styles.restorePromptQuestionText}>
+                      ❓ <Text style={{ fontWeight: '700' }}>Bạn có muốn khôi phục lại không?</Text>
+                    </Text>
+                    <Text style={styles.restorePromptNotice}>
+                      Hệ thống sẽ gửi mã xác nhận OTP về email/SĐT của bạn để bảo mật và xác minh quyền chủ tài khoản.
+                    </Text>
+                  </View>
 
                   <View style={styles.modalActionRow}>
                     <Button
-                      title="Hủy"
+                      title="Không / Hủy"
                       variant="outline"
                       onPress={() => setShowRestoreModal(false)}
                       style={{ flex: 1, marginRight: spacing.xs }}
@@ -197,7 +239,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                     <Button
                       title="Khôi phục tài khoản 🛡️"
                       onPress={() => setRestoreStep('otp')}
-                      style={{ flex: 1.5, marginLeft: spacing.xs }}
+                      style={{ flex: 1.6, marginLeft: spacing.xs }}
                     />
                   </View>
                 </>
@@ -206,14 +248,14 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   <View style={[styles.restoreIconBadge, { backgroundColor: '#ECFDF5' }]}>
                     <Text style={{ fontSize: 32 }}>🔐</Text>
                   </View>
-                  <Text style={styles.restoreTitle}>Nhập mã OTP khôi phục</Text>
+                  <Text style={styles.restoreTitle}>Xác nhận mã OTP khôi phục</Text>
                   <Text style={styles.restoreSubtitle}>
                     Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text>
                   </Text>
 
                   {restoreOtpPreview ? (
                     <View style={styles.otpPreviewBadge}>
-                      <Text style={styles.otpPreviewText}>Mã thử nghiệm (Dev): <Text style={{ fontWeight: '800' }}>{restoreOtpPreview}</Text></Text>
+                      <Text style={styles.otpPreviewText}>Mã OTP thử nghiệm: <Text style={{ fontWeight: '800' }}>{restoreOtpPreview}</Text></Text>
                     </View>
                   ) : null}
 
@@ -228,9 +270,14 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                     autoFocus
                   />
 
-                  <Text style={styles.otpNoticeSmall}>
-                    Nhập đúng mã OTP để hủy trạng thái chờ xóa và kích hoạt lại tài khoản ngay lập tức.
-                  </Text>
+                  <View style={styles.resendOtpRow}>
+                    <Text style={styles.otpNoticeSmall}>Chưa nhận được mã? </Text>
+                    <TouchableOpacity onPress={handleResendRestoreOtp} disabled={isResendingOtp}>
+                      <Text style={styles.resendOtpLink}>
+                        {isResendingOtp ? 'Đang gửi lại...' : 'Gửi lại mã OTP 🔄'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
 
                   <View style={styles.modalActionRow}>
                     <Button
@@ -451,6 +498,36 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 16,
-    marginBottom: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  restorePromptQuestionBox: {
+    backgroundColor: '#F1F5F9',
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+    width: '100%',
+    marginBottom: spacing.md,
+  },
+  restorePromptQuestionText: {
+    fontSize: 13,
+    color: colors.textPrimary,
+    lineHeight: 18,
+    marginBottom: 4,
+  },
+  restorePromptNotice: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    lineHeight: 16,
+  },
+  resendOtpRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+    marginTop: 4,
+  },
+  resendOtpLink: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
   },
 });

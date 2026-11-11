@@ -11,6 +11,7 @@ import {
   changePassword,
   requestDeleteAccount,
   confirmDeleteAccount,
+  sendRestoreOtp,
   restoreAccount,
 } from '../controllers/auth.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
@@ -23,6 +24,7 @@ router.post('/forgot-password', forgotPassword);
 router.post('/verify-otp', verifyOtp);
 router.post('/reset-password', resetPassword);
 router.post('/login', login);
+router.post('/send-restore-otp', sendRestoreOtp);
 router.post('/restore-account', restoreAccount);
 router.get('/me', authenticateToken, getProfile);
 router.get('/profile', authenticateToken, getProfile);

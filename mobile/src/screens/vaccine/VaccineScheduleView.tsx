@@ -744,6 +744,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const handleSubmitDoseModal = async (action: 'completed' | 'skipped') => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
     if (!selectedDoseItem) return;
     const item = selectedDoseItem;
     const today = new Date().toISOString().slice(0, 10);
@@ -849,6 +853,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const handleToggleComplete = async (item: VaccineScheduleItem) => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     const prevSchedules = [...schedules];
 
@@ -924,6 +932,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const handleUndoComplete = async (item: VaccineScheduleItem) => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
     const prevSchedules = [...schedules];
 
     // Cập nhật realtime ngay lập tức
@@ -961,6 +973,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const handleSkipDose = async (item: VaccineScheduleItem) => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
     const today = new Date().toISOString().slice(0, 10);
     const prevSchedules = [...schedules];
 

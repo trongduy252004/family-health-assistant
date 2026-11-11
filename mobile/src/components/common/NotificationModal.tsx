@@ -247,7 +247,7 @@ export const NotificationModal: React.FC = () => {
                             </TouchableOpacity>
                           ) : null}
 
-                          {item.type === 'new_member' ? (
+                          {item.type === 'new_member' || item.type === 'group_info' ? (
                             <TouchableOpacity
                               style={styles.completeNotifBtn}
                               onPress={() => {

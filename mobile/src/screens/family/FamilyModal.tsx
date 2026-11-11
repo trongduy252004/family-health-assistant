@@ -263,7 +263,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         displayName: nameToUse,
         relationship: relationship.trim() || 'Thành viên',
       });
-      showAlert('Thành công', 'Gia nhập gia đình thành công với tư cách Thành viên!');
+      showAlert('Thành công', `Bạn đã tham gia thành công vào nhóm "${res.family?.name || 'gia đình'}" với tư cách Thành viên!`);
       if (res.membership && res.family) {
         setActiveMember({
           memberId: res.membership.member_id || res.membership.id,

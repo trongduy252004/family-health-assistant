@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { calculateBMI, assessVitalWarningLevel } from '../utils/healthCalculator';
+import { checkMemberOperationPermission } from './family.controller';
 
 // 1. Ghi nhận chỉ số sinh hiệu mới
 export const addVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -22,6 +23,14 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
   if (!familyMemberId) {
     res.status(400).json({ message: 'Vui lòng cung cấp mã thành viên được đo.' });
     return;
+  }
+
+  if (userId) {
+    const perm = await checkMemberOperationPermission(userId, familyMemberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền thêm sinh hiệu cho thành viên này.' });
+      return;
+    }
   }
 
   // Cho phép dung sai 5 phút tránh lệch mili-giây giữa server và client
@@ -139,6 +148,20 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
   } = req.body;
 
   try {
+    const existing = await pool.query('SELECT family_member_id FROM vital_signs WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy dữ liệu sinh hiệu.' });
+      return;
+    }
+    const userId = req.user?.userId;
+    if (userId) {
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sửa sinh hiệu của thành viên này.' });
+        return;
+      }
+    }
+
     // Cho phép dung sai 5 phút tránh lệch mili-giây
     if (measuredAt && new Date(measuredAt).getTime() > Date.now() + 5 * 60 * 1000) {
       res.status(400).json({ message: 'Không thể cập nhật chỉ số sinh hiệu vào thời gian trong tương lai.' });
@@ -268,7 +291,21 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
 // 4. Xóa chỉ số sinh hiệu
 export const deleteVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
+  const userId = req.user?.userId;
   try {
+    const existing = await pool.query('SELECT family_member_id FROM vital_signs WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy bản ghi sinh hiệu.' });
+      return;
+    }
+    if (userId) {
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền xóa sinh hiệu của thành viên này.' });
+        return;
+      }
+    }
+
     const result = await pool.query('DELETE FROM vital_signs WHERE id = $1 RETURNING *', [id]);
     if (result.rowCount === 0) {
       res.status(404).json({ message: 'Không tìm thấy bản ghi sinh hiệu.' });

@@ -191,7 +191,7 @@ if (fs.existsSync(errorUtilsModulePath)) {
 if (typeof globalThis !== 'undefined' && !globalThis.ErrorUtils) {
   globalThis.ErrorUtils = global.ErrorUtils;
 }
-export default (global.ErrorUtils || globalThis.ErrorUtils) as ErrorUtils;`
+export default (global.ErrorUtils || globalThis.ErrorUtils);`
     );
     fs.writeFileSync(errorUtilsModulePath, content, 'utf8');
   }
@@ -219,7 +219,10 @@ if (fs.existsSync(expoFxPath)) {
 const metroConfigPath = path.join(__dirname, '../node_modules/@expo/metro-config/build/ExpoMetroConfig.js');
 if (fs.existsSync(metroConfigPath)) {
   let metroContent = fs.readFileSync(metroConfigPath, 'utf8');
-  if (metroContent.includes("return require(path_1.default.join(getReactNativeHostPath(projectRoot, platform), 'rn-get-polyfills'))();")) {
+  if (
+    metroContent.includes("return require(path_1.default.join(getReactNativeHostPath(projectRoot, platform), 'rn-get-polyfills'))();") &&
+    !metroContent.includes("try { return require(path_1.default.join(getReactNativeHostPath(projectRoot, platform), 'rn-get-polyfills'))(); } catch (e) { return []; }")
+  ) {
     metroContent = metroContent.replace(
       "return require(path_1.default.join(getReactNativeHostPath(projectRoot, platform), 'rn-get-polyfills'))();",
       "try { return require(path_1.default.join(getReactNativeHostPath(projectRoot, platform), 'rn-get-polyfills'))(); } catch (e) { return []; }"

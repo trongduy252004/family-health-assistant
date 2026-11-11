@@ -48,9 +48,11 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       [familyId, familyMemberId]
     );
 
-    const lat = Number(latitude) || 10.8225;
-    const lng = Number(longitude) || 106.6881;
-    const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+    const lat = Number(latitude) || null;
+    const lng = Number(longitude) || null;
+    const mapUrl = lat && lng
+      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
+      : 'https://www.google.com/maps';
 
     const sosPayload = {
       alertId: `sos_${Date.now()}`,
@@ -61,7 +63,7 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       location: {
         latitude: lat,
         longitude: lng,
-        address: address || 'Khuôn viên Đại học Công nghiệp TP.HCM (IUH), Gò Vấp',
+        address: address || (lat && lng ? `Tọa độ GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})` : 'Vị trí hiện tại của thiết bị'),
         mapUrl,
       },
       mapUrl,

@@ -593,6 +593,34 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     try {
       // 6. Thông báo thành viên mới gia nhập nhóm gần đây
       if (families && families.length > 0) {
+        const myJoinedAt = (selfMember as any)?.joined_at || (selfMember as any)?.joinedAt || (selfMember as any)?.created_at;
+        const myJoinedDate = myJoinedAt ? new Date(myJoinedAt) : null;
+
+        // 1. Thông báo cho chính người dùng khi tham gia nhóm gia đình thành công
+        if (selfMember && selfMember.family_id && myJoinedDate && !isNaN(myJoinedDate.getTime())) {
+          const myDiffMs = now.getTime() - myJoinedDate.getTime();
+          // Hiển thị thông báo tham gia nhóm trong vòng 7 ngày
+          if (myDiffMs >= 0 && myDiffMs <= 7 * 24 * 60 * 60 * 1000) {
+            const myNotifId = `my_joined_${selfMember.family_id}_${selfMember.member_id}`;
+            if (!completedNotifIds.includes(myNotifId)) {
+              aggregated.push({
+                id: myNotifId,
+                type: 'group_info',
+                category: 'group',
+                title: `🎉 Bạn đã tham gia nhóm ${selfMember.family_name || 'gia đình'}`,
+                description: `Bạn đã tham gia thành công vào nhóm "${selfMember.family_name || 'Gia đình'}" với vai trò ${selfMember.relationship || (selfMember.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}.`,
+                timeLabel: formatSmartRelativeTimeVN(myJoinedDate),
+                icon: '🎉',
+                memberName: selfMember.display_name || 'Tôi',
+                isRead: readIds.includes(myNotifId),
+                rawDate: myJoinedDate,
+                data: { familyId: selfMember.family_id },
+              });
+            }
+          }
+        }
+
+        // 2. Thông báo khi có thành viên KHÁC mới tham gia nhóm
         families.forEach((mem) => {
           const joinedAt = (mem as any).joined_at || (mem as any).joinedAt || (mem as any).created_at;
           if (!joinedAt) return;
@@ -600,7 +628,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (isNaN(memDate.getTime())) return;
           const diffMs = now.getTime() - memDate.getTime();
           if (diffMs > 7 * 24 * 60 * 60 * 1000 || diffMs < 0) return;
+          // Bỏ qua chính bản thân mình
           if (mem.member_id === selfMember?.member_id || (mem.user_id && mem.user_id === user?.id)) return;
+
+          // QUAN TRỌNG: Chỉ hiện thông báo "Thành viên mới gia nhập" nếu thành viên này gia nhập SAU KHI chính người dùng đã ở trong nhóm.
+          // Tránh bị ngược: người mới vào lại thấy người cũ trong nhóm là "vừa tham gia nhóm của bạn".
+          if (myJoinedDate && !isNaN(myJoinedDate.getTime()) && selfMember?.role !== 'owner') {
+            if (memDate.getTime() < myJoinedDate.getTime() - 60000) {
+              return;
+            }
+          }
 
           const notifId = `mem_joined_${mem.member_id}`;
           if (completedNotifIds.includes(notifId)) return;

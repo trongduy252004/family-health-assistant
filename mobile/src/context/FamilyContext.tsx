@@ -13,6 +13,9 @@ export interface ActiveMemberInfo {
   relationship?: string;
   userId?: string | null;
   dateOfBirth?: string | null;
+  isDependent?: boolean;
+  managedBy?: string | null;
+  managerIds?: string[];
 }
 
 interface FamilyContextType {
@@ -20,6 +23,8 @@ interface FamilyContextType {
   activeMember: ActiveMemberInfo | null;
   selfMember: MyFamilyItem | null;
   currentUserRole: 'owner' | 'deputy' | 'member';
+  canOperateMember: (target?: MyFamilyItem | ActiveMemberInfo | string | null) => boolean;
+  canOperateActiveMember: boolean;
   isLoading: boolean;
   refreshFamilies: () => Promise<void>;
   setActiveMember: (member: ActiveMemberInfo | null) => void;
@@ -35,6 +40,7 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
   const lastUserIdRef = useRef<string | undefined>(undefined);
   const activeMemberRef = useRef<ActiveMemberInfo | null>(activeMember);
   const knownMemberIdsRef = useRef<Set<string>>(new Set());
+  const knownFamilyIdRef = useRef<string | null>(null);
   const isInitialLoadRef = useRef<boolean>(true);
 
   useEffect(() => {
@@ -61,21 +67,42 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
         return roleOrder(a.role) - roleOrder(b.role);
       });
 
-      // Phát hiện thành viên mới tham gia nhóm theo thời gian thực
-      if (!isInitialLoadRef.current && knownMemberIdsRef.current.size > 0) {
-        const brandNewMembers = sortedList.filter(
-          (m) => !knownMemberIdsRef.current.has(m.member_id) && m.user_id !== user?.id
-        );
-        if (brandNewMembers.length > 0) {
-          brandNewMembers.forEach((newMem) => {
-            sendNewMemberNotification({
-              title: '👋 Thành viên mới gia nhập gia đình',
-              body: `${newMem.display_name} (${newMem.relationship || newMem.role}) vừa tham gia nhóm gia đình của bạn!`,
-              data: { memberId: newMem.member_id, familyId: newMem.family_id },
-            });
+      const currentFamId = sortedList[0]?.family_id || null;
+      const currentFamName = sortedList[0]?.family_name || 'Gia đình';
+      const selfItem = sortedList.find(
+        (f) =>
+          f &&
+          (String((f as any).user_id || '').toLowerCase() === String(user?.id || '').toLowerCase() ||
+            (user?.fullName && f.display_name?.trim().toLowerCase() === user.fullName?.trim().toLowerCase()) ||
+            (user?.full_name && f.display_name?.trim().toLowerCase() === user.full_name?.trim().toLowerCase()))
+      );
+
+      // Phát hiện thay đổi nhóm hoặc thành viên mới tham gia nhóm theo thời gian thực
+      if (!isInitialLoadRef.current) {
+        if (knownFamilyIdRef.current && currentFamId && knownFamilyIdRef.current !== currentFamId) {
+          // Trường hợp 1: Chính người dùng vừa tham gia hoặc chuyển sang nhóm gia đình mới
+          sendNewMemberNotification({
+            title: '🎉 Tham gia nhóm gia đình thành công',
+            body: `Bạn đã tham gia thành công vào nhóm "${currentFamName}" với vai trò ${selfItem?.relationship || (selfItem?.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}!`,
+            data: { familyId: currentFamId },
           });
+        } else if (knownFamilyIdRef.current === currentFamId && knownMemberIdsRef.current.size > 0) {
+          // Trường hợp 2: Vẫn ở trong cùng một nhóm, có người khác mới tham gia nhóm của bạn
+          const brandNewMembers = sortedList.filter(
+            (m) => !knownMemberIdsRef.current.has(m.member_id) && m.user_id !== user?.id
+          );
+          if (brandNewMembers.length > 0) {
+            brandNewMembers.forEach((newMem) => {
+              sendNewMemberNotification({
+                title: '👋 Thành viên mới gia nhập gia đình',
+                body: `${newMem.display_name} (${newMem.relationship || newMem.role}) vừa tham gia nhóm gia đình của bạn!`,
+                data: { memberId: newMem.member_id, familyId: newMem.family_id },
+              });
+            });
+          }
         }
       }
+      knownFamilyIdRef.current = currentFamId;
       knownMemberIdsRef.current = new Set(sortedList.map((m) => m.member_id));
       isInitialLoadRef.current = false;
 
@@ -111,6 +138,9 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
             relationship: target.relationship,
             userId: (target as any).user_id,
             dateOfBirth: (target as any).date_of_birth,
+            isDependent: target.is_dependent,
+            managedBy: target.managed_by,
+            managerIds: target.manager_ids || target.managerIds,
           });
         } else {
           const matched = sortedList.find((f) => f.member_id === currentActive.memberId);
@@ -125,6 +155,9 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
             relationship: chosen.relationship,
             userId: (chosen as any).user_id,
             dateOfBirth: (chosen as any).date_of_birth,
+            isDependent: chosen.is_dependent,
+            managedBy: chosen.managed_by,
+            managerIds: chosen.manager_ids || chosen.managerIds,
           });
         }
       } else {
@@ -149,6 +182,7 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
       lastUserIdRef.current = undefined;
       isInitialLoadRef.current = true;
       knownMemberIdsRef.current.clear();
+      knownFamilyIdRef.current = null;
       setFamilies([]);
       setActiveMember(null);
     }
@@ -175,6 +209,73 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
     return 'member';
   }, [selfMember]);
 
+  const canOperateMember = useCallback(
+    (target?: MyFamilyItem | ActiveMemberInfo | string | null): boolean => {
+      let candidate = target;
+      if (!candidate) {
+        if (!activeMember) return false;
+        candidate = activeMember;
+      }
+
+      // Trưởng nhóm và Phó nhóm có toàn quyền quản lý mọi thành viên trong nhóm
+      if (currentUserRole === 'owner' || currentUserRole === 'deputy') {
+        return true;
+      }
+
+      // Tìm MyFamilyItem tương ứng trong danh sách gia đình
+      let item: MyFamilyItem | undefined;
+      if (typeof candidate === 'string') {
+        item = families.find((f) => f.member_id === candidate);
+      } else if ('member_id' in candidate) {
+        item = candidate as MyFamilyItem;
+      } else if ('memberId' in candidate) {
+        item = families.find((f) => f.member_id === candidate.memberId);
+      }
+
+      if (!item) {
+        if (typeof candidate === 'object' && candidate && 'userId' in candidate) {
+          if (user?.id && candidate.userId && String(candidate.userId).toLowerCase() === String(user.id).toLowerCase()) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      // 1. Thao tác với chính mình
+      const isSelf =
+        (user?.id && item.user_id && String(item.user_id).toLowerCase() === String(user.id).toLowerCase()) ||
+        (selfMember && item.member_id === selfMember.member_id);
+      if (isSelf) {
+        return true;
+      }
+
+      // 2. Thao tác với thành viên phụ thuộc do mình phụ trách
+      if (item.is_dependent) {
+        const currentUserId = user?.id ? String(user.id).toLowerCase() : '';
+        const selfMemberId = selfMember?.member_id ? String(selfMember.member_id).toLowerCase() : '';
+        const managedBy = String(item.managed_by || '').toLowerCase();
+        const managerIds = (item.manager_ids || item.managerIds || []).map((m: any) => String(m).toLowerCase());
+
+        const isManager =
+          (currentUserId && managedBy === currentUserId) ||
+          (selfMemberId && managedBy === selfMemberId) ||
+          (currentUserId && managerIds.includes(currentUserId)) ||
+          (selfMemberId && managerIds.includes(selfMemberId));
+
+        return !!isManager;
+      }
+
+      // 3. Đối với thành viên độc lập khác trong nhóm: chỉ có quyền XEM (Read-only)
+      return false;
+    },
+    [families, activeMember, currentUserRole, user?.id, selfMember]
+  );
+
+  const canOperateActiveMember = useMemo(() => {
+    if (!activeMember) return false;
+    return canOperateMember(activeMember);
+  }, [activeMember, canOperateMember]);
+
   return (
     <FamilyContext.Provider
       value={{
@@ -182,6 +283,8 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
         activeMember,
         selfMember,
         currentUserRole,
+        canOperateMember,
+        canOperateActiveMember,
         isLoading,
         refreshFamilies,
         setActiveMember,

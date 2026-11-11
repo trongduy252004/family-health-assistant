@@ -49,7 +49,7 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
-  const { activeMember, selfMember, families, refreshFamilies } = useFamily();
+  const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { addAppNotification } = useNotifications();
@@ -575,6 +575,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <TouchableOpacity
             style={styles.quickActionBtn}
             onPress={() => {
+              if (!canOperateActiveMember) {
+                Alert.alert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem dữ liệu sinh hiệu của thành viên này.');
+                return;
+              }
               setEditingVital(null);
               setShowAddVitalModal(true);
             }}

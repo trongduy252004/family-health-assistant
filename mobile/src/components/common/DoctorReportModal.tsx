@@ -101,7 +101,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
                 doctor_conclusion: 'Tái khám định kỳ',
               },
             ],
-            qrVerificationCode: 'FHA-MED-IUH-2026',
+            qrVerificationCode: 'FHA-MED-REPORT-2026',
           });
         }
       } finally {

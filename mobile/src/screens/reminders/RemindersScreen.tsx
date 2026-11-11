@@ -129,7 +129,7 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
 };
 
 export const RemindersScreen: React.FC<Props> = ({ route }) => {
-  const { activeMember } = useFamily();
+  const { activeMember, canOperateActiveMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const { refreshNotifications } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
@@ -589,11 +589,11 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         item={item}
         status={cardStatus}
         selectedDate={selectedDate}
-        onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
+        onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date) : undefined}
         onOpenMenu={(r, date) => handleCardMenu(r, date || selectedDate, cardStatus)}
         onViewDetails={handleViewReminderDetails}
-        onEdit={(r) => handleEditReminder(r)}
-        onDelete={handleDeleteReminder}
+        onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
+        onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
       />
     );
   };
@@ -611,11 +611,11 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         status={cardStatus}
         targetDate={targetDate}
         selectedDate={selectedDate}
-        onCheckIn={(st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date)}
+        onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date) : undefined}
         onOpenMenu={(r, date) => handleCardMenu(r, date || targetDate, cardStatus)}
         onViewDetails={handleViewReminderDetails}
-        onEdit={(r) => handleEditReminder(r)}
-        onDelete={handleDeleteReminder}
+        onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
+        onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
       />
     );
   };
@@ -628,7 +628,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
-          activeStream === 'daily' ? (
+          activeStream === 'daily' && canOperateActiveMember ? (
             <TouchableOpacity
               style={styles.addIconBtn}
               onPress={() => {
@@ -645,6 +645,15 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 
       {/* Member selector bar giống các trang khác */}
       <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginBottom: spacing.xs }} />
+
+      {/* Thông báo chế độ chỉ xem khi không có quyền thao tác */}
+      {!canOperateActiveMember && (
+        <View style={styles.readOnlyBanner}>
+          <Text style={styles.readOnlyBannerText}>
+            👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu của thành viên này.
+          </Text>
+        </View>
+      )}
 
       {/* 2 PHÂN HỆ Y TẾ RÕ RÀNG: LỊCH NHẮC Y TẾ & SỔ TIÊM CHỦNG */}
       <View style={styles.streamTabBar}>
@@ -693,6 +702,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           <TreatmentRoadmapView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}
+            canEdit={canOperateActiveMember}
           />
         </View>
       )}
@@ -703,6 +713,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           <VaccineScheduleView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}
+            canEdit={canOperateActiveMember}
           />
         </View>
       )}
@@ -988,6 +999,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.actionMenuDivider} />
 
             {/* 4 Nút chức năng theo yêu cầu */}
+            {canOperateActiveMember ? (
             <View style={styles.actionMenuButtons}>
               {/* 1. Hoàn thành */}
               <TouchableOpacity
@@ -1139,6 +1151,13 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 </View>
               </TouchableOpacity>
             </View>
+            ) : (
+              <View style={[styles.actionMenuButtons, { paddingVertical: 18, alignItems: 'center' }]}>
+                <Text style={{ fontSize: 13, color: '#64748B', fontWeight: '500', textAlign: 'center' }}>
+                  👁️ Chế độ chỉ xem: Bạn không có quyền chỉnh sửa lịch nhắc của thành viên này.
+                </Text>
+              </View>
+            )}
 
             {/* Nút đóng */}
             <TouchableOpacity
@@ -1672,5 +1691,21 @@ const styles = StyleSheet.create({
   actionMenuCancelText: {
     fontWeight: '700',
     color: '#475569',
+  },
+  readOnlyBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  readOnlyBannerText: {
+    fontSize: 12,
+    color: '#92400E',
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

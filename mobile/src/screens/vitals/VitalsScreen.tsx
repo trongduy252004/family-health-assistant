@@ -54,7 +54,7 @@ const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon
 ];
 
 export const VitalsScreen: React.FC = () => {
-  const { activeMember } = useFamily();
+  const { activeMember, canOperateActiveMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
@@ -421,16 +421,16 @@ export const VitalsScreen: React.FC = () => {
   const renderVitalItem = ({ item }: { item: VitalSign }) => (
     <VitalHistoryCard
       item={item}
-      onOpenMenu={handleOpenVitalMenu}
-      onPressCard={(vital) => {
+      onOpenMenu={canOperateActiveMember ? handleOpenVitalMenu : undefined}
+      onPressCard={canOperateActiveMember ? (vital) => {
         setEditingVital(vital);
         setShowAddModal(true);
-      }}
-      onEdit={(vital) => {
+      } : undefined}
+      onEdit={canOperateActiveMember ? (vital) => {
         setEditingVital(vital);
         setShowAddModal(true);
-      }}
-      onDelete={(vital) => {
+      } : undefined}
+      onDelete={canOperateActiveMember ? (vital) => {
         confirmDialog(
           'Xác nhận xóa',
           'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
@@ -444,7 +444,7 @@ export const VitalsScreen: React.FC = () => {
           },
           'Xóa'
         );
-      }}
+      } : undefined}
     />
   );
 
@@ -509,9 +509,11 @@ export const VitalsScreen: React.FC = () => {
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
-          <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAddModal(true)}>
-            <Text style={styles.addIconText}>+</Text>
-          </TouchableOpacity>
+          canOperateActiveMember ? (
+            <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAddModal(true)}>
+              <Text style={styles.addIconText}>+</Text>
+            </TouchableOpacity>
+          ) : undefined
         }
       />
 
@@ -519,14 +521,23 @@ export const VitalsScreen: React.FC = () => {
         {/* Thanh chọn nhanh thành viên gia đình */}
         <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs }} />
 
+        {/* Thông báo chế độ chỉ xem khi không có quyền thao tác */}
+        {!canOperateActiveMember && (
+          <View style={styles.readOnlyBanner}>
+            <Text style={styles.readOnlyBannerText}>
+              👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu sinh hiệu của thành viên này.
+            </Text>
+          </View>
+        )}
+
         {loading && !refreshing ? (
           <LoadingState message="Đang tải lịch sử chỉ số sinh hiệu..." />
         ) : vitals.length === 0 ? (
           <EmptyState
             title="Chưa có dữ liệu lịch sử"
             description="Chưa tìm thấy chỉ số sinh hiệu nào cho thành viên này."
-            actionTitle="+ Ghi nhận ngay"
-            onAction={() => setShowAddModal(true)}
+            actionTitle={canOperateActiveMember ? "+ Ghi nhận ngay" : undefined}
+            onAction={canOperateActiveMember ? () => setShowAddModal(true) : undefined}
           />
         ) : (
           <FlatList
@@ -544,7 +555,7 @@ export const VitalsScreen: React.FC = () => {
                 <AIAssistantBubble
                   memberName={activeMember?.displayName || 'Thành viên'}
                   latestVital={vitals.length > 0 ? vitals[0] : null}
-                  onRecordVital={() => setShowAddModal(true)}
+                  onRecordVital={canOperateActiveMember ? () => setShowAddModal(true) : undefined}
                 />
 
                 {/* Banner Đánh giá Sinh hiệu chuẩn WHO từ AI */}
@@ -1225,5 +1236,21 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     lineHeight: 18,
+  },
+  readOnlyBanner: {
+    backgroundColor: '#FEF3C7',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+  },
+  readOnlyBannerText: {
+    fontSize: 12,
+    color: '#92400E',
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });

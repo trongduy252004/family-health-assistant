@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { randomUUID } from 'crypto';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { checkMemberOperationPermission } from './family.controller';
 
 // TCMR Việt Nam; Thông tư 52/2025/TT-BYT (hiệu lực 15/02/2026).
 export const VACCINE_SCHEDULE_SOURCE = { name: 'Bộ Y tế Việt Nam — Thông tư 52/2025/TT-BYT', url: 'https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=185600', version: '2026-02-15' };
@@ -309,8 +310,9 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
     }
 
     const memberId = shotRes.rows[0].family_member_id;
-    if (!(await checkMemberAccess(memberId, userId!))) {
-      res.status(403).json({ message: 'Bạn không có quyền ghi nhận mũi tiêm này.' });
+    const perm = await checkMemberOperationPermission(userId!, memberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền ghi nhận mũi tiêm này.' });
       return;
     }
 
@@ -424,9 +426,10 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
   }
 
   try {
-    // Kiểm tra quyền truy cập
-    if (!(await checkMemberAccess(familyMemberId, userId!))) {
-      res.status(403).json({ message: 'Bạn không có quyền thêm mũi tiêm cho thành viên này.' });
+    // Kiểm tra quyền truy cập và phân quyền vai trò
+    const perm = await checkMemberOperationPermission(userId!, familyMemberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền thêm mũi tiêm cho thành viên này.' });
       return;
     }
 
@@ -434,12 +437,21 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     const famRes = await pool.query(`SELECT family_id FROM family_members WHERE id = $1`, [familyMemberId]);
     const familyId = famRes.rows[0]?.family_id;
 
-    // Xác định danh sách thành viên cần thêm: nếu applyToAll === true thì cả nhà, ngược lại chỉ thành viên hiện tại
+    // Xác định danh sách thành viên cần thêm: nếu applyToAll === true thì chỉ những thành viên mà user có quyền thao tác
     let targetMembers = [{ id: familyMemberId }];
     if (applyToAll === true && familyId) {
       const allMembersRes = await pool.query(`SELECT id FROM family_members WHERE family_id = $1`, [familyId]);
       if (allMembersRes.rows.length > 0) {
-        targetMembers = allMembersRes.rows;
+        const allowedMembers: { id: string }[] = [];
+        for (const m of allMembersRes.rows) {
+          const mPerm = await checkMemberOperationPermission(userId!, m.id);
+          if (mPerm.allowed) {
+            allowedMembers.push(m);
+          }
+        }
+        if (allowedMembers.length > 0) {
+          targetMembers = allowedMembers;
+        }
       }
     }
 
@@ -535,8 +547,9 @@ export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<vo
 
     const { family_member_id, status } = shotRes.rows[0];
 
-    if (!(await checkMemberAccess(family_member_id, userId!))) {
-      res.status(403).json({ message: 'Bạn không có quyền xóa mũi tiêm này.' });
+    const perm = await checkMemberOperationPermission(userId!, family_member_id);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền xóa mũi tiêm này.' });
       return;
     }
 

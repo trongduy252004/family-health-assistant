@@ -18,7 +18,7 @@ interface MemberSelectorBarProps {
 }
 
 export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress, style }) => {
-  const { families, activeMember, setActiveMember } = useFamily();
+  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
 
   const sortedFamilies = React.useMemo(() => {
     if (!families) return [];
@@ -46,6 +46,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
         {sortedFamilies.map((m) => {
           const isSelected = activeMember?.memberId === m.member_id;
           const isDependent = m.is_dependent;
+          const isReadOnly = !canOperateMember(m);
           const managerName = m.manager_name || 'Trưởng nhóm';
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
@@ -85,6 +86,11 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                   familyName: m.family_name,
                   role: m.role,
                   relationship: m.relationship,
+                  userId: (m as any).user_id,
+                  dateOfBirth: (m as any).date_of_birth,
+                  isDependent: m.is_dependent,
+                  managedBy: m.managed_by,
+                  managerIds: m.manager_ids || m.managerIds,
                 });
               }}
             >
@@ -145,6 +151,10 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                   {isDependent ? (
                     <View style={styles.dependentTag}>
                       <Text style={styles.dependentTagText}>Phụ thuộc</Text>
+                    </View>
+                  ) : isReadOnly ? (
+                    <View style={styles.readOnlyTag}>
+                      <Text style={styles.readOnlyTagText}>Chỉ xem</Text>
                     </View>
                   ) : null}
                 </View>
@@ -333,6 +343,20 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: '800',
     color: '#92400E',
+  },
+  readOnlyTag: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    borderRadius: 4,
+    marginLeft: 4,
+    borderWidth: 0.5,
+    borderColor: '#D1D5DB',
+  },
+  readOnlyTagText: {
+    fontSize: 8,
+    fontWeight: '700',
+    color: '#6B7280',
   },
   relationshipText: {
     fontSize: 10,

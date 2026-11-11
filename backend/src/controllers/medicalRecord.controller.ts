@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { MedicationItem } from '../types';
+import { checkMemberOperationPermission } from './family.controller';
 
 // 1. Tạo hồ sơ khám bệnh kèm đơn thuốc (sử dụng Transaction)
 export const createMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -19,6 +20,14 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     prescription, // { prescriptionName?: string, medications?: MedicationItem[] }
     expenses, // [{ category, amount, notes, receiptUrl }]
   } = req.body;
+
+  if (userId && familyMemberId) {
+    const perm = await checkMemberOperationPermission(userId, familyMemberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền thêm bệnh án cho thành viên này.' });
+      return;
+    }
+  }
 
   const docImg = documentImages && Array.isArray(documentImages) && documentImages.length > 0
     ? JSON.stringify(documentImages)
@@ -346,6 +355,21 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
 // 4. Cập nhật hồ sơ khám bệnh
 export const updateMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
+  const userId = req.user?.userId;
+
+  if (userId) {
+    const existing = await pool.query('SELECT family_member_id FROM medical_records WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy hồ sơ khám bệnh để cập nhật.' });
+      return;
+    }
+    const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sửa bệnh án của thành viên này.' });
+      return;
+    }
+  }
+
   const {
     familyMemberId,
     medicalFacility,
@@ -529,6 +553,20 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
 // 5. Xóa hồ sơ khám bệnh (kèm đơn thuốc và thuốc)
 export const deleteMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
   const { id } = req.params;
+  const userId = req.user?.userId;
+
+  if (userId) {
+    const existing = await pool.query('SELECT family_member_id FROM medical_records WHERE id = $1', [id]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy hồ sơ khám bệnh để xóa.' });
+      return;
+    }
+    const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền xóa bệnh án của thành viên này.' });
+      return;
+    }
+  }
 
   const client = await pool.connect();
   try {

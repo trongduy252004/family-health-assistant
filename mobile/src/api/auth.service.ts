@@ -106,6 +106,13 @@ export const authService = {
     return response.data;
   },
 
+  async sendRestoreOtp(account: string): Promise<{ message: string; previewOtp?: string }> {
+    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/send-restore-otp', {
+      account,
+    });
+    return response.data;
+  },
+
   async restoreAccount(account: string, otpCode: string): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>('/auth/restore-account', {
       account,

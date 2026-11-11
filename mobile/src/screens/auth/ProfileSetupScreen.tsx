@@ -9,11 +9,13 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { UserProfile } from '../../types';
+import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 const BLOOD_TYPES = ['A+', 'B+', 'O+', 'AB+', 'A-', 'B-', 'O-', 'AB-', 'Chưa rõ'];
 
@@ -30,8 +32,6 @@ export const ProfileSetupScreen: React.FC = () => {
     : new Date(1995, 0, 1);
   const [dobObj, setDobObj] = useState<Date>(isNaN(initialDobDate.getTime()) ? new Date(1995, 0, 1) : initialDobDate);
   const [showDatePicker, setShowDatePicker] = useState(false);
-  const [calMonth, setCalMonth] = useState(dobObj.getMonth() + 1);
-  const [calYear, setCalYear] = useState(dobObj.getFullYear());
 
   // Thể trạng
   const [height, setHeight] = useState(user?.height ? String(user.height) : '');
@@ -111,106 +111,6 @@ export const ProfileSetupScreen: React.FC = () => {
     }
   };
 
-  // Render Visual Calendar Matrix cho Ngày sinh
-  const renderCalendarMatrix = () => {
-    const firstDay = new Date(calYear, calMonth - 1, 1).getDay();
-    const totalDays = new Date(calYear, calMonth, 0).getDate();
-
-    const cells: (number | null)[] = [];
-    for (let i = 0; i < firstDay; i++) {
-      cells.push(null);
-    }
-    for (let d = 1; d <= totalDays; d++) {
-      cells.push(d);
-    }
-
-    const handlePrevYear = () => setCalYear((y) => y - 1);
-    const handleNextYear = () => setCalYear((y) => y + 1);
-    const handlePrevMonth = () => {
-      if (calMonth === 1) {
-        setCalMonth(12);
-        setCalYear((y) => y - 1);
-      } else {
-        setCalMonth((m) => m - 1);
-      }
-    };
-    const handleNextMonth = () => {
-      if (calMonth === 12) {
-        setCalMonth(1);
-        setCalYear((y) => y + 1);
-      } else {
-        setCalMonth((m) => m + 1);
-      }
-    };
-
-    const handleSelectDay = (d: number) => {
-      const newD = new Date(calYear, calMonth - 1, d);
-      setDobObj(newD);
-      setShowDatePicker(false);
-    };
-
-    return (
-      <View style={styles.calendarCard}>
-        {/* Năm & Tháng header */}
-        <View style={styles.calYearRow}>
-          <TouchableOpacity onPress={handlePrevYear} style={styles.calNavBtnSmall}>
-            <Text style={styles.calNavTextSmall}>« Năm trước</Text>
-          </TouchableOpacity>
-          <Text style={styles.calYearText}>Năm {calYear}</Text>
-          <TouchableOpacity onPress={handleNextYear} style={styles.calNavBtnSmall}>
-            <Text style={styles.calNavTextSmall}>Năm sau »</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.calMonthRow}>
-          <TouchableOpacity onPress={handlePrevMonth} style={styles.calMonthArrow}>
-            <Text style={styles.calMonthArrowText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.calMonthText}>Tháng {calMonth}</Text>
-          <TouchableOpacity onPress={handleNextMonth} style={styles.calMonthArrow}>
-            <Text style={styles.calMonthArrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Tiêu đề thứ trong tuần */}
-        <View style={styles.calWeekRow}>
-          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
-            <Text key={idx} style={styles.calWeekText}>{w}</Text>
-          ))}
-        </View>
-
-        {/* Lưới các ngày */}
-        <View style={styles.calGrid}>
-          {cells.map((dayNum, idx) => {
-            if (dayNum === null) {
-              return <View key={idx} style={styles.calCellEmpty} />;
-            }
-            const isSelected =
-              dobObj.getDate() === dayNum &&
-              dobObj.getMonth() === calMonth - 1 &&
-              dobObj.getFullYear() === calYear;
-
-            return (
-              <TouchableOpacity
-                key={idx}
-                style={[styles.calCell, isSelected && styles.calCellSelected]}
-                onPress={() => handleSelectDay(dayNum)}
-              >
-                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
-                  {dayNum}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        <TouchableOpacity style={styles.closeCalBtn} onPress={() => setShowDatePicker(false)}>
-          <Text style={styles.closeCalBtnText}>Đóng</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  };
-
   return (
     <KeyboardAvoidingView
       style={styles.container}
@@ -251,11 +151,7 @@ export const ProfileSetupScreen: React.FC = () => {
           <TouchableOpacity
             style={styles.datePickerBtn}
             activeOpacity={0.7}
-            onPress={() => {
-              setCalMonth(dobObj.getMonth() + 1);
-              setCalYear(dobObj.getFullYear());
-              setShowDatePicker(true);
-            }}
+            onPress={() => setShowDatePicker(true)}
           >
             <View style={styles.datePickerBtnLeft}>
               <Text style={styles.dateIcon}>📅</Text>
@@ -410,11 +306,39 @@ export const ProfileSetupScreen: React.FC = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Modal chọn ngày sinh */}
-      <Modal visible={showDatePicker} transparent animationType="fade">
-        <View style={styles.modalOverlay}>
-          {renderCalendarMatrix()}
-        </View>
+      {/* Modal chọn ngày sinh - Tái sử dụng CalendarPicker đồng bộ với các màn hình đo sinh hiệu, hồ sơ */}
+      <Modal
+        visible={showDatePicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDatePicker(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowDatePicker(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.pickerSheetCard}>
+              <View style={styles.pickerSheetHeader}>
+                <Text style={styles.pickerSheetTitle}>Chọn ngày sinh (Lịch trực quan)</Text>
+                <TouchableOpacity onPress={() => setShowDatePicker(false)}>
+                  <Text style={styles.pickerCloseText}>Đóng</Text>
+                </TouchableOpacity>
+              </View>
+              <CalendarPicker
+                value={formatDobISO(dobObj)}
+                maxDate={formatDobISO(new Date())}
+                locale="vi"
+                onDateChange={(dateStr) => {
+                  const parts = dateStr.split('-').map(Number);
+                  setDobObj(new Date(parts[0], parts[1] - 1, parts[2]));
+                  setShowDatePicker(false);
+                }}
+              />
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
       </Modal>
     </KeyboardAvoidingView>
   );
@@ -680,105 +604,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: spacing.md,
   },
-  calendarCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
+  pickerSheetCard: {
     width: '100%',
     maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: borderRadius.xl,
+    padding: spacing.lg,
     ...shadows.medium,
   },
-  calYearRow: {
+  pickerSheetHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  calNavBtnSmall: {
-    padding: 6,
-  },
-  calNavTextSmall: {
-    fontSize: 13,
-    color: '#0284C7',
-    fontWeight: '600',
-  },
-  calYearText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  calMonthRow: {
-    flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderRadius: borderRadius.md,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
     marginBottom: spacing.sm,
   },
-  calMonthArrow: {
-    paddingHorizontal: 8,
+  pickerSheetTitle: {
+    ...typography.h3,
+    color: colors.textPrimary,
+    flex: 1,
   },
-  calMonthArrowText: {
-    fontSize: 20,
-    color: '#0284C7',
-    fontWeight: '700',
-  },
-  calMonthText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  calWeekRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginBottom: 6,
-  },
-  calWeekText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#94A3B8',
-    width: 38,
-    textAlign: 'center',
-  },
-  calGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  calCellEmpty: {
-    width: `${100 / 7}%`,
-    height: 38,
-  },
-  calCell: {
-    width: `${100 / 7}%`,
-    height: 38,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  calCellSelected: {
-    backgroundColor: '#0D9488',
-  },
-  calCellText: {
-    fontSize: 14,
-    color: '#1E293B',
-    fontWeight: '500',
-  },
-  calCellTextSelected: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
-  closeCalBtn: {
-    marginTop: spacing.md,
-    backgroundColor: '#F1F5F9',
-    borderRadius: borderRadius.md,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  closeCalBtnText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
+  pickerCloseText: {
+    ...typography.bodyBold,
+    color: colors.primary,
+    marginLeft: spacing.sm,
   },
 });

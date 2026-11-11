@@ -82,9 +82,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   initialData,
   editingRecord,
 }) => {
-  const { families, activeMember, setActiveMember } = useFamily();
+  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
   const toast = useToast();
   const { refreshNotifications } = useNotifications();
+
+  const operableFamilies = useMemo(() => {
+    return families.filter((f) => canOperateMember(f));
+  }, [families, canOperateMember]);
 
   // 1. Thành viên
   const [selectedMember, setSelectedMember] = useState<{
@@ -154,18 +158,20 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // Tự động gán thành viên active khi mở modal
   useEffect(() => {
-    if (activeMember) {
+    if (activeMember && canOperateMember(activeMember)) {
       setSelectedMember({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
       });
-    } else if (families && families.length > 0) {
+    } else if (operableFamilies && operableFamilies.length > 0) {
       setSelectedMember({
-        memberId: families[0].member_id,
-        displayName: families[0].display_name,
+        memberId: operableFamilies[0].member_id,
+        displayName: operableFamilies[0].display_name,
       });
+    } else {
+      setSelectedMember(null);
     }
-  }, [activeMember, families, visible]);
+  }, [activeMember, operableFamilies, visible, canOperateMember]);
 
   // Reset & Tự động điền dữ liệu khi có initialData hoặc editingRecord
   useEffect(() => {
@@ -733,6 +739,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const handleSubmit = async () => {
     if (!selectedMember?.memberId) {
       toast.showError('Vui lòng chọn thành viên nhận hồ sơ.');
+      return;
+    }
+    if (!canOperateMember(selectedMember.memberId)) {
+      toast.showError('Chế độ chỉ xem: Bạn không có quyền thao tác trên hồ sơ của thành viên này.');
       return;
     }
     if (!medicalFacility.trim()) {
@@ -1873,7 +1883,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     ))}
                   {/* Member Picker */}
                   {pickerModal === 'member' &&
-                    families.map((item) => (
+                    operableFamilies.map((item) => (
                       <TouchableOpacity
                         key={item.member_id}
                         style={[

@@ -326,7 +326,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
       res.status(200).json({
         requiresRestore: true,
-        message: `Tài khoản của bạn đã bị yêu cầu xóa và đang trong thời gian chờ xóa hoàn toàn (còn ${daysRemaining} ngày). Bạn có muốn khôi phục lại tài khoản không?`,
+        message: `Tài khoản này đã bị xoá. Bạn có muốn khôi phục lại không? (Còn ${daysRemaining} ngày để khôi phục)`,
         daysRemaining,
         account: user.email || user.phone,
         previewOtp: otpCode,
@@ -635,7 +635,61 @@ export const confirmDeleteAccount = async (req: AuthRequest, res: Response): Pro
   }
 };
 
-// 12. Khôi phục tài khoản đã bị yêu cầu xóa (trong vòng 30 ngày) bằng mã OTP
+// 12. Gửi lại mã OTP khôi phục tài khoản
+export const sendRestoreOtp = async (req: Request, res: Response): Promise<void> => {
+  const account = req.body.account || req.body.email || req.body.phone;
+
+  if (!account) {
+    res.status(400).json({ message: 'Vui lòng cung cấp email hoặc số điện thoại.' });
+    return;
+  }
+
+  try {
+    const trimmedAcc = String(account).trim();
+    const userRes = await pool.query(
+      `SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND is_deleted = TRUE`,
+      [trimmedAcc]
+    );
+
+    if (userRes.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy tài khoản trong danh sách chờ xóa.' });
+      return;
+    }
+
+    const user = userRes.rows[0];
+    const deletedTime = user.deleted_at ? new Date(user.deleted_at).getTime() : Date.now();
+    const daysPassed = (Date.now() - deletedTime) / (1000 * 60 * 60 * 24);
+
+    if (daysPassed > 30) {
+      res.status(403).json({ message: 'Tài khoản đã quá thời hạn 30 ngày khôi phục.' });
+      return;
+    }
+
+    const otpCode = generateOtpCode();
+    const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+
+    await pool.query('UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3', [
+      otpCode,
+      otpExpiresAt,
+      user.id,
+    ]);
+
+    if (user.email) {
+      await emailService.sendOtpEmail(user.email, otpCode, 'restore_account');
+    }
+
+    console.log(`🔑 [OTP RESEND RESTORE ACCOUNT]: Mã OTP khôi phục gửi lại của ${user.email || user.phone} là: ${otpCode}`);
+
+    res.status(200).json({
+      message: 'Mã xác thực OTP khôi phục tài khoản mới đã được gửi!',
+      previewOtp: otpCode,
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi gửi lại mã OTP khôi phục.', error: (error as Error).message });
+  }
+};
+
+// 13. Khôi phục tài khoản đã bị yêu cầu xóa (trong vòng 30 ngày) bằng mã OTP
 export const restoreAccount = async (req: Request, res: Response): Promise<void> => {
   const account = req.body.account || req.body.email || req.body.phone;
   const otpCode = req.body.otpCode || req.body.code;

@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { checkMemberOperationPermission } from './family.controller';
 
 const toDateOnly = (value?: string | null): string | null => {
   if (!value) return null;
@@ -74,6 +75,14 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
       message: 'Vui lòng cung cấp đầy đủ thông tin: thành viên, loại nhắc nhở, tiêu đề, tần suất và khung giờ nhắc.',
     });
     return;
+  }
+
+  if (userId && familyMemberId) {
+    const perm = await checkMemberOperationPermission(userId, familyMemberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền thêm lịch nhắc cho thành viên này.' });
+      return;
+    }
   }
 
   try {
@@ -195,8 +204,22 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
 // 4. Xóa lịch nhắc nhở
 export const deleteReminder = async (req: AuthRequest, res: Response): Promise<void> => {
   const { reminderId } = req.params;
+  const userId = req.user?.userId;
 
   try {
+    if (userId) {
+      const existing = await pool.query('SELECT family_member_id FROM reminders WHERE id = $1', [reminderId]);
+      if (existing.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lịch nhắc nhở.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền xóa lịch nhắc của thành viên này.' });
+        return;
+      }
+    }
+
     const result = await pool.query('DELETE FROM reminders WHERE id = $1 RETURNING *', [reminderId]);
     if (result.rowCount === 0) {
       await pool.query('UPDATE reminders SET is_active = FALSE WHERE id = $1', [reminderId]);
@@ -216,7 +239,23 @@ export const deleteReminder = async (req: AuthRequest, res: Response): Promise<v
 // 5. Cập nhật lịch nhắc nhở
 export const updateReminder = async (req: AuthRequest, res: Response): Promise<void> => {
   const { reminderId } = req.params;
-  const {
+  const userId = req.user?.userId;
+
+  try {
+    if (userId) {
+      const existing = await pool.query('SELECT family_member_id FROM reminders WHERE id = $1', [reminderId]);
+      if (existing.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lịch nhắc nhở.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sửa lịch nhắc của thành viên này.' });
+        return;
+      }
+    }
+
+    const {
     reminderType,
     title,
     notes,

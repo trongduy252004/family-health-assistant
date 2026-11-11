@@ -1328,3 +1328,101 @@ export const scanFamilyQRCode = async (req: AuthRequest, res: Response): Promise
     });
   }
 };
+
+/**
+ * Kiểm tra quyền thao tác trên một thành viên gia đình (familyMemberId):
+ * - Cho phép nếu familyMemberId là của chính userId.
+ * - Cho phép nếu userId là owner hoặc deputy trong nhóm gia đình của familyMemberId.
+ * - Cho phép nếu familyMemberId là người phụ thuộc (is_dependent = true) và userId là người quản lý được chỉ định (managed_by hoặc trong manager_ids).
+ * - CẤM nếu userId chỉ là thành viên thường (member) và cố thao tác trên thành viên khác.
+ */
+export const checkMemberOperationPermission = async (
+  userId: string,
+  familyMemberId: string
+): Promise<{ allowed: boolean; reason?: string }> => {
+  if (!userId || !familyMemberId) {
+    return { allowed: false, reason: 'Thiếu thông tin người dùng hoặc thành viên gia đình.' };
+  }
+
+  try {
+    // 1. Lấy thông tin thành viên mục tiêu
+    const targetRes = await pool.query(
+      `SELECT id, family_id, user_id, is_dependent, managed_by, manager_ids, display_name
+       FROM family_members WHERE id = $1`,
+      [familyMemberId]
+    );
+
+    if (targetRes.rows.length === 0) {
+      // Trường hợp không tìm thấy bằng id, thử tìm bằng user_id
+      const byUserRes = await pool.query(
+        `SELECT id, family_id, user_id, is_dependent, managed_by, manager_ids, display_name
+         FROM family_members WHERE user_id = $1 LIMIT 1`,
+        [familyMemberId]
+      );
+      if (byUserRes.rows.length === 0) {
+        return { allowed: false, reason: 'Không tìm thấy hồ sơ thành viên gia đình.' };
+      }
+      if (byUserRes.rows[0].user_id === userId) {
+        return { allowed: true };
+      }
+    }
+
+    const target = targetRes.rows[0] || {};
+
+    // 2. Nếu target là chính bản thân người gọi (cùng user_id) -> Cho phép toàn quyền
+    if (target.user_id && target.user_id === userId) {
+      return { allowed: true };
+    }
+
+    // Nếu là hồ sơ cá nhân độc lập (không có family_id) mà user_id khác -> Cấm
+    if (!target.family_id) {
+      return { allowed: false, reason: 'Bạn không có quyền thao tác trên hồ sơ của người khác.' };
+    }
+
+    // 3. Lấy vai trò của người gọi trong nhóm gia đình này
+    const callerRes = await pool.query(
+      `SELECT id, role FROM family_members WHERE family_id = $1 AND user_id = $2`,
+      [target.family_id, userId]
+    );
+
+    if (callerRes.rows.length === 0) {
+      return { allowed: false, reason: 'Bạn không thuộc nhóm gia đình của thành viên này.' };
+    }
+
+    const callerRole = callerRes.rows[0].role;
+    const callerMemberId = callerRes.rows[0].id;
+
+    // 4. Trưởng nhóm và Phó nhóm có quyền quản lý toàn bộ thành viên trong nhóm
+    if (callerRole === 'owner' || callerRole === 'deputy') {
+      return { allowed: true };
+    }
+
+    // 5. Nếu người gọi là thành viên thường (member):
+    // Chỉ được thao tác nếu target là người phụ thuộc (is_dependent = true) VÀ người gọi là người quản lý được chỉ định
+    if (target.is_dependent) {
+      const mgrIds: string[] = target.manager_ids || [];
+      const isManager =
+        target.managed_by === userId ||
+        target.managed_by === callerMemberId ||
+        mgrIds.includes(userId) ||
+        mgrIds.includes(callerMemberId);
+
+      if (isManager) {
+        return { allowed: true };
+      }
+
+      return {
+        allowed: false,
+        reason: 'Bạn không phải là người quản lý được chỉ định cho thành viên phụ thuộc này.',
+      };
+    }
+
+    // 6. Đối với các thành viên độc lập khác trong nhóm: Thành viên thường chỉ có quyền xem
+    return {
+      allowed: false,
+      reason: 'Với vai trò Thành viên, bạn chỉ có quyền xem thông tin của thành viên khác.',
+    };
+  } catch (err) {
+    return { allowed: false, reason: 'Lỗi xác thực quyền thao tác thành viên.' };
+  }
+};

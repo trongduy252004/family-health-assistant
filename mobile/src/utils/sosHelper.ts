@@ -3,6 +3,11 @@ import { emergencyService } from '../api/emergency.service';
 import { sendReminderSystemNotification } from './notifications';
 import { AppNotification } from '../context/NotificationContext';
 
+let Location: any = null;
+try {
+  Location = require('expo-location');
+} catch {}
+
 export interface LocationResult {
   latitude: number;
   longitude: number;
@@ -62,55 +67,91 @@ export const triggerSuccessVibration = () => {
 };
 
 /**
- * Lấy tọa độ GPS hiện tại (hỗ trợ cả Web Geolocation & Mobile Device)
+ * Lấy tọa độ GPS thực tế của người dùng hiện tại từ thiết bị.
+ * Xin cấp quyền truy cập vị trí trực tiếp từ hệ điều hành / trình duyệt.
  */
 export const getCurrentLocation = async (): Promise<LocationResult> => {
-  return new Promise((resolve) => {
-    let resolved = false;
-    const fallbackLocation: LocationResult = {
-      latitude: 10.8225,
-      longitude: 106.6881,
-      address: 'Đại học Công nghiệp TP.HCM (IUH), Q. Gò Vấp, TP.HCM',
-      mapUrl: 'https://www.google.com/maps/dir/?api=1&destination=10.8225,106.6881',
-    };
+  const toLocationResult = async (latitude: number, longitude: number): Promise<LocationResult> => {
+    const lat = Number(latitude.toFixed(6));
+    const lng = Number(longitude.toFixed(6));
+    let addressText = `Vị trí định vị GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
 
-    const fallbackTimer = setTimeout(() => {
-      if (!resolved) {
-        resolved = true;
-        resolve(fallbackLocation);
+    try {
+      if (Platform.OS !== 'web' && Location && Location.reverseGeocodeAsync) {
+        const places = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
+        if (places && places.length > 0) {
+          const p = places[0];
+          const parts = [p.name, p.streetNumber, p.street, p.subregion || p.district, p.city || p.region].filter(Boolean);
+          if (parts.length > 0) {
+            addressText = parts.join(', ');
+          }
+        }
+      } else {
+        const geoUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        const res = await fetch(geoUrl, { headers: { 'Accept-Language': 'vi' } });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.display_name) {
+            addressText = data.display_name;
+          }
+        }
       }
-    }, 2000);
-
-    if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          if (!resolved) {
-            resolved = true;
-            clearTimeout(fallbackTimer);
-            const lat = Number(pos.coords.latitude.toFixed(6));
-            const lng = Number(pos.coords.longitude.toFixed(6));
-            resolve({
-              latitude: lat,
-              longitude: lng,
-              address: `Vị trí định vị GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-              mapUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
-            });
-          }
-        },
-        (err) => {
-          if (!resolved) {
-            resolved = true;
-            clearTimeout(fallbackTimer);
-            resolve(fallbackLocation);
-          }
-        },
-        { enableHighAccuracy: true, timeout: 2000 }
-      );
-    } else {
-      clearTimeout(fallbackTimer);
-      resolve(fallbackLocation);
+    } catch (e) {
+      console.warn('Lỗi reverse geocode:', e);
     }
-  });
+
+    return {
+      latitude: lat,
+      longitude: lng,
+      address: addressText,
+      mapUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+    };
+  };
+
+  // 1. Xin cấp quyền và lấy tọa độ GPS trực tiếp từ thiết bị bằng expo-location
+  try {
+    if (Location && Location.requestForegroundPermissionsAsync) {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const pos = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+        if (pos?.coords) {
+          return await toLocationResult(pos.coords.latitude, pos.coords.longitude);
+        }
+      } else {
+        console.warn('Quyền truy cập vị trí bị từ chối:', status);
+      }
+    }
+  } catch (err) {
+    console.warn('Lỗi khi xin quyền qua expo-location:', err);
+  }
+
+  // 2. Dự phòng: Dùng navigator.geolocation chuẩn của trình duyệt / Web View
+  if (typeof navigator !== 'undefined' && navigator.geolocation) {
+    try {
+      const browserPos = await new Promise<GeolocationPosition>((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          resolve,
+          reject,
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+        );
+      });
+      if (browserPos?.coords) {
+        return await toLocationResult(browserPos.coords.latitude, browserPos.coords.longitude);
+      }
+    } catch (browserErr) {
+      console.warn('Lỗi navigator.geolocation:', browserErr);
+    }
+  }
+
+  // 3. Nếu người dùng từ chối cấp quyền hoặc thiết bị không có GPS, trả về thông báo rõ ràng
+  return {
+    latitude: 0,
+    longitude: 0,
+    address: 'Chưa lấy được vị trí hiện tại (Vui lòng bật GPS và cho phép truy cập vị trí)',
+    mapUrl: 'https://www.google.com/maps',
+  };
 };
 
 export interface ExecuteSOSParams {
@@ -247,4 +288,3 @@ export const executeEmergencySOS = async ({
 
   return sosData;
 };
-

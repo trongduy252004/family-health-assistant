@@ -1673,9 +1673,20 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [newUser], rowCount: 1 };
   }
 
-  if (sql.includes('SELECT * FROM users WHERE email = $1 OR phone = $1')) {
-    const account = params[0];
-    const found = inMemoryStore.users.find((u) => u.email === account || u.phone === account);
+  if (
+    sql.includes('SELECT * FROM users WHERE email = $1 OR phone = $1') ||
+    sql.includes('SELECT * FROM users WHERE LOWER(email) = LOWER($1) OR phone = $1')
+  ) {
+    const account = String(params[0] || '').toLowerCase().trim();
+    const found = inMemoryStore.users.find((u) => (u.email && u.email.toLowerCase() === account) || u.phone === account);
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('is_deleted = TRUE') && (sql.includes('SELECT * FROM users') || sql.includes('FROM users WHERE'))) {
+    const account = String(params[0] || '').toLowerCase().trim();
+    const found = inMemoryStore.users.find(
+      (u) => ((u.email && u.email.toLowerCase() === account) || u.phone === account) && (u as any).is_deleted === true
+    );
     return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
   }
 

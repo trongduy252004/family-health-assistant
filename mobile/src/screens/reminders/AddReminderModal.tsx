@@ -66,8 +66,12 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   onSuccess,
   initialData,
 }) => {
-  const { families, activeMember, setActiveMember } = useFamily();
+  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
   const { showSuccess, showError, showWarning } = useToast();
+
+  const operableFamilies = useMemo(() => {
+    return families.filter((f) => canOperateMember(f));
+  }, [families, canOperateMember]);
 
   // 1. Member selection
   const [selectedMember, setSelectedMember] = useState<{
@@ -135,13 +139,20 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
   // Auto select active user on open
   useEffect(() => {
-    if (activeMember) {
+    if (activeMember && canOperateMember(activeMember)) {
       setSelectedMember({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
       });
+    } else if (operableFamilies && operableFamilies.length > 0) {
+      setSelectedMember({
+        memberId: operableFamilies[0].member_id,
+        displayName: operableFamilies[0].display_name,
+      });
+    } else {
+      setSelectedMember(null);
     }
-  }, [activeMember, visible]);
+  }, [activeMember, operableFamilies, visible, canOperateMember]);
 
   // Populate or reset form when modal opens or initialData changes
   useEffect(() => {
@@ -312,9 +323,14 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   };
 
   const handleSubmit = async () => {
-    // 1. Check member
+    // 1. Check member & permission
     if (!selectedMember?.memberId) {
       showError('Vui lòng chọn thành viên cho lịch nhắc.');
+      return;
+    }
+
+    if (!canOperateMember(selectedMember.memberId)) {
+      showError('Chế độ chỉ xem: Bạn không có quyền thêm lịch nhắc cho thành viên này.');
       return;
     }
 
@@ -953,7 +969,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 <ScrollView style={{ maxHeight: 340 }}>
                   {/* Member Picker */}
                   {pickerModal === 'member' &&
-                    families.map((item) => (
+                    operableFamilies.map((item) => (
                       <TouchableOpacity
                         key={item.member_id}
                         style={[

@@ -30,7 +30,13 @@
     "plugins": [
       "expo-secure-store",
       "expo-notifications",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Cho phép FamilyHealth AI truy cập vị trí hiện tại để gửi cảnh báo SOS."
+        }
+      ]
     ],
     "extra": {
       "eas": {

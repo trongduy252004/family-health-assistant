@@ -83,7 +83,12 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   onSuccess,
   initialData,
 }) => {
-  const { families, activeMember, setActiveMember } = useFamily();
+  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
+
+  // Danh sách các thành viên mà user có quyền ghi nhận sinh hiệu
+  const operableFamilies = useMemo(() => {
+    return families.filter((f) => canOperateMember(f));
+  }, [families, canOperateMember]);
 
   // Selected member & type
   const [selectedMember, setSelectedMember] = useState<{
@@ -131,20 +136,22 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   // Sync active member
   useEffect(() => {
-    if (activeMember) {
+    if (activeMember && canOperateMember(activeMember)) {
       setSelectedMember({
         memberId: activeMember.memberId,
         displayName: activeMember.displayName,
         relationship: activeMember.relationship || activeMember.role,
       });
-    } else if (families && families.length > 0) {
+    } else if (operableFamilies && operableFamilies.length > 0) {
       setSelectedMember({
-        memberId: families[0].member_id,
-        displayName: families[0].display_name,
-        relationship: families[0].relationship || families[0].role,
+        memberId: operableFamilies[0].member_id,
+        displayName: operableFamilies[0].display_name,
+        relationship: operableFamilies[0].relationship || operableFamilies[0].role,
       });
+    } else {
+      setSelectedMember(null);
     }
-  }, [activeMember, families, visible]);
+  }, [activeMember, operableFamilies, visible, canOperateMember]);
 
   // Clean-up voice recorder when modal hides
   useEffect(() => {
@@ -454,6 +461,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   const handleSubmit = async () => {
     if (!selectedMember?.memberId) {
       Alert.alert('Thiếu thông tin', 'Vui lòng chọn thành viên cần đo sinh hiệu.');
+      return;
+    }
+
+    if (!canOperateMember(selectedMember.memberId)) {
+      Alert.alert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem dữ liệu của thành viên này.');
       return;
     }
 
@@ -1302,7 +1314,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 </TouchableOpacity>
               </View>
               <ScrollView style={{ maxHeight: 320 }}>
-                {families.map((item) => {
+                {operableFamilies.map((item) => {
                   const isSelected = selectedMember?.memberId === item.member_id;
                   return (
                     <TouchableOpacity
