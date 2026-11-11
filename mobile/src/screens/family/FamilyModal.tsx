@@ -87,8 +87,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           (f) =>
             f &&
             f.family_id === currentFamId &&
-            ((user?.id && (f as any).user_id === user.id) ||
-              f.member_id === selfMember?.member_id)
+            ((user?.id && String((f as any).user_id || '').toLowerCase() === String(user.id).toLowerCase()) ||
+              (selfMember?.member_id && f.member_id === selfMember.member_id))
         )
       : null;
 
@@ -705,12 +705,26 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const handleDissolveFamily = async () => {
     if (!activeMember?.familyId) return;
 
-    // Nếu thành viên hoặc phó nhóm nhấn giải tán nhóm: thông báo "Chỉ có trưởng nhóm mới giải tán nhóm"
-    if (effectiveUserRole !== 'owner') {
-      showAlert('Thông báo', 'Chỉ có trưởng nhóm mới giải tán nhóm');
+    // Phân loại thông báo chính xác cho từng vai trò đối tượng:
+    // 1. Nếu là Thành viên:
+    if (effectiveUserRole === 'member') {
+      showAlert(
+        'Không có quyền giải tán nhóm',
+        `Bạn đang là Thành viên trong nhóm gia đình "${currentFamilyName || 'Gia đình'}". Chỉ có Trưởng nhóm mới có quyền giải tán nhóm gia đình. Nếu không muốn tiếp tục tham gia nhóm, bạn có thể chọn "Rời khỏi gia đình này".`
+      );
       return;
     }
 
+    // 2. Nếu là Phó nhóm:
+    if (effectiveUserRole === 'deputy') {
+      showAlert(
+        'Không có quyền giải tán nhóm',
+        `Bạn đang là Phó nhóm trong nhóm gia đình "${currentFamilyName || 'Gia đình'}". Quyền giải tán nhóm gia đình chỉ thuộc về Trưởng nhóm. Nếu không muốn tiếp tục quản lý nhóm, bạn có thể chọn "Rời khỏi gia đình này".`
+      );
+      return;
+    }
+
+    // 3. Nếu là Trưởng nhóm (owner):
     const isSoleMember = eligibleSuccessors.length === 0;
 
     showAlert(
@@ -732,7 +746,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               await refreshFamilies();
               onClose();
             } catch (e: any) {
-              showAlert('Lỗi', e?.response?.data?.message || 'Chỉ có trưởng nhóm mới giải tán nhóm');
+              showAlert('Không có quyền', e?.response?.data?.message || 'Chỉ có Trưởng nhóm mới có quyền giải tán nhóm gia đình.');
             } finally {
               setLoading(false);
             }
@@ -1395,7 +1409,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   <InputField
                     label="Mã mời gia đình *"
-                    placeholder="VD: FH8888"
+                    placeholder="Nhập mã mời 6 ký tự"
                     value={inviteCode}
                     onChangeText={(t) => setInviteCode(t.toUpperCase())}
                     autoCapitalize="characters"
@@ -2389,7 +2403,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </Text>
                 <InputField
                   label="Mã mời gia đình (*)"
-                  placeholder="Ví dụ: FH8888"
+                  placeholder="Nhập mã mời 6 ký tự"
                   value={joinCodeInput}
                   onChangeText={(t) => setJoinCodeInput(t.toUpperCase())}
                   autoCapitalize="characters"

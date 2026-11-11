@@ -241,7 +241,7 @@ function getStandardScheduleInfo(diseaseName: string, totalDoses: number): {
 
 const AGE_FILTER_OPTIONS = [
   { id: 'all', label: 'Tất cả' },
-  { id: 'upcoming_year', label: 'Đến hạn trong năm nay' },
+  { id: 'upcoming_year', label: 'Mũi tiêm đã đến' },
   { id: 'infant', label: '0 - 12 tháng' },
   { id: 'toddler', label: '1 - 6 tuổi' },
   { id: 'teen', label: '7 - 18 tuổi' },
@@ -628,27 +628,37 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       if (selectedFilter === 'upcoming_year') {
         const now = new Date();
         const todayStr = now.toISOString().slice(0, 10);
-        const oneYearLaterStr = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-        const currentMonths = memberAgeInfo?.months ?? 0;
+        let currentMonths = memberAgeInfo?.months;
+        if (currentMonths === undefined && suggestedBirthDate) {
+          const [bY, bM] = suggestedBirthDate.slice(0, 10).split('-').map(Number);
+          currentMonths = (now.getFullYear() - bY) * 12 + (now.getMonth() + 1 - bM);
+        }
+        if (currentMonths === undefined) currentMonths = 0;
 
         return card.items.some((item) => {
           if (item.status === 'completed' || item.status === 'skipped') return false;
-          // Mũi tiếp theo nếu mũi 1 chưa tiêm thì chưa thể có lịch trong năm
+          // Bỏ qua các bệnh không có độ tuổi tiêm cố định (chỉ tiêm khi có chỉ định/phơi nhiễm như Dại, Tả...)
+          if (isNonFixedAgeDisease(item.disease_prevented || item.vaccine_name, item.target_age_group)) {
+            return false;
+          }
+
+          // Mũi tiếp theo (dose_order > 1): nếu mũi 1 chưa tiêm thì chưa thể đến lịch mũi sau
           if (Number(item.dose_order) > 1 && !item.scheduled_date) return false;
 
           const targetMonths = item.target_age_months ?? -1;
           const scheduled = item.scheduled_date ? item.scheduled_date.slice(0, 10) : '';
 
-          // 1. Thuộc mốc tuổi trong năm hiện tại (trong vòng 12 tháng tới)
-          const isAgeInYear = targetMonths >= currentMonths && targetMonths < currentMonths + 12;
+          // ĐÃ ĐỦ TUỔI ĐỂ TIÊM dựa vào ngày sinh đã nhập:
+          // 1. Ngày hẹn dự kiến theo ngày sinh <= ngày hôm nay (đã đến hoặc quá hạn)
+          const isDateReached = Boolean(scheduled && scheduled <= todayStr);
 
-          // 2. Ngày khuyến nghị tiêm nằm trong vòng 12 tháng tới
-          const isDateInYear = Boolean(scheduled && scheduled >= todayStr && scheduled <= oneYearLaterStr);
+          // 2. Độ tuổi quy định của mũi tiêm <= độ tuổi hiện tại tính theo ngày sinh
+          const isAgeReached = targetMonths >= 0 && targetMonths <= currentMonths;
 
-          // 3. Vắc xin Cúm mùa tiêm định kỳ hàng năm
-          const isFlu = /cúm/i.test(card.name);
+          // 3. Vắc xin Cúm mùa: Người từ đủ 6 tháng tuổi trở lên đã đủ tuổi tiêm
+          const isFlu = /cúm/i.test(card.name) && currentMonths >= 6;
 
-          return isAgeInYear || isDateInYear || isFlu;
+          return isDateReached || isAgeReached || isFlu;
         });
       }
 
@@ -1294,7 +1304,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <View style={styles.noFilterCard}>
                 <Text style={styles.noFilterText}>
                   {selectedFilter === 'upcoming_year'
-                    ? 'Không có mũi tiêm nào đến hạn trong năm nay.'
+                    ? 'Không có mũi tiêm nào đã đến độ tuổi tiêm (hoặc các mũi đến tuổi đều đã tiêm đủ).'
                     : 'Không có mũi tiêm nào trong nhóm tuổi này.'}
                 </Text>
               </View>

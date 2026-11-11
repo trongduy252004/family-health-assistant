@@ -213,9 +213,10 @@ export const extractInviteCodeFromRaw = (raw: string): string => {
 };
 
 /**
- * Quét nhận diện mã QR từ ảnh bằng Web BarcodeDetector API (trên trình duyệt điện thoại)
+ * Quét nhận diện mã QR từ ảnh (Hỗ trợ BarcodeDetector trên Web & AI Vision Decoder trên Expo Go Native)
  */
-export const scanQRFromImageUri = async (imageUri: string): Promise<string | null> => {
+export const scanQRFromImageUri = async (imageUri: string, imageBase64?: string): Promise<string | null> => {
+  // 1. Thử quét nhanh bằng Web BarcodeDetector nếu chạy trên trình duyệt hỗ trợ
   if (Platform.OS === 'web' && typeof window !== 'undefined' && 'BarcodeDetector' in window) {
     try {
       const BarcodeDetectorClass = (window as any).BarcodeDetector;
@@ -239,6 +240,25 @@ export const scanQRFromImageUri = async (imageUri: string): Promise<string | nul
       console.warn('BarcodeDetector không quét được:', e);
     }
   }
+
+  // 2. Quét thực tế trên Expo Go (iOS / Android Native) hoặc Web fallback thông qua AI Vision Decoder
+  try {
+    const { familyService } = await import('../api/family.service');
+    let base64Payload = imageBase64;
+    if (!base64Payload && imageUri && imageUri.startsWith('data:')) {
+      base64Payload = imageUri;
+    }
+    const res = await familyService.scanQRCode({
+      imageBase64: base64Payload,
+      imageUrl: (!base64Payload && imageUri.startsWith('http')) ? imageUri : undefined,
+    });
+    if (res && res.inviteCode) {
+      return extractInviteCodeFromRaw(res.inviteCode);
+    }
+  } catch (err) {
+    console.warn('Lỗi quét QR bằng AI Vision backend:', err);
+  }
+
   return null;
 };
 

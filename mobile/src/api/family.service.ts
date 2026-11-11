@@ -54,6 +54,11 @@ export const familyService = {
     return response.data;
   },
 
+  async scanQRCode(payload: { imageBase64?: string; imageUrl?: string }): Promise<{ success: boolean; inviteCode: string; rawPayload?: string }> {
+    const response = await apiClient.post('/family/scan-qr', payload);
+    return response.data;
+  },
+
   async getMyFamilies(): Promise<MyFamilyItem[]> {
     const response = await apiClient.get<{ families: MyFamilyItem[] }>('/family/my-families');
     return response.data.families;

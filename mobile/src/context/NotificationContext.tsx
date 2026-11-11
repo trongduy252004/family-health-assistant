@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
+import { Linking, Platform } from 'react-native';
+import { navigate } from '../navigation/navigationRef';
 import { useFamily } from './FamilyContext';
 import { useAuth } from './AuthContext';
 import { remindersService } from '../api/reminders.service';
@@ -7,6 +9,7 @@ import { vitalsService } from '../api/vitals.service';
 import { treatmentService } from '../api/treatment.service';
 import { vaccineService } from '../api/vaccine.service';
 import { insuranceService } from '../api/insurance.service';
+import { emergencyService } from '../api/emergency.service';
 import { storage } from '../api/client';
 import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
 import { formatDateVN, formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
@@ -24,7 +27,7 @@ export type NotificationCategory = 'all' | 'reminders' | 'medical' | 'group';
 
 export interface AppNotification {
   id: string;
-  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning' | 'treatment_roadmap' | 'vaccine_schedule' | 'insurance_expiry';
+  type: 'reminder_due' | 'medical_exam' | 'new_member' | 'group_info' | 'vitals_warning' | 'treatment_roadmap' | 'vaccine_schedule' | 'insurance_expiry' | 'sos_emergency';
   category: 'reminders' | 'medical' | 'group';
   title: string;
   description: string;
@@ -46,6 +49,7 @@ interface NotificationContextType {
   openModal: () => void;
   closeModal: () => void;
   refreshNotifications: () => Promise<void>;
+  addAppNotification: (notif: AppNotification) => void;
   markAsRead: (id: string) => void;
   markAllAsRead: () => void;
   completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string, status?: 'completed' | 'skipped') => Promise<void>;
@@ -97,6 +101,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   // Lắng nghe khi người dùng bấm vào thông báo hệ thống trên màn hình chính
   useEffect(() => {
     const unsubscribe = subscribeNotificationClick((data: any) => {
+      if (data?.mapUrl) {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.open(data.mapUrl, '_blank');
+        } else {
+          Linking.openURL(data.mapUrl).catch(() => {});
+        }
+      }
+      if (data?.kind === 'vaccine-reminder' || data?.vaccineId) {
+        navigate('RemindersTab', { stream: 'vaccine' });
+      }
       if (data?.reminderId) {
         const found = memberReminders.find((r) => r.id === data.reminderId);
         if (found) {
@@ -467,9 +481,47 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const res = await vaccineService.getMemberSchedule(target.memberId);
         const vaccines = res.vaccines || [];
 
+        // Lấy thời điểm tạo tài khoản / tham gia nhóm gia đình / tạo hồ sơ tiêm chủng
+        const famMember = families?.find((f) => f.member_id === target.memberId);
+        const memberCreationDateStr =
+          famMember?.joined_at ||
+          (famMember as any)?.created_at ||
+          (target.isSelf && ((user as any)?.created_at || (user as any)?.createdAt));
+
+        let creationThreshold: number | null = null;
+        if (memberCreationDateStr) {
+          const d = new Date(memberCreationDateStr);
+          if (!isNaN(d.getTime())) {
+            creationThreshold = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+          }
+        }
+
+        // Chỉ hiển thị thông báo quá hạn đối với những mũi tiêm tính từ độ tuổi lúc tạo tài khoản trở về sau
+        // Các mũi tiêm khuyến nghị thuộc về quá khứ trước khi dùng ứng dụng sẽ không phát thông báo nhắc nhở
         const overdueList = vaccines
-          .filter((v: any) => v.status === 'overdue' && v.scheduled_date)
-          .slice(0, 2);
+          .filter((v: any) => {
+            if (v.status !== 'overdue' || !v.scheduled_date) return false;
+
+            const schedTime = new Date(v.scheduled_date).getTime();
+            if (isNaN(schedTime)) return false;
+
+            if (creationThreshold && schedTime < creationThreshold) {
+              return false;
+            }
+
+            if (!creationThreshold && v.created_at) {
+              const vCreated = new Date(v.created_at);
+              if (!isNaN(vCreated.getTime())) {
+                const vCreatedThreshold = new Date(vCreated.getFullYear(), vCreated.getMonth(), vCreated.getDate()).getTime();
+                if (schedTime < vCreatedThreshold) {
+                  return false;
+                }
+              }
+            }
+
+            return true;
+          })
+          .slice(0, 3);
 
         for (const v of overdueList) {
           const notifId = `vac_overdue_${v.id}`;
@@ -539,16 +591,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setMemberReminders(allReminders);
 
     try {
-      // 6. Thông báo thành viên mới gia nhập nhóm gần đây (trong 24 giờ qua)
+      // 6. Thông báo thành viên mới gia nhập nhóm gần đây
       if (families && families.length > 0) {
         families.forEach((mem) => {
-          const joinedAt = (mem as any).joined_at;
+          const joinedAt = (mem as any).joined_at || (mem as any).joinedAt || (mem as any).created_at;
           if (!joinedAt) return;
           const memDate = new Date(joinedAt);
           if (isNaN(memDate.getTime())) return;
           const diffMs = now.getTime() - memDate.getTime();
-          if (diffMs > 24 * 60 * 60 * 1000 || diffMs < 0) return;
-          if (mem.member_id === selfMember?.member_id) return;
+          if (diffMs > 7 * 24 * 60 * 60 * 1000 || diffMs < 0) return;
+          if (mem.member_id === selfMember?.member_id || (mem.user_id && mem.user_id === user?.id)) return;
 
           const notifId = `mem_joined_${mem.member_id}`;
           if (completedNotifIds.includes(notifId)) return;
@@ -660,6 +712,39 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       console.warn('Lỗi kiểm tra thông báo BHYT:', e);
     }
 
+    // Kiểm tra các tín hiệu cảnh báo cấp cứu SOS đang hoạt động trong gia đình
+    if (activeMember?.familyId) {
+      try {
+        const sosAlerts = await emergencyService.getActiveAlerts(activeMember.familyId);
+        if (Array.isArray(sosAlerts) && sosAlerts.length > 0) {
+          for (const alert of sosAlerts) {
+            const notifId = `sos_${alert.alertId || alert.triggeredAt}`;
+            const mapUrl =
+              alert.mapUrl ||
+              (alert.location
+                ? `https://www.google.com/maps/dir/?api=1&destination=${alert.location.latitude},${alert.location.longitude}`
+                : undefined);
+            aggregated.push({
+              id: notifId,
+              type: 'sos_emergency',
+              category: 'group',
+              title: `🚨 BÁO ĐỘNG SOS: ${alert.senderName || 'Người thân'}`,
+              description: `Vị trí: ${alert.location?.address || 'Đã định vị GPS'}. Chạm vào để mở Google Maps dẫn đường ngay!`,
+              timeLabel: formatSmartRelativeTimeVN(new Date(alert.triggeredAt || Date.now())),
+              icon: '🚨',
+              memberName: alert.senderName,
+              isRead: readIds.includes(notifId),
+              rawDate: new Date(alert.triggeredAt || Date.now()),
+              data: {
+                mapUrl,
+                alert,
+              },
+            });
+          }
+        }
+      } catch (err) {}
+    }
+
     // Lọc trùng lặp id
     const seenIds = new Set<string>();
     const uniqueList = aggregated.filter((item) => {
@@ -677,6 +762,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (a.isRead && !b.isRead) return 1;
 
       const getPriority = (item: AppNotification) => {
+        if (item.type === 'sos_emergency') return 10;
         if (item.type === 'vitals_warning') return 4;
         if (item.type === 'insurance_expiry' && item.timeLabel.includes('Hôm nay')) return 4;
         if (item.type === 'reminder_due' && item.timeLabel.includes('Hôm nay')) return 3;
@@ -702,7 +788,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     refreshNotifications();
     const syncInterval = setInterval(() => {
       refreshNotifications();
-    }, 30000);
+    }, 8000);
     return () => clearInterval(syncInterval);
   }, [refreshNotifications]);
 
@@ -920,6 +1006,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }, 10 * 60 * 1000);
   };
 
+  const addAppNotification = useCallback((notif: AppNotification) => {
+    setNotifications((prev) => [notif, ...prev.filter((n) => n.id !== notif.id)]);
+  }, []);
+
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   return (
@@ -934,6 +1024,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         openModal: () => setShowModal(true),
         closeModal: () => setShowModal(false),
         refreshNotifications,
+        addAppNotification,
         markAsRead,
         markAllAsRead,
         completeReminderNotif,

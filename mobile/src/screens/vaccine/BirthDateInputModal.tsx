@@ -158,7 +158,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
               <Text style={styles.subtitle}>
                 {initialBirthDate
                   ? `Hồ sơ của ${memberName} đã có ngày sinh ghi nhận bên dưới. Vui lòng kiểm tra và xác nhận để hệ thống thiết lập lộ trình tiêm phòng chuẩn.`
-                  : `Ngày sinh của ${memberName} giúp hệ thống tính số tuổi hiện tại và gợi ý các mũi tiêm sắp tới trong năm.`}
+                  : `Ngày sinh của ${memberName} giúp hệ thống tính số tuổi hiện tại và gợi ý các mũi tiêm đã đến độ tuổi tiêm phòng.`}
               </Text>
 
               {/* Nếu đã có ngày sinh trong hồ sơ: Hiện nổi bật để người dùng kiểm tra & xác nhận */}

@@ -10,6 +10,8 @@ import {
   ActivityIndicator,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Linking,
+  Platform,
 } from 'react-native';
 import { useNotifications, NotificationCategory, AppNotification } from '../../context/NotificationContext';
 import { navigate } from '../../navigation/navigationRef';
@@ -49,8 +51,6 @@ export const NotificationModal: React.FC = () => {
     completeReminderNotif,
     dismissNotification,
   } = useNotifications();
-
-  if (!showModal) return null;
 
   // Phân trang danh sách thông báo: 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
   const PAGE_SIZE = 10;
@@ -94,17 +94,36 @@ export const NotificationModal: React.FC = () => {
     markAsRead(item.id);
     closeModal();
 
-    if (item.type === 'vitals_warning') {
+    if (item.type === 'sos_emergency' || item.data?.mapUrl) {
+      if (item.data?.mapUrl) {
+        if (Platform.OS === 'web' && typeof window !== 'undefined') {
+          window.open(item.data.mapUrl, '_blank');
+        } else {
+          Linking.openURL(item.data.mapUrl).catch(() => {});
+        }
+      }
+      return;
+    }
+
+    if (item.type === 'vaccine_schedule') {
+      navigate('RemindersTab', { stream: 'vaccine' });
+    } else if (item.type === 'vitals_warning') {
       navigate('VitalsTab');
     } else if (item.type === 'insurance_expiry') {
       navigate('ProfileTab');
-    } else if (item.type === 'medical_exam' || item.category === 'medical') {
-      navigate('RecordsTab');
-    } else if (item.type === 'new_member' || item.type === 'group_info' || item.category === 'group') {
+    } else if (item.type === 'new_member' || item.type === 'group_info') {
       navigate('ProfileTab');
-    } else if (item.type === 'vaccine_schedule') {
-      navigate('RemindersTab', { stream: 'vaccine' });
-    } else if (item.type === 'reminder_due' || item.category === 'reminders') {
+    } else if (item.type === 'treatment_roadmap') {
+      navigate('RemindersTab', { stream: 'treatment' });
+    } else if (item.type === 'reminder_due') {
+      navigate('RemindersTab', { stream: 'daily' });
+    } else if (item.type === 'medical_exam') {
+      navigate('RecordsTab');
+    } else if (item.category === 'medical') {
+      navigate('RecordsTab');
+    } else if (item.category === 'group') {
+      navigate('ProfileTab');
+    } else if (item.category === 'reminders') {
       navigate('RemindersTab', { stream: 'daily' });
     } else {
       navigate('HomeTab');
@@ -215,6 +234,32 @@ export const NotificationModal: React.FC = () => {
                         </Text>
 
                         <View style={styles.notifActionsRow}>
+                          {item.type === 'vaccine_schedule' ? (
+                            <TouchableOpacity
+                              style={styles.completeNotifBtn}
+                              onPress={() => {
+                                markAsRead(item.id);
+                                closeModal();
+                                navigate('RemindersTab', { stream: 'vaccine' });
+                              }}
+                            >
+                              <Text style={styles.completeNotifBtnText}>💉 Xem sổ tiêm chủng</Text>
+                            </TouchableOpacity>
+                          ) : null}
+
+                          {item.type === 'new_member' ? (
+                            <TouchableOpacity
+                              style={styles.completeNotifBtn}
+                              onPress={() => {
+                                markAsRead(item.id);
+                                closeModal();
+                                navigate('ProfileTab');
+                              }}
+                            >
+                              <Text style={styles.completeNotifBtnText}>👥 Xem gia đình</Text>
+                            </TouchableOpacity>
+                          ) : null}
+
                           {item.type === 'insurance_expiry' ? (
                             <TouchableOpacity
                               style={styles.completeNotifBtn}

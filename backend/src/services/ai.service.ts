@@ -833,3 +833,71 @@ export const calculateFamilyHealthScore = async (familyId: string): Promise<Fami
     };
   }
 };
+
+// ==============================================================================
+// TÍNH NĂNG: QUÉT VÀ GIẢI MÃ MÃ QR CODE / MÃ MỜI GIA ĐÌNH BẰNG AI VISION
+// ==============================================================================
+export const scanQRCodeImage = async ({
+  imageBase64,
+  imageUrl,
+}: OCRScanParams): Promise<{ inviteCode: string | null; rawPayload: string | null }> => {
+  const promptInstruction = `
+    Bạn là hệ thống nhận diện và giải mã mã QR Code & Barcode thông minh (AI Barcode & QR Reader).
+    Nhiệm vụ: Phân tích kỹ bức ảnh được chụp từ camera hoặc tải lên. Bức ảnh chứa mã QR Code, mã vạch hoặc màn hình điện thoại hiển thị mã mời nhóm gia đình.
+
+    1. Quét và giải mã nội dung của mã QR Code trong bức ảnh.
+    2. Nếu mã QR chứa chuỗi JSON (ví dụ: {"inviteCode":"FH1234"} hoặc {"code":"..."}), hãy trích xuất mã mời đó.
+    3. Nếu ảnh chụp hiển thị trực tiếp mã mời gia đình (thường gồm 6 - 8 ký tự chữ và số, ví dụ "FHA123", "ABC890", hoặc chuỗi chữ in hoa), hãy trích xuất mã đó.
+    4. Trả về DUY NHẤT một đối tượng JSON có định dạng:
+    {
+      "inviteCode": "MÃ_MỜI_VIẾT_HOA_NẾU_TÌM_THẤY_HOẶC_NULL",
+      "rawPayload": "TOÀN_BỘ_NỘI_DUNG_GIẢI_MÃ_ĐƯỢC"
+    }
+
+    Nếu trong ảnh hoàn toàn không có mã QR, mã vạch hoặc mã mời nào, trả về:
+    {
+      "inviteCode": null,
+      "rawPayload": null
+    }
+  `;
+
+  if (getAiClient() && (imageBase64 || imageUrl)) {
+    try {
+      const parts: any[] = [{ text: promptInstruction }];
+      if (imageBase64) {
+        let mimeType = 'image/jpeg';
+        const matchMime = imageBase64.match(/^data:(image\/[a-zA-Z+]+);base64,/);
+        if (matchMime) {
+          mimeType = matchMime[1];
+        }
+        const cleanBase64 = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
+        parts.push({
+          inlineData: {
+            mimeType,
+            data: cleanBase64,
+          },
+        });
+      }
+
+      const response = await callGemini(parts);
+      const rawText = response.text || '';
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        let code = parsed.inviteCode ? String(parsed.inviteCode).trim().toUpperCase() : null;
+        if (!code && parsed.rawPayload) {
+          const m = String(parsed.rawPayload).match(/[A-Z0-9]{6,8}/i);
+          if (m) code = m[0].toUpperCase();
+        }
+        return {
+          inviteCode: code,
+          rawPayload: parsed.rawPayload || rawText,
+        };
+      }
+    } catch (err) {
+      console.warn('Lỗi gọi Gemini QR scanner:', err);
+    }
+  }
+
+  return { inviteCode: null, rawPayload: null };
+};

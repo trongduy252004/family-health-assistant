@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,11 @@ import {
 } from 'react-native';
 import { emergencyService } from '../../api/emergency.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
+import { useAuth } from '../../context/AuthContext';
+import { useFamily } from '../../context/FamilyContext';
+import { useNotifications } from '../../context/NotificationContext';
+import { startHoldVibration, stopHoldVibration, executeEmergencySOS } from '../../utils/sosHelper';
+import { SOSHoldingOverlay } from './SOSHoldingOverlay';
 
 interface SOSModalProps {
   visible: boolean;
@@ -29,52 +34,96 @@ export const SOSModal: React.FC<SOSModalProps> = ({
   memberId,
   memberName,
 }) => {
+  const { user } = useAuth();
+  const { families } = useFamily();
+  const { addAppNotification } = useNotifications();
   const { scaleFont, isSeniorMode } = useSeniorMode();
   const [isTriggered, setIsTriggered] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [sosData, setSosData] = useState<any>(null);
 
+  // Nhấn giữ 2-3s
+  const [holdingSOS, setHoldingSOS] = useState(false);
+  const [sosProgress, setSosProgress] = useState(0);
+  const [sosCountdown, setSosCountdown] = useState(3);
+  const [sosOverlayTriggered, setSosOverlayTriggered] = useState(false);
+  const holdStartTimeRef = useRef<number>(0);
+  const holdIntervalRef = useRef<any>(null);
+
   const handleTriggerSOS = async () => {
-    if (!familyId || !memberId) return;
     setLoading(true);
     try {
-      const data = await emergencyService.triggerSOS({
+      const data = await executeEmergencySOS({
         familyId,
-        familyMemberId: memberId,
-        latitude: 10.8225,
-        longitude: 106.6881,
-        address: 'Đại học Công nghiệp TP.HCM (IUH), Q. Gò Vấp, TP.HCM',
-        message: 'Tôi đang cần trợ giúp y tế khẩn cấp!',
+        memberId,
+        senderName: memberName || user?.full_name,
+        user,
+        families,
+        addAppNotification,
       });
       setSosData(data);
       setIsTriggered(true);
     } catch (e) {
-      // Fallback hiển thị dữ liệu giả lập khẩn cấp
-      setSosData({
-        senderName: memberName || 'Thành viên gia đình',
-        location: {
-          address: 'Khuôn viên Trường ĐH Công Nghiệp TP.HCM (IUH), Gò Vấp',
-          latitude: 10.8225,
-          longitude: 106.6881,
-        },
-        emergencyMedicalId: {
-          bloodType: 'O+',
-          allergies: 'Dị ứng kháng sinh nhóm Penicillin',
-          underlyingConditions: 'Tăng huyết áp độ 2, Tiền sử thiếu máu cơ tim',
-          activeMedications: [
-            { name: 'Amlodipine 5mg', dosage: '1 viên/sáng' },
-            { name: 'Aspirin 81mg', dosage: '1 viên/chiều' },
-          ],
-          emergencyContacts: [
-            { display_name: 'Trưởng nhóm (Bố/Mẹ)', phone: '0901234567', role: 'owner' },
-            { display_name: 'Phó nhóm (Người chăm sóc)', phone: '0987654321', role: 'deputy' },
-          ],
-        },
-      });
+      console.warn('Lỗi khi kích hoạt SOS:', e);
       setIsTriggered(true);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSOSPressIn = () => {
+    holdStartTimeRef.current = Date.now();
+    setHoldingSOS(true);
+    setSosProgress(0);
+    setSosCountdown(3);
+    setSosOverlayTriggered(false);
+
+    startHoldVibration();
+
+    const HOLD_DURATION = 2500;
+    const INTERVAL_STEP = 50;
+
+    holdIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - holdStartTimeRef.current;
+      const progressRatio = Math.min(1, elapsed / HOLD_DURATION);
+      setSosProgress(progressRatio);
+
+      const remainingSecs = Math.max(1, Math.ceil((HOLD_DURATION - elapsed) / 1000));
+      setSosCountdown(remainingSecs);
+
+      if (elapsed >= HOLD_DURATION) {
+        if (holdIntervalRef.current) {
+          clearInterval(holdIntervalRef.current);
+          holdIntervalRef.current = null;
+        }
+        triggerFromHold();
+      }
+    }, INTERVAL_STEP);
+  };
+
+  const handleSOSPressOut = () => {
+    stopHoldVibration();
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    const elapsed = Date.now() - holdStartTimeRef.current;
+    setHoldingSOS(false);
+
+    // Nhấp nhanh dưới 400ms -> cũng kích hoạt luôn
+    if (elapsed < 400 && !sosOverlayTriggered) {
+      handleTriggerSOS();
+    }
+  };
+
+  const triggerFromHold = async () => {
+    setSosOverlayTriggered(true);
+    stopHoldVibration();
+    await handleTriggerSOS();
+    setTimeout(() => {
+      setHoldingSOS(false);
+      setSosOverlayTriggered(false);
+    }, 1500);
   };
 
   const handleCall = (phoneNumber: string) => {
@@ -119,7 +168,8 @@ export const SOSModal: React.FC<SOSModalProps> = ({
 
                 <TouchableOpacity
                   activeOpacity={0.85}
-                  onPress={handleTriggerSOS}
+                  onPressIn={handleSOSPressIn}
+                  onPressOut={handleSOSPressOut}
                   disabled={loading}
                   style={styles.sosCircleBtn}
                 >
@@ -130,7 +180,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                       <Text style={styles.sosIcon}>🚨</Text>
                       <Text style={[styles.sosBtnText, { fontSize: scaleFont(26) }]}>SOS</Text>
                       <Text style={[styles.sosSubText, { fontSize: scaleFont(11) }]}>
-                        CHẠM ĐỂ BÁO ĐỘNG
+                        GIỮ 2-3 GIÂY ĐỂ BÁO ĐỘNG
                       </Text>
                     </>
                   )}
@@ -159,6 +209,24 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                     <Text style={[styles.statusSub, { fontSize: scaleFont(12) }]}>
                       Vị trí: {sosData?.location?.address || 'TP. Hồ Chí Minh'}
                     </Text>
+                    {Boolean(sosData?.mapUrl || sosData?.location?.mapUrl) && (
+                      <TouchableOpacity
+                        style={styles.openMapBtn}
+                        onPress={() => {
+                          const url = sosData?.mapUrl || sosData?.location?.mapUrl;
+                          if (url) {
+                            if (Platform.OS === 'web' && typeof window !== 'undefined') {
+                              window.open(url, '_blank');
+                            } else {
+                              Linking.openURL(url).catch(() => {});
+                            }
+                          }
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.openMapBtnText}>🗺️ Mở Google Maps dẫn đường</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </View>
 
@@ -255,6 +323,13 @@ export const SOSModal: React.FC<SOSModalProps> = ({
         </View>
         </TouchableWithoutFeedback>
       </TouchableOpacity>
+
+      <SOSHoldingOverlay
+        visible={holdingSOS}
+        progress={sosProgress}
+        countdownSeconds={sosCountdown}
+        isTriggered={sosOverlayTriggered}
+      />
     </Modal>
   );
 };
@@ -391,6 +466,19 @@ const styles = StyleSheet.create({
   statusSub: {
     color: '#B91C1C',
     marginTop: 2,
+  },
+  openMapBtn: {
+    backgroundColor: '#0284C7',
+    paddingVertical: 7,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    marginTop: 8,
+    alignSelf: 'flex-start',
+  },
+  openMapBtnText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
   },
   medicalIdCard: {
     backgroundColor: '#FFFBEB',

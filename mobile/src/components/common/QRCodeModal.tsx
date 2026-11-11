@@ -25,7 +25,7 @@ interface QRCodeModalProps {
 export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   visible,
   onClose,
-  inviteCode = 'FH89AB',
+  inviteCode = '',
   familyName = 'Gia đình của tôi',
   onOpenScanner,
 }) => {

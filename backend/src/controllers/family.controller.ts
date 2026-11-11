@@ -190,15 +190,15 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
     if (existingPersonal.rows.length > 0) {
       memberRes = await pool.query(
         `UPDATE family_members
-         SET family_id = $1, display_name = $2, role = 'member', relationship = $3
+         SET family_id = $1, display_name = $2, role = 'member', relationship = $3, joined_at = NOW()
          WHERE id = $4
          RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
         [family.id, finalDisplayName, finalRelationship, existingPersonal.rows[0].id]
       );
     } else {
       memberRes = await pool.query(
-        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship)
-         VALUES ($1, $2, $3, 'member', FALSE, NULL, $4)
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, managed_by, relationship, joined_at)
+         VALUES ($1, $2, $3, 'member', FALSE, NULL, $4, NOW())
          RETURNING id, family_id, display_name, role, is_dependent, managed_by, relationship, joined_at`,
         [family.id, userId, finalDisplayName, finalRelationship]
       );
@@ -240,6 +240,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
         fm.relationship,
         fm.is_dependent,
         fm.managed_by,
+        fm.joined_at,
         CASE
           WHEN fm.manager_ids IS NOT NULL AND COALESCE(array_length(fm.manager_ids, 1), 0) > 0 THEN fm.manager_ids
           WHEN fm.managed_by IS NOT NULL THEN ARRAY[fm.managed_by]::uuid[]
@@ -278,6 +279,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
            fm.relationship,
            fm.is_dependent,
            fm.managed_by,
+           fm.joined_at,
            COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
            NULL AS manager_name
          FROM family_members fm
@@ -786,7 +788,7 @@ export const dissolveFamily = async (req: AuthRequest, res: Response): Promise<v
     const isCreator = famRes.rows[0]?.created_by === userId;
 
     if (ownerRes.rows.length === 0 && !isCreator) {
-      res.status(403).json({ message: 'Chỉ có trưởng nhóm mới giải tán nhóm.' });
+      res.status(403).json({ message: 'Chỉ có Trưởng nhóm mới có quyền giải tán nhóm gia đình.' });
       return;
     }
 
@@ -1288,6 +1290,40 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
     console.error('Lỗi khi tách tài khoản phụ thuộc:', error);
     res.status(500).json({
       message: (error as Error).message || 'Lỗi khi tách tài khoản phụ thuộc.',
+      error: (error as Error).message,
+    });
+  }
+};
+
+// 13. Quét & giải mã mã QR gia đình từ ảnh chụp
+export const scanFamilyQRCode = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { imageBase64, imageUrl } = req.body;
+    if (!imageBase64 && !imageUrl) {
+      res.status(400).json({ message: 'Vui lòng cung cấp hình ảnh mã QR cần quét.' });
+      return;
+    }
+
+    const { scanQRCodeImage } = await import('../services/ai.service');
+    const result = await scanQRCodeImage({ imageBase64, imageUrl });
+
+    if (!result.inviteCode) {
+      res.status(422).json({
+        success: false,
+        message: 'Không nhận diện được mã QR hoặc mã mời hợp lệ trong ảnh. Vui lòng căn chỉnh lại camera để chụp rõ nét hơn.',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      inviteCode: result.inviteCode,
+      rawPayload: result.rawPayload,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Lỗi khi quét và giải mã mã QR.',
       error: (error as Error).message,
     });
   }

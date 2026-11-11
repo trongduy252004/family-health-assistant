@@ -77,6 +77,7 @@ export interface MyFamilyItem {
   managerIds?: string[];
   manager_name?: string;
   date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
+  joined_at?: string;
 }
 
 export interface VitalSign {

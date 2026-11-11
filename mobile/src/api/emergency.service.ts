@@ -24,4 +24,11 @@ export const emergencyService = {
     );
     return response.data.medicalId;
   },
+
+  async getActiveAlerts(familyId: string) {
+    const response = await apiClient.get<{ success: boolean; alerts: any[] }>(
+      `/emergency/alerts/${familyId}`
+    );
+    return response.data.alerts;
+  },
 };

@@ -73,27 +73,20 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
       setCapturedUri(photo.uri);
 
-      // Thử giải mã QR tự động bằng BarcodeDetector
-      const detectedCode = await scanQRFromImageUri(photo.uri);
+      // Giải mã QR tự động qua BarcodeDetector (Web) hoặc AI Vision (Native Expo Go)
+      const detectedCode = await scanQRFromImageUri(photo.uri, photo.base64);
       if (detectedCode) {
         await handleCodeSuccess(detectedCode);
         return;
       }
 
-      // Nếu ảnh chụp không đọc được bằng BarcodeDetector hoặc chạy trên máy không hỗ trợ BarcodeDetector
       setIsScanning(false);
       Alert.alert(
-        'Đã chụp ảnh QR',
-        'Ảnh đã được chụp từ camera. Xác nhận mã mời gia đình để tham gia:',
+        'Không nhận diện được mã QR',
+        'Không tìm thấy mã QR Code hợp lệ trong ảnh vừa chụp. Vui lòng hướng camera thẳng vào mã QR và chụp lại rõ nét, hoặc chuyển sang tab Nhập mã thủ công.',
         [
-          { text: 'Dùng mã FH8888', onPress: () => handleCodeSuccess('FH8888') },
-          { text: 'Dùng mã FH89AB', onPress: () => handleCodeSuccess('FH89AB') },
-          {
-            text: 'Nhập mã cụ thể',
-            onPress: () => {
-              setActiveTab('manual');
-            },
-          },
+          { text: 'Chụp lại', onPress: () => setCapturedUri(null) },
+          { text: 'Nhập mã thủ công', onPress: () => setActiveTab('manual') },
         ]
       );
     } catch (e: any) {
@@ -113,7 +106,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       }
 
       setCapturedUri(photo.uri);
-      const detectedCode = await scanQRFromImageUri(photo.uri);
+      const detectedCode = await scanQRFromImageUri(photo.uri, photo.base64);
       if (detectedCode) {
         await handleCodeSuccess(detectedCode);
         return;
@@ -121,12 +114,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
       setIsScanning(false);
       Alert.alert(
-        'Đã chọn ảnh từ thư viện',
-        'Ảnh đã được chọn thành công. Chọn mã mời gia đình để tham gia:',
+        'Không nhận diện được mã QR',
+        'Ảnh được chọn không chứa mã QR hợp lệ hoặc ảnh bị mờ. Vui lòng chọn ảnh khác rõ nét hơn hoặc nhập mã thủ công.',
         [
-          { text: 'Dùng mã FH8888', onPress: () => handleCodeSuccess('FH8888') },
-          { text: 'Dùng mã FH89AB', onPress: () => handleCodeSuccess('FH89AB') },
-          { text: 'Nhập mã cụ thể', onPress: () => setActiveTab('manual') },
+          { text: 'Chọn ảnh khác', onPress: () => setCapturedUri(null) },
+          { text: 'Nhập mã thủ công', onPress: () => setActiveTab('manual') },
         ]
       );
     } catch (e: any) {
@@ -217,25 +209,6 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               </Text>
             </View>
 
-            {/* Quick Test Chips for Lecturer Demo */}
-            <View style={styles.quickChipsBox}>
-              <Text style={styles.quickChipsTitle}>Mã mời mẫu trong hệ thống:</Text>
-              <View style={styles.chipsRow}>
-                <TouchableOpacity
-                  style={styles.chipBtn}
-                  onPress={() => handleCodeSuccess('FH8888')}
-                >
-                  <Text style={styles.chipBtnText}>⚡ FH8888 (Nhà An)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.chipBtn}
-                  onPress={() => handleCodeSuccess('FH89AB')}
-                >
-                  <Text style={styles.chipBtnText}>⚡ FH89AB</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
             {/* Camera Controls Bar */}
             <View style={styles.controlsRow}>
               <TouchableOpacity
@@ -270,34 +243,18 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
           <View style={styles.manualContainer}>
             <Text style={styles.manualTitle}>Nhập mã gia đình trực tiếp</Text>
             <Text style={styles.manualSub}>
-              Mã mời gồm 6 - 8 ký tự được chia sẻ bởi Trưởng nhóm gia đình (ví dụ: FH8888).
+              Mã mời gồm 6 - 8 ký tự được chia sẻ bởi Trưởng nhóm gia đình khi mời bạn tham gia.
             </Text>
 
             <TextInput
               style={styles.manualInput}
-              placeholder="VD: FH8888"
+              placeholder="Nhập mã mời gia đình (VD: 6-8 ký tự)"
               placeholderTextColor="#94A3B8"
               value={manualCode}
               onChangeText={setManualCode}
               autoCapitalize="characters"
               maxLength={10}
             />
-
-            <View style={styles.quickCodeSuggest}>
-              <Text style={styles.suggestLabel}>Chọn nhanh:</Text>
-              <TouchableOpacity
-                style={styles.suggestBadge}
-                onPress={() => setManualCode('FH8888')}
-              >
-                <Text style={styles.suggestBadgeText}>FH8888</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.suggestBadge}
-                onPress={() => setManualCode('FH89AB')}
-              >
-                <Text style={styles.suggestBadgeText}>FH89AB</Text>
-              </TouchableOpacity>
-            </View>
 
             <Button
               title="Xác nhận & Gia nhập"

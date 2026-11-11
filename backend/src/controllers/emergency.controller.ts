@@ -2,6 +2,9 @@ import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { pool } from '../config/db';
 
+// Danh sách các cảnh báo SOS đang hoạt động trong hệ thống
+export const activeSOSAlerts: any[] = [];
+
 export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const { familyId, familyMemberId, latitude, longitude, address, message } = req.body;
@@ -15,7 +18,8 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
     // 1. Lấy thông tin hồ sơ y tế khẩn cấp của thành viên (Medical ID)
     const memberRes = await pool.query(
       `SELECT fm.id, fm.display_name, fm.relationship, fm.role,
-              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth
+              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth,
+              u.emergency_phone, u.emergency_contact_name
        FROM family_members fm
        LEFT JOIN users u ON fm.user_id = u.id
        WHERE fm.id = $1`,
@@ -44,6 +48,10 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       [familyId, familyMemberId]
     );
 
+    const lat = Number(latitude) || 10.8225;
+    const lng = Number(longitude) || 106.6881;
+    const mapUrl = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
+
     const sosPayload = {
       alertId: `sos_${Date.now()}`,
       familyId,
@@ -51,10 +59,14 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       senderName: member?.display_name || member?.full_name || 'Thành viên gia đình',
       triggeredAt: new Date().toISOString(),
       location: {
-        latitude: latitude || 10.8225,
-        longitude: longitude || 106.6881,
+        latitude: lat,
+        longitude: lng,
         address: address || 'Khuôn viên Đại học Công nghiệp TP.HCM (IUH), Gò Vấp',
+        mapUrl,
       },
+      mapUrl,
+      emergencyPhone: member?.emergency_phone || undefined,
+      emergencyContactName: member?.emergency_contact_name || undefined,
       message: message || 'Khẩn cấp! Tôi cần hỗ trợ y tế ngay lập tức!',
       emergencyMedicalId: {
         bloodType: member?.blood_type || 'O+',
@@ -65,6 +77,11 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       },
     };
 
+    activeSOSAlerts.unshift(sosPayload);
+    if (activeSOSAlerts.length > 30) {
+      activeSOSAlerts.pop();
+    }
+
     res.status(200).json({
       success: true,
       message: 'Tín hiệu SOS và định vị đã được phát đến toàn bộ người thân trong gia đình.',
@@ -73,6 +90,12 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi kích hoạt cảnh báo SOS.', error: (error as Error).message });
   }
+};
+
+export const getActiveSOSAlerts = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyId } = req.params;
+  const alerts = activeSOSAlerts.filter((a) => a.familyId === familyId);
+  res.status(200).json({ success: true, alerts });
 };
 
 export const getEmergencyMedicalId = async (req: AuthRequest, res: Response): Promise<void> => {

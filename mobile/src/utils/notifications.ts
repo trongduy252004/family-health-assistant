@@ -147,6 +147,47 @@ export const sendVitalWarningNotification = async ({
   }
 };
 
+// 3b. Gửi thông báo khi có thành viên mới tham gia nhóm gia đình
+export const sendNewMemberNotification = async ({
+  title,
+  body,
+  data,
+}: {
+  title: string;
+  body: string;
+  data?: any;
+}): Promise<void> => {
+  if (Platform.OS === 'web') {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      try {
+        if (Notification.permission === 'granted') {
+          new Notification(title, { body });
+        }
+      } catch {}
+    }
+    return;
+  }
+
+  if (!Notifications) return;
+
+  try {
+    await initNotificationChannels();
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        sound: true,
+        priority: Notifications.AndroidNotificationPriority?.HIGH,
+        channelId: 'medical-reminders',
+        data,
+      },
+      trigger: null,
+    });
+  } catch (error) {
+    console.warn('Lỗi gửi thông báo thành viên mới:', error);
+  }
+};
+
 /** Đồng bộ nhắc tiêm cục bộ trên thiết bị của người chăm sóc chính. */
 export const syncVaccineReminders = async (
   vaccines: Array<{ id: string; vaccine_name: string; dose_name: string; scheduled_date: string; status: string; target_age_group?: string; advance_alert_days?: number }>,

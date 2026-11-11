@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -23,6 +23,7 @@ import { ExpensesScreen } from '../expenses/ExpensesScreen';
 import { useFamily } from '../../context/FamilyContext';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useNotifications } from '../../context/NotificationContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign, MainTabParamList, UpcomingVaccineItem, Reminder } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -30,6 +31,8 @@ import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
 import { SOSModal } from '../../components/common/SOSModal';
+import { SOSHoldingOverlay } from '../../components/common/SOSHoldingOverlay';
+import { startHoldVibration, stopHoldVibration, executeEmergencySOS } from '../../utils/sosHelper';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { DoctorReportModal } from '../../components/common/DoctorReportModal';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
@@ -46,9 +49,10 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
-  const { activeMember, selfMember, refreshFamilies } = useFamily();
+  const { activeMember, selfMember, families, refreshFamilies } = useFamily();
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
+  const { addAppNotification } = useNotifications();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -67,6 +71,84 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showVoiceLoggerModal, setShowVoiceLoggerModal] = useState(false);
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
   const [showMedicalIDModal, setShowMedicalIDModal] = useState(false);
+
+  // Trạng thái nhấn giữ nút SOS 2-3s kèm hiệu ứng rung & hiển thị đếm ngược
+  const [holdingSOS, setHoldingSOS] = useState(false);
+  const [sosProgress, setSosProgress] = useState(0);
+  const [sosCountdown, setSosCountdown] = useState(3);
+  const [sosTriggered, setSosTriggered] = useState(false);
+  const holdStartTimeRef = useRef<number>(0);
+  const holdIntervalRef = useRef<any>(null);
+
+  const handleSOSPressIn = () => {
+    holdStartTimeRef.current = Date.now();
+    setHoldingSOS(true);
+    setSosProgress(0);
+    setSosCountdown(3);
+    setSosTriggered(false);
+
+    startHoldVibration();
+
+    const HOLD_DURATION = 2500; // 2.5 giây
+    const INTERVAL_STEP = 50;
+
+    holdIntervalRef.current = setInterval(() => {
+      const elapsed = Date.now() - holdStartTimeRef.current;
+      const progressRatio = Math.min(1, elapsed / HOLD_DURATION);
+      setSosProgress(progressRatio);
+
+      const remainingSecs = Math.max(1, Math.ceil((HOLD_DURATION - elapsed) / 1000));
+      setSosCountdown(remainingSecs);
+
+      if (elapsed >= HOLD_DURATION) {
+        if (holdIntervalRef.current) {
+          clearInterval(holdIntervalRef.current);
+          holdIntervalRef.current = null;
+        }
+        triggerFinalSOS();
+      }
+    }, INTERVAL_STEP);
+  };
+
+  const handleSOSPressOut = () => {
+    stopHoldVibration();
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    const elapsed = Date.now() - holdStartTimeRef.current;
+    setHoldingSOS(false);
+
+    // Nếu nhấp nhanh dưới 400ms -> mở hộp thoại SOS bình thường
+    if (elapsed < 400 && !sosTriggered) {
+      setShowSOSModal(true);
+    }
+  };
+
+  const triggerFinalSOS = async () => {
+    setSosTriggered(true);
+    stopHoldVibration();
+
+    try {
+      await executeEmergencySOS({
+        familyId: activeMember?.familyId,
+        memberId: activeMember?.memberId,
+        senderName: activeMember?.displayName || user?.full_name,
+        user,
+        families,
+        addAppNotification,
+      });
+      showSuccess('Đã gửi vị trí khẩn cấp & kích hoạt cuộc gọi người thân!');
+    } catch (e) {
+      console.warn('Lỗi kích hoạt SOS:', e);
+      showError('Không thể kích hoạt SOS. Đang kết nối 115...');
+    }
+
+    setTimeout(() => {
+      setHoldingSOS(false);
+      setSosTriggered(false);
+    }, 1800);
+  };
 
   // Thẻ Bảo hiểm Y tế (BHYT) đã lưu
   const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
@@ -362,26 +444,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       >
         {/* 1. Thanh chọn thành viên gia đình */}
         <MemberSelectorBar style={{ marginBottom: spacing.sm }} />
-
-        {/* Banner mời tham gia/tạo nhóm khi chưa có gia đình */}
-        {!activeMember?.familyId && (
-          <TouchableOpacity
-            style={styles.unjoinedHomeBanner}
-            onPress={() => setShowFamilyModal(true)}
-            activeOpacity={0.8}
-          >
-            <View style={styles.unjoinedHomeIcon}>
-              <Text style={{ fontSize: 22 }}>👥</Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.unjoinedHomeTitle}>Chưa có nhóm gia đình</Text>
-              <Text style={styles.unjoinedHomeSub}>
-                Nhấn vào đây để Tạo nhóm mới hoặc Quét QR / Nhập mã tham gia cùng người thân.
-              </Text>
-            </View>
-            <Text style={styles.unjoinedHomeArrow}>›</Text>
-          </TouchableOpacity>
-        )}
 
         {/* 2. Thẻ Tổng quan Sức khỏe Thành viên (Gọn gàng, tập trung thông tin cốt lõi) */}
         <View style={styles.overviewCard}>
@@ -950,15 +1012,24 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         autoOpenCamera={autoOpenInsuranceCamera}
       />
 
-      {/* Nút SOS Khẩn cấp */}
+      {/* Nút SOS Khẩn cấp (Hỗ trợ nhấn giữ 2-3s kích hoạt tức thì hoặc chạm nhanh để mở modal) */}
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={() => setShowSOSModal(true)}
+        onPressIn={handleSOSPressIn}
+        onPressOut={handleSOSPressOut}
         style={styles.floatingSosBtn}
       >
         <Text style={styles.floatingSosIcon}>🚨</Text>
         <Text style={styles.floatingSosText}>SOS</Text>
       </TouchableOpacity>
+
+      {/* Hiệu ứng hiển thị đếm ngược & tiến trình khi nhấn giữ nút SOS */}
+      <SOSHoldingOverlay
+        visible={holdingSOS}
+        progress={sosProgress}
+        countdownSeconds={sosCountdown}
+        isTriggered={sosTriggered}
+      />
     </View>
   );
 };
@@ -1272,41 +1343,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.8,
     marginTop: -2,
-  },
-  unjoinedHomeBanner: {
-    backgroundColor: '#FEF3C7',
-    borderWidth: 1.5,
-    borderColor: '#FDE68A',
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  unjoinedHomeIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: '#FDE68A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  unjoinedHomeTitle: {
-    ...typography.bodyBold,
-    color: '#92400E',
-    fontSize: 14,
-  },
-  unjoinedHomeSub: {
-    ...typography.caption,
-    color: '#B45309',
-    fontSize: 11,
-    marginTop: 2,
-  },
-  unjoinedHomeArrow: {
-    fontSize: 22,
-    color: '#B45309',
-    fontWeight: '700',
   },
   // BHYT Prompt Modal Styles
   bhytPromptOverlay: {

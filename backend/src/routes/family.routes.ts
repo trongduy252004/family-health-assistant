@@ -14,6 +14,7 @@ import {
   leaveFamily,
   updateMemberProfile,
   graduateDependentProfile,
+  scanFamilyQRCode,
 } from '../controllers/family.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -34,6 +35,7 @@ router.post('/dissolve', dissolveFamily);
 router.post('/leave', leaveFamily);
 router.post('/update-member', updateMemberProfile);
 router.post('/graduate-dependent', graduateDependentProfile);
+router.post('/scan-qr', scanFamilyQRCode);
 router.get('/qr/:familyId', getFamilyQRCode);
 
 export default router;
