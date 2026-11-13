@@ -157,20 +157,35 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     }
   };
 
+  const wasVisibleRef = React.useRef(false);
+  const prevHasFamilyRef = React.useRef(false);
+
   useEffect(() => {
+    const isActualFamily = Boolean(
+      activeMember?.familyId &&
+      families &&
+      families.length > 0 &&
+      families.some((f) => Boolean(f.family_id))
+    );
+
     if (visible) {
-      const isActualFamily = Boolean(
-        activeMember?.familyId &&
-        families &&
-        families.length > 0 &&
-        families.some((f) => Boolean(f.family_id))
-      );
-      if (!isActualFamily) {
-        setTab('join');
-      } else {
-        fetchRoster();
-        setTab('select');
+      const justOpened = !wasVisibleRef.current;
+      const justJoinedOrCreated = !prevHasFamilyRef.current && isActualFamily;
+      const justLeftOrDissolved = prevHasFamilyRef.current && !isActualFamily;
+
+      if (justOpened || justJoinedOrCreated || justLeftOrDissolved) {
+        if (!isActualFamily) {
+          setTab('join');
+        } else {
+          fetchRoster();
+          setTab('select');
+        }
       }
+      wasVisibleRef.current = true;
+      prevHasFamilyRef.current = isActualFamily;
+    } else {
+      wasVisibleRef.current = false;
+      prevHasFamilyRef.current = isActualFamily;
     }
   }, [visible, activeMember?.familyId, families]);
 

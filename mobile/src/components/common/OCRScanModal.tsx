@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
@@ -31,6 +31,25 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<OCRResultData | null>(null);
+  const autoLaunchedRef = useRef(false);
+
+  // Tự động mở thẳng máy ảnh khi modal quét được mở
+  useEffect(() => {
+    if (visible && !autoLaunchedRef.current) {
+      autoLaunchedRef.current = true;
+      setPreviewImage(null);
+      setScanResult(null);
+      const timer = setTimeout(() => {
+        handleCameraCapture();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+    if (!visible) {
+      autoLaunchedRef.current = false;
+      setPreviewImage(null);
+      setScanResult(null);
+    }
+  }, [visible]);
 
   // Chụp ảnh trực tiếp từ camera điện thoại
   const handleCameraCapture = async () => {

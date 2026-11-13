@@ -99,7 +99,7 @@ export const VitalsScreen: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeMember]);
+  }, [activeMember?.memberId]);
 
   useEffect(() => {
     fetchVitals();

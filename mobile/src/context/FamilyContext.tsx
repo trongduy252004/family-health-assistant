@@ -146,7 +146,7 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
           const matched = sortedList.find((f) => f.member_id === currentActive.memberId);
           const fallback = selfMatch || sortedList[0];
           const chosen = matched || fallback;
-          setActiveMember({
+          const nextActive = {
             memberId: chosen.member_id,
             displayName: chosen.display_name,
             familyId: chosen.family_id,
@@ -158,7 +158,22 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
             isDependent: chosen.is_dependent,
             managedBy: chosen.managed_by,
             managerIds: chosen.manager_ids || chosen.managerIds,
-          });
+          };
+          const unchanged =
+            currentActive.memberId === nextActive.memberId &&
+            currentActive.displayName === nextActive.displayName &&
+            currentActive.familyId === nextActive.familyId &&
+            currentActive.familyName === nextActive.familyName &&
+            currentActive.role === nextActive.role &&
+            currentActive.relationship === nextActive.relationship &&
+            currentActive.userId === nextActive.userId &&
+            currentActive.dateOfBirth === nextActive.dateOfBirth &&
+            currentActive.isDependent === nextActive.isDependent &&
+            currentActive.managedBy === nextActive.managedBy;
+
+          if (!unchanged) {
+            setActiveMember(nextActive);
+          }
         }
       } else {
         setActiveMember(null);

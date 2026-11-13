@@ -256,19 +256,18 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
     }
 
     const {
-    reminderType,
-    title,
-    notes,
-    frequencyType,
-    reminderTimes,
-    startDate,
-    endDate,
-    customTypeLabel,
-    customDays,
-    isActive,
-  } = req.body;
+      reminderType,
+      title,
+      notes,
+      frequencyType,
+      reminderTimes,
+      startDate,
+      endDate,
+      customTypeLabel,
+      customDays,
+      isActive,
+    } = req.body;
 
-  try {
     const formattedNotes = buildReminderNotes(notes, customTypeLabel);
     const freq = frequencyType;
     const { start, end } = resolveScheduleDates(freq || 'daily', startDate, endDate);

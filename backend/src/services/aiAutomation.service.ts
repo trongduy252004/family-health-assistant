@@ -75,6 +75,8 @@ export const parseHealthLogFromAudioBase64 = async (
 ): Promise<ParsedHealthLog> => {
   const cleanBase64 = audioBase64.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, '');
 
+  let isQuotaExhausted = false;
+
   if (getAiClient()) {
     try {
       const prompt = `
@@ -126,8 +128,22 @@ export const parseHealthLogFromAudioBase64 = async (
         return parsed;
       }
     } catch (e) {
-      console.warn('AI Audio Parse error:', (e as Error).message);
+      const msg = (e as Error).message || '';
+      console.warn('AI Audio Parse error:', msg);
+      if (msg.includes('429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('quota')) {
+        isQuotaExhausted = true;
+      }
     }
+  }
+
+  if (isQuotaExhausted) {
+    return {
+      logType: 'unknown',
+      confidence: 0,
+      transcript: '',
+      displayText: 'Gemini AI đã hết lượt miễn phí trong ngày (429 Quota Exceeded).',
+      clinicalNote: 'QUOTA_EXCEEDED: Khóa GEMINI_API_KEY hiện tại đã hết hạn mức miễn phí 20 lượt/ngày. Vui lòng cập nhật API key mới hoặc dùng nhập liệu giọng nói bàn phím.',
+    };
   }
 
   return {

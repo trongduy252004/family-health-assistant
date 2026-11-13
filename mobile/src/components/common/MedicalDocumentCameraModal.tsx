@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
@@ -30,6 +30,26 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<'prescription' | 'exam_book' | 'lab_report'>('exam_book');
+  const autoLaunchedRef = useRef(false);
+
+  // Tự động mở thẳng máy ảnh khi người dùng bấm chức năng chụp ảnh hồ sơ
+  useEffect(() => {
+    if (visible && !autoLaunchedRef.current) {
+      autoLaunchedRef.current = true;
+      setPreviewImageUri(null);
+      setIsProcessing(false);
+      // Mở thẳng camera hệ thống ngay lập tức (không dừng ở màn hình trung gian)
+      const timer = setTimeout(() => {
+        handleCameraCapture();
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+    if (!visible) {
+      autoLaunchedRef.current = false;
+      setPreviewImageUri(null);
+      setIsProcessing(false);
+    }
+  }, [visible]);
 
   // Chụp ảnh trực tiếp từ Camera của điện thoại (hỗ trợ cả Native Expo Go và Mobile Web)
   const handleCameraCapture = async () => {

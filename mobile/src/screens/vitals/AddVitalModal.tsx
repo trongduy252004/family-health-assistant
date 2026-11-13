@@ -19,6 +19,7 @@ import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
+  readAudioUriAsBase64,
 } from '../../utils/audioRecorder';
 import { useFamily } from '../../context/FamilyContext';
 import { vitalsService, AddVitalSignPayload } from '../../api/vitals.service';
@@ -362,7 +363,47 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         }
         return;
       }
+      // Dừng ghi âm trên Mobile Native (hoặc Web MediaRecorder) và gửi lên AI bóc tách
       setIsListeningLive(false);
+      setAiExtracting(true);
+      setAiStatusBanner('🤖 AI đang nghe và bóc tách chỉ số sinh hiệu...');
+      try {
+        await audioRecorder.stop();
+        const recordedUri = audioRecorder.uri || (audioRecorder as any).getStatus?.()?.url;
+        if (recordedUri) {
+          const audioData = await readAudioUriAsBase64(recordedUri);
+          if (audioData?.base64) {
+            const res = await aiAutomationService.parseAudioHealthLog(
+              audioData.base64,
+              audioData.mimeType,
+              selectedMember?.memberId
+            );
+            const transcriptText =
+              (res as any)?.transcript || (res as any)?.recognizedText || (res as any)?.aiPhysicianNote || '';
+            if (transcriptText) {
+              setVoiceTranscript(transcriptText);
+            }
+            if (res?.extractedVitals) {
+              const ok = applyExtractedVitalsToForm(
+                res.extractedVitals,
+                res.clinicalNote || (res as any)?.aiPhysicianNote,
+                'voice'
+              );
+              if (ok) return;
+            }
+            if (res?.clinicalNote?.includes('QUOTA_EXCEEDED')) {
+              setAiStatusBanner('⚠️ Gemini AI đã hết lượt miễn phí hôm nay. Bạn có thể bấm nút micro 🎙️ trên bàn phím vào ô bên dưới để nói trực tiếp (miễn phí 100%).');
+              return;
+            }
+          }
+        }
+        setAiStatusBanner('⚠️ Chưa nghe rõ chỉ số. Hãy nói lại rõ hơn hoặc dùng micro 🎙️ trên bàn phím vào ô bên dưới.');
+      } catch (err) {
+        console.warn('Lỗi bóc tách giọng nói:', err);
+        setAiStatusBanner('⚠️ Không thể nhận diện giọng nói lúc này. Vui lòng thử lại hoặc chọn câu mẫu bên dưới.');
+      } finally {
+        setAiExtracting(false);
+      }
       return;
     }
 
@@ -881,6 +922,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 onPress={() => {
                   stopLiveListeningSilently();
                   setInputMode('camera');
+                  handleProcessMeterPhoto('camera');
                 }}
                 activeOpacity={0.8}
               >
@@ -925,6 +967,31 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     <Text style={styles.voiceResultText}>{voiceTranscript}</Text>
                   </View>
                 )}
+
+                {/* Ô đọc/nhập giọng nói trực tiếp qua micro bàn phím (không giới hạn lượt) */}
+                <TextInput
+                  style={{
+                    marginTop: 10,
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#CBD5E1',
+                    borderRadius: 10,
+                    paddingHorizontal: 12,
+                    paddingVertical: 10,
+                    fontSize: 13,
+                    color: '#0F172A',
+                  }}
+                  placeholder="Hoặc chạm vào đây & bấm micro 🎙️ trên bàn phím để đọc..."
+                  placeholderTextColor="#94A3B8"
+                  value={voiceTranscript}
+                  onChangeText={(txt) => {
+                    setVoiceTranscript(txt);
+                    const localV = extractVitalsFromTextLocal(txt);
+                    if (localV && Object.keys(localV).length > 0) {
+                      applyExtractedVitalsToForm(localV, undefined, 'voice');
+                    }
+                  }}
+                />
 
                 {/* Câu mẫu đọc nhanh */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }}>

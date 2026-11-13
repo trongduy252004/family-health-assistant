@@ -841,6 +841,58 @@ export const scanQRCodeImage = async ({
   imageBase64,
   imageUrl,
 }: OCRScanParams): Promise<{ inviteCode: string | null; rawPayload: string | null }> => {
+  // 1. Giải mã QR trực tiếp bằng jsQR (nhanh, chính xác tuyệt đối với ảnh PNG/JPEG)
+  if (imageBase64) {
+    try {
+      const jsQR = require('jsqr');
+      const { PNG } = require('pngjs');
+      const jpeg = require('jpeg-js');
+      const cleanBase64 = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
+      const buf = Buffer.from(cleanBase64, 'base64');
+
+      let width = 0;
+      let height = 0;
+      let rgba: Uint8ClampedArray | null = null;
+
+      // Kiểm tra magic bytes PNG (89 50 4E 47) hoặc JPEG (FF D8)
+      if (buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+        const png = PNG.sync.read(buf);
+        width = png.width;
+        height = png.height;
+        rgba = new Uint8ClampedArray(png.data);
+      } else if (buf.length > 2 && buf[0] === 0xff && buf[1] === 0xd8) {
+        const rawImg = jpeg.decode(buf, { useTArray: true });
+        width = rawImg.width;
+        height = rawImg.height;
+        rgba = new Uint8ClampedArray(rawImg.data);
+      }
+
+      if (rgba && width > 0 && height > 0) {
+        const codeResult = jsQR(rgba, width, height, { inversionAttempts: 'attemptBoth' });
+        if (codeResult?.data) {
+          const raw = String(codeResult.data).trim();
+          let extracted: string | null = null;
+          if (raw.startsWith('{') && raw.endsWith('}')) {
+            try {
+              const obj = JSON.parse(raw);
+              extracted = (obj.inviteCode || obj.code || '').toString().trim().toUpperCase() || null;
+            } catch {}
+          }
+          if (!extracted) {
+            const fh = raw.match(/FH[A-Z0-9]{4,8}/i);
+            const gen = raw.match(/[A-Z0-9]{6,8}/i);
+            extracted = (fh ? fh[0] : gen ? gen[0] : raw).toUpperCase();
+          }
+          if (extracted) {
+            return { inviteCode: extracted, rawPayload: raw };
+          }
+        }
+      }
+    } catch (qrDecodeErr) {
+      console.warn('jsQR decode fallback sang AI Vision:', (qrDecodeErr as Error).message);
+    }
+  }
+
   const promptInstruction = `
     Bạn là hệ thống nhận diện và giải mã mã QR Code & Barcode thông minh (AI Barcode & QR Reader).
     Nhiệm vụ: Phân tích kỹ bức ảnh được chụp từ camera hoặc tải lên. Bức ảnh chứa mã QR Code, mã vạch hoặc màn hình điện thoại hiển thị mã mời nhóm gia đình.

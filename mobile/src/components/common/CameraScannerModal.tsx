@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Modal,
   View,
@@ -10,11 +10,14 @@ import {
   SafeAreaView,
   ActivityIndicator,
   Image,
+  Animated,
+  Easing,
+  Platform,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
 import {
-  takePhotoWithCamera,
   pickPhotoFromGallery,
   scanQRFromImageUri,
   extractInviteCodeFromRaw,
@@ -31,16 +34,58 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   onClose,
   onCodeScanned,
 }) => {
+  const [permission, requestPermission] = useCameraPermissions();
   const [flashOn, setFlashOn] = useState(false);
   const [manualCode, setManualCode] = useState('');
   const [isScanning, setIsScanning] = useState(false);
   const [activeTab, setActiveTab] = useState<'camera' | 'manual'>('camera');
   const [capturedUri, setCapturedUri] = useState<string | null>(null);
+  const hasScannedRef = useRef(false);
+  const scanLineAnim = useRef(new Animated.Value(0)).current;
+
+  // Xin quyền camera ngay khi mở modal giống Zalo & reset trạng thái quét
+  useEffect(() => {
+    if (visible) {
+      hasScannedRef.current = false;
+      setCapturedUri(null);
+      setIsScanning(false);
+      setFlashOn(false);
+      setActiveTab('camera');
+      if (!permission?.granted) {
+        requestPermission().catch(() => {});
+      }
+    }
+  }, [visible]);
+
+  // Hiệu ứng tia laser quét liên tục trong khung QR giống Zalo
+  useEffect(() => {
+    if (!visible || activeTab !== 'camera') return;
+    scanLineAnim.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanLineAnim, {
+          toValue: 1,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scanLineAnim, {
+          toValue: 0,
+          duration: 1800,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [visible, activeTab]);
 
   // Xử lý mã quét thành công
   const handleCodeSuccess = async (code: string) => {
     const cleanCode = extractInviteCodeFromRaw(code);
     if (!cleanCode) {
+      hasScannedRef.current = false;
       Alert.alert('Không nhận diện được', 'Không tìm thấy mã gia đình hợp lệ trong mã QR.');
       return;
     }
@@ -52,6 +97,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       setManualCode('');
       onClose();
     } catch (e: any) {
+      hasScannedRef.current = false;
       Alert.alert(
         'Lỗi tham gia nhóm',
         e?.response?.data?.message || e.message || 'Mã mời gia đình không hợp lệ hoặc đã hết hạn.'
@@ -61,38 +107,11 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     }
   };
 
-  // Mở camera điện thoại thật để chụp mã QR
-  const handleCaptureRealCamera = async () => {
-    setIsScanning(true);
-    try {
-      const photo = await takePhotoWithCamera();
-      if (!photo) {
-        setIsScanning(false);
-        return;
-      }
-
-      setCapturedUri(photo.uri);
-
-      // Giải mã QR tự động qua BarcodeDetector (Web) hoặc AI Vision (Native Expo Go)
-      const detectedCode = await scanQRFromImageUri(photo.uri, photo.base64);
-      if (detectedCode) {
-        await handleCodeSuccess(detectedCode);
-        return;
-      }
-
-      setIsScanning(false);
-      Alert.alert(
-        'Không nhận diện được mã QR',
-        'Không tìm thấy mã QR Code hợp lệ trong ảnh vừa chụp. Vui lòng hướng camera thẳng vào mã QR và chụp lại rõ nét, hoặc chuyển sang tab Nhập mã thủ công.',
-        [
-          { text: 'Chụp lại', onPress: () => setCapturedUri(null) },
-          { text: 'Nhập mã thủ công', onPress: () => setActiveTab('manual') },
-        ]
-      );
-    } catch (e: any) {
-      setIsScanning(false);
-      Alert.alert('Lỗi chụp ảnh', e?.message || 'Không thể mở camera điện thoại.');
-    }
+  // Callback quét QR trực tiếp từ luồng Camera live (Zalo-style)
+  const handleBarCodeScanned = ({ data }: { data: string }) => {
+    if (hasScannedRef.current || isScanning || !data) return;
+    hasScannedRef.current = true;
+    handleCodeSuccess(data);
   };
 
   // Chọn ảnh QR từ Album / Thư viện ảnh
@@ -113,132 +132,189 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
       }
 
       setIsScanning(false);
+      setCapturedUri(null);
       Alert.alert(
         'Không nhận diện được mã QR',
         'Ảnh được chọn không chứa mã QR hợp lệ hoặc ảnh bị mờ. Vui lòng chọn ảnh khác rõ nét hơn hoặc nhập mã thủ công.',
         [
-          { text: 'Chọn ảnh khác', onPress: () => setCapturedUri(null) },
+          { text: 'Thử lại', onPress: () => {} },
           { text: 'Nhập mã thủ công', onPress: () => setActiveTab('manual') },
         ]
       );
     } catch (e: any) {
       setIsScanning(false);
-      Alert.alert('Lỗi mở thư viện', e?.message || 'Không thể chọn ảnh từ bộ sưu tập.');
+      setCapturedUri(null);
+      Alert.alert('Lỗi chọn ảnh', e?.message || 'Không thể đọc ảnh từ thư viện.');
     }
   };
 
-  const handleManualSubmit = async () => {
+  const handleManualSubmit = () => {
     if (!manualCode.trim()) {
-      Alert.alert('Thông báo', 'Vui lòng nhập mã mời gia đình.');
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập mã gia đình (ví dụ: FH8888).');
       return;
     }
-    await handleCodeSuccess(manualCode.trim());
+    handleCodeSuccess(manualCode.trim());
+  };
+
+  const laserTranslateY = scanLineAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [12, 224],
+  });
+
+  const renderCameraBody = () => {
+    if (capturedUri) {
+      return (
+        <View style={styles.liveCameraContainer}>
+          <Image source={{ uri: capturedUri }} style={StyleSheet.absoluteFill} resizeMode="contain" />
+          <View style={styles.processingOverlay}>
+            <ActivityIndicator size="large" color="#38BDF8" />
+            <Text style={styles.processingText}>Đang giải mã QR từ ảnh...</Text>
+          </View>
+        </View>
+      );
+    }
+
+    if (!permission) {
+      return (
+        <View style={styles.permissionBox}>
+          <ActivityIndicator size="large" color="#38BDF8" />
+          <Text style={styles.permissionText}>Đang khởi tạo Camera...</Text>
+        </View>
+      );
+    }
+
+    if (!permission.granted) {
+      return (
+        <View style={styles.permissionBox}>
+          <Text style={{ fontSize: 48, marginBottom: 12 }}>📷</Text>
+          <Text style={styles.permissionTitle}>Cần quyền truy cập Camera</Text>
+          <Text style={styles.permissionText}>
+            Cho phép ứng dụng sử dụng Camera để quét mã QR nhóm gia đình tự động như Zalo.
+          </Text>
+          <Button
+            title="Cấp quyền Camera ngay"
+            onPress={() => requestPermission()}
+            style={{ marginTop: 16, minWidth: 220 }}
+          />
+          <TouchableOpacity style={styles.altActionLink} onPress={handlePickFromGallery}>
+            <Text style={styles.altActionLinkText}>🖼️ Hoặc chọn ảnh QR từ thư viện</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.altActionLink} onPress={() => setActiveTab('manual')}>
+            <Text style={styles.altActionLinkText}>⌨️ Nhập mã mời thủ công</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    return (
+      <View style={styles.liveCameraContainer}>
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          enableTorch={flashOn}
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={handleBarCodeScanned}
+        />
+
+        {/* Lớp phủ tối xung quanh khung quét kiểu Zalo */}
+        <View style={styles.zaloOverlay} pointerEvents="box-none">
+          <View style={styles.zaloTopMask}>
+            <Text style={styles.zaloHintTitle}>Quét mã QR nhóm gia đình</Text>
+            <Text style={styles.zaloHintSub}>
+              Đưa mã QR vào giữa khung, hệ thống sẽ tự động nhận diện và vào nhóm
+            </Text>
+          </View>
+
+          <View style={styles.zaloMiddleRow}>
+            <View style={styles.zaloSideMask} />
+            <View style={styles.zaloScanBox}>
+              <View style={[styles.corner, styles.cornerTL]} />
+              <View style={[styles.corner, styles.cornerTR]} />
+              <View style={[styles.corner, styles.cornerBL]} />
+              <View style={[styles.corner, styles.cornerBR]} />
+
+              <Animated.View
+                style={[styles.zaloLaserLine, { transform: [{ translateY: laserTranslateY }] }]}
+              />
+
+              {isScanning && (
+                <View style={styles.scanningBadge}>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  <Text style={styles.scanningBadgeText}>Đang tham gia nhóm...</Text>
+                </View>
+              )}
+            </View>
+            <View style={styles.zaloSideMask} />
+          </View>
+
+          <View style={styles.zaloBottomMask}>
+            <View style={styles.zaloBottomActions}>
+              {Platform.OS !== 'web' && (
+                <TouchableOpacity
+                  style={[styles.zaloActionBtn, flashOn && styles.zaloActionBtnActive]}
+                  onPress={() => setFlashOn((prev) => !prev)}
+                >
+                  <View style={styles.zaloActionCircle}>
+                    <Text style={styles.zaloActionIcon}>{flashOn ? '⚡' : '🔦'}</Text>
+                  </View>
+                  <Text style={styles.zaloActionLabel}>{flashOn ? 'Tắt đèn' : 'Đèn pin'}</Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity style={styles.zaloActionBtn} onPress={handlePickFromGallery}>
+                <View style={styles.zaloActionCircle}>
+                  <Text style={styles.zaloActionIcon}>🖼️</Text>
+                </View>
+                <Text style={styles.zaloActionLabel}>Ảnh có sẵn</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.zaloActionBtn} onPress={() => setActiveTab('manual')}>
+                <View style={styles.zaloActionCircle}>
+                  <Text style={styles.zaloActionIcon}>⌨️</Text>
+                </View>
+                <Text style={styles.zaloActionLabel}>Nhập mã</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={styles.safeContainer}>
-        {/* Top Header Bar */}
-        <View style={styles.headerBar}>
-          <TouchableOpacity
-            onPress={() => {
-              setCapturedUri(null);
-              onClose();
-            }}
-            style={styles.navBtn}
-          >
-            <Text style={styles.backIcon}>‹</Text>
+    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+      <SafeAreaView style={styles.container}>
+        {/* Header Bar */}
+        <View style={styles.header}>
+          <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Text style={styles.closeText}>✕ Đóng</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Quét mã QR gia đình</Text>
-          <TouchableOpacity
-            onPress={() => setFlashOn(!flashOn)}
-            style={[styles.navBtn, flashOn && styles.flashActive]}
-          >
-            <Text style={styles.flashIcon}>{flashOn ? '⚡' : '💡'}</Text>
-          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Quét mã QR nhóm</Text>
+          <View style={{ width: 70 }} />
         </View>
 
-        {/* View mode toggle */}
-        <View style={styles.modeToggle}>
+        {/* Tab Switcher */}
+        <View style={styles.tabRow}>
           <TouchableOpacity
-            style={[styles.modeTab, activeTab === 'camera' && styles.modeTabActive]}
+            style={[styles.tabBtn, activeTab === 'camera' && styles.tabBtnActive]}
             onPress={() => setActiveTab('camera')}
           >
-            <Text style={[styles.modeTabText, activeTab === 'camera' && styles.modeTabTextActive]}>
-              📷 Camera quét mã
+            <Text style={[styles.tabText, activeTab === 'camera' && styles.tabTextActive]}>
+              📷 Quét QR trực tiếp
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={[styles.modeTab, activeTab === 'manual' && styles.modeTabActive]}
+            style={[styles.tabBtn, activeTab === 'manual' && styles.tabBtnActive]}
             onPress={() => setActiveTab('manual')}
           >
-            <Text style={[styles.modeTabText, activeTab === 'manual' && styles.modeTabTextActive]}>
+            <Text style={[styles.tabText, activeTab === 'manual' && styles.tabTextActive]}>
               ⌨️ Nhập mã thủ công
             </Text>
           </TouchableOpacity>
         </View>
 
         {activeTab === 'camera' ? (
-          <View style={styles.cameraViewport}>
-            {/* Viewfinder Overlay with 4 Emerald Green Corners */}
-            <View style={styles.viewfinderSquare}>
-              <View style={[styles.corner, styles.cornerTL]} />
-              <View style={[styles.corner, styles.cornerTR]} />
-              <View style={[styles.corner, styles.cornerBL]} />
-              <View style={[styles.corner, styles.cornerBR]} />
-
-              {capturedUri ? (
-                <Image source={{ uri: capturedUri }} style={styles.previewImage} />
-              ) : (
-                <View style={styles.scanLaserLine} />
-              )}
-
-              {isScanning ? (
-                <View style={styles.scanningOverlay}>
-                  <ActivityIndicator size="large" color={colors.primary} />
-                  <Text style={styles.scanningNotice}>Đang quét & nhận diện QR...</Text>
-                </View>
-              ) : null}
-            </View>
-
-            <View style={styles.instructionBox}>
-              <Text style={styles.instructionText}>
-                {capturedUri
-                  ? 'Đã chụp ảnh QR thành công! Chạm nút tròn để chụp lại nếu cần.'
-                  : 'Bấm nút camera bên dưới để kích hoạt máy ảnh điện thoại và quét mã QR.'}
-              </Text>
-            </View>
-
-            {/* Camera Controls Bar */}
-            <View style={styles.controlsRow}>
-              <TouchableOpacity
-                style={styles.galleryBtn}
-                onPress={handlePickFromGallery}
-                disabled={isScanning}
-              >
-                <Text style={styles.galleryIcon}>🖼️</Text>
-                <Text style={styles.galleryLabel}>Chọn từ ảnh</Text>
-              </TouchableOpacity>
-
-              {/* Shutter button linked to REAL device camera */}
-              <TouchableOpacity
-                style={styles.captureShutterBtn}
-                onPress={handleCaptureRealCamera}
-                disabled={isScanning}
-                activeOpacity={0.8}
-              >
-                <View style={styles.shutterInner} />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.galleryBtn}
-                onPress={() => setActiveTab('manual')}
-              >
-                <Text style={styles.galleryIcon}>⌨️</Text>
-                <Text style={styles.galleryLabel}>Nhập mã</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          renderCameraBody()
         ) : (
           <View style={styles.manualContainer}>
             <Text style={styles.manualTitle}>Nhập mã gia đình trực tiếp</Text>
@@ -248,7 +324,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
             <TextInput
               style={styles.manualInput}
-              placeholder="Nhập mã mời gia đình (VD: 6-8 ký tự)"
+              placeholder="Nhập mã mời gia đình (VD: FH8888)"
               placeholderTextColor="#94A3B8"
               value={manualCode}
               onChangeText={setManualCode}
@@ -260,7 +336,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
               title="Xác nhận & Gia nhập"
               onPress={handleManualSubmit}
               loading={isScanning}
-              style={{ width: '100%', marginTop: spacing.md }}
+              style={{ marginTop: spacing.lg }}
             />
           </View>
         )}
@@ -269,278 +345,272 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
   );
 };
 
+const SCAN_BOX_SIZE = 240;
+
 const styles = StyleSheet.create({
-  safeContainer: {
+  container: {
     flex: 1,
-    backgroundColor: '#0F172A',
+    backgroundColor: '#0B1120',
   },
-  headerBar: {
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    backgroundColor: '#0F172A',
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
+    paddingVertical: spacing.sm + 4,
+    backgroundColor: '#0B1120',
   },
-  navBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#1E293B',
+  closeBtn: {
+    paddingVertical: 6,
+    paddingHorizontal: 8,
   },
-  backIcon: {
+  closeText: {
     color: '#FFFFFF',
-    fontSize: 28,
-    lineHeight: 28,
-  },
-  headerTitle: {
-    ...typography.h2,
-    color: '#FFFFFF',
-    fontSize: 18,
-  },
-  flashIcon: {
-    fontSize: 18,
-  },
-  flashActive: {
-    backgroundColor: colors.primary,
-  },
-  modeToggle: {
-    flexDirection: 'row',
-    marginHorizontal: spacing.md,
-    marginVertical: spacing.sm,
-    backgroundColor: '#1E293B',
-    borderRadius: borderRadius.md,
-    padding: 3,
-  },
-  modeTab: {
-    flex: 1,
-    paddingVertical: spacing.xs + 2,
-    alignItems: 'center',
-    borderRadius: borderRadius.sm,
-  },
-  modeTabActive: {
-    backgroundColor: colors.primary,
-  },
-  modeTabText: {
-    ...typography.caption,
-    color: '#94A3B8',
+    fontSize: 15,
     fontWeight: '600',
   },
-  modeTabTextActive: {
+  headerTitle: {
+    ...typography.h4,
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  cameraViewport: {
+  tabRow: {
+    flexDirection: 'row',
+    backgroundColor: '#1E293B',
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.xs,
+    borderRadius: borderRadius.md,
+    padding: 4,
+  },
+  tabBtn: {
     flex: 1,
+    paddingVertical: 8,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
+    borderRadius: borderRadius.sm,
   },
-  viewfinderSquare: {
-    width: 250,
-    height: 250,
+  tabBtnActive: {
+    backgroundColor: '#0284C7',
+  },
+  tabText: {
+    color: '#94A3B8',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  tabTextActive: {
+    color: '#FFFFFF',
+  },
+  liveCameraContainer: {
+    flex: 1,
     position: 'relative',
-    marginTop: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(30, 41, 59, 0.4)',
-    borderRadius: borderRadius.md,
-    overflow: 'hidden',
+    backgroundColor: '#000000',
   },
-  previewImage: {
-    width: '100%',
-    height: '100%',
-    borderRadius: borderRadius.md,
+  zaloOverlay: {
+    ...StyleSheet.absoluteFill,
+    justifyContent: 'space-between',
+  },
+  zaloTopMask: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: spacing.xl,
+    paddingBottom: 24,
+  },
+  zaloHintTitle: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+    marginBottom: 4,
+  },
+  zaloHintSub: {
+    color: '#CBD5E1',
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 18,
+  },
+  zaloMiddleRow: {
+    flexDirection: 'row',
+    height: SCAN_BOX_SIZE,
+  },
+  zaloSideMask: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+  },
+  zaloScanBox: {
+    width: SCAN_BOX_SIZE,
+    height: SCAN_BOX_SIZE,
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
   },
   corner: {
     position: 'absolute',
-    width: 32,
-    height: 32,
-    borderColor: colors.primary,
-    zIndex: 2,
+    width: 30,
+    height: 30,
+    borderColor: '#38BDF8',
+    borderWidth: 4,
   },
   cornerTL: {
     top: 0,
     left: 0,
-    borderTopWidth: 4,
-    borderLeftWidth: 4,
-    borderTopLeftRadius: 8,
+    borderRightWidth: 0,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: 12,
   },
   cornerTR: {
     top: 0,
     right: 0,
-    borderTopWidth: 4,
-    borderRightWidth: 4,
-    borderTopRightRadius: 8,
+    borderLeftWidth: 0,
+    borderBottomWidth: 0,
+    borderTopRightRadius: 12,
   },
   cornerBL: {
     bottom: 0,
     left: 0,
-    borderBottomWidth: 4,
-    borderLeftWidth: 4,
-    borderBottomLeftRadius: 8,
+    borderRightWidth: 0,
+    borderTopWidth: 0,
+    borderBottomLeftRadius: 12,
   },
   cornerBR: {
     bottom: 0,
     right: 0,
-    borderBottomWidth: 4,
-    borderRightWidth: 4,
-    borderBottomRightRadius: 8,
+    borderLeftWidth: 0,
+    borderTopWidth: 0,
+    borderBottomRightRadius: 12,
   },
-  scanLaserLine: {
-    width: '90%',
-    height: 2,
-    backgroundColor: colors.primary,
-    opacity: 0.8,
+  zaloLaserLine: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 2.5,
+    backgroundColor: '#38BDF8',
+    shadowColor: '#38BDF8',
+    shadowOpacity: 0.9,
+    shadowRadius: 8,
+    elevation: 6,
   },
-  scanningOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(15, 23, 42, 0.75)',
+  scanningBadge: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    zIndex: 3,
+    gap: 8,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
   },
-  scanningNotice: {
-    ...typography.caption,
+  scanningBadgeText: {
     color: '#FFFFFF',
-    marginTop: spacing.sm,
+    fontSize: 13,
+    fontWeight: '600',
   },
-  instructionBox: {
+  zaloBottomMask: {
+    flex: 1.2,
+    backgroundColor: 'rgba(0, 0, 0, 0.58)',
+    justifyContent: 'center',
+    alignItems: 'center',
     paddingHorizontal: spacing.lg,
-    marginVertical: spacing.xs,
   },
-  instructionText: {
-    ...typography.bodyRegular,
+  zaloBottomActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 32,
+  },
+  zaloActionBtn: {
+    alignItems: 'center',
+  },
+  zaloActionBtnActive: {
+    opacity: 1,
+  },
+  zaloActionCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.3)',
+    marginBottom: 6,
+  },
+  zaloActionIcon: {
+    fontSize: 22,
+  },
+  zaloActionLabel: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  permissionBox: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.xl,
+  },
+  permissionTitle: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '700',
+    marginBottom: 8,
+  },
+  permissionText: {
     color: '#CBD5E1',
+    fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
-    fontSize: 13,
+    marginTop: 8,
   },
-  quickChipsBox: {
-    backgroundColor: 'rgba(30, 41, 59, 0.6)',
-    borderRadius: borderRadius.md,
-    padding: spacing.sm,
-    width: '90%',
-    alignItems: 'center',
+  altActionLink: {
+    marginTop: 18,
+    paddingVertical: 6,
   },
-  quickChipsTitle: {
-    ...typography.caption,
-    color: '#94A3B8',
-    marginBottom: 6,
-    fontSize: 12,
+  altActionLinkText: {
+    color: '#38BDF8',
+    fontSize: 14,
+    fontWeight: '600',
   },
-  chipsRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  chipBtn: {
-    backgroundColor: colors.primary + '25',
-    borderWidth: 1,
-    borderColor: colors.primary,
-    paddingHorizontal: spacing.sm + 4,
-    paddingVertical: 5,
-    borderRadius: borderRadius.sm,
-  },
-  chipBtnText: {
-    color: colors.primary,
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  controlsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '100%',
-    paddingHorizontal: spacing.xl,
-    marginBottom: spacing.sm,
-  },
-  galleryBtn: {
-    alignItems: 'center',
+  processingOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(15, 23, 42, 0.72)',
     justifyContent: 'center',
-    width: 70,
-  },
-  galleryIcon: {
-    fontSize: 26,
-    marginBottom: 4,
-  },
-  galleryLabel: {
-    ...typography.caption,
-    fontSize: 11,
-    color: '#94A3B8',
-  },
-  captureShutterBtn: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.2)',
   },
-  shutterInner: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.primary,
+  processingText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+    marginTop: 12,
   },
   manualContainer: {
     flex: 1,
     backgroundColor: colors.surface,
+    padding: spacing.xl,
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
-    padding: spacing.lg,
     marginTop: spacing.md,
   },
   manualTitle: {
-    ...typography.h2,
+    ...typography.h3,
     color: colors.textPrimary,
+    marginBottom: spacing.xs,
   },
   manualSub: {
-    ...typography.bodyRegular,
+    ...typography.bodySmall,
     color: colors.textSecondary,
-    marginTop: 4,
     marginBottom: spacing.lg,
+    lineHeight: 20,
   },
   manualInput: {
     backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    borderRadius: borderRadius.md,
+    padding: spacing.md,
     fontSize: 20,
     fontWeight: '700',
-    color: colors.textPrimary,
+    letterSpacing: 3,
     textAlign: 'center',
-    letterSpacing: 4,
-  },
-  quickCodeSuggest: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.md,
-    gap: 8,
-  },
-  suggestLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-  },
-  suggestBadge: {
-    backgroundColor: colors.primary + '15',
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    borderRadius: borderRadius.sm,
-    borderWidth: 1,
-    borderColor: colors.primary + '30',
-  },
-  suggestBadgeText: {
-    ...typography.caption,
-    color: colors.primary,
-    fontWeight: '700',
+    color: colors.textPrimary,
   },
 });

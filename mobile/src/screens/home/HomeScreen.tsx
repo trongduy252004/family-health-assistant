@@ -9,6 +9,7 @@ import {
   Modal,
   Image,
   TouchableWithoutFeedback,
+  Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';

@@ -718,7 +718,7 @@ export const transferDependentManager = async (req: AuthRequest, res: Response):
     const isDeputy = requesterRole === 'deputy';
     const isCurrentManager =
       target.managed_by === userId ||
-      (Array.isArray(target.manager_ids) && target.manager_ids.includes(userId));
+      (Boolean(userId) && Array.isArray(target.manager_ids) && target.manager_ids.includes(userId as string));
 
     if (!isOwner && !isDeputy && !isCurrentManager) {
       res.status(403).json({ message: 'Bạn không có quyền chuyển đổi người quản lý thành viên này.' });
@@ -1070,7 +1070,7 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
 
     const requesterRole = requesterRes.rows[0]?.role;
     const isSelf = member.user_id === userId;
-    const isManager = member.managed_by === userId || (Array.isArray(member.manager_ids) && member.manager_ids.includes(userId));
+    const isManager = member.managed_by === userId || (Boolean(userId) && Array.isArray(member.manager_ids) && member.manager_ids.includes(userId as string));
     const canManage = requesterRole === 'owner' || requesterRole === 'deputy' || isSelf || (member.is_dependent && isManager);
 
     if (!canManage) {
@@ -1208,7 +1208,7 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
     const isManager =
       member.managed_by === userId ||
       (requesterMemberId && member.managed_by === requesterMemberId) ||
-      mgrIds.includes(userId) ||
+      (Boolean(userId) && mgrIds.includes(userId as string)) ||
       (requesterMemberId && mgrIds.includes(requesterMemberId));
 
     if (requesterRole !== 'owner' && requesterRole !== 'deputy' && !isCreator && !isManager) {
@@ -1400,12 +1400,12 @@ export const checkMemberOperationPermission = async (
     // 5. Nếu người gọi là thành viên thường (member):
     // Chỉ được thao tác nếu target là người phụ thuộc (is_dependent = true) VÀ người gọi là người quản lý được chỉ định
     if (target.is_dependent) {
-      const mgrIds: string[] = target.manager_ids || [];
+      const mgrIds: string[] = Array.isArray(target.manager_ids) ? target.manager_ids : [];
       const isManager =
         target.managed_by === userId ||
         target.managed_by === callerMemberId ||
-        mgrIds.includes(userId) ||
-        mgrIds.includes(callerMemberId);
+        (Boolean(userId) && mgrIds.includes(userId as string)) ||
+        (Boolean(callerMemberId) && mgrIds.includes(callerMemberId as string));
 
       if (isManager) {
         return { allowed: true };

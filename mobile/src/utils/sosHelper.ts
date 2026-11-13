@@ -74,60 +74,154 @@ export const getCurrentLocation = async (): Promise<LocationResult> => {
   const toLocationResult = async (latitude: number, longitude: number): Promise<LocationResult> => {
     const lat = Number(latitude.toFixed(6));
     const lng = Number(longitude.toFixed(6));
-    let addressText = `Vị trí định vị GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+    let addressText = `Vị trí định vị GPS (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
 
+    // Thử reverseGeocodeAsync trên Native trước
+    let resolvedAddress = '';
     try {
       if (Platform.OS !== 'web' && Location && Location.reverseGeocodeAsync) {
         const places = await Location.reverseGeocodeAsync({ latitude: lat, longitude: lng });
         if (places && places.length > 0) {
           const p = places[0];
-          const parts = [p.name, p.streetNumber, p.street, p.subregion || p.district, p.city || p.region].filter(Boolean);
+          const parts = [
+            p.name,
+            p.streetNumber,
+            p.street,
+            p.district || p.subregion,
+            p.city || p.region,
+          ].filter((x, idx, arr) => Boolean(x) && arr.indexOf(x) === idx);
           if (parts.length > 0) {
-            addressText = parts.join(', ');
-          }
-        }
-      } else {
-        const geoUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
-        const res = await fetch(geoUrl, { headers: { 'Accept-Language': 'vi' } });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.display_name) {
-            addressText = data.display_name;
+            resolvedAddress = parts.join(', ');
           }
         }
       }
     } catch (e) {
-      console.warn('Lỗi reverse geocode:', e);
+      console.warn('Lỗi reverseGeocodeAsync:', e);
+    }
+
+    // Fallback sang OpenStreetMap Nominatim nếu reverseGeocodeAsync không trả về địa chỉ (hoặc đang chạy trên Web)
+    if (!resolvedAddress) {
+      try {
+        const geoUrl = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
+        const res = await fetch(geoUrl, {
+          headers: {
+            'Accept-Language': 'vi',
+            'User-Agent': 'FamilyHealthAssistant/1.0',
+          },
+          signal: controller?.signal,
+        });
+        if (timer) clearTimeout(timer);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.display_name) {
+            resolvedAddress = data.display_name;
+          }
+        }
+      } catch (e) {
+        console.warn('Lỗi Nominatim reverse geocode:', e);
+      }
+    }
+
+    if (resolvedAddress) {
+      addressText = resolvedAddress;
     }
 
     return {
       latitude: lat,
       longitude: lng,
       address: addressText,
-      mapUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+      mapUrl: `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`,
     };
   };
 
-  // 1. Xin cấp quyền và lấy tọa độ GPS trực tiếp từ thiết bị bằng expo-location
-  try {
-    if (Location && Location.requestForegroundPermissionsAsync) {
+  // 1. Trên Native (iOS / Android Expo Go): ưu tiên GPS độ chính xác cao nhất + watchPosition để tinh chỉnh nếu sai số lớn
+  if (Platform.OS !== 'web' && Location && Location.requestForegroundPermissionsAsync) {
+    try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === 'granted') {
-        const pos = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.High,
-        });
-        if (pos?.coords) {
-          return await toLocationResult(pos.coords.latitude, pos.coords.longitude);
+        let bestCoords: { latitude: number; longitude: number; accuracy?: number | null } | null = null;
+
+        // Lấy vị trí hiện tại với độ chính xác cao nhất (có timeout 7s để không bị treo)
+        try {
+          const highAcc = Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || Location.Accuracy?.High;
+          const pos: any = await Promise.race([
+            Location.getCurrentPositionAsync({
+              accuracy: highAcc,
+              mayShowUserSettingsDialog: true,
+            }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('GPS_TIMEOUT')), 7000)),
+          ]);
+          if (pos?.coords) {
+            bestCoords = pos.coords;
+          }
+        } catch (posErr) {
+          console.warn('getCurrentPositionAsync lỗi/timeout:', posErr);
+        }
+
+        // Nếu sai số > 50m hoặc chưa lấy được, thử lắng nghe GPS trong tối đa 2.5s để chốt tọa độ chính xác hơn
+        if ((!bestCoords || (bestCoords.accuracy && bestCoords.accuracy > 50)) && Location.watchPositionAsync) {
+          try {
+            let sub: any = null;
+            await new Promise<void>((resolve) => {
+              const timeoutId = setTimeout(() => {
+                try { sub?.remove?.(); } catch {}
+                resolve();
+              }, 2500);
+
+              Location.watchPositionAsync(
+                {
+                  accuracy: Location.Accuracy?.BestForNavigation || Location.Accuracy?.Highest || 6,
+                  timeInterval: 500,
+                  distanceInterval: 1,
+                },
+                (update: any) => {
+                  if (update?.coords) {
+                    const acc = update.coords.accuracy ?? 9999;
+                    const prevAcc = bestCoords?.accuracy ?? 9999;
+                    if (!bestCoords || acc < prevAcc) {
+                      bestCoords = update.coords;
+                    }
+                    if (acc <= 35) {
+                      clearTimeout(timeoutId);
+                      try { sub?.remove?.(); } catch {}
+                      resolve();
+                    }
+                  }
+                }
+              ).then((subscription: any) => {
+                sub = subscription;
+              }).catch(() => {
+                clearTimeout(timeoutId);
+                resolve();
+              });
+            });
+          } catch {}
+        }
+
+        // Fallback cuối trên Native: getLastKnownPositionAsync nếu GPS trong nhà quá yếu
+        if (!bestCoords && Location.getLastKnownPositionAsync) {
+          try {
+            const lastPos = await Location.getLastKnownPositionAsync({ maxAge: 180000 });
+            if (lastPos?.coords) {
+              bestCoords = lastPos.coords;
+            }
+          } catch {}
+        }
+
+        if (bestCoords) {
+          return await toLocationResult(bestCoords.latitude, bestCoords.longitude);
         }
       } else {
         console.warn('Quyền truy cập vị trí bị từ chối:', status);
       }
+    } catch (err) {
+      console.warn('Lỗi khi xin quyền qua expo-location:', err);
     }
-  } catch (err) {
-    console.warn('Lỗi khi xin quyền qua expo-location:', err);
   }
 
-  // 2. Dự phòng: Dùng navigator.geolocation chuẩn của trình duyệt / Web View
+  // 2. Trên Web / trình duyệt: dùng navigator.geolocation với enableHighAccuracy: true
   if (typeof navigator !== 'undefined' && navigator.geolocation) {
     try {
       const browserPos = await new Promise<GeolocationPosition>((resolve, reject) => {
