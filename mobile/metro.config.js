@@ -66,12 +66,12 @@ config.server = {
           const localReq = http.request(
             {
               hostname: '127.0.0.1',
-              port: 5000,
+              port: 5001,
               path: req.url,
               method: req.method,
               headers: {
                 ...forwardHeaders,
-                host: '127.0.0.1:5000',
+                host: '127.0.0.1:5001',
               },
             },
             (localRes) => {

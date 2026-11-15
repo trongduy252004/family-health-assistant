@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -156,9 +156,14 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
   const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
+  const selectedDateRef = useRef(selectedDate);
 
   const routeStream = route.params?.stream;
   const routeSelectedDate = route.params?.selectedDate;
+
+  useEffect(() => {
+    selectedDateRef.current = selectedDate;
+  }, [selectedDate]);
 
   // Lắng nghe và đồng bộ ngay khi route params thay đổi từ ngoài chuyển vào
   useEffect(() => {
@@ -197,7 +202,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
     try {
       const roadmaps = await treatmentService.getMemberRoadmaps(activeMember.memberId);
-      const dateKey = getDateKey(selectedDate);
+      const dateKey = getDateKey(selectedDateRef.current);
       let count = 0;
 
       (roadmaps || []).forEach((rm: any) => {
@@ -230,7 +235,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     } catch {
       setUncompletedTreatmentCount(0);
     }
-  }, [activeMember?.memberId, selectedDate]);
+  }, [activeMember?.memberId]);
 
   // Đếm số mũi tiêm chưa xác nhận hoàn thành của Tiêm chủng (quá hạn hoặc đến hạn vào ngày này)
   const fetchVaccineCount = useCallback(async () => {
@@ -240,7 +245,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
     try {
       const response = await vaccineService.getMemberSchedule(activeMember.memberId);
-      const dateKey = getDateKey(selectedDate);
+      const dateKey = getDateKey(selectedDateRef.current);
       const vaccines = response.vaccines || [];
       const count = vaccines.filter((v: any) => {
         if (v.status === 'completed') return false;
@@ -253,16 +258,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     } catch {
       setUncompletedVaccineCount(0);
     }
-  }, [activeMember?.memberId, selectedDate]);
-
-  useEffect(() => {
-    fetchReminders();
-  }, [fetchReminders]);
-
-  useEffect(() => {
-    fetchTreatmentCount();
-    fetchVaccineCount();
-  }, [fetchTreatmentCount, fetchVaccineCount]);
+  }, [activeMember?.memberId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -733,7 +729,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
               {/* Lịch dùng thuốc hàng ngày (Daily Schedule) */}
               <View style={styles.sectionContainer}>
                 <View style={styles.dateHeaderRow}>
-                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(-1)}>
+                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(-7)}>
                     <Text style={styles.dateNavBtnText}>‹</Text>
                   </TouchableOpacity>
 
@@ -743,7 +739,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     </Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(1)}>
+                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(7)}>
                     <Text style={styles.dateNavBtnText}>›</Text>
                   </TouchableOpacity>
                 </View>

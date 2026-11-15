@@ -575,21 +575,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.quickActionsRow}>
           <TouchableOpacity
             style={styles.quickActionBtn}
-            onPress={() => {
-              if (!canOperateActiveMember) {
-                Alert.alert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem dữ liệu sinh hiệu của thành viên này.');
-                return;
-              }
-              setEditingVital(null);
-              setShowAddVitalModal(true);
-            }}
+            onPress={() => navigation.navigate('RecordsTab')}
             activeOpacity={0.8}
           >
-            <View style={[styles.quickActionIcon, { backgroundColor: '#DCFCE7' }]}>
-              <Text style={styles.quickActionEmoji}>🩸</Text>
+            <View style={[styles.quickActionIcon, { backgroundColor: '#E0F2FE' }]}>
+              <Text style={styles.quickActionEmoji}>📁</Text>
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
-              Đo sinh hiệu
+              Bệnh án
             </Text>
           </TouchableOpacity>
 

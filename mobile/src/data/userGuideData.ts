@@ -59,7 +59,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: '3 Thao tác nhanh hợp nhất trên Trang chủ',
-        desc: 'Được tinh gọn thành 3 lối tắt chính: (1) 🩸 Đo sinh hiệu (gộp chung cả Nhập tay, Nói trực tiếp và Chụp ảnh máy đo vào 1 nơi duy nhất), (2) 🩺 Khám bệnh AI (sàng lọc triệu chứng nhanh), và (3) 💳 Chi phí & BHYT (quản lý viện phí và thẻ BHYT).',
+        desc: 'Được tinh gọn thành 3 lối tắt chính: (1) 📁 Bệnh án (quản lý hồ sơ khám và giấy tờ y tế), (2) 🩺 Khám bệnh AI (sàng lọc triệu chứng nhanh), và (3) 💳 Chi phí & BHYT (quản lý viện phí và thẻ BHYT).',
       },
       {
         title: 'Lịch nhắc hôm nay & Thông báo mũi tiêm sắp tới',

@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { VitalsScreen } from '../screens/vitals/VitalsScreen';
@@ -16,7 +16,64 @@ const TabIcon = ({ symbol, focused, label }: { symbol: string; focused: boolean;
   return (
     <View style={[styles.tabItem, focused && styles.tabItemActive]}>
       <Text style={[styles.iconText, focused && styles.iconTextActive]}>{symbol}</Text>
-      <Text style={[styles.labelText, focused && styles.labelTextActive]}>{label}</Text>
+      <Text
+        style={[styles.labelText, focused && styles.labelTextActive]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.65}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+};
+
+const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
+  return (
+    <View style={styles.tabBar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabBarContent}
+      >
+        {state.routes
+          .filter((route) => route.name !== 'RecordsTab')
+          .map((route) => {
+            const { options } = descriptors[route.key];
+            const isFocused = state.index === state.routes.indexOf(route);
+
+            const onPress = () => {
+              const event = navigation.emit({
+                type: 'tabPress',
+                target: route.key,
+                canPreventDefault: true,
+              });
+
+              if (!isFocused && !event.defaultPrevented) {
+                navigation.navigate(route.name, route.params);
+              }
+            };
+
+            return (
+              <TouchableOpacity
+                key={route.key}
+                accessibilityRole="button"
+                accessibilityState={isFocused ? { selected: true } : {}}
+                accessibilityLabel={options.tabBarAccessibilityLabel}
+                testID={options.tabBarButtonTestID}
+                onPress={onPress}
+                style={[styles.tabBarButton, isFocused && styles.tabBarButtonActive]}
+                activeOpacity={0.8}
+              >
+                {options.tabBarIcon?.({
+                  focused: isFocused,
+                  color: isFocused ? colors.primary : colors.textSecondary,
+                  size: 24,
+                })}
+              </TouchableOpacity>
+            );
+          })}
+      </ScrollView>
     </View>
   );
 };
@@ -27,8 +84,8 @@ export const MainTabNavigator = () => {
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: false,
-        tabBarStyle: styles.tabBar,
       }}
+      tabBar={(props) => <ScrollableTabBar {...props} />}
     >
       <Tab.Screen
         name="HomeTab"
@@ -48,6 +105,7 @@ export const MainTabNavigator = () => {
         name="RecordsTab"
         component={MedicalRecordsScreen}
         options={{
+          tabBarButton: () => null,
           tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="📁" focused={focused} label="Bệnh án" />,
         }}
       />
@@ -83,14 +141,30 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
     borderTopWidth: 1,
     height: 64,
-    paddingBottom: spacing.xs,
-    paddingTop: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  tabBarContent: {
+    alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'space-evenly',
+    paddingHorizontal: spacing.xs,
+  },
+  tabBarButton: {
+    width: 68,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+  },
+  tabBarButtonActive: {
+    backgroundColor: '#E6F4F1',
   },
   tabItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    width: '100%',
+    paddingHorizontal: 4,
+    paddingVertical: 3,
     borderRadius: 16,
   },
   tabItemActive: {
@@ -116,6 +190,8 @@ const styles = StyleSheet.create({
     ...typography.caption,
     fontSize: 10,
     color: colors.textSecondary,
+    textAlign: 'center',
+    flexShrink: 1,
   },
   labelTextActive: {
     color: colors.primary,

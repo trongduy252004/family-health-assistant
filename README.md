@@ -115,8 +115,8 @@ Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.exam
 cd backend
 npm install
 npm run dev
-# Server lắng nghe tại: http://localhost:5000/api
-# Kiểm tra trạng thái: http://localhost:5000/api/health
+# Server lắng nghe tại: http://localhost:5001/api
+# Kiểm tra trạng thái: http://localhost:5001/api/health
 ```
 
 ### 2. Khởi chạy Cổng Web Quản trị (Web Portal)

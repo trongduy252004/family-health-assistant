@@ -23,7 +23,7 @@ export const getCandidateBaseUrls = (): string[] => {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     const { hostname, origin } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      addUrl('http://localhost:5000/api');
+      addUrl('http://localhost:5001/api');
       if (origin) addUrl(`${origin}/api`);
     } else if (origin) {
       addUrl(`${origin}/api`);
@@ -40,7 +40,8 @@ export const getCandidateBaseUrls = (): string[] => {
       const cleanHost = hostUri.replace(/^https?:\/\//, '').replace(/^exp:\/\//, '').split('/')[0];
       const hostOnly = cleanHost.split(':')[0];
 
-      // 1. Qua Metro Proxy (/api) - hoạt động xuyên cả mạng 4G/5G/Tunnel (.on.expo.app / .exp.direct / .ngrok) lẫn Wi-Fi LAN
+      // 1. Qua Metro Proxy (/api) cho tunnel; với LAN ưu tiên gọi thẳng backend
+      // để tránh Expo dev server trả 403 cho các request API.
       if (
         cleanHost.includes('.on.expo.app') ||
         cleanHost.includes('.expo.app') ||
@@ -51,10 +52,10 @@ export const getCandidateBaseUrls = (): string[] => {
         addUrl(`https://${hostOnly}/api`);
         addUrl(`http://${cleanHost}/api`);
       } else {
-        addUrl(`http://${cleanHost}/api`);
         if (hostOnly) {
-          addUrl(`http://${hostOnly}:5000/api`);
+          addUrl(`http://${hostOnly}:5001/api`);
         }
+        addUrl(`http://${cleanHost}/api`);
       }
     }
   }
@@ -73,7 +74,7 @@ const getBaseUrl = (): string => {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
     const { hostname, origin } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
-      return 'http://localhost:5000/api';
+      return 'http://localhost:5001/api';
     }
     if (
       origin &&

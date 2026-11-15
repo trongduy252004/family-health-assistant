@@ -185,8 +185,8 @@ export const aiAutomationService = {
     } catch {
       // Fallback sang local backend khi đang kiểm thử trước khi push lên Railway
       const localUrls = [
-        'http://localhost:5000/api/ai/voice-health-parse',
-        'http://10.125.220.127:5000/api/ai/voice-health-parse',
+        'http://localhost:5001/api/ai/voice-health-parse',
+        'http://10.125.220.127:5001/api/ai/voice-health-parse',
       ];
       for (const url of localUrls) {
         try {

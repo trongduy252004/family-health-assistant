@@ -31,6 +31,7 @@ import {
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
+import { colors, spacing, borderRadius } from '../../theme';
 
 export type VitalInputMode = 'manual' | 'voice' | 'camera';
 
@@ -67,16 +68,23 @@ const VITAL_TYPES: VitalTypeOption[] = [
   { key: 'temperature', label: 'Nhiệt độ', shortLabel: 'Nhiệt độ', icon: '🌡️', unit: '°C' },
   { key: 'weight', label: 'Cân nặng', shortLabel: 'Cân nặng', icon: '⚖️', unit: 'kg' },
   { key: 'height', label: 'Chiều cao', shortLabel: 'Chiều cao', icon: '📏', unit: 'cm' },
-  { key: 'other', label: 'Chỉ số khác', shortLabel: 'Khác', icon: '📋', unit: '' },
+  { key: 'other', label: 'Chỉ số khác', shortLabel: 'Khác', icon: '', unit: '' },
 ];
 
 const GLUCOSE_OPTIONS: { key: GlucoseState; label: string; icon: string }[] = [
-  { key: 'fasting', label: 'Lúc đói', icon: '🌅' },
-  { key: 'before_meal', label: 'Trước ăn', icon: '🍽️' },
-  { key: 'after_meal', label: 'Sau ăn (2h)', icon: '🕒' },
-  { key: 'before_sleep', label: 'Trước khi ngủ', icon: '🌙' },
-  { key: 'other', label: 'Khác', icon: '📌' },
+  { key: 'fasting', label: 'Lúc đói', icon: '' },
+  { key: 'before_meal', label: 'Trước ăn', icon: '' },
+  { key: 'after_meal', label: 'Sau ăn (2h)', icon: '' },
+  { key: 'before_sleep', label: 'Trước khi ngủ', icon: '' },
+  { key: 'other', label: 'Khác', icon: '' },
 ];
+
+const normalizeDecimalInput = (value: string): string => {
+  const normalized = value.replace(/,/g, '.').replace(/[^\d.]/g, '');
+  const firstDotIndex = normalized.indexOf('.');
+  if (firstDotIndex === -1) return normalized;
+  return `${normalized.slice(0, firstDotIndex + 1)}${normalized.slice(firstDotIndex + 1).replace(/\./g, '')}`;
+};
 
 export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   visible,
@@ -269,30 +277,6 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   }, [initialData, visible]);
 
-  // BMI calculation
-  const bmiCalculation = useMemo(() => {
-    const w = parseFloat(weight);
-    const h = parseFloat(height);
-    if (!isNaN(w) && !isNaN(h) && w > 0 && h > 0) {
-      const hM = h / 100;
-      const bmiVal = Math.round((w / (hM * hM)) * 10) / 10;
-      let label = 'Bình thường';
-      let color = '#15803D';
-      if (bmiVal < 18.5) {
-        label = 'Nhẹ cân';
-        color = '#0284C7';
-      } else if (bmiVal >= 25 && bmiVal < 30) {
-        label = 'Thừa cân';
-        color = '#D97706';
-      } else if (bmiVal >= 30) {
-        label = 'Béo phì';
-        color = '#DC2626';
-      }
-      return { value: bmiVal, label, color };
-    }
-    return null;
-  }, [weight, height]);
-
   // AI Voice & Camera extraction handler
   const applyExtractedVitalsToForm = (
     extracted?: ParsedHealthLogResult['extractedVitals'],
@@ -339,7 +323,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
 
     if (filledCount > 0) {
-      setAiStatusBanner(`✅ Đã bóc tách thành công ${filledCount} chỉ số vào biểu mẫu!`);
+      setAiStatusBanner(`Đã đọc thành công ${filledCount} chỉ số vào biểu mẫu!`);
       return true;
     }
     return false;
@@ -366,7 +350,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       // Dừng ghi âm trên Mobile Native (hoặc Web MediaRecorder) và gửi lên AI bóc tách
       setIsListeningLive(false);
       setAiExtracting(true);
-      setAiStatusBanner('🤖 AI đang nghe và bóc tách chỉ số sinh hiệu...');
+      setAiStatusBanner(' AI đang phân tích chỉ số...');
       try {
         await audioRecorder.stop();
         const recordedUri = audioRecorder.uri || (audioRecorder as any).getStatus?.()?.url;
@@ -392,7 +376,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               if (ok) return;
             }
             if (res?.clinicalNote?.includes('QUOTA_EXCEEDED')) {
-              setAiStatusBanner('⚠️ Gemini AI đã hết lượt miễn phí hôm nay. Bạn có thể bấm nút micro 🎙️ trên bàn phím vào ô bên dưới để nói trực tiếp (miễn phí 100%).');
+              setAiStatusBanner('⚠️ AI đã hết lượt miễn phí hôm nay. Bạn có thể bấm nút micro 🎙️ trên bàn phím vào ô bên dưới để nói trực tiếp (miễn phí 100%).');
               return;
             }
           }
@@ -557,18 +541,25 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
     setLoading(true);
     try {
+      const isBloodPressureWithHeartRate = vitalType === 'blood_pressure' && Boolean(heartRate.trim());
+      const normalizedHeartRate = isBloodPressureWithHeartRate ? normalizeDecimalInput(heartRate) : '';
       const payload: AddVitalSignPayload = {
         familyMemberId: selectedMember.memberId,
         vitalType,
-        weight: weight ? Number(weight) : undefined,
-        height: height ? Number(height) : undefined,
-        systolicBp: systolicBp ? Number(systolicBp) : undefined,
-        diastolicBp: diastolicBp ? Number(diastolicBp) : undefined,
-        bloodGlucose: bloodGlucose ? Number(bloodGlucose) : undefined,
+        weight: vitalType === 'weight' && weight ? Number(normalizeDecimalInput(weight)) : undefined,
+        height: vitalType === 'height' && height ? Number(normalizeDecimalInput(height)) : undefined,
+        systolicBp: systolicBp ? Number(normalizeDecimalInput(systolicBp)) : undefined,
+        diastolicBp: diastolicBp ? Number(normalizeDecimalInput(diastolicBp)) : undefined,
+        bloodGlucose: bloodGlucose ? Number(normalizeDecimalInput(bloodGlucose)) : undefined,
         glucoseState: bloodGlucose ? glucoseState : undefined,
-        temperature: temperature ? Number(temperature) : undefined,
-        heartRate: heartRate ? Number(heartRate) : undefined,
-        spO2: spo2 ? Number(spo2) : undefined,
+        temperature: temperature ? Number(normalizeDecimalInput(temperature)) : undefined,
+        heartRate:
+          isBloodPressureWithHeartRate && !initialData?.id
+            ? undefined
+            : heartRate
+              ? Number(normalizeDecimalInput(heartRate))
+              : undefined,
+        spO2: spo2 ? Number(normalizeDecimalInput(spo2)) : undefined,
         customVitalName: vitalType === 'other' ? customVitalName.trim() : undefined,
         customVitalValue: vitalType === 'other' ? customVitalValue.trim() : undefined,
         notes: notes.trim() || undefined,
@@ -580,6 +571,15 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         Alert.alert('Thành công', 'Đã cập nhật chỉ số sinh hiệu thành công!');
       } else {
         await vitalsService.addVitalSign(payload);
+        if (isBloodPressureWithHeartRate && normalizedHeartRate) {
+          await vitalsService.addVitalSign({
+            familyMemberId: selectedMember.memberId,
+            vitalType: 'heart_rate',
+            heartRate: Number(normalizedHeartRate),
+            notes: 'Nhịp tim ghi nhận cùng lần đo huyết áp.',
+            measuredAt: measuredAt.toISOString(),
+          });
+        }
         Alert.alert('Thành công', 'Đã lưu chỉ số sinh hiệu thành công!');
       }
 
@@ -903,7 +903,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 activeOpacity={0.8}
               >
                 <Text style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]}>
-                  ✏️ Nhập tay
+                  ✏️
                 </Text>
               </TouchableOpacity>
 
@@ -913,7 +913,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 activeOpacity={0.8}
               >
                 <Text style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]}>
-                  🎙️ Nói AI
+                  🎙️
                 </Text>
               </TouchableOpacity>
 
@@ -927,7 +927,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 activeOpacity={0.8}
               >
                 <Text style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]}>
-                  📷 Chụp ảnh
+                  📷
                 </Text>
               </TouchableOpacity>
             </View>
@@ -936,10 +936,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             {inputMode === 'voice' && (
               <View style={styles.smartModeCard}>
                 <View style={styles.smartModeHeader}>
-                  <Text style={styles.smartModeTitle}>🎙️ Trợ lý giọng nói</Text>
-                  <Text style={styles.smartModeSub}>
-                    Chạm nút micro và đọc chỉ số (VD: &quot;Huyết áp 120 trên 80 nhịp tim 75&quot;).
-                  </Text>
+                  <Text style={styles.smartModeTitle}>Trợ lý giọng nói</Text>
                 </View>
 
                 <TouchableOpacity
@@ -1023,7 +1020,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               <View style={styles.smartModeCard}>
                 <View style={styles.smartModeHeader}>
                   <Text style={styles.smartModeTitle}>📷 Quét màn hình máy đo</Text>
-                  <Text style={styles.smartModeSub}>
+                  <Text style={styles.voiceResultText}>
                     Chụp trực tiếp màn hình máy đo huyết áp, đường huyết, SpO2 hoặc nhiệt kế.
                   </Text>
                 </View>
@@ -1035,7 +1032,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     disabled={aiExtracting}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.cameraActionBtnText}>📸 Chụp ảnh máy đo</Text>
+                    <Text style={styles.cameraActionBtnText}>Chụp ảnh</Text>
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -1044,14 +1041,14 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     disabled={aiExtracting}
                     activeOpacity={0.85}
                   >
-                    <Text style={styles.cameraActionBtnText}>🖼️ Thư viện ảnh</Text>
+                    <Text style={styles.cameraActionBtnText}>Thư viện</Text>
                   </TouchableOpacity>
                 </View>
 
                 {aiExtracting && (
                   <View style={styles.extractingRow}>
                     <ActivityIndicator size="small" color="#0D9488" />
-                    <Text style={styles.extractingText}>AI đang bóc tách số liệu từ ảnh...</Text>
+                    <Text style={styles.extractingText}>AI đang đọc số liệu từ ảnh...</Text>
                   </View>
                 )}
 
@@ -1085,13 +1082,13 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       <View style={styles.inputBoxWrap}>
                         <TextInput
                           style={styles.inputBox}
-                          placeholder="120"
+                          placeholder="mmHg"
                           placeholderTextColor="#94A3B8"
                           keyboardType="number-pad"
                           value={systolicBp}
-                          onChangeText={setSystolicBp}
+                          onChangeText={(value) => setSystolicBp(normalizeDecimalInput(value))}
                         />
-                        <Text style={styles.inputUnitBadge}>mmHg</Text>
+
                       </View>
                     </View>
 
@@ -1102,13 +1099,13 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       <View style={styles.inputBoxWrap}>
                         <TextInput
                           style={styles.inputBox}
-                          placeholder="80"
+                          placeholder="mmHg"
                           placeholderTextColor="#94A3B8"
                           keyboardType="number-pad"
                           value={diastolicBp}
-                          onChangeText={setDiastolicBp}
+                          onChangeText={(value) => setDiastolicBp(normalizeDecimalInput(value))}
                         />
-                        <Text style={styles.inputUnitBadge}>mmHg</Text>
+
                       </View>
                     </View>
                   </View>
@@ -1119,11 +1116,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     <View style={styles.inputBoxWrap}>
                       <TextInput
                         style={styles.inputBox}
-                        placeholder="75 (nếu có trên màn hình máy đo)"
+                        placeholder="(nếu có trên màn hình máy đo)"
                         placeholderTextColor="#94A3B8"
                         keyboardType="number-pad"
                         value={heartRate}
-                        onChangeText={setHeartRate}
+                        onChangeText={(value) => setHeartRate(normalizeDecimalInput(value))}
                       />
                       <Text style={styles.inputUnitBadge}>bpm</Text>
                     </View>
@@ -1138,11 +1135,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={styles.inputBoxWrap}>
                     <TextInput
                       style={styles.inputBox}
-                      placeholder="VD: 75 (khoảng bình thường: 60 - 100)"
+                      placeholder="khoảng an toàn: 60 - 100"
                       placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                       value={heartRate}
-                      onChangeText={setHeartRate}
+                      onChangeText={(value) => setHeartRate(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>bpm</Text>
                   </View>
@@ -1156,11 +1153,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={styles.inputBoxWrap}>
                     <TextInput
                       style={styles.inputBox}
-                      placeholder="VD: 98 (lúc đói: 70 - 100)"
+                      placeholder="khoảng an toàn lúc đói: 70 - 100"
                       placeholderTextColor="#94A3B8"
                       keyboardType="decimal-pad"
                       value={bloodGlucose}
-                      onChangeText={setBloodGlucose}
+                      onChangeText={(value) => setBloodGlucose(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>mg/dL</Text>
                   </View>
@@ -1194,11 +1191,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={styles.inputBoxWrap}>
                     <TextInput
                       style={styles.inputBox}
-                      placeholder="VD: 98 (khoảng tối ưu: 95 - 100)"
+                      placeholder="Khoảng an toàn: 95 - 100)"
                       placeholderTextColor="#94A3B8"
                       keyboardType="number-pad"
                       value={spo2}
-                      onChangeText={setSpo2}
+                      onChangeText={(value) => setSpo2(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>%</Text>
                   </View>
@@ -1212,11 +1209,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <View style={styles.inputBoxWrap}>
                     <TextInput
                       style={styles.inputBox}
-                      placeholder="VD: 36.5 (chuẩn 36.1 - 37.2)"
+                      placeholder="Khoảng an toàn: 36.1 - 37.2"
                       placeholderTextColor="#94A3B8"
                       keyboardType="decimal-pad"
                       value={temperature}
-                      onChangeText={setTemperature}
+                      onChangeText={(value) => setTemperature(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>°C</Text>
                   </View>
@@ -1234,32 +1231,10 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       placeholderTextColor="#94A3B8"
                       keyboardType="decimal-pad"
                       value={weight}
-                      onChangeText={setWeight}
+                      onChangeText={(value) => setWeight(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>kg</Text>
                   </View>
-
-                  <Text style={[styles.inputLabel, { marginTop: 12 }]}>Chiều cao (kết hợp tính chỉ số BMI)</Text>
-                  <View style={styles.inputBoxWrap}>
-                    <TextInput
-                      style={styles.inputBox}
-                      placeholder="VD: 168 (tùy chọn)"
-                      placeholderTextColor="#94A3B8"
-                      keyboardType="decimal-pad"
-                      value={height}
-                      onChangeText={setHeight}
-                    />
-                    <Text style={styles.inputUnitBadge}>cm</Text>
-                  </View>
-
-                  {bmiCalculation && (
-                    <View style={styles.bmiPreviewCard}>
-                      <Text style={styles.bmiPreviewLabel}>Chỉ số BMI tính được:</Text>
-                      <Text style={[styles.bmiPreviewVal, { color: bmiCalculation.color }]}>
-                        {bmiCalculation.value} ({bmiCalculation.label})
-                      </Text>
-                    </View>
-                  )}
                 </View>
               )}
 
@@ -1273,7 +1248,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       placeholderTextColor="#94A3B8"
                       keyboardType="decimal-pad"
                       value={height}
-                      onChangeText={setHeight}
+                      onChangeText={(value) => setHeight(normalizeDecimalInput(value))}
                     />
                     <Text style={styles.inputUnitBadge}>cm</Text>
                   </View>
@@ -1295,7 +1270,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   <Text style={[styles.inputLabel, { marginTop: 12 }]}>Kết quả / Giá trị đo (*)</Text>
                   <TextInput
                     style={[styles.inputBoxWrap, styles.inputBox, { paddingHorizontal: 12 }]}
-                    placeholder="VD: 75 cm, 360 µmol/L, 5.2 mmol/L..."
+                    placeholder="..."
                     placeholderTextColor="#94A3B8"
                     value={customVitalValue}
                     onChangeText={setCustomVitalValue}
@@ -1309,7 +1284,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
             {/* THỜI GIAN & GHI CHÚ */}
             <View style={styles.card}>
-              <Text style={styles.cardHeading}>⏰ Thời gian & Ghi chú</Text>
+              <Text style={styles.cardHeading}>Thời gian & Ghi chú</Text>
 
               {/* Hàng chọn ngày & giờ */}
               <View style={styles.dateTimeRow}>
@@ -1319,7 +1294,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   onPress={() => setPickerType('date')}
                 >
                   <Text style={styles.dateTimeLabel}>Ngày đo</Text>
-                  <Text style={styles.dateTimeValue}>📅 {formatDateDisplay(measuredAt)}</Text>
+                  <Text style={styles.dateTimeValue}>{formatDateDisplay(measuredAt)}</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1333,15 +1308,14 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   }}
                 >
                   <Text style={styles.dateTimeLabel}>Giờ đo</Text>
-                  <Text style={styles.dateTimeValue}>⏰ {formatTimeDisplay(measuredAt)}</Text>
+                  <Text style={styles.dateTimeValue}>{formatTimeDisplay(measuredAt)}</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Ghi chú */}
-              <Text style={[styles.inputLabel, { marginTop: 14 }]}>Ghi chú thêm (tùy chọn)</Text>
               <TextInput
-                style={[styles.inputBoxWrap, styles.notesInput]}
-                placeholder="Cảm giác mệt, vừa tập thể dục, đo sau khi uống thuốc..."
+                style={[styles.inputBoxWrap, styles.notesInput, { marginTop: 14 }]}
+                placeholder="Ghi chú thêm (tùy chọn)..."
                 placeholderTextColor="#94A3B8"
                 multiline
                 numberOfLines={2}
@@ -1361,7 +1335,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.bottomSaveBtnText}>
-                  {initialData ? 'Cập nhật chỉ số sinh hiệu' : 'Lưu chỉ số sinh hiệu'}
+                  {initialData ? 'Cập nhật' : 'Lưu'}
                 </Text>
               )}
             </TouchableOpacity>
@@ -1375,7 +1349,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
           <TouchableWithoutFeedback>
             <View style={styles.pickerSheet}>
               <View style={styles.pickerHeader}>
-                <Text style={styles.pickerTitle}>Chọn thành viên đo</Text>
+                <Text style={styles.pickerTitle}>Chọn thành viên</Text>
                 <TouchableOpacity onPress={() => setPickerType(null)}>
                   <Text style={styles.pickerCloseText}>Đóng</Text>
                 </TouchableOpacity>
@@ -1418,7 +1392,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
           <TouchableWithoutFeedback>
             <View style={styles.pickerSheet}>
               <View style={styles.pickerHeader}>
-                <Text style={styles.pickerTitle}>Chọn ngày đo sinh hiệu</Text>
+                <Text style={styles.pickerTitle}>Chọn ngày đo</Text>
                 <TouchableOpacity onPress={() => setPickerType(null)}>
                   <Text style={styles.pickerCloseText}>Đóng</Text>
                 </TouchableOpacity>
@@ -1516,7 +1490,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   updated.setHours(Number(tempHour), Number(tempMinute), 0, 0);
                   const now = new Date();
                   if (updated.getTime() > now.getTime()) {
-                    Alert.alert('Giờ không hợp lệ', 'Không thể chọn giờ trong tương lai cho ngày hôm nay.');
+                    Alert.alert('Giờ không hợp lệ', 'Không thể chọn giờ này.');
                     return;
                   }
                   setMeasuredAt(updated);
@@ -1543,7 +1517,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
   },
   modalContainer: {
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
@@ -1554,11 +1528,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.md,
     paddingVertical: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    borderBottomColor: colors.border,
   },
   navBarBtn: {
     minWidth: 48,
@@ -1567,17 +1541,17 @@ const styles = StyleSheet.create({
   navBarTitle: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   navBarCancel: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   navBarSave: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#0D9488',
+    color: colors.primary,
   },
   scrollView: {
     flexGrow: 0,
@@ -1590,16 +1564,14 @@ const styles = StyleSheet.create({
 
   // Cards
   card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
     padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
   },
   cardHeading: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: 12,
   },
 
@@ -1613,38 +1585,36 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
+    backgroundColor: colors.primaryLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   memberAvatarText: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#0D9488',
+    color: colors.primaryDark,
   },
   fieldSubTitle: {
     fontSize: 11,
-    color: '#64748B',
+    color: colors.textSecondary,
     fontWeight: '600',
     marginBottom: 2,
   },
   memberDisplayName: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   memberChangeBadge: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
-    backgroundColor: '#F1F5F9',
+    backgroundColor: colors.surfaceSecondary,
   },
   memberChangeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0D9488',
+    color: colors.primary,
   },
 
   // Vital Type Horizontal Scroll
@@ -1654,7 +1624,7 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: colors.textSecondary,
     marginBottom: 8,
     paddingHorizontal: 2,
   },
@@ -1668,15 +1638,15 @@ const styles = StyleSheet.create({
     gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderColor: colors.border,
   },
   vitalPillActive: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#0D9488',
-    borderWidth: 1.5,
+    backgroundColor: colors.primaryLight,
+    borderColor: colors.primary,
+    borderWidth: 1,
   },
   vitalPillIcon: {
     fontSize: 16,
@@ -1684,24 +1654,24 @@ const styles = StyleSheet.create({
   vitalPillLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#334155',
+    color: colors.textSecondary,
   },
   vitalPillLabelActive: {
-    color: '#0D9488',
+    color: colors.primary,
     fontWeight: '800',
   },
   vitalPillUnit: {
     fontSize: 11,
-    color: '#94A3B8',
+    color: colors.textMuted,
   },
   vitalPillUnitActive: {
-    color: '#0D9488',
+    color: colors.primary,
   },
 
   // Mode Tabs Bar
   modeTabsBar: {
     flexDirection: 'row',
-    backgroundColor: '#E2E8F0',
+    backgroundColor: colors.surfaceSecondary,
     borderRadius: 12,
     padding: 3,
   },
@@ -1713,7 +1683,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modeTabBtnActive: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     shadowColor: '#0F172A',
     shadowOpacity: 0.08,
     shadowRadius: 3,
@@ -1723,20 +1693,18 @@ const styles = StyleSheet.create({
   modeTabText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   modeTabTextActive: {
-    color: '#0D9488',
+    color: colors.primary,
     fontWeight: '800',
   },
 
   // Smart Mode Cards (Voice & Camera)
   smartModeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
     padding: 14,
-    borderWidth: 1,
-    borderColor: '#99F6E4',
   },
   smartModeHeader: {
     marginBottom: 10,
@@ -1744,36 +1712,32 @@ const styles = StyleSheet.create({
   smartModeTitle: {
     fontSize: 14,
     fontWeight: '800',
-    color: '#0F172A',
+    color: colors.textPrimary,
     marginBottom: 2,
   },
-  smartModeSub: {
-    fontSize: 12,
-    color: '#64748B',
-    lineHeight: 17,
-  },
+
   liveMicBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#0D9488',
+    backgroundColor: colors.primary,
     paddingVertical: 10,
     paddingHorizontal: 14,
     borderRadius: 12,
     gap: 10,
   },
   liveMicBtnRecording: {
-    backgroundColor: '#DC2626',
+    backgroundColor: colors.error,
   },
   liveMicEmoji: {
     fontSize: 22,
   },
   liveMicTitle: {
-    color: '#FFFFFF',
+    color: colors.textInverted,
     fontSize: 13,
     fontWeight: '700',
   },
   liveMicDesc: {
-    color: '#E0F2FE',
+    color: colors.primaryLight,
     fontSize: 11,
     marginTop: 1,
   },
@@ -1781,23 +1745,21 @@ const styles = StyleSheet.create({
     marginTop: 10,
     padding: 10,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: colors.background,
   },
   voiceResultLabel: {
     fontSize: 11,
     fontWeight: '700',
-    color: '#64748B',
+    color: colors.textSecondary,
     marginBottom: 2,
   },
   voiceResultText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#0F172A',
+    color: colors.textPrimary,
   },
   sampleVoiceTag: {
-    backgroundColor: '#F0FDFA',
+    backgroundColor: colors.primaryLight,
     borderWidth: 1,
     borderColor: '#99F6E4',
     borderRadius: 14,
@@ -1807,7 +1769,7 @@ const styles = StyleSheet.create({
   },
   sampleVoiceTagText: {
     fontSize: 11,
-    color: '#0F766E',
+    color: colors.primaryDark,
     fontWeight: '600',
   },
   cameraBtnRow: {
@@ -1831,13 +1793,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginTop: 10,
-    backgroundColor: '#F0FDFA',
+    backgroundColor: colors.primaryLight,
     padding: 10,
     borderRadius: 10,
   },
   extractingText: {
     fontSize: 12,
-    color: '#0F766E',
+    color: colors.primaryDark,
     fontWeight: '600',
   },
   capturedPreviewWrap: {
@@ -1845,17 +1807,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
     height: 120,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    borderWidth: 0,
   },
   capturedPreviewImg: {
     width: '100%',
     height: '100%',
   },
   aiStatusBannerBox: {
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#99F6E4',
+    backgroundColor: colors.primaryLight,
+    borderWidth: 0,
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 10,
@@ -1863,37 +1823,37 @@ const styles = StyleSheet.create({
   aiStatusBannerText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#0F766E',
+    color: colors.primaryDark,
   },
 
   // Input Fields Styling
   inputLabel: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: colors.textSecondary,
     marginBottom: 6,
   },
   inputBoxWrap: {
     minHeight: 46,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: colors.border,
     borderRadius: 10,
-    backgroundColor: '#F8FAFC',
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
   },
   inputBox: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 14,
+    fontWeight: '400',
+    color: colors.textPrimary,
     paddingVertical: 8,
   },
   inputUnitBadge: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textSecondary,
     marginLeft: 6,
   },
   bpDualRow: {
@@ -1920,12 +1880,12 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderColor: colors.border,
+    backgroundColor: colors.background,
   },
   glucosePillActive: {
-    borderColor: '#0D9488',
-    backgroundColor: '#F0FDFA',
+    borderColor: colors.primary,
+    backgroundColor: colors.primaryLight,
   },
   glucosePillIcon: {
     fontSize: 12,
@@ -1933,10 +1893,10 @@ const styles = StyleSheet.create({
   glucosePillText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textSecondary,
   },
   glucosePillTextActive: {
-    color: '#0D9488',
+    color: colors.primary,
     fontWeight: '700',
   },
   bmiPreviewCard: {
@@ -1967,25 +1927,29 @@ const styles = StyleSheet.create({
   },
   dateTimeBtn: {
     flex: 1,
-    padding: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
   },
   dateTimeLabel: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#64748B',
+    color: colors.textSecondary,
     marginBottom: 4,
   },
   dateTimeValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.textPrimary,
   },
   notesInput: {
     minHeight: 64,
+    fontSize: 14,
+    fontWeight: '400',
+    color: colors.textPrimary,
     textAlignVertical: 'top',
     paddingTop: 8,
   },
@@ -2011,7 +1975,7 @@ const styles = StyleSheet.create({
   bottomSaveBtn: {
     height: 48,
     borderRadius: 12,
-    backgroundColor: '#0D9488',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
@@ -2022,7 +1986,7 @@ const styles = StyleSheet.create({
   bottomSaveBtnText: {
     fontSize: 15,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: colors.textInverted,
   },
 
   // Pickers Modal Sheet

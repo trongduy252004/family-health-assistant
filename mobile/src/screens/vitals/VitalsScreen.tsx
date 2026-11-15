@@ -50,7 +50,6 @@ const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon
   { key: 'temperature', label: 'Nhiệt độ', unit: '°C', icon: '🌡️' },
   { key: 'weight', label: 'Cân nặng', unit: 'kg', icon: '⚖️' },
   { key: 'height', label: 'Chiều cao', unit: 'cm', icon: '📏' },
-  { key: 'other', label: 'Khác', unit: '', icon: '📋' },
 ];
 
 export const VitalsScreen: React.FC = () => {
