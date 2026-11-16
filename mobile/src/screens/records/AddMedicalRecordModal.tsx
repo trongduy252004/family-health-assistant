@@ -57,6 +57,7 @@ interface AddMedicalRecordModalProps {
   visible: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  onRequestScan?: () => void;
   initialData?: OCRResultData | null;
   editingRecord?: MedicalRecord | null;
 }
@@ -79,6 +80,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   visible,
   onClose,
   onSuccess,
+  onRequestScan,
   initialData,
   editingRecord,
 }) => {
@@ -1060,6 +1062,25 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               </Text>
             </TouchableOpacity>
           </View>
+
+          {!editingRecord ? (
+            <View style={styles.creationMethodSection}>
+              <Text style={styles.creationMethodTitle}>Chọn cách thêm hồ sơ</Text>
+              <View style={styles.creationMethodRow}>
+                <View style={[styles.creationMethodButton, styles.creationMethodButtonActive]}>
+                  <Text style={styles.creationMethodButtonTextActive}>Nhập thủ công</Text>
+                </View>
+                <TouchableOpacity
+                  style={styles.creationMethodButton}
+                  onPress={onRequestScan}
+                  disabled={!onRequestScan}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.creationMethodButtonText}>Chụp bệnh án bằng AI</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          ) : null}
 
           <ScrollView
             style={styles.scrollBody}
@@ -2070,6 +2091,50 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '600',
     color: '#000000',
+  },
+  creationMethodSection: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#E5E5EA',
+  },
+  creationMethodTitle: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
+    marginBottom: 6,
+  },
+  creationMethodRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  creationMethodButton: {
+    flex: 1,
+    minHeight: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  creationMethodButtonActive: {
+    borderColor: '#0D9488',
+    backgroundColor: '#E6F4F1',
+  },
+  creationMethodButtonText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#475569',
+    textAlign: 'center',
+  },
+  creationMethodButtonTextActive: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F766E',
+    textAlign: 'center',
   },
   cancelText: {
     fontSize: 16,

@@ -450,6 +450,61 @@ export const MedicalRecordsScreen: React.FC = () => {
     return null;
   };
 
+  const renderSearchAndFilter = () => (
+    <>
+      <View style={styles.searchFilterRow}>
+        <View style={styles.searchBox}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery ? (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Text style={styles.clearIcon}>✕</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <TouchableOpacity
+          style={[styles.filterBtn, selectedRecordType !== 'all' && styles.filterBtnActive]}
+          onPress={() => setShowFilterModal(true)}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.filterBtnIcon}>🌪️</Text>
+          <Text style={[styles.filterBtnText, selectedRecordType !== 'all' && styles.filterBtnTextActive]}>
+            {selectedRecordType === 'all'
+              ? 'Lọc'
+              : selectedRecordType === 'new_exam'
+                ? 'Khám mới'
+                : selectedRecordType === 're_exam'
+                  ? 'Tái khám'
+                  : selectedRecordType === 'periodic_exam'
+                    ? 'Khám định kỳ'
+                    : selectedRecordType === 'vaccination'
+                      ? 'Tiêm chủng'
+                      : 'Xét nghiệm'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {selectedRecordType !== 'all' && (
+        <View style={styles.activeFilterRow}>
+          <View style={styles.activeFilterBadge}>
+            <Text style={styles.activeFilterText}>
+              Đang lọc: {selectedRecordType === 'new_exam' ? 'Khám mới' : selectedRecordType === 're_exam' ? 'Tái khám' : selectedRecordType === 'periodic_exam' ? 'Khám định kỳ' : selectedRecordType === 'vaccination' ? 'Tiêm chủng' : 'Xét nghiệm'} ({filteredRecords.length})
+            </Text>
+            <TouchableOpacity onPress={() => setSelectedRecordType('all')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={styles.activeFilterClose}>✕</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+    </>
+  );
+
   return (
     <View style={styles.container}>
       <Header
@@ -479,109 +534,43 @@ export const MedicalRecordsScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Top Control Bar: AI OCR Scan */}
-        {canOperateActiveMember && (
-          <View style={styles.topControlRow}>
-            <TouchableOpacity style={styles.ocrBtn} onPress={() => setShowCameraModal(true)}>
-              <Text style={styles.ocrBtnIcon}>📸</Text>
-              <Text style={styles.ocrBtnText}>Chụp ảnh bệnh án (AI OCR)</Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Search & Filter Row */}
-        <View style={styles.searchFilterRow}>
-          <View style={styles.searchBox}>
-            <Text style={styles.searchIcon}>🔍</Text>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-            />
-            {searchQuery ? (
-              <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Text style={styles.clearIcon}>✕</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-
-          <TouchableOpacity
-            style={[
-              styles.filterBtn,
-              selectedRecordType !== 'all' && styles.filterBtnActive,
-            ]}
-            onPress={() => setShowFilterModal(true)}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.filterBtnIcon}>🌪️</Text>
-            <Text
-              style={[
-                styles.filterBtnText,
-                selectedRecordType !== 'all' && styles.filterBtnTextActive,
-              ]}
-            >
-              {selectedRecordType === 'all'
-                ? 'Lọc'
-                : selectedRecordType === 'new_exam'
-                  ? 'Khám mới'
-                  : selectedRecordType === 're_exam'
-                    ? 'Tái khám'
-                    : selectedRecordType === 'periodic_exam'
-                      ? 'Khám định kỳ'
-                      : selectedRecordType === 'vaccination'
-                        ? 'Tiêm chủng'
-                        : 'Xét nghiệm'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {selectedRecordType !== 'all' && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm, paddingHorizontal: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#E0F2FE', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 16, borderWidth: 1, borderColor: '#BAE6FD' }}>
-              <Text style={{ fontSize: 12, color: '#0369A1', fontWeight: '600' }}>
-                Đang lọc: {selectedRecordType === 'new_exam' ? 'Khám mới' : selectedRecordType === 're_exam' ? 'Tái khám' : selectedRecordType === 'periodic_exam' ? 'Khám định kỳ' : selectedRecordType === 'vaccination' ? 'Tiêm chủng' : 'Xét nghiệm'} ({filteredRecords.length})
-              </Text>
-              <TouchableOpacity onPress={() => setSelectedRecordType('all')} style={{ marginLeft: 6 }} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={{ fontSize: 13, color: '#0369A1', fontWeight: 'bold' }}>✕</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />
         ) : filteredRecords.length === 0 ? (
-          <EmptyState
-            title={searchQuery || selectedRecordType !== 'all' ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
-            description={
-              searchQuery || selectedRecordType !== 'all'
-                ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại. Nhấn nút bên dưới để quay lại xem tất cả.`
-                : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."
-            }
-            actionTitle={
-              searchQuery || selectedRecordType !== 'all'
-                ? "✕ Bỏ bộ lọc (Xem tất cả)"
-                : canOperateActiveMember
-                ? "📸 Chụp ảnh bệnh án"
-                : undefined
-            }
-            onAction={
-              searchQuery || selectedRecordType !== 'all'
-                ? () => {
-                    setSelectedRecordType('all');
-                    setSearchQuery('');
-                  }
-                : canOperateActiveMember
-                ? () => setShowCameraModal(true)
-                : undefined
-            }
-          />
+          <>
+            {renderSearchAndFilter()}
+            <EmptyState
+              title={searchQuery || selectedRecordType !== 'all' ? "Không tìm thấy hồ sơ" : "Chưa có hồ sơ khám bệnh"}
+              description={
+                searchQuery || selectedRecordType !== 'all'
+                  ? `Không có hồ sơ nào phù hợp với bộ lọc hiện tại. Nhấn nút bên dưới để quay lại xem tất cả.`
+                  : "Chụp ảnh sổ khám/đơn thuốc để AI tự động nhận diện và lưu hồ sơ."
+              }
+              actionTitle={
+                searchQuery || selectedRecordType !== 'all'
+                  ? "✕ Bỏ bộ lọc (Xem tất cả)"
+                  : canOperateActiveMember
+                  ? "📸 Chụp ảnh bệnh án"
+                  : undefined
+              }
+              onAction={
+                searchQuery || selectedRecordType !== 'all'
+                  ? () => {
+                      setSelectedRecordType('all');
+                      setSearchQuery('');
+                    }
+                  : canOperateActiveMember
+                  ? () => setShowCameraModal(true)
+                  : undefined
+              }
+            />
+          </>
         ) : (
           <FlatList
             data={displayedRecords}
             keyExtractor={(item) => item.id}
             renderItem={renderTimelineItem}
+            ListHeaderComponent={renderSearchAndFilter}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
             onEndReached={handleLoadMore}
@@ -599,6 +588,10 @@ export const MedicalRecordsScreen: React.FC = () => {
 
       <AddMedicalRecordModal
         visible={showAddModal}
+        onRequestScan={() => {
+          setShowAddModal(false);
+          setShowCameraModal(true);
+        }}
         initialData={ocrExtractedData}
         editingRecord={editingRecord}
         onClose={() => {
@@ -846,31 +839,37 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 24,
   },
-  topControlRow: {
-    marginTop: spacing.md,
-    marginBottom: spacing.xs,
-  },
-  ocrBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.secondary,
-    paddingVertical: spacing.xs + 4,
-    borderRadius: borderRadius.lg,
-    ...shadows.soft,
-  },
-  ocrBtnIcon: {
-    fontSize: 18,
-    marginRight: spacing.xs,
-  },
-  ocrBtnText: {
-    ...typography.bodyBold,
-    color: colors.textInverted,
-  },
   searchFilterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: spacing.sm,
+  },
+  activeFilterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: spacing.sm,
+    paddingHorizontal: 4,
+  },
+  activeFilterBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#E0F2FE',
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  activeFilterText: {
+    fontSize: 12,
+    color: '#0369A1',
+    fontWeight: '600',
+  },
+  activeFilterClose: {
+    marginLeft: 6,
+    fontSize: 13,
+    color: '#0369A1',
+    fontWeight: 'bold',
   },
   searchBox: {
     flex: 1,
