@@ -15,7 +15,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
-import { ActionMenuModal } from '../../components/common/ActionMenuModal';
 import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { FamilyModal } from '../family/FamilyModal';
 import { AddVitalModal } from '../vitals/AddVitalModal';
@@ -62,8 +61,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
-  const [showActionsModal, setShowActionsModal] = useState(false);
-  const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
 
   // Tiện ích chuyên sâu (Mở theo nhu cầu, không bày tràn lan trên trang chủ)
   const [showSymptomModal, setShowSymptomModal] = useState(false);
@@ -266,23 +263,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
   const latestVitalWarning = vitals[0]?.warning_level || vitals[0]?.warningLevel || 'normal';
 
-  const handleOpenVitalMenu = (vital: VitalSign) => {
-    setSelectedVitalForActions(vital);
-    setShowActionsModal(true);
-  };
-
-  const handleEditVital = () => {
-    if (!selectedVitalForActions) return;
-    setEditingVital(selectedVitalForActions);
-    setShowActionsModal(false);
-    setShowAddVitalModal(true);
-  };
-
-  const handleDeleteVital = () => {
-    if (!selectedVitalForActions) return;
-    const target = selectedVitalForActions;
-    setShowActionsModal(false);
-
+  const handleDeleteVital = (target: VitalSign) => {
     confirmDialog(
       'Xác nhận xóa',
       'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
@@ -749,11 +730,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               <VitalHistoryCard
                 key={item.id}
                 item={item}
-                onOpenMenu={handleOpenVitalMenu}
                 onPressCard={(vital) => {
                   setEditingVital(vital);
                   setShowAddVitalModal(true);
                 }}
+                onDelete={handleDeleteVital}
               />
             ))}
           </View>
@@ -790,25 +771,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       >
         <ExpensesScreen onClose={() => setShowExpensesModal(false)} />
       </Modal>
-
-      <ActionMenuModal
-        visible={showActionsModal}
-        onClose={() => setShowActionsModal(false)}
-        title="Tùy chọn sinh hiệu"
-        actions={[
-          {
-            label: 'Chỉnh sửa chỉ số',
-            icon: '✏️',
-            onPress: handleEditVital,
-          },
-          {
-            label: 'Xóa bản ghi này',
-            icon: '🗑️',
-            style: 'destructive',
-            onPress: handleDeleteVital,
-          },
-        ]}
-      />
 
       <SymptomCheckerModal
         visible={showSymptomModal}

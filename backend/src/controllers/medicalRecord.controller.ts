@@ -101,7 +101,7 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
           [
             createdPrescription.id,
             med.name,
-            med.dosage,
+            med.dosage || 'Theo chỉ định',
             med.frequency,
             JSON.stringify(med.timing || ['08:00']),
             med.instructions || 'Uống theo chỉ định',
@@ -540,6 +540,7 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
       medicalRecord: updatedRecord,
     });
   } catch (error) {
+    console.error('❌ Error in updateMedicalRecord:', error);
     await client.query('ROLLBACK');
     res.status(500).json({
       message: 'Lỗi khi cập nhật hồ sơ khám bệnh.',

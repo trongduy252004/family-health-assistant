@@ -19,7 +19,6 @@ import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { AIVitalsModal } from '../../components/common/AIVitalsModal';
-import { ActionMenuModal } from '../../components/common/ActionMenuModal';
 import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
@@ -60,8 +59,6 @@ export const VitalsScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
-  const [showActionsModal, setShowActionsModal] = useState(false);
-  const [selectedVitalForActions, setSelectedVitalForActions] = useState<VitalSign | null>(null);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [timeframe, setTimeframe] = useState<TimeRange>('7d');
   const [selectedVitalType, setSelectedVitalType] = useState<VitalTypeKey>('blood_pressure');
@@ -111,23 +108,7 @@ export const VitalsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
-  const handleOpenVitalMenu = (vital: VitalSign) => {
-    setSelectedVitalForActions(vital);
-    setShowActionsModal(true);
-  };
-
-  const handleEditVital = () => {
-    if (!selectedVitalForActions) return;
-    setEditingVital(selectedVitalForActions);
-    setShowActionsModal(false);
-    setShowAddModal(true);
-  };
-
-  const handleDeleteVital = () => {
-    if (!selectedVitalForActions) return;
-    const target = selectedVitalForActions;
-    setShowActionsModal(false);
-
+  const handleDeleteVital = (target: VitalSign) => {
     confirmDialog(
       'Xác nhận xóa',
       'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
@@ -420,29 +401,12 @@ export const VitalsScreen: React.FC = () => {
   const renderVitalItem = ({ item }: { item: VitalSign }) => (
     <VitalHistoryCard
       item={item}
-      onOpenMenu={canOperateActiveMember ? handleOpenVitalMenu : undefined}
       onPressCard={canOperateActiveMember ? (vital) => {
         setEditingVital(vital);
         setShowAddModal(true);
       } : undefined}
-      onEdit={canOperateActiveMember ? (vital) => {
-        setEditingVital(vital);
-        setShowAddModal(true);
-      } : undefined}
       onDelete={canOperateActiveMember ? (vital) => {
-        confirmDialog(
-          'Xác nhận xóa',
-          'Bạn có chắc chắn muốn xóa bản ghi sinh hiệu này không?',
-          async () => {
-            try {
-              await vitalsService.deleteVitalSign(vital.id);
-              fetchVitals();
-            } catch (e: any) {
-              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa bản ghi sinh hiệu.');
-            }
-          },
-          'Xóa'
-        );
+        handleDeleteVital(vital);
       } : undefined}
     />
   );
@@ -840,24 +804,6 @@ export const VitalsScreen: React.FC = () => {
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
 
-      <ActionMenuModal
-        visible={showActionsModal}
-        onClose={() => setShowActionsModal(false)}
-        title="Tùy chọn sinh hiệu"
-        actions={[
-          {
-            label: 'Chỉnh sửa chỉ số',
-
-            onPress: handleEditVital,
-          },
-          {
-            label: 'Xóa bản ghi này',
-
-            style: 'destructive',
-            onPress: handleDeleteVital,
-          },
-        ]}
-      />
     </View>
   );
 };

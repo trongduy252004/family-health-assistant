@@ -148,6 +148,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // Loading & Modals
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [pickerModal, setPickerModal] = useState<
     'member' | 'type' | 'examDate' | 'expenseCategory' | 'medRepeat' | 'medTimePicker' | 'medStartDate' | 'medEndDate' | null
   >(null);
@@ -443,8 +444,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // Thêm thuốc vào đơn
   const handleAddMedication = () => {
-    if (!medName.trim() || !medDosage.trim()) {
-      toast.showWarning('Vui lòng nhập tên thuốc và liều lượng.');
+    if (!medName.trim()) {
+      toast.showWarning('Vui lòng nhập tên thuốc.');
       return;
     }
 
@@ -457,7 +458,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
     const newMed: MedicationItem = {
       name: medName.trim(),
-      dosage: medDosage.trim(),
+      dosage: medDosage.trim() || 'Theo chỉ định',
       frequency: freqLabel,
       timing: {
         morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
@@ -485,7 +486,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setMedReminderTimes(['08:00', '20:00']);
     setMedFrequencyType('daily');
     setMedHasEndDate(false);
-    toast.showSuccess(`Đã thêm: ${newMed.name}${medCreateReminder ? ' (Có lịch nhắc)' : ''}`);
   };
 
   const handleRemoveMedication = (index: number) => {
@@ -712,10 +712,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     const rawVal = expAmount.replace(/[^\d]/g, '');
     const parsedAmount = Number(rawVal);
     if (!rawVal || isNaN(parsedAmount) || parsedAmount <= 0) {
-      toast.showWarning('Vui lòng nhập số tiền hợp lệ lớn hơn 0 (VNĐ).');
+      setFormError('Vui lòng nhập số tiền hợp lệ lớn hơn 0 (VNĐ).');
       return;
     }
 
+    setFormError(null);
     const newItem: MedicalExpenseInputItem = {
       id: String(Date.now() + Math.random()),
       category: expCategory,
@@ -728,7 +729,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setExpAmount('');
     setExpNotes('');
     setExpReceiptUrl('');
-    toast.showSuccess(`Đã thêm: ${expCategory} (${parsedAmount.toLocaleString('vi-VN')} VNĐ)`);
   };
 
   const handleRemoveExpenseItem = (id: string) => {
@@ -737,16 +737,17 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // Lưu hồ sơ
   const handleSubmit = async () => {
+    setFormError(null);
     if (!selectedMember?.memberId) {
-      toast.showError('Vui lòng chọn thành viên nhận hồ sơ.');
+      setFormError('Vui lòng chọn thành viên nhận hồ sơ.');
       return;
     }
     if (!canOperateMember(selectedMember.memberId)) {
-      toast.showError('Chế độ chỉ xem: Bạn không có quyền thao tác trên hồ sơ của thành viên này.');
+      setFormError('Chế độ chỉ xem: Bạn không có quyền thao tác trên hồ sơ của thành viên này.');
       return;
     }
     if (!medicalFacility.trim()) {
-      toast.showWarning('Vui lòng nhập Cơ sở y tế / Bệnh viện *');
+      setFormError('Vui lòng nhập Cơ sở y tế / Bệnh viện *');
       return;
     }
     if (!reasonForVisit.trim()) {
@@ -760,14 +761,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               : recordType === 'lab_test'
                 ? 'Tên xét nghiệm / Loại chỉ định'
                 : 'Lý do khám / Triệu chứng';
-      toast.showWarning(`Vui lòng nhập ${fieldName} *`);
+      setFormError(`Vui lòng nhập ${fieldName} *`);
       return;
     }
 
     const today = new Date();
     today.setHours(23, 59, 59, 999);
     if (examDateObj > today) {
-      toast.showWarning('Ngày khám bệnh không thể là ngày trong tương lai.');
+      setFormError('Ngày khám bệnh không thể là ngày trong tương lai.');
       return;
     }
 
@@ -777,11 +778,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
       // Tự động gộp thuốc đang nhập dở vào danh sách nếu có
       const finalMedications = [...medications];
-      if (medName.trim() && medDosage.trim()) {
+      if (medName.trim()) {
         const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
         finalMedications.push({
           name: medName.trim(),
-          dosage: medDosage.trim(),
+          dosage: medDosage.trim() || 'Theo chỉ định',
           frequency: freqLabel,
           timing: {
             morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
@@ -926,7 +927,17 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       onSuccess();
       onClose();
     } catch (e: any) {
-      toast.showError(e?.response?.data?.message || (editingRecord ? 'Không thể cập nhật hồ sơ khám bệnh.' : 'Không thể tạo hồ sơ khám bệnh.'));
+      const responseMessage = e?.response?.data?.message;
+      const responseDetail = e?.response?.data?.error;
+      const fallbackMessage = editingRecord
+        ? 'Không thể cập nhật hồ sơ khám bệnh.'
+        : 'Không thể tạo hồ sơ khám bệnh.';
+      const errorMessage = responseMessage
+        ? responseDetail
+          ? `${responseMessage} (${responseDetail})`
+          : responseMessage
+        : fallbackMessage;
+      setFormError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -1055,6 +1066,20 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
           >
+            {formError ? (
+              <View style={styles.formErrorBanner} accessibilityRole="alert">
+                <Text style={styles.formErrorIcon}>⚠️</Text>
+                <Text style={styles.formErrorText}>{formError}</Text>
+                <TouchableOpacity
+                  onPress={() => setFormError(null)}
+                  style={styles.formErrorClose}
+                  accessibilityLabel="Đóng thông báo lỗi"
+                >
+                  <Text style={styles.formErrorCloseText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+
             {/* Banner OCR nếu có trích xuất tự động */}
             {initialData ? (
               <View style={styles.ocrNoticeBanner}>
@@ -1392,11 +1417,24 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   </View>
                 )}
 
+                {medications.length > 0 ? (
+                  <View style={styles.medTableHeader}>
+                    <Text style={[styles.medTableHeaderText, styles.medNameColumn]}>Tên thuốc</Text>
+                    <Text style={[styles.medTableHeaderText, styles.medDosageColumn]}>Liều lượng</Text>
+                    <Text style={[styles.medTableHeaderText, styles.medReminderColumn]}>Lịch nhắc</Text>
+                    <View style={styles.medRemoveColumn} />
+                  </View>
+                ) : null}
+
                 {medications.map((med, index) => (
                   <View key={index} style={styles.medCard}>
-                    <View style={styles.medMeta}>
-                      <View style={styles.medHeaderRow}>
-                        <Text style={styles.medTitle}>{med.name}</Text>
+                    <View style={styles.medNameColumn}>
+                      <Text style={styles.medTitle}>{med.name}</Text>
+                    </View>
+                    <View style={styles.medDosageColumn}>
+                      <Text style={styles.medSub}>{med.dosage}</Text>
+                    </View>
+                    <View style={styles.medReminderColumn}>
                         <TouchableOpacity
                           style={[
                             styles.medReminderToggleBtn,
@@ -1411,19 +1449,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                               med.createReminder !== false ? styles.medReminderToggleTextActive : styles.medReminderToggleTextInactive,
                             ]}
                           >
-                            {med.createReminder !== false ? '🔔 Đặt lịch nhắc' : '🔕 Không nhắc'}
+                          {med.createReminder !== false ? 'Có lịch nhắc' : 'Không nhắc'}
                           </Text>
                         </TouchableOpacity>
-                      </View>
-
-                      <Text style={styles.medSub}>
-                        {med.dosage}
-                      </Text>
 
                       {med.createReminder !== false ? (
                         <View style={styles.medReminderBadge}>
                           <Text style={styles.medReminderBadgeText}>
-                            ⏰ {med.reminderTimes && med.reminderTimes.length > 0 ? med.reminderTimes.join(', ') : '08:00, 20:00'}
+                          {med.reminderTimes && med.reminderTimes.length > 0 ? med.reminderTimes.join(', ') : '08:00, 20:00'}
                             {' • '}{MED_REPEAT_OPTIONS.find((r) => r.key === (med.reminderFrequency || 'daily'))?.label || 'Hàng ngày'}
                             {med.endDate ? ` • Đến ${formatDateDisplay(new Date(med.endDate))}` : med.endDateDays ? ` • ${med.endDateDays} ngày` : ' • Liên tục'}
                           </Text>
@@ -1431,14 +1464,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       ) : (
                         <View style={styles.medNoReminderBadge}>
                           <Text style={styles.medNoReminderBadgeText}>
-                            🔕 Thuốc này không đặt lịch nhắc
+                            Không đặt lịch nhắc
                           </Text>
                         </View>
                       )}
                     </View>
 
                     <TouchableOpacity onPress={() => handleRemoveMedication(index)} style={styles.removeMedBtn}>
-                      <Text style={styles.removeText}>Xóa</Text>
+                      <Text style={styles.removeText}>×</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -1454,7 +1487,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   />
 
                   <View style={{ height: 8 }} />
-                  <Text style={styles.subLabel}>Liều lượng</Text>
+                  <Text style={styles.subLabel}>Liều lượng (không bắt buộc)</Text>
                   <TextInput
                     style={styles.textInputInline}
                     placeholder="VD: 1 viên/lần, 2 lần/ngày"
@@ -1660,23 +1693,25 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 {/* Danh sách các khoản chi phí đã nhập (Hiển thị dạng dòng nhỏ gọn) */}
                 {expensesList.length > 0 ? (
                   <View style={styles.expenseListCompactContainer}>
+                    <View style={styles.expenseTableHeader}>
+                      <Text style={[styles.expenseTableHeaderText, styles.expenseCategoryColumn]}>Loại chi phí</Text>
+                      <Text style={[styles.expenseTableHeaderText, styles.expenseAmountColumn]}>Số tiền</Text>
+                      <View style={styles.expenseActionColumn} />
+                    </View>
                     {expensesList.map((exp) => (
                       <View key={exp.id} style={styles.expenseItemRowCompact}>
-                        <View style={styles.expenseItemInfoCol}>
-                          <View style={styles.expenseCategoryBadgeRow}>
-                            <Text style={styles.expenseCategoryBadgeText}>
-                              {EXPENSE_CATEGORIES.find((cat) => cat.key === exp.category)?.label || `📋 ${exp.category}`}
-                            </Text>
-                            <Text style={styles.expenseAmountText}>
-                              {exp.amount.toLocaleString('vi-VN')} VNĐ
-                            </Text>
-                          </View>
+                        <View style={styles.expenseCategoryColumn}>
+                          <Text style={styles.expenseCategoryBadgeText}>{exp.category}</Text>
                           {exp.notes ? (
                             <Text style={styles.expenseNotesSubText} numberOfLines={1}>
-                              📝 {exp.notes}
+                              {exp.notes}
                             </Text>
                           ) : null}
                         </View>
+
+                        <Text style={styles.expenseAmountColumn}>
+                          {exp.amount.toLocaleString('vi-VN')} VNĐ
+                        </Text>
 
                         {exp.receiptUrl ? (
                           <Image source={{ uri: exp.receiptUrl }} style={styles.expenseReceiptThumbSmall} />
@@ -1684,7 +1719,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
                         <TouchableOpacity
                           onPress={() => handleRemoveExpenseItem(exp.id)}
-                          style={styles.removeExpenseChipBtn}
+                          style={styles.expenseActionColumn}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
                           <Text style={styles.removeExpenseChipText}>✕</Text>
@@ -2055,6 +2090,37 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingVertical: spacing.md,
   },
+  formErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginHorizontal: 16,
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FEF2F2',
+  },
+  formErrorIcon: {
+    fontSize: 16,
+    marginRight: 8,
+  },
+  formErrorText: {
+    flex: 1,
+    color: '#991B1B',
+    fontSize: 13,
+    lineHeight: 19,
+    fontWeight: '600',
+  },
+  formErrorClose: {
+    marginLeft: 8,
+    padding: 2,
+  },
+  formErrorCloseText: {
+    color: '#991B1B',
+    fontSize: 14,
+    fontWeight: '700',
+  },
   ocrNoticeBanner: {
     backgroundColor: '#E6F4F1',
     marginHorizontal: 16,
@@ -2228,30 +2294,49 @@ const styles = StyleSheet.create({
   },
   medCard: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#F2F2F7',
-    padding: 12,
-    borderRadius: 12,
-    marginBottom: 8,
+    alignItems: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
-  medMeta: {
-    flex: 1,
-  },
-  medTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: '#000000',
-  },
-  medHeaderRow: {
+  medTableHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingRight: 8,
-    marginBottom: 2,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  medTableHeaderText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
+  },
+  medNameColumn: {
+    flex: 1.15,
+    paddingRight: 6,
+  },
+  medDosageColumn: {
+    flex: 0.9,
+    paddingRight: 6,
+  },
+  medReminderColumn: {
+    flex: 1.35,
+    paddingRight: 4,
+  },
+  medRemoveColumn: {
+    width: 24,
+  },
+  medTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   medReminderToggleBtn: {
-    paddingHorizontal: 8,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 6,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
@@ -2265,7 +2350,7 @@ const styles = StyleSheet.create({
     borderColor: '#CBD5E1',
   },
   medReminderToggleText: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
   },
   medReminderToggleTextActive: {
@@ -2288,8 +2373,9 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   removeMedBtn: {
-    paddingLeft: 8,
-    paddingVertical: 4,
+    width: 24,
+    alignItems: 'center',
+    paddingVertical: 0,
   },
   rowValueHighlightCompact: {
     fontSize: 12,
@@ -2302,9 +2388,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   medSub: {
-    fontSize: 13,
-    color: '#8E8E93',
-    marginTop: 2,
+    fontSize: 12,
+    color: '#475569',
+    lineHeight: 18,
   },
   medReminderBadge: {
     backgroundColor: '#EFF6FF',
@@ -2417,9 +2503,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   removeText: {
-    fontSize: 13,
-    color: '#FF3B30',
-    fontWeight: '600',
+    fontSize: 24,
+    lineHeight: 24,
+    color: '#EF4444',
+    fontWeight: '400',
   },
   addMedFormInline: {
     backgroundColor: '#F8FAFC',
@@ -2596,35 +2683,44 @@ const styles = StyleSheet.create({
   },
   expenseListCompactContainer: {
     marginBottom: 10,
-    gap: 6,
+  },
+  expenseTableHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  expenseTableHeaderText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#64748B',
+    textTransform: 'uppercase',
   },
   expenseItemRowCompact: {
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F0FDF4',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderColor: '#DCFCE7',
+    alignItems: 'flex-start',
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
-  expenseItemInfoCol: {
-    flex: 1,
-  },
-  expenseCategoryBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  expenseCategoryColumn: {
+    flex: 1.3,
+    paddingRight: 6,
   },
   expenseCategoryBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#15803D',
+    color: '#0F172A',
   },
-  expenseAmountText: {
+  expenseAmountColumn: {
+    flex: 1,
     fontSize: 13,
     fontWeight: '800',
-    color: '#047857',
+    color: '#166534',
+    paddingRight: 4,
   },
   expenseNotesSubText: {
     fontSize: 11,
@@ -2638,6 +2734,11 @@ const styles = StyleSheet.create({
     marginRight: 8,
     borderWidth: 1,
     borderColor: '#CBD5E1',
+  },
+  expenseActionColumn: {
+    width: 28,
+    alignItems: 'center',
+    paddingVertical: 0,
   },
   removeExpenseChipBtn: {
     padding: 4,

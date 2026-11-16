@@ -50,7 +50,7 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
   const [isOpen, setIsOpen] = useState(false);
 
   const isCompleteMode = mode === 'complete';
-  const numButtons = hideViewDetail ? 2 : 3;
+  const numButtons = [!hideViewDetail && onViewDetail, onEdit, onDelete].filter(Boolean).length;
   const totalWidth = isCompleteMode ? 100 : numButtons * 64;
 
   const openActions = useCallback(() => {
@@ -191,32 +191,33 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
         </View>
       ) : (
         <View style={[styles.actionsBackground, { width: totalWidth }]}>
-          {!hideViewDetail && (
+          {!hideViewDetail && onViewDetail && (
             <TouchableOpacity
               style={[styles.actionBtn, styles.actionBtnView]}
               onPress={handleViewDetail}
               activeOpacity={0.8}
             >
-              <Text style={styles.actionBtnIcon}>👁</Text>
               <Text style={styles.actionBtnLabel}>{viewLabel}</Text>
             </TouchableOpacity>
           )}
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.actionBtnEdit]}
-            onPress={handleEdit}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionBtnIcon}>✏️</Text>
-            <Text style={styles.actionBtnLabel}>{editLabel}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.actionBtn, styles.actionBtnDelete]}
-            onPress={handleDelete}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.actionBtnIcon}>🗑</Text>
-            <Text style={styles.actionBtnLabel}>{deleteLabel}</Text>
-          </TouchableOpacity>
+          {onEdit && (
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.actionBtnEdit]}
+              onPress={handleEdit}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionBtnLabel}>{editLabel}</Text>
+            </TouchableOpacity>
+          )}
+          {onDelete && (
+            <TouchableOpacity
+              style={[styles.actionBtn, styles.actionBtnDelete]}
+              onPress={handleDelete}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.actionBtnLabel}>{deleteLabel}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
@@ -277,12 +278,15 @@ const styles = StyleSheet.create({
   },
   actionsBackground: {
     position: 'absolute',
-    right: 0,
+    right: -1,
     top: 0,
     bottom: 0,
     flexDirection: 'row',
     alignItems: 'stretch',
-    overflow: 'hidden',
+    overflow: 'visible',
+    backgroundColor: '#60A5FA',
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
   },
   actionBtn: {
     width: 64,
@@ -290,7 +294,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionBtnView: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#60A5FA',
+    width: 76,
+    marginLeft: -12,
   },
   actionBtnComplete: {
     backgroundColor: '#10B981',
@@ -299,11 +305,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#F59E0B',
   },
   actionBtnDelete: {
-    backgroundColor: '#EF4444',
-  },
-  actionBtnIcon: {
-    fontSize: 20,
-    marginBottom: 2,
+    backgroundColor: '#F87171',
   },
   actionBtnLabel: {
     fontSize: 11,

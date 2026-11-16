@@ -11,9 +11,7 @@ import { formatDateTimeVN } from '../../utils/datetime';
 export interface VitalHistoryCardProps {
   item: VitalSign;
   memberName?: string;
-  onOpenMenu: (vital: VitalSign) => void;
   onPressCard?: (vital: VitalSign) => void;
-  onEdit?: (vital: VitalSign) => void;
   onDelete?: (vital: VitalSign) => void;
 }
 
@@ -25,9 +23,7 @@ const formatMeasuredTimeAndDate = (dateStr?: string): string => {
 export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   item,
   memberName,
-  onOpenMenu,
   onPressCard,
-  onEdit,
   onDelete,
 }) => {
   const { scaleFont } = useSeniorMode();
@@ -130,9 +126,8 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     <SwipeableItem
       wrapperStyle={styles.swipeWrapper}
       onViewDetail={onPressCard ? () => onPressCard(item) : undefined}
-      onEdit={onEdit ? () => onEdit(item) : undefined}
       onDelete={onDelete ? () => onDelete(item) : undefined}
-      hideViewDetail={!onPressCard}
+      viewLabel="Chi tiết"
     >
       <TouchableOpacity
         style={styles.historyCard}
@@ -158,16 +153,6 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
 
           <View style={styles.cardTopRight}>
             <WarningBadge level={warningLevel} size="sm" />
-            <TouchableOpacity
-              style={styles.threeDotsBtn}
-              onPress={(e) => {
-                e?.stopPropagation?.();
-                onOpenMenu(item);
-              }}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={styles.threeDotsIcon}>⋮</Text>
-            </TouchableOpacity>
           </View>
         </View>
 
@@ -219,15 +204,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-  },
-  threeDotsBtn: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  threeDotsIcon: {
-    fontSize: 18,
-    color: '#64748B',
-    fontWeight: 'bold',
   },
   notesText: {
     marginTop: 4,
