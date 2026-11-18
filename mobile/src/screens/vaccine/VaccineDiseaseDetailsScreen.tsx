@@ -179,9 +179,9 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
   const [showNewDoseDatePicker, setShowNewDoseDatePicker] = useState(false);
   const [savingNewDose, setSavingNewDose] = useState(false);
 
-  const loadSchedule = useCallback(async () => {
+  const loadSchedule = useCallback(async (force = true) => {
     try {
-      const response = await vaccineService.getMemberSchedule(memberId);
+      const response = await vaccineService.getMemberSchedule(memberId, force);
       const filtered = response.vaccines.filter((item) => matchesSelectedDisease(item, diseaseName));
       if (filtered.length > 0) {
         setItems(filtered.sort((a, b) => Number(a.dose_order) - Number(b.dose_order) || a.scheduled_date.localeCompare(b.scheduled_date)));
@@ -245,8 +245,9 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     }
     setSaving(true);
     try {
+      let updatedItem: VaccineScheduleItem | null = null;
       if (selected.id && !selected.id.startsWith('catalog-')) {
-        await vaccineService.recordShot(selected.id, {
+        updatedItem = await vaccineService.recordShot(selected.id, {
           administeredDate,
           administeredLocation: location || undefined,
           batchNumber: batchNumber || undefined,
@@ -254,7 +255,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           status: 'completed',
         });
       } else {
-        await vaccineService.addCustomVaccine({
+        updatedItem = await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
           vaccineName: selected.vaccine_name || diseaseName,
           diseasePrevented: selected.disease_prevented || diseaseName,
@@ -269,8 +270,18 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           status: 'completed',
         });
       }
+
+      if (updatedItem) {
+        setItems((prev) => {
+          const exists = prev.some((item) => item.id === updatedItem?.id);
+          const next = exists
+            ? prev.map((item) => item.id === updatedItem?.id ? updatedItem : item)
+            : [...prev, updatedItem];
+          return next.sort((a, b) => Number(a.dose_order) - Number(b.dose_order));
+        });
+      }
       setSelected(null);
-      await loadSchedule();
+      await loadSchedule(true);
       Alert.alert('Đã lưu', 'Thông tin mũi tiêm đã được cập nhật thành công.');
     } catch (error: any) {
       Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể lưu thông tin mũi tiêm.');
@@ -300,9 +311,21 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                   notes: undefined,
                   status: 'upcoming',
                 });
+                setItems((prev) => prev.map((item) =>
+                  item.id === selected.id
+                    ? {
+                        ...item,
+                        status: 'upcoming',
+                        administered_date: undefined,
+                        administered_location: undefined,
+                        batch_number: undefined,
+                        notes: undefined,
+                      }
+                    : item
+                ));
               }
               setSelected(null);
-              await loadSchedule();
+              await loadSchedule(true);
               Alert.alert('Thành công', 'Đã hoàn tác mũi tiêm về trạng thái chưa tiêm.');
             } catch (err: any) {
               Alert.alert('Lỗi', err?.response?.data?.message || 'Không thể hoàn tác mũi tiêm.');

@@ -316,21 +316,31 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
       return;
     }
 
-    const actualAdministeredDate = administeredDate || new Date().toISOString().slice(0, 10);
     const newStatus = status || 'completed';
+    const actualAdministeredDate = newStatus === 'completed'
+      ? (administeredDate || new Date().toISOString().slice(0, 10))
+      : null;
 
     const result = await pool.query(
       `UPDATE vaccine_schedules SET
         status = $1,
         administered_date = $2,
-        administered_location = COALESCE($3, administered_location),
-        batch_number = COALESCE($4, batch_number),
-        notes = COALESCE($5, notes),
+        administered_location = $3,
+        batch_number = $4,
+        notes = $5,
         vaccine_name = COALESCE($6, vaccine_name),
         updated_at = CURRENT_TIMESTAMP
        WHERE id = $7
        RETURNING *`,
-      [newStatus, actualAdministeredDate, administeredLocation || null, batchNumber || null, notes || null, vaccineName || null, id]
+      [
+        newStatus,
+        actualAdministeredDate,
+        newStatus === 'completed' ? (administeredLocation || shotRes.rows[0].administered_location || null) : null,
+        newStatus === 'completed' ? (batchNumber || shotRes.rows[0].batch_number || null) : null,
+        newStatus === 'completed' ? (notes || shotRes.rows[0].notes || null) : null,
+        vaccineName || null,
+        id,
+      ]
     );
 
     if (result.rowCount === 0) {
@@ -376,7 +386,7 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
         [memberId, currentShot.vaccine_name, nextDoseOrder, currentShot.target_age_group]
       );
       if (nextExists.rows.length === 0) {
-        const nextDate = addMonthsToIsoDate(administeredDate, Number(currentShot.recurrence_months));
+        const nextDate = addMonthsToIsoDate(actualAdministeredDate || new Date().toISOString().slice(0, 10), Number(currentShot.recurrence_months));
         await pool.query(
           `INSERT INTO vaccine_schedules (
             family_member_id, vaccine_name, disease_prevented, dose_order, dose_name,

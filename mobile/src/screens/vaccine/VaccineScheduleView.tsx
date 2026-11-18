@@ -691,7 +691,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     try {
       const [catalogRes, memberRes] = await Promise.all([
         vaccineService.getCatalog().catch(() => []),
-        vaccineService.getMemberSchedule(memberId),
+        vaccineService.getMemberSchedule(memberId, true),
       ]);
       setCatalogTemplates(catalogRes || []);
       const memberVaccines = memberRes?.vaccines || [];
