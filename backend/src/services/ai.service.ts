@@ -590,107 +590,56 @@ Nếu không có tương tác, trả {"interactions":[]}.`;
 // ==============================================================================
 // TÍNH NĂNG: QUÉT ĐƠN THUỐC BẰNG AI (VISION OCR + TỰ ĐỘNG BÓC TÁCH LIỀU DÙNG)
 // ==============================================================================
+/**
+ * Một dòng thuốc trích xuất từ ảnh đơn. AI CHỈ bóc tách đúng 3 trường:
+ *  - name:     tên thuốc (kèm hàm lượng)
+ *  - quantity: tổng số lượng kê trong đơn (VD "14 viên", "1 chai 100ml")
+ *  - usage:    cách dùng ghi trong đơn (VD "Uống sáng 1 viên, tối 1 viên sau ăn")
+ */
 export interface ExtractedPrescriptionMedication {
   name: string;
-  dosage: string;
-  frequency: string;
-  timing: { morning: boolean; noon: boolean; evening: boolean };
-  instructions: 'before_meal' | 'after_meal' | 'with_meal' | 'before_sleep' | 'other';
-  days?: number;
-  reminderTimes?: string[];
-  notes?: string;
+  quantity: string;
+  usage: string;
 }
 
 export interface PrescriptionScanResult {
-  prescriptionName?: string;
-  doctorName?: string;
-  facility?: string;
-  diagnosis?: string;
-  examinationDate?: string;
   medications: ExtractedPrescriptionMedication[];
   interactionWarning?: DrugInteractionResult;
+  isSample?: boolean;
 }
 
-const DEFAULT_SLOT_TIMES = { morning: '08:00', noon: '12:00', evening: '20:00' };
+const cleanText = (v: any, max: number): string =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 
-const normalizeTimeStr = (t: any): string | null => {
-  const m = String(t || '').match(/^(\d{1,2})[:hH.](\d{2})?/);
-  if (!m) return null;
-  const h = Math.min(23, Math.max(0, parseInt(m[1], 10)));
-  const mi = Math.min(59, Math.max(0, parseInt(m[2] || '0', 10)));
-  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
-};
+const NULLISH_TEXT = /^(null|undefined|none|n\/a|không rõ|không có|-)$/i;
 
-const normalizeScannedMedication = (m: any): ExtractedPrescriptionMedication | null => {
-  const name = String(m?.name || '').trim();
-  if (!name || name.length < 2) return null;
-
-  const timing = {
-    morning: Boolean(m?.timing?.morning),
-    noon: Boolean(m?.timing?.noon),
-    evening: Boolean(m?.timing?.evening),
-  };
-
-  let reminderTimes: string[] = Array.isArray(m?.reminderTimes)
-    ? (m.reminderTimes.map(normalizeTimeStr).filter(Boolean) as string[])
-    : [];
-  if (reminderTimes.length === 0) {
-    if (timing.morning) reminderTimes.push(DEFAULT_SLOT_TIMES.morning);
-    if (timing.noon) reminderTimes.push(DEFAULT_SLOT_TIMES.noon);
-    if (timing.evening) reminderTimes.push(m?.instructions === 'before_sleep' ? '21:30' : DEFAULT_SLOT_TIMES.evening);
-  }
-  if (reminderTimes.length === 0) {
-    const perDay = parseInt(String(m?.frequency || '').match(/(\d)\s*lần/)?.[1] || '0', 10);
-    reminderTimes = perDay >= 3 ? ['08:00', '12:00', '20:00'] : perDay === 1 ? ['08:00'] : ['08:00', '20:00'];
-  }
-  reminderTimes = Array.from(new Set(reminderTimes)).sort();
-  if (!timing.morning && !timing.noon && !timing.evening) {
-    reminderTimes.forEach((t) => {
-      const h = parseInt(t.slice(0, 2), 10);
-      if (h < 11) timing.morning = true;
-      else if (h < 16) timing.noon = true;
-      else timing.evening = true;
-    });
-  }
-
-  const days = Number(m?.days);
+/** Chỉ giữ lại đúng 3 trường name / quantity / usage, bỏ mọi trường khác AI có thể trả thêm. */
+export const normalizeScannedMedication = (m: any): ExtractedPrescriptionMedication | null => {
+  const name = cleanText(m?.name, 150);
+  if (!name || name.length < 2 || NULLISH_TEXT.test(name)) return null;
+  const quantity = cleanText(m?.quantity, 100);
+  const usage = cleanText(m?.usage, 500);
   return {
     name,
-    dosage: String(m?.dosage || '1 viên/lần').trim(),
-    frequency: String(m?.frequency || `${reminderTimes.length} lần/ngày`).trim(),
-    timing,
-    instructions: (['before_meal', 'after_meal', 'with_meal', 'before_sleep', 'other'].includes(m?.instructions)
-      ? m.instructions
-      : 'after_meal') as ExtractedPrescriptionMedication['instructions'],
-    days: Number.isFinite(days) && days > 0 && days <= 365 ? Math.round(days) : undefined,
-    reminderTimes,
-    notes: m?.notes ? String(m.notes).trim() : undefined,
+    quantity: NULLISH_TEXT.test(quantity) ? '' : quantity,
+    usage: NULLISH_TEXT.test(usage) ? '' : usage,
   };
 };
 
 const SAMPLE_PRESCRIPTION: PrescriptionScanResult = {
-  prescriptionName: 'Đơn thuốc mẫu (dữ liệu thử nghiệm)',
-  doctorName: 'BS. CKII Nguyễn Văn Hùng',
-  facility: 'Bệnh viện Tai Mũi Họng',
-  diagnosis: 'Viêm mũi họng cấp tính',
   medications: [
     {
       name: 'Augmentin 1g (Amoxicillin + Clavulanic acid)',
-      dosage: '1 viên/lần',
-      frequency: '2 lần/ngày',
-      timing: { morning: true, noon: false, evening: true },
-      instructions: 'after_meal',
-      days: 7,
-      reminderTimes: ['08:00', '20:00'],
+      quantity: '14 viên',
+      usage: 'Uống sáng 1 viên, tối 1 viên sau ăn',
     },
     {
       name: 'Paracetamol 500mg',
-      dosage: '1 viên/lần khi sốt',
-      frequency: '3 lần/ngày',
-      timing: { morning: true, noon: true, evening: true },
-      instructions: 'after_meal',
-      days: 5,
-      reminderTimes: ['08:00', '13:00', '20:00'],
+      quantity: '10 viên',
+      usage: 'Uống 1 viên khi sốt trên 38.5°C, cách nhau ít nhất 4-6 giờ',
     },
   ],
 };
@@ -704,53 +653,37 @@ export const scanPrescriptionImage = async ({
     if (imageUrl) {
       throw new VisionError('Vui lòng gửi ảnh dạng base64 để AI nhận diện đơn thuốc.', 'IMAGE_REQUIRED', 400);
     }
-    return { ...SAMPLE_PRESCRIPTION, examinationDate: new Date().toISOString().split('T')[0], isSample: true } as any;
+    return { ...SAMPLE_PRESCRIPTION, isSample: true };
   }
 
   const prompt = `
-Bạn là dược sĩ lâm sàng người Việt, chuyên đọc đơn thuốc (chữ in và chữ viết tay của bác sĩ Việt Nam).
-Hãy đọc KỸ ảnh và trích xuất CHÍNH XÁC những gì có trong ảnh. TUYỆT ĐỐI không bịa thuốc không có trong ảnh.
+Bạn là dược sĩ người Việt, chuyên đọc đơn thuốc (chữ in và chữ viết tay của bác sĩ Việt Nam).
+Đọc KỸ phần kê thuốc trong ảnh và với MỖI thuốc chỉ trích xuất đúng 3 trường sau, giữ nguyên nội dung như ghi trong đơn. TUYỆT ĐỐI không bịa thuốc hay thông tin không có trong ảnh.
 
-Quy tắc:
-1. "name": tên thuốc kèm hàm lượng đúng như ghi trong đơn (VD "Amlodipin 5mg", "Augmentin 1g", "Klamentin 500/125"). Sửa lỗi chính tả rõ ràng của tên biệt dược phổ biến. Bỏ qua dòng không phải thuốc (chữ ký, lời dặn chung, tổng tiền...).
-2. "dosage": liều mỗi lần (VD "1 viên/lần", "2 viên/lần", "5ml/lần").
-3. "timing": buổi uống. "Sáng 1 - Chiều 1" / "S1 C1" / "ngày 2 lần" => morning=true, evening=true. "Trưa" => noon=true. "Tối" / "Chiều" => evening=true.
-4. "frequency": dạng "N lần/ngày".
-5. "instructions": "before_meal" (trước ăn), "after_meal" (sau ăn / không ghi), "with_meal" (trong bữa ăn), "before_sleep" (trước khi ngủ), "other".
-6. "days": số ngày dùng. Nếu đơn ghi tổng số lượng (VD "SL: 14 viên") và liều/ngày (2 viên/ngày) => days = 14/2 = 7. Nếu không xác định được thì để null.
-7. "reminderTimes": giờ nhắc dạng "HH:mm" theo buổi (sáng 08:00, trưa 12:00, chiều/tối 20:00, trước ngủ 21:30). Nếu đơn ghi giờ cụ thể thì dùng giờ đó.
-8. "examinationDate": ngày kê đơn dạng YYYY-MM-DD (nếu không có thì null).
-9. Nếu ảnh KHÔNG phải đơn thuốc / không đọc được, trả "isPrescription": false và "medications": [].
+1. "name": tên thuốc kèm hàm lượng/dạng bào chế như trong đơn (VD "Amlodipin 5mg", "Augmentin 1g", "Siro Atussin 60ml"). Được sửa lỗi chính tả rõ ràng của tên biệt dược phổ biến.
+2. "quantity": TỔNG số lượng thuốc được kê kèm đơn vị (VD "14 viên", "2 vỉ", "1 chai", "30 gói"). Thường nằm ở cột "SL" / "Số lượng" hoặc cuối dòng thuốc. Không có thì để "".
+3. "usage": cách dùng như bác sĩ ghi (liều mỗi lần, số lần/buổi trong ngày, trước/sau ăn, đường dùng...). VD "Uống sáng 1 viên, chiều 1 viên sau ăn", "Ngày uống 3 lần, mỗi lần 5ml". Không có thì để "".
+
+Bỏ qua mọi thông tin khác (tên bệnh nhân, bác sĩ, cơ sở khám, chẩn đoán, ngày, chữ ký, lời dặn chung, tổng tiền...).
+Nếu ảnh KHÔNG phải đơn thuốc hoặc không đọc được thuốc nào, trả {"medications": []}.
 
 Chỉ trả về JSON đúng cấu trúc:
-{
-  "isPrescription": true,
-  "prescriptionName": "string | null",
-  "doctorName": "string | null",
-  "facility": "string | null",
-  "diagnosis": "string | null",
-  "examinationDate": "YYYY-MM-DD | null",
-  "medications": [
-    {
-      "name": "string",
-      "dosage": "string",
-      "frequency": "string",
-      "timing": { "morning": boolean, "noon": boolean, "evening": boolean },
-      "instructions": "before_meal | after_meal | with_meal | before_sleep | other",
-      "days": number | null,
-      "reminderTimes": ["HH:mm"],
-      "notes": "string | null"
-    }
-  ]
-}`;
+{"medications":[{"name":"string","quantity":"string","usage":"string"}]}`;
 
   const raw: any = await runVisionJson(prompt, imageBase64);
 
-  const medications = (Array.isArray(raw?.medications) ? raw.medications : [])
+  const seen = new Set<string>();
+  const medications: ExtractedPrescriptionMedication[] = (Array.isArray(raw?.medications) ? raw.medications : [])
     .map(normalizeScannedMedication)
-    .filter(Boolean) as ExtractedPrescriptionMedication[];
+    .filter((m: ExtractedPrescriptionMedication | null): m is ExtractedPrescriptionMedication => {
+      if (!m) return false;
+      const key = m.name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
-  if (raw?.isPrescription === false || medications.length === 0) {
+  if (medications.length === 0) {
     throw new VisionError(
       'Không tìm thấy thuốc nào trong ảnh. Hãy chụp thẳng, rõ nét, đủ sáng toàn bộ phần kê thuốc của đơn.',
       'NO_MEDICATION_FOUND',
@@ -758,23 +691,12 @@ Chỉ trả về JSON đúng cấu trúc:
     );
   }
 
-  const examinationDate =
-    typeof raw?.examinationDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.examinationDate)
-      ? raw.examinationDate
-      : undefined;
+  const result: PrescriptionScanResult = { medications };
 
-  const result: PrescriptionScanResult = {
-    prescriptionName: raw?.prescriptionName || undefined,
-    doctorName: raw?.doctorName || undefined,
-    facility: raw?.facility || undefined,
-    diagnosis: raw?.diagnosis || undefined,
-    examinationDate,
-    medications,
-  };
-
+  // Rà soát tương tác giữa các thuốc vừa quét (không phải dữ liệu trích xuất, chỉ là cảnh báo kèm theo)
   if (medications.length >= 2) {
     try {
-      const interaction = await checkDrugInteractions(medications.map((m) => m.name));
+      const interaction = await checkDrugInteractions(medications.map((m: ExtractedPrescriptionMedication) => m.name));
       if (interaction?.hasInteraction) result.interactionWarning = interaction;
     } catch (err) {
       console.warn('Lỗi rà soát tương tác thuốc sau quét đơn:', err);

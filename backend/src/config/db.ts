@@ -138,9 +138,14 @@ const initDbSchema = async () => {
         frequency VARCHAR(100) NOT NULL,
         timing JSONB NOT NULL,
         instructions VARCHAR(50),
+        total_quantity VARCHAR(100),
+        usage_instructions TEXT,
         start_date DATE NOT NULL,
         end_date DATE
       );
+      -- Đơn thuốc lưu theo 3 trường: tên thuốc, tổng số lượng, cách dùng
+      ALTER TABLE medications ADD COLUMN IF NOT EXISTS total_quantity VARCHAR(100);
+      ALTER TABLE medications ADD COLUMN IF NOT EXISTS usage_instructions TEXT;
 
       CREATE TABLE IF NOT EXISTS reminders (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -2288,6 +2293,8 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       instructions: params[5],
       start_date: params[6],
       end_date: params[7],
+      total_quantity: params[8] ?? null,
+      usage_instructions: params[9] ?? null,
     };
     inMemoryStore.medications.push(newMed);
     return { rows: [newMed], rowCount: 1 };

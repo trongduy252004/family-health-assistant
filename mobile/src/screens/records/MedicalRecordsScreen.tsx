@@ -330,8 +330,11 @@ export const MedicalRecordsScreen: React.FC = () => {
               <Text style={styles.prescTitle}>💊 Đơn thuốc điều trị:</Text>
               {prescriptions[0].medications.map((med: any, mIdx: number) => (
                 <View key={mIdx} style={styles.medRow}>
-                  <Text style={styles.medName}>• {med.name} ({med.dosage})</Text>
-                  <Text style={styles.medFreq}>{med.frequency}</Text>
+                  <Text style={styles.medName}>
+                    • {med.name}
+                    {med.total_quantity || med.quantity ? ` — SL: ${med.total_quantity || med.quantity}` : med.dosage ? ` (${med.dosage})` : ''}
+                  </Text>
+                  <Text style={styles.medFreq}>{med.usage_instructions || med.usage || med.frequency}</Text>
                 </View>
               ))}
             </View>

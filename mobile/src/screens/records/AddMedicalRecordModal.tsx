@@ -28,6 +28,7 @@ import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { parseDocumentImages, takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 import { getReminderDateRange } from '../../utils/datetime';
+import { deriveScheduleFromUsage } from '../../utils/prescriptionUsage';
 
 export interface MedicalExpenseInputItem {
   id: string;
@@ -114,7 +115,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // 5. Đơn thuốc đi kèm & Đặt lịch nhắc uống thuốc (Tương tự AddReminderModal)
   const [medName, setMedName] = useState('');
-  const [medDosage, setMedDosage] = useState('');
+  const [medQuantity, setMedQuantity] = useState('');
+  const [medUsage, setMedUsage] = useState('');
   const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
   const [medCreateReminder, setMedCreateReminder] = useState<boolean>(true);
   const [medStartDate, setMedStartDate] = useState<Date>(new Date());
@@ -291,6 +293,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           const normalizedMeds: MedicationItem[] = rawMeds.map((m: any) => ({
             ...m,
             name: m.name || '',
+            quantity: m.quantity ?? m.total_quantity ?? '',
+            usage: m.usage ?? m.usage_instructions ?? '',
             dosage: m.dosage || '',
             frequency: m.frequency || 'Hàng ngày',
             timing: m.timing || { morning: true, noon: false, evening: true },
@@ -535,7 +539,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
     const newMed: MedicationItem = {
       name: medName.trim(),
-      dosage: medDosage.trim() || 'Theo chỉ định',
+      quantity: medQuantity.trim(),
+      usage: medUsage.trim(),
+      dosage: 'Theo đơn',
       frequency: freqLabel,
       timing: {
         morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
@@ -558,7 +564,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
     setMedications([...medications, newMed]);
     setMedName('');
-    setMedDosage('');
+    setMedQuantity('');
+    setMedUsage('');
     setMedCreateReminder(true);
     setMedReminderTimes(['08:00', '20:00']);
     setMedFrequencyType('daily');
@@ -605,32 +612,29 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         return;
       }
 
-      // Điền thông tin cơ sở khám hoặc chẩn đoán nếu form đang để trống
-      if (scanData.facility && !medicalFacility) {
-        setMedicalFacility(scanData.facility);
-      }
-      if (scanData.diagnosis && !preliminaryDiagnosis) {
-        setPreliminaryDiagnosis(scanData.diagnosis);
-      }
-
-      // Chuyển đổi danh sách thuốc được trích xuất thành MedicationItem
+      // AI chỉ trả 3 trường: tên thuốc, tổng số lượng, cách dùng.
+      // Lịch nhắc (giờ uống, số ngày) được suy ra từ "cách dùng" + "tổng số lượng" để người dùng kiểm tra lại.
       const examDateStr = formatDateISO(examDateObj);
       const newMeds: MedicationItem[] = scanData.medications.map((m) => {
-        const days = m.days && m.days > 0 ? m.days : 7;
+        const schedule = deriveScheduleFromUsage(m.usage, m.quantity);
+        const days = schedule.days;
         const endD = new Date(examDateObj);
-        endD.setDate(endD.getDate() + days);
+        if (days) endD.setDate(endD.getDate() + days - 1);
 
         return {
           name: m.name,
-          dosage: m.dosage,
-          frequency: m.frequency || 'Hàng ngày',
-          instructions: (m.instructions as any) || 'after_meal',
+          quantity: m.quantity || '',
+          usage: m.usage || '',
+          dosage: 'Theo đơn',
+          frequency: schedule.frequencyLabel,
+          timing: schedule.timing,
+          instructions: schedule.instructions,
           startDate: examDateStr,
-          hasEndDate: true,
+          hasEndDate: Boolean(days),
           endDateDays: days,
-          endDate: formatDateISO(endD),
+          endDate: days ? formatDateISO(endD) : undefined,
           createReminder: true,
-          reminderTimes: m.reminderTimes && m.reminderTimes.length > 0 ? m.reminderTimes : ['08:00', '20:00'],
+          reminderTimes: schedule.reminderTimes,
           reminderFrequency: 'daily',
           enableNotification: true,
         };
@@ -644,7 +648,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setPrescriptionInteraction(null);
       }
 
-      toast.showSuccess(`AI đã tự động trích xuất ${newMeds.length} loại thuốc & lên lịch nhắc!`);
+      toast.showSuccess(`AI đã đọc ${newMeds.length} thuốc (tên, số lượng, cách dùng). Hãy kiểm tra lại trước khi lưu.`);
     } catch (err: any) {
       console.warn('Lỗi quét đơn thuốc:', err);
       toast.showError(err?.response?.data?.message || 'Không thể quét đơn thuốc bằng AI. Vui lòng thử lại.');
@@ -859,7 +863,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
         finalMedications.push({
           name: medName.trim(),
-          dosage: medDosage.trim() || 'Theo chỉ định',
+          quantity: medQuantity.trim(),
+          usage: medUsage.trim(),
+          dosage: 'Theo đơn',
           frequency: freqLabel,
           timing: {
             morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
@@ -910,6 +916,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
             medications: finalMedications.map((m: any) => ({
               name: m.name,
+              quantity: (m.quantity || '').trim() || undefined,
+              usage: (m.usage || '').trim() || undefined,
               dosage: m.dosage || '',
               frequency: m.frequency || 'Hàng ngày',
               timing: m.timing || { morning: true, noon: false, evening: true },
@@ -964,9 +972,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 familyMemberId: selectedMember.memberId,
                 reminderType: 'medication',
                 title: `Nhắc uống thuốc: ${med.name}`,
-                notes: med.dosage
-                  ? `Liều dùng: ${med.dosage} • Theo đơn khám bệnh tại ${medicalFacility.trim()}`
-                  : `Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
+                notes: [
+                  med.usage ? `Cách dùng: ${med.usage}` : '',
+                  med.quantity ? `Số lượng: ${med.quantity}` : '',
+                  `Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
+                ].filter(Boolean).join(' • '),
                 frequencyType: med.reminderFrequency || 'daily',
                 reminderTimes: formattedTimes,
                 startDate: medStartStr,
@@ -1444,7 +1454,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.aiScanTitle}>Quét đơn thuốc bằng AI</Text>
                       <Text style={styles.aiScanSubtitle}>
-                        Chụp ảnh đơn thuốc để AI tự đọc tên thuốc, liều dùng & lên lịch nhắc tự động
+                        Chụp ảnh đơn thuốc để AI đọc tên thuốc, tổng số lượng & cách dùng, rồi gợi ý lịch nhắc
                       </Text>
                     </View>
                   </View>
@@ -1522,7 +1532,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 {medications.length > 0 ? (
                   <View style={styles.medTableHeader}>
                     <Text style={[styles.medTableHeaderText, styles.medNameColumn]}>Tên thuốc</Text>
-                    <Text style={[styles.medTableHeaderText, styles.medDosageColumn]}>Liều lượng</Text>
+                    <Text style={[styles.medTableHeaderText, styles.medDosageColumn]}>Số lượng · Cách dùng</Text>
                     <Text style={[styles.medTableHeaderText, styles.medReminderColumn]}>Lịch nhắc</Text>
                     <View style={styles.medRemoveColumn} />
                   </View>
@@ -1534,7 +1544,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       <Text style={styles.medTitle}>{med.name}</Text>
                     </View>
                     <View style={styles.medDosageColumn}>
-                      <Text style={styles.medSub}>{med.dosage}</Text>
+                      {med.quantity ? <Text style={styles.medSub}>SL: {med.quantity}</Text> : null}
+                      {med.usage ? <Text style={styles.medSub}>{med.usage}</Text> : null}
+                      {!med.quantity && !med.usage ? <Text style={styles.medSub}>{med.dosage}</Text> : null}
                     </View>
                     <View style={styles.medReminderColumn}>
                         <TouchableOpacity
@@ -1589,13 +1601,24 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   />
 
                   <View style={{ height: 8 }} />
-                  <Text style={styles.subLabel}>Liều lượng (không bắt buộc)</Text>
+                  <Text style={styles.subLabel}>Tổng số lượng</Text>
                   <TextInput
                     style={styles.textInputInline}
-                    placeholder="VD: 1 viên/lần, 2 lần/ngày"
+                    placeholder="VD: 14 viên"
                     placeholderTextColor="#A0AEC0"
-                    value={medDosage}
-                    onChangeText={setMedDosage}
+                    value={medQuantity}
+                    onChangeText={setMedQuantity}
+                  />
+
+                  <View style={{ height: 8 }} />
+                  <Text style={styles.subLabel}>Cách dùng</Text>
+                  <TextInput
+                    style={styles.textInputInline}
+                    placeholder="VD: Uống sáng 1 viên, tối 1 viên sau ăn"
+                    placeholderTextColor="#A0AEC0"
+                    value={medUsage}
+                    onChangeText={setMedUsage}
+                    multiline
                   />
 
                   {/* Công tắc Đặt lịch nhắc uống thuốc kiểu Switch */}

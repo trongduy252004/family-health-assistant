@@ -128,6 +128,12 @@ export interface MedicationItem {
     evening: boolean;
   } | string;
   instructions: 'before_meal' | 'after_meal' | 'with_meal';
+  /** Tổng số lượng kê trong đơn, VD "14 viên" */
+  quantity?: string;
+  total_quantity?: string | null;
+  /** Cách dùng ghi trong đơn */
+  usage?: string;
+  usage_instructions?: string | null;
   startDate?: string;
   start_date?: string;
   endDate?: string;

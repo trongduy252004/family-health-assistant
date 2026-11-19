@@ -95,18 +95,21 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
       for (const med of prescription.medications as MedicationItem[]) {
         const medResult = await client.query(
           `INSERT INTO medications (
-            prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date,
+            total_quantity, usage_instructions
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
           RETURNING *`,
           [
             createdPrescription.id,
             med.name,
-            med.dosage || 'Theo chỉ định',
-            med.frequency,
-            JSON.stringify(med.timing || ['08:00']),
-            med.instructions || 'Uống theo chỉ định',
+            String(med.dosage || 'Theo chỉ định').slice(0, 50),
+            String(med.frequency || 'Hàng ngày').slice(0, 100),
+            JSON.stringify(med.timing || { morning: true, noon: false, evening: true }),
+            med.instructions || 'after_meal',
             med.startDate || new Date().toISOString().split('T')[0],
             med.endDate || null,
+            med.quantity ? String(med.quantity).trim().slice(0, 100) : null,
+            med.usage ? String(med.usage).trim() : null,
           ]
         );
         createdMedications.push(medResult.rows[0]);
@@ -469,12 +472,15 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
             : JSON.stringify(med.timing || { morning: true, noon: false, evening: true });
           const medInstructions = med.instructions || 'after_meal';
           const medFrequency = med.frequency || 'Hàng ngày';
-          const medDosage = med.dosage || 'Theo chỉ định';
+          const medDosage = String(med.dosage || 'Theo chỉ định').slice(0, 50);
+          const medQuantity = (med.quantity ?? med.total_quantity) ? String(med.quantity ?? med.total_quantity).trim().slice(0, 100) : null;
+          const medUsage = (med.usage ?? med.usage_instructions) ? String(med.usage ?? med.usage_instructions).trim() : null;
 
           await client.query(
             `INSERT INTO medications (
-              prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              prescription_id, name, dosage, frequency, timing, instructions, start_date, end_date,
+              total_quantity, usage_instructions
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
             [
               createdPrescription.id,
               med.name,
@@ -484,6 +490,8 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
               medInstructions,
               medStartDate,
               medEndDate,
+              medQuantity,
+              medUsage,
             ]
           );
         }

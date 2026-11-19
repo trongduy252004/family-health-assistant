@@ -17,24 +17,18 @@ export interface AskAssistantResponseData {
   isEmergency?: boolean;
 }
 
+/** Quét đơn thuốc chỉ trả đúng 3 trường cho mỗi thuốc */
 export interface ExtractedPrescriptionMedication {
   name: string;
-  dosage: string;
-  frequency: string;
-  timing: { morning: boolean; noon: boolean; evening: boolean };
-  instructions: 'before_meal' | 'after_meal' | 'with_meal' | 'before_sleep' | 'other';
-  days?: number;
-  reminderTimes?: string[];
-  notes?: string;
+  /** Tổng số lượng, VD "14 viên" */
+  quantity: string;
+  /** Cách dùng, VD "Uống sáng 1 viên, tối 1 viên sau ăn" */
+  usage: string;
 }
 
 export interface PrescriptionScanResult {
-  prescriptionName?: string;
-  doctorName?: string;
-  facility?: string;
-  diagnosis?: string;
-  examinationDate?: string;
   medications: ExtractedPrescriptionMedication[];
+  isSample?: boolean;
   interactionWarning?: {
     hasInteraction: boolean;
     severity: 'none' | 'moderate' | 'severe' | 'critical';
