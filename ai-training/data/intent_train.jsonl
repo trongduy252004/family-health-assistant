@@ -1,0 +1,1081 @@
+{"text": "Cứu với, mẹ tôi bị sốt cao co giật", "label": "emergency"}
+{"text": "Con tôi vừa mệt mỏi vừa đau lưng", "label": "symptom_check"}
+{"text": "Chỉ số tiểu cầu 250 có cao không?", "label": "lab_analysis"}
+{"text": "Theo dõi nhịp tim của vợ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh uốn ván cho tôi?", "label": "general_qa"}
+{"text": "Lần khám trước bác sĩ kết luận gì về chồng tôi", "label": "record_summary"}
+{"text": "Biểu đồ SpO2 của bố tôi 2 tuần nay", "label": "vitals_trend"}
+{"text": "Ông nội đau họng nên uống thuốc gì", "label": "symptom_check"}
+{"text": "kết quả xét nghiệm men gan của vợ tôi là 6.8 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Sau tiêm dại bị sốt có sao không?", "label": "vaccination"}
+{"text": "Aspirin có tác dụng phụ gì?", "label": "medication"}
+{"text": "Liều Efferalgan cho em trai tôi là bao nhiêu?", "label": "medication"}
+{"text": "bố tôi đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Em trai tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "con tôi có đường huyết lúc đói 45, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "bé nhà tôi đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Vắc xin viêm gan B bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "bố tôi huyết áp 130/85 và co giật", "label": "emergency"}
+{"text": "Kết quả xét nghiệm men gan của vợ tôi là 120 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Lần khám trước bác sĩ kết luận gì về tôi?", "label": "record_summary"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, bạch cầu 120", "label": "lab_analysis"}
+{"text": "Tím tái có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Bạn biết xem tử vi không", "label": "non_medical"}
+{"text": "Em trai tôi khó thở dữ dội phải làm gì ngay?", "label": "emergency"}
+{"text": "cứu với, vợ tôi bị sốt cao co giật", "label": "emergency"}
+{"text": "Vắc xin sởi bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "có cần tiêm nhắc dại không?", "label": "vaccination"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bà ngoại?", "label": "general_qa"}
+{"text": "SpO2 2 tuần nay tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Mẹ tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Huyết áp 160/100 có cao không?", "label": "vitals_trend"}
+{"text": "Bà ngoại trễ lịch tiêm 6 trong 1 thì làm sao?", "label": "vaccination"}
+{"text": "Cứu với, bà ngoại bị đau thắt ngực", "label": "emergency"}
+{"text": "Mẹ tôi đang uống Alpha Choay, có cần ngưng men vi sinh không", "label": "medication"}
+{"text": "Kết quả xét nghiệm AST của em trai tôi là 8.2 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Berberin uống trước hay sau ăn", "label": "medication"}
+{"text": "xét nghiệm triglycerid bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Kiểm tra tương tác giữa Amlodipin và thuốc dạ dày", "label": "medication"}
+{"text": "Tiêm rota mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Có cần tiêm nhắc phế cầu không?", "label": "vaccination"}
+{"text": "Con tôi đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Em trai tôi bị ho khan 3 hôm", "label": "symptom_check"}
+{"text": "Chồng tôi tiêu chảy nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Co giật có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Bé nhà tôi đang uống Berberin, có cần ngưng thuốc dạ dày không", "label": "medication"}
+{"text": "Kết quả xét nghiệm đường huyết lúc đói của chồng tôi là 420 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "chỉ số bmi 30 ngày qua tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Sau tiêm viêm gan B bị sốt có sao không?", "label": "vaccination"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bé nhà tôi", "label": "general_qa"}
+{"text": "Cứu với, em trai tôi bị sốt cao co giật", "label": "emergency"}
+{"text": "Bố tôi trễ lịch tiêm phế cầu thì làm sao?", "label": "vaccination"}
+{"text": "Ông nội bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Vợ tôi đang uống Metformin, có cần ngưng Simvastatin không?", "label": "medication"}
+{"text": "Bé nhà tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "ho khan kéo dài mấy hôm nay có sao không?", "label": "symptom_check"}
+{"text": "Cứu với, em trai tôi bị méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Bé nhà tôi vừa sốt vừa mất ngủ", "label": "symptom_check"}
+{"text": "Theo dõi huyết áp của con tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Uống Efferalgan chung với Clopidogrel được không?", "label": "medication"}
+{"text": "Kết quả xét nghiệm HbA1c của ông nội là 420 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Cổ phiếu nào tốt được không?", "label": "non_medical"}
+{"text": "Biểu đồ đường huyết của ông nội 30 ngày qua", "label": "vitals_trend"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho em trai tôi?", "label": "general_qa"}
+{"text": "tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Bố tôi huyết áp 90/60 và khó thở dữ dội", "label": "emergency"}
+{"text": "cứu với, tôi bị nôn ra máu", "label": "emergency"}
+{"text": "Cách phòng bệnh sởi cho tôi", "label": "general_qa"}
+{"text": "Lần khám trước bác sĩ kết luận gì về mẹ tôi", "label": "record_summary"}
+{"text": "Em trai tôi đang uống Berberin, có cần ngưng Spironolactone không?", "label": "medication"}
+{"text": "bà ngoại đột nhiên sốt cao co giật", "label": "emergency"}
+{"text": "Lịch tiêm chủng cho vợ tôi", "label": "vaccination"}
+{"text": "Tổng hợp các lần đi khám gần đây của bà ngoại", "label": "record_summary"}
+{"text": "kết quả xét nghiệm creatinin của tôi là 250 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Kiểm tra tương tác giữa Omeprazole và thuốc ho", "label": "medication"}
+{"text": "Tôi trễ lịch tiêm sởi thì làm sao?", "label": "vaccination"}
+{"text": "Bố tôi sốt nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Uống Berberin chung với Simvastatin được không?", "label": "medication"}
+{"text": "Xu hướng chỉ số BMI tuần này thế nào?", "label": "vitals_trend"}
+{"text": "uống efferalgan chung với thuốc dạ dày được không?", "label": "medication"}
+{"text": "Em trai tôi đang uống Alpha Choay, có cần ngưng Clopidogrel không?", "label": "medication"}
+{"text": "Vắc xin viêm gan B bảo vệ được bao lâu", "label": "vaccination"}
+{"text": "Chồng tôi trễ lịch tiêm sởi thì làm sao", "label": "vaccination"}
+{"text": "Đau lưng kéo dài mấy hôm nay có sao không?", "label": "symptom_check"}
+{"text": "Uống Panadol chung với men vi sinh được không", "label": "medication"}
+{"text": "Cứu với, tôi bị khó thở dữ dội", "label": "emergency"}
+{"text": "cứu với, tôi bị sốt cao co giật", "label": "emergency"}
+{"text": "Bố tôi huyết áp 90/60 và co giật", "label": "emergency"}
+{"text": "Bạn biết kết quả bóng đá không", "label": "non_medical"}
+{"text": "Quên uống Paracetamol một liều thì làm sao?", "label": "medication"}
+{"text": "Xu hướng đường huyết dạo gần đây thế nào?", "label": "vitals_trend"}
+{"text": "Mẹ tôi đau lưng nên uống thuốc gì", "label": "symptom_check"}
+{"text": "Cách phòng bệnh uốn ván cho bố tôi", "label": "general_qa"}
+{"text": "Chỉ số AST 1.5 có cao không?", "label": "lab_analysis"}
+{"text": "Ông nội bị ho khan cả tháng nay", "label": "symptom_check"}
+{"text": "Tôi đo huyết áp 180/110 sáng nay", "label": "vitals_trend"}
+{"text": "Kết quả xét nghiệm men gan của bà ngoại là 190 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Mất ngủ kéo dài cả tháng nay có sao không?", "label": "symptom_check"}
+{"text": "Biểu đồ huyết áp của bé nhà tôi dạo gần đây", "label": "vitals_trend"}
+{"text": "Kiểm tra tương tác giữa Alpha Choay và Warfarin", "label": "medication"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bố tôi?", "label": "general_qa"}
+{"text": "Nôn ra máu có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Theo dõi nhịp tim của chồng tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Có cần tiêm nhắc rota không", "label": "vaccination"}
+{"text": "Bà ngoại bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Nhiệt độ 2 tuần nay tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Nhiệt độ của ông nội 2 tuần nay có ổn không?", "label": "vitals_trend"}
+{"text": "Bé nhà tôi đang uống Ibuprofen, có cần ngưng thuốc dạ dày không?", "label": "medication"}
+{"text": "Cách phòng bệnh viêm gan B cho vợ tôi?", "label": "general_qa"}
+{"text": "Chồng tôi vừa đau lưng vừa nổi mẩn ngứa", "label": "symptom_check"}
+{"text": "Chồng tôi có tiểu cầu 6.8, cần đi khám lại không", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho chồng tôi", "label": "general_qa"}
+{"text": "biểu đồ đường huyết của vợ tôi 7 ngày qua", "label": "vitals_trend"}
+{"text": "Khi nào bé nhà tôi cần tiêm uốn ván?", "label": "vaccination"}
+{"text": "Cách phòng bệnh rota cho bố tôi?", "label": "general_qa"}
+{"text": "Tôi bị chóng mặt và đau đầu mấy hôm nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "Có cần tiêm nhắc viêm gan B không", "label": "vaccination"}
+{"text": "Theo dõi cân nặng của ông nội giúp tôi", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh 6 trong 1 cho vợ tôi", "label": "general_qa"}
+{"text": "Con tôi khó thở dữ dội phải làm gì ngay?", "label": "emergency"}
+{"text": "Giúp tôi thời tiết ngày mai", "label": "non_medical"}
+{"text": "Cứu với, chồng tôi bị tím tái", "label": "emergency"}
+{"text": "Hôm nay làm bài thơ thế nào?", "label": "non_medical"}
+{"text": "Tôi bị đau họng và buồn nôn từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Chơi game gì được không?", "label": "non_medical"}
+{"text": "Cứu với, con tôi bị méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Vợ tôi vừa đau bụng vừa sốt", "label": "symptom_check"}
+{"text": "Cách phòng bệnh cúm cho em trai tôi?", "label": "general_qa"}
+{"text": "Kiểm tra tương tác giữa Omeprazole và Clopidogrel", "label": "medication"}
+{"text": "Bố tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Uống Amlodipin chung với thuốc ho được không?", "label": "medication"}
+{"text": "Tiêm rota mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Khi nào bé nhà tôi cần tiêm viêm gan B?", "label": "vaccination"}
+{"text": "Con tôi vừa tiêu chảy vừa mất ngủ", "label": "symptom_check"}
+{"text": "Ibuprofen uống trước hay sau ăn", "label": "medication"}
+{"text": "Em trai tôi có ALT 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "SpO2 của con tôi dạo gần đây có ổn không?", "label": "vitals_trend"}
+{"text": "xu hướng chỉ số bmi tháng này thế nào?", "label": "vitals_trend"}
+{"text": "Bố tôi có đường huyết lúc đói 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Bà ngoại đang uống Alpha Choay, có cần ngưng thuốc dạ dày không?", "label": "medication"}
+{"text": "uống alpha choay chung với thuốc ho được không?", "label": "medication"}
+{"text": "Hôm nay thời tiết ngày mai thế nào?", "label": "non_medical"}
+{"text": "Xét nghiệm triglycerid bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "Chồng tôi nổi mẩn ngứa nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Cholesterol tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Biểu đồ đường huyết của chồng tôi 30 ngày qua", "label": "vitals_trend"}
+{"text": "Xem tử vi được không?", "label": "non_medical"}
+{"text": "Tôi đột nhiên méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Augmentin uống trước hay sau ăn?", "label": "medication"}
+{"text": "Xu hướng huyết áp 2 tuần nay thế nào", "label": "vitals_trend"}
+{"text": "Khi nào bé nhà tôi cần tiêm cúm?", "label": "vaccination"}
+{"text": "Cách phòng bệnh sởi cho chồng tôi", "label": "general_qa"}
+{"text": "Bị đau họng thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "kiểm tra tương tác giữa berberin và vitamin c", "label": "medication"}
+{"text": "giải thích giúp tôi phiếu xét nghiệm máu, creatinin 190", "label": "lab_analysis"}
+{"text": "Tôi bị ho khan và tiêu chảy 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "Giúp tôi xem tử vi", "label": "non_medical"}
+{"text": "Tiêm thủy đậu mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Bà ngoại đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Mẹ tôi trễ lịch tiêm HPV thì làm sao?", "label": "vaccination"}
+{"text": "Cho tôi xem lịch sử khám bệnh của con tôi", "label": "record_summary"}
+{"text": "Hôm nay xem tử vi thế nào", "label": "non_medical"}
+{"text": "Alpha Choay uống trước hay sau ăn?", "label": "medication"}
+{"text": "Mẹ tôi có LDL 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "bố tôi đột nhiên bất tỉnh", "label": "emergency"}
+{"text": "Lần khám trước bác sĩ kết luận gì về ông nội", "label": "record_summary"}
+{"text": "Hôm nay thời tiết ngày mai thế nào", "label": "non_medical"}
+{"text": "Omeprazole uống trước hay sau ăn?", "label": "medication"}
+{"text": "Liều Efferalgan cho mẹ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Xu hướng đường huyết 2 tuần nay thế nào?", "label": "vitals_trend"}
+{"text": "Biểu đồ chỉ số BMI của bé nhà tôi tháng này", "label": "vitals_trend"}
+{"text": "Mất ngủ kéo dài 3 hôm có sao không", "label": "symptom_check"}
+{"text": "giải thích giúp tôi phiếu xét nghiệm máu, acid uric 250", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh HPV cho mẹ tôi?", "label": "general_qa"}
+{"text": "Con tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Mẹ tôi có đường huyết lúc đói 8.2, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "SpO2 của bố tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Em trai tôi đo huyết áp 160/100 sáng nay", "label": "vitals_trend"}
+{"text": "Chỉ số LDL 190 có cao không?", "label": "lab_analysis"}
+{"text": "Lần khám trước bác sĩ kết luận gì về vợ tôi", "label": "record_summary"}
+{"text": "Cứu với, bà ngoại bị nôn ra máu", "label": "emergency"}
+{"text": "Bố tôi đột nhiên đau thắt ngực", "label": "emergency"}
+{"text": "Cách phòng bệnh 6 trong 1 cho bà ngoại?", "label": "general_qa"}
+{"text": "Tôi bị sốt và sốt từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Hôm nay viết code Python thế nào", "label": "non_medical"}
+{"text": "Tóm tắt bệnh án của con tôi", "label": "record_summary"}
+{"text": "Có cần tiêm nhắc HPV không?", "label": "vaccination"}
+{"text": "Cách phòng bệnh phế cầu cho bố tôi", "label": "general_qa"}
+{"text": "Cứu với, ông nội bị đau thắt ngực", "label": "emergency"}
+{"text": "tôi đột nhiên sốt cao co giật", "label": "emergency"}
+{"text": "bé nhà tôi đang uống ibuprofen, có cần ngưng thuốc ho không?", "label": "medication"}
+{"text": "Sau tiêm dại bị sốt có sao không", "label": "vaccination"}
+{"text": "Tôi bị đau đầu và đau lưng 1 tuần, là bệnh gì", "label": "symptom_check"}
+{"text": "bà ngoại đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Tôi bị mất ngủ và nổi mẩn ngứa 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "ldl tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Mẹ tôi có đường huyết lúc đói 45, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh sởi cho con tôi?", "label": "general_qa"}
+{"text": "Cách phòng bệnh sởi cho chồng tôi?", "label": "general_qa"}
+{"text": "Chồng tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Bố tôi huyết áp 130/85 và bất tỉnh", "label": "emergency"}
+{"text": "Xu hướng SpO2 7 ngày qua thế nào?", "label": "vitals_trend"}
+{"text": "Aspirin uống trước hay sau ăn?", "label": "medication"}
+{"text": "Cách phòng bệnh dại cho vợ tôi", "label": "general_qa"}
+{"text": "Biểu đồ đường huyết của bố tôi tuần này", "label": "vitals_trend"}
+{"text": "Kết quả xét nghiệm tiểu cầu của em trai tôi là 120 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "chồng tôi sốt cao co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Em trai tôi nổi mẩn ngứa nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, AST 6.8", "label": "lab_analysis"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho con tôi?", "label": "general_qa"}
+{"text": "Ông nội trễ lịch tiêm 6 trong 1 thì làm sao", "label": "vaccination"}
+{"text": "ALT tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Ông nội đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Xét nghiệm creatinin bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Tóm tắt bệnh án của bé nhà tôi", "label": "record_summary"}
+{"text": "Tóm tắt bệnh án của bố tôi", "label": "record_summary"}
+{"text": "bố tôi huyết áp 160/100 và nôn ra máu", "label": "emergency"}
+{"text": "Cách phòng bệnh phế cầu cho bà ngoại?", "label": "general_qa"}
+{"text": "Quên uống Augmentin một liều thì làm sao", "label": "medication"}
+{"text": "bà ngoại bị ho khan mấy hôm nay", "label": "symptom_check"}
+{"text": "Bé nhà tôi trễ lịch tiêm HPV thì làm sao?", "label": "vaccination"}
+{"text": "Bố tôi khó thở dữ dội phải làm gì ngay?", "label": "emergency"}
+{"text": "Liều Losartan cho tôi là bao nhiêu", "label": "medication"}
+{"text": "Khi nào bà ngoại cần tiêm 6 trong 1", "label": "vaccination"}
+{"text": "Uống Berberin chung với thuốc ho được không?", "label": "medication"}
+{"text": "Tiêm viêm gan B mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Nhiệt độ 7 ngày qua tăng hay giảm", "label": "vitals_trend"}
+{"text": "bố tôi chóng mặt nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh 6 trong 1 cho em trai tôi?", "label": "general_qa"}
+{"text": "Cứu với, mẹ tôi bị đau thắt ngực", "label": "emergency"}
+{"text": "Kiểm tra tương tác giữa Aspirin và Clopidogrel", "label": "medication"}
+{"text": "Mất ngủ kéo dài mấy hôm nay có sao không?", "label": "symptom_check"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, men gan 120", "label": "lab_analysis"}
+{"text": "Bé nhà tôi vừa mất ngủ vừa buồn nôn", "label": "symptom_check"}
+{"text": "Uống Alpha Choay chung với Spironolactone được không?", "label": "medication"}
+{"text": "Theo dõi chỉ số BMI của vợ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Tiêm thủy đậu mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Tôi đo huyết áp 160/100 sáng nay", "label": "vitals_trend"}
+{"text": "Omeprazole có tác dụng phụ gì?", "label": "medication"}
+{"text": "Uống Amlodipin chung với men vi sinh được không?", "label": "medication"}
+{"text": "Chỉ số LDL 8.2 có cao không", "label": "lab_analysis"}
+{"text": "Biểu đồ đường huyết của chồng tôi 7 ngày qua", "label": "vitals_trend"}
+{"text": "Tôi đang uống Paracetamol, có cần ngưng thuốc ho không?", "label": "medication"}
+{"text": "Kết quả xét nghiệm HbA1c của em trai tôi là 120 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Tóm tắt hồ sơ sức khỏe để mang đi khám", "label": "record_summary"}
+{"text": "cứu với, em trai tôi bị khó thở dữ dội", "label": "emergency"}
+{"text": "kiểm tra tương tác giữa omeprazole và vitamin c", "label": "medication"}
+{"text": "cách phòng bệnh hpv cho vợ tôi?", "label": "general_qa"}
+{"text": "Losartan uống trước hay sau ăn", "label": "medication"}
+{"text": "Bố tôi tím tái phải làm gì ngay?", "label": "emergency"}
+{"text": "Tổng hợp các lần đi khám gần đây của mẹ tôi", "label": "record_summary"}
+{"text": "Tóm tắt bệnh án của bà ngoại", "label": "record_summary"}
+{"text": "Liều Efferalgan cho bé nhà tôi là bao nhiêu?", "label": "medication"}
+{"text": "Liều Losartan cho ông nội là bao nhiêu?", "label": "medication"}
+{"text": "Biểu đồ chỉ số BMI của em trai tôi dạo gần đây", "label": "vitals_trend"}
+{"text": "Vợ tôi đang uống Panadol, có cần ngưng thuốc dạ dày không?", "label": "medication"}
+{"text": "Nhịp tim dạo gần đây tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Bố tôi huyết áp 180/110 và tím tái", "label": "emergency"}
+{"text": "Chỉ số đường huyết lúc đói 8.2 có cao không?", "label": "lab_analysis"}
+{"text": "Hôm nay phim hay thế nào", "label": "non_medical"}
+{"text": "Đường huyết của ông nội 7 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Hôm nay chơi game gì thế nào?", "label": "non_medical"}
+{"text": "Xu hướng nhịp tim 2 tuần nay thế nào?", "label": "vitals_trend"}
+{"text": "Cứu với, chồng tôi bị nôn ra máu", "label": "emergency"}
+{"text": "quên uống panadol một liều thì làm sao?", "label": "medication"}
+{"text": "Kết quả bóng đá được không", "label": "non_medical"}
+{"text": "Bà ngoại có AST 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, cholesterol 250", "label": "lab_analysis"}
+{"text": "Quên uống Losartan một liều thì làm sao?", "label": "medication"}
+{"text": "Bé nhà tôi đo huyết áp 150/95 sáng nay", "label": "vitals_trend"}
+{"text": "Mẹ tôi có cholesterol 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Mẹ tôi bị đau họng cả tháng nay", "label": "symptom_check"}
+{"text": "Cách phòng bệnh dại cho bà ngoại", "label": "general_qa"}
+{"text": "Vợ tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Đau bụng kéo dài 2 ngày có sao không", "label": "symptom_check"}
+{"text": "Mẹ tôi đang uống Metformin, có cần ngưng men vi sinh không?", "label": "medication"}
+{"text": "Mẹ tôi co giật phải làm gì ngay", "label": "emergency"}
+{"text": "tổng hợp các lần đi khám gần đây của chồng tôi", "label": "record_summary"}
+{"text": "Bị mất ngủ thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Đau thắt ngực có cần gọi cấp cứu không", "label": "emergency"}
+{"text": "Thiếu máu nên bổ sung thực phẩm gì", "label": "general_qa"}
+{"text": "Vợ tôi đột nhiên co giật", "label": "emergency"}
+{"text": "Đường huyết tuần này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Lần khám trước bác sĩ kết luận gì về bé nhà tôi?", "label": "record_summary"}
+{"text": "Ông nội đột nhiên đau thắt ngực", "label": "emergency"}
+{"text": "Xu hướng nhịp tim tháng này thế nào", "label": "vitals_trend"}
+{"text": "Xét nghiệm cholesterol bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Kết quả xét nghiệm đường huyết lúc đói của bé nhà tôi là 8.2 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Xu hướng đường huyết 7 ngày qua thế nào?", "label": "vitals_trend"}
+{"text": "Acid uric tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Bố tôi huyết áp 180/110 và bất tỉnh", "label": "emergency"}
+{"text": "Bị đau bụng thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Lần khám trước bác sĩ kết luận gì về bà ngoại", "label": "record_summary"}
+{"text": "Tiêm 6 trong 1 mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Bé nhà tôi nôn ra máu phải làm gì ngay?", "label": "emergency"}
+{"text": "Bé nhà tôi có đường huyết lúc đói 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Nhịp tim của em trai tôi tháng này có ổn không?", "label": "vitals_trend"}
+{"text": "Tôi bị mất ngủ và tiêu chảy 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "Viết code Python được không", "label": "non_medical"}
+{"text": "Ông nội đột nhiên bất tỉnh", "label": "emergency"}
+{"text": "con tôi sốt nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "lần khám trước bác sĩ kết luận gì về em trai tôi?", "label": "record_summary"}
+{"text": "Khi nào mẹ tôi cần tiêm cúm?", "label": "vaccination"}
+{"text": "Sau tiêm thủy đậu bị sốt có sao không?", "label": "vaccination"}
+{"text": "Bé nhà tôi vừa tiêu chảy vừa mất ngủ", "label": "symptom_check"}
+{"text": "Vợ tôi đau đầu nên uống thuốc gì", "label": "symptom_check"}
+{"text": "Vợ tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Hôm nay chơi game gì thế nào", "label": "non_medical"}
+{"text": "Lần khám trước bác sĩ kết luận gì về vợ tôi?", "label": "record_summary"}
+{"text": "Khi nào ông nội cần tiêm viêm gan B?", "label": "vaccination"}
+{"text": "Xét nghiệm HbA1c bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Làm sao để ngủ ngon hơn?", "label": "general_qa"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho mẹ tôi?", "label": "general_qa"}
+{"text": "Bố tôi đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, bạch cầu 190", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh viêm gan B cho mẹ tôi?", "label": "general_qa"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho chồng tôi?", "label": "general_qa"}
+{"text": "Bé nhà tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Em trai tôi vừa đau đầu vừa nổi mẩn ngứa", "label": "symptom_check"}
+{"text": "Chồng tôi bất tỉnh phải làm gì ngay", "label": "emergency"}
+{"text": "chồng tôi đang uống berberin, có cần ngưng simvastatin không?", "label": "medication"}
+{"text": "Kiểm tra tương tác giữa Paracetamol và thuốc ho", "label": "medication"}
+{"text": "Bố tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Ông nội đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Tôi bị chóng mặt và đau lưng từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Kiểm tra tương tác giữa Metformin và Warfarin", "label": "medication"}
+{"text": "Cho tôi xem lịch sử khám bệnh của tôi", "label": "record_summary"}
+{"text": "khi nào ông nội cần tiêm rota?", "label": "vaccination"}
+{"text": "Tóm tắt bệnh án của ông nội", "label": "record_summary"}
+{"text": "Uống Paracetamol chung với Clopidogrel được không?", "label": "medication"}
+{"text": "Cách phòng bệnh viêm gan B cho tôi", "label": "general_qa"}
+{"text": "Alpha Choay có tác dụng phụ gì?", "label": "medication"}
+{"text": "Giá bitcoin được không", "label": "non_medical"}
+{"text": "kiểm tra tương tác giữa aspirin và warfarin", "label": "medication"}
+{"text": "Vợ tôi bất tỉnh phải làm gì ngay?", "label": "emergency"}
+{"text": "Cách phòng bệnh cúm cho bà ngoại", "label": "general_qa"}
+{"text": "Liều Berberin cho chồng tôi là bao nhiêu?", "label": "medication"}
+{"text": "Cứu với, bố tôi bị sốt cao co giật", "label": "emergency"}
+{"text": "Cho tôi xem lịch sử khám bệnh của mẹ tôi", "label": "record_summary"}
+{"text": "Bố tôi mệt mỏi nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Liều Efferalgan cho vợ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Bà ngoại trễ lịch tiêm thủy đậu thì làm sao?", "label": "vaccination"}
+{"text": "cứu với, vợ tôi bị khó thở dữ dội", "label": "emergency"}
+{"text": "Khi nào vợ tôi cần tiêm uốn ván?", "label": "vaccination"}
+{"text": "Đường huyết lúc đói tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh phế cầu cho ông nội?", "label": "general_qa"}
+{"text": "Chồng tôi méo miệng yếu nửa người phải làm gì ngay?", "label": "emergency"}
+{"text": "Vợ tôi đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "Kiểm tra tương tác giữa Metformin và men vi sinh", "label": "medication"}
+{"text": "Đau đầu kéo dài 1 tuần có sao không?", "label": "symptom_check"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho vợ tôi?", "label": "general_qa"}
+{"text": "Cho tôi xem lịch sử khám bệnh của ông nội", "label": "record_summary"}
+{"text": "Xét nghiệm LDL bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh HPV cho em trai tôi?", "label": "general_qa"}
+{"text": "Nhiệt độ của bé nhà tôi 30 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Tư vấn chơi game gì", "label": "non_medical"}
+{"text": "Con tôi đang uống Amlodipin, có cần ngưng Spironolactone không?", "label": "medication"}
+{"text": "Em trai tôi đo huyết áp 180/110 sáng nay", "label": "vitals_trend"}
+{"text": "Quên uống Berberin một liều thì làm sao?", "label": "medication"}
+{"text": "Xét nghiệm bạch cầu bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "Giải phương trình bậc hai được không", "label": "non_medical"}
+{"text": "ông nội đang uống losartan, có cần ngưng clopidogrel không?", "label": "medication"}
+{"text": "Vợ tôi trễ lịch tiêm sởi thì làm sao?", "label": "vaccination"}
+{"text": "Khi nào em trai tôi cần tiêm cúm?", "label": "vaccination"}
+{"text": "Ông nội đột nhiên tím tái", "label": "emergency"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho con tôi", "label": "general_qa"}
+{"text": "kết quả xét nghiệm acid uric của vợ tôi là 12 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Tôi đo huyết áp 140/90 sáng nay", "label": "vitals_trend"}
+{"text": "Em trai tôi đột nhiên méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Bà ngoại vừa đau lưng vừa sốt", "label": "symptom_check"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho mẹ tôi", "label": "general_qa"}
+{"text": "Khó thở dữ dội có cần gọi cấp cứu không", "label": "emergency"}
+{"text": "người bị tiểu đường nên kiêng gì?", "label": "general_qa"}
+{"text": "Khi nào bà ngoại cần tiêm uốn ván", "label": "vaccination"}
+{"text": "Kết quả xét nghiệm AST của bố tôi là 420 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "cứu với, vợ tôi bị co giật", "label": "emergency"}
+{"text": "Cho tôi xem lịch sử khám bệnh của bà ngoại", "label": "record_summary"}
+{"text": "Bạn biết giải phương trình bậc hai không?", "label": "non_medical"}
+{"text": "bạch cầu tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Khi nào mẹ tôi cần tiêm HPV?", "label": "vaccination"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, cholesterol 420", "label": "lab_analysis"}
+{"text": "Mẹ tôi đột nhiên tím tái", "label": "emergency"}
+{"text": "Efferalgan có tác dụng phụ gì?", "label": "medication"}
+{"text": "Kết quả xét nghiệm tiểu cầu của tôi là 45 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, ALT 45", "label": "lab_analysis"}
+{"text": "Panadol có tác dụng phụ gì?", "label": "medication"}
+{"text": "Tôi có men gan 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh sởi cho em trai tôi?", "label": "general_qa"}
+{"text": "cách phòng bệnh cúm cho bé nhà tôi?", "label": "general_qa"}
+{"text": "Em trai tôi bị đau đầu mấy hôm nay", "label": "symptom_check"}
+{"text": "mẹ tôi tiêu chảy nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh dại cho em trai tôi?", "label": "general_qa"}
+{"text": "Tôi bị đau lưng và tiêu chảy 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, đường huyết lúc đói 120", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh phế cầu cho con tôi", "label": "general_qa"}
+{"text": "kết quả xét nghiệm đường huyết lúc đói của vợ tôi là 190 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Mẹ tôi sốt cao co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Có cần tiêm nhắc sởi không?", "label": "vaccination"}
+{"text": "Tổng hợp các lần đi khám gần đây của tôi", "label": "record_summary"}
+{"text": "Chồng tôi trễ lịch tiêm sởi thì làm sao?", "label": "vaccination"}
+{"text": "Bố tôi huyết áp 150/95 và khó thở dữ dội", "label": "emergency"}
+{"text": "Tiêm sởi mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Làm bài thơ được không?", "label": "non_medical"}
+{"text": "Chồng tôi có cholesterol 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Theo dõi SpO2 của tôi giúp tôi", "label": "vitals_trend"}
+{"text": "đường huyết của vợ tôi 30 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Ăn gì để tốt cho tim mạch?", "label": "general_qa"}
+{"text": "Cách phòng bệnh thủy đậu cho bố tôi?", "label": "general_qa"}
+{"text": "có cần tiêm nhắc viêm gan b không?", "label": "vaccination"}
+{"text": "Khi nào em trai tôi cần tiêm thủy đậu?", "label": "vaccination"}
+{"text": "lịch tiêm chủng cho bé nhà tôi", "label": "vaccination"}
+{"text": "Tiêm viêm não Nhật Bản mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Mẹ tôi đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Huyết áp 7 ngày qua tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Bé nhà tôi đột nhiên méo miệng yếu nửa người", "label": "emergency"}
+{"text": "có nên uống sữa trước khi ngủ không?", "label": "general_qa"}
+{"text": "chồng tôi đột nhiên co giật", "label": "emergency"}
+{"text": "Bà ngoại khó thở dữ dội phải làm gì ngay?", "label": "emergency"}
+{"text": "biểu đồ nhịp tim của tôi 30 ngày qua", "label": "vitals_trend"}
+{"text": "Bố tôi huyết áp 150/95 và bất tỉnh", "label": "emergency"}
+{"text": "Con tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Chỉ số đường huyết lúc đói 45 có cao không?", "label": "lab_analysis"}
+{"text": "Em trai tôi có tiểu cầu 8.2, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "SpO2 30 ngày qua tăng hay giảm", "label": "vitals_trend"}
+{"text": "Vợ tôi đang uống Paracetamol, có cần ngưng thuốc dạ dày không?", "label": "medication"}
+{"text": "Ông nội đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "Chế độ ăn giảm muối cho người lớn tuổi như thế nào", "label": "general_qa"}
+{"text": "Creatinin tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Kiểm tra tương tác giữa Alpha Choay và Simvastatin", "label": "medication"}
+{"text": "Chóng mặt kéo dài mấy hôm nay có sao không?", "label": "symptom_check"}
+{"text": "Mẹ tôi đột nhiên đau thắt ngực", "label": "emergency"}
+{"text": "Ho khan kéo dài 1 tuần có sao không?", "label": "symptom_check"}
+{"text": "Mẹ tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "tôi bị đau họng và ho khan 1 tuần, là bệnh gì?", "label": "symptom_check"}
+{"text": "Tôi bị buồn nôn và nổi mẩn ngứa mấy hôm nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bé nhà tôi?", "label": "general_qa"}
+{"text": "Có cần tiêm nhắc 6 trong 1 không?", "label": "vaccination"}
+{"text": "Chỉ số LDL 45 có cao không?", "label": "lab_analysis"}
+{"text": "Khi nào em trai tôi cần tiêm sởi?", "label": "vaccination"}
+{"text": "Theo dõi SpO2 của bé nhà tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Nhiệt độ của tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Mẹ tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Cách phòng bệnh viêm gan B cho bố tôi?", "label": "general_qa"}
+{"text": "Cứu với, bà ngoại bị co giật", "label": "emergency"}
+{"text": "Liều Omeprazole cho mẹ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Con tôi trễ lịch tiêm dại thì làm sao?", "label": "vaccination"}
+{"text": "Bà ngoại đột nhiên đau thắt ngực", "label": "emergency"}
+{"text": "Sau tiêm viêm gan B bị sốt có sao không", "label": "vaccination"}
+{"text": "Theo dõi chỉ số BMI của bé nhà tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Mẹ tôi bị tiêu chảy cả tháng nay", "label": "symptom_check"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho tôi?", "label": "general_qa"}
+{"text": "mẹ tôi bị ho khan 3 hôm", "label": "symptom_check"}
+{"text": "Huyết áp 130/85 có cao không", "label": "vitals_trend"}
+{"text": "bố tôi huyết áp 140/90 và nôn ra máu", "label": "emergency"}
+{"text": "Theo dõi nhiệt độ của bé nhà tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Ông nội vừa đau lưng vừa nổi mẩn ngứa", "label": "symptom_check"}
+{"text": "Cân nặng dạo gần đây tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Tôi bị mệt mỏi và sốt cả tháng nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "Mẹ tôi đau bụng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "khi nào ông nội cần tiêm 6 trong 1?", "label": "vaccination"}
+{"text": "Chồng tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Bạn biết phim hay không?", "label": "non_medical"}
+{"text": "Giúp tôi giải phương trình bậc hai", "label": "non_medical"}
+{"text": "Cách phòng bệnh 6 trong 1 cho tôi?", "label": "general_qa"}
+{"text": "Cách phòng bệnh dại cho ông nội?", "label": "general_qa"}
+{"text": "Con tôi có creatinin 1.5, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Kiểm tra tương tác giữa Panadol và men vi sinh", "label": "medication"}
+{"text": "Huyết áp của vợ tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Berberin uống trước hay sau ăn?", "label": "medication"}
+{"text": "Bạn biết giá bitcoin không?", "label": "non_medical"}
+{"text": "Theo dõi nhịp tim của bố tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Hôm nay giá bitcoin thế nào", "label": "non_medical"}
+{"text": "Liều Panadol cho ông nội là bao nhiêu?", "label": "medication"}
+{"text": "Có cần tiêm nhắc phế cầu không", "label": "vaccination"}
+{"text": "Cổ phiếu nào tốt được không", "label": "non_medical"}
+{"text": "Uống Losartan chung với thuốc ho được không?", "label": "medication"}
+{"text": "Tôi đột nhiên bất tỉnh", "label": "emergency"}
+{"text": "Mẹ tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Mẹ tôi đột nhiên khó thở dữ dội", "label": "emergency"}
+{"text": "Khi nào ông nội cần tiêm viêm não Nhật Bản?", "label": "vaccination"}
+{"text": "Đường huyết của con tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Chồng tôi đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "chế độ ăn giảm muối cho người lớn tuổi như thế nào?", "label": "general_qa"}
+{"text": "Con tôi đang uống Losartan, có cần ngưng Vitamin C không?", "label": "medication"}
+{"text": "Cứu với, chồng tôi bị khó thở dữ dội", "label": "emergency"}
+{"text": "Cân nặng của chồng tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Mẹ tôi có men gan 120, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "lần khám trước bác sĩ kết luận gì về bố tôi?", "label": "record_summary"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, AST 12", "label": "lab_analysis"}
+{"text": "Cho tôi xem lịch sử khám bệnh của bé nhà tôi", "label": "record_summary"}
+{"text": "Tôi bị mất ngủ và mệt mỏi cả tháng nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "kết quả xét nghiệm acid uric của bé nhà tôi là 120 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Khó thở dữ dội có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Nhịp tim của bé nhà tôi 30 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Chơi game gì được không", "label": "non_medical"}
+{"text": "Con tôi vừa đau lưng vừa tiêu chảy", "label": "symptom_check"}
+{"text": "Con tôi có creatinin 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Bé nhà tôi đau thắt ngực phải làm gì ngay", "label": "emergency"}
+{"text": "Ông nội đột nhiên co giật", "label": "emergency"}
+{"text": "Cứu với, ông nội bị sốt cao co giật", "label": "emergency"}
+{"text": "Cách phòng bệnh cúm cho bé nhà tôi", "label": "general_qa"}
+{"text": "Tổng hợp các lần đi khám gần đây của con tôi", "label": "record_summary"}
+{"text": "Khi nào ông nội cần tiêm dại?", "label": "vaccination"}
+{"text": "Con tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Cách phòng bệnh 6 trong 1 cho mẹ tôi", "label": "general_qa"}
+{"text": "Bà ngoại có bạch cầu 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bố tôi", "label": "general_qa"}
+{"text": "Cách phòng bệnh viêm gan B cho em trai tôi?", "label": "general_qa"}
+{"text": "phim hay được không?", "label": "non_medical"}
+{"text": "Bé nhà tôi khó thở dữ dội phải làm gì ngay", "label": "emergency"}
+{"text": "Em trai tôi đột nhiên khó thở dữ dội", "label": "emergency"}
+{"text": "Kết quả xét nghiệm acid uric của bà ngoại là 250 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Bố tôi huyết áp 150/95 và đau thắt ngực", "label": "emergency"}
+{"text": "Bà ngoại trễ lịch tiêm 6 trong 1 thì làm sao", "label": "vaccination"}
+{"text": "cứu với, bà ngoại bị méo miệng yếu nửa người", "label": "emergency"}
+{"text": "em trai tôi mệt mỏi nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Tôi bị ho khan và mệt mỏi từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Bị mệt mỏi thì nên khám chuyên khoa nào", "label": "symptom_check"}
+{"text": "Khi nào tôi cần tiêm thủy đậu", "label": "vaccination"}
+{"text": "Paracetamol uống trước hay sau ăn?", "label": "medication"}
+{"text": "Lần khám trước bác sĩ kết luận gì về ông nội?", "label": "record_summary"}
+{"text": "hôm nay giá bitcoin thế nào?", "label": "non_medical"}
+{"text": "Bố tôi huyết áp 140/90 và tím tái", "label": "emergency"}
+{"text": "Lịch tiêm chủng cho bà ngoại", "label": "vaccination"}
+{"text": "Chóng mặt kéo dài 3 hôm có sao không?", "label": "symptom_check"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, tiểu cầu 420", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh cúm cho mẹ tôi?", "label": "general_qa"}
+{"text": "Liều Augmentin cho bố tôi là bao nhiêu?", "label": "medication"}
+{"text": "Chỉ số acid uric 8.2 có cao không?", "label": "lab_analysis"}
+{"text": "Vợ tôi đo huyết áp 180/110 sáng nay", "label": "vitals_trend"}
+{"text": "Bố tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "SpO2 của mẹ tôi tháng này có ổn không", "label": "vitals_trend"}
+{"text": "Theo dõi huyết áp của bé nhà tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Bạn biết phim hay không", "label": "non_medical"}
+{"text": "liều paracetamol cho con tôi là bao nhiêu?", "label": "medication"}
+{"text": "Bố tôi đột nhiên khó thở dữ dội", "label": "emergency"}
+{"text": "Huyết áp dạo gần đây tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Chỉ số triglycerid 78 có cao không", "label": "lab_analysis"}
+{"text": "Liều Omeprazole cho chồng tôi là bao nhiêu", "label": "medication"}
+{"text": "vợ tôi trễ lịch tiêm phế cầu thì làm sao?", "label": "vaccination"}
+{"text": "Bố tôi đột nhiên co giật", "label": "emergency"}
+{"text": "Cách phòng bệnh thủy đậu cho chồng tôi?", "label": "general_qa"}
+{"text": "Bà ngoại co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Bé nhà tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "kiểm tra tương tác giữa berberin và warfarin", "label": "medication"}
+{"text": "Huyết áp 140/90 có cao không", "label": "vitals_trend"}
+{"text": "Có cần tiêm nhắc cúm không?", "label": "vaccination"}
+{"text": "Bố tôi co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Bà ngoại bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Cứu với, ông nội bị khó thở dữ dội", "label": "emergency"}
+{"text": "bố tôi huyết áp 130/85 và khó thở dữ dội", "label": "emergency"}
+{"text": "Khi nào mẹ tôi cần tiêm uốn ván?", "label": "vaccination"}
+{"text": "Khi nào con tôi cần tiêm rota?", "label": "vaccination"}
+{"text": "amlodipin có tác dụng phụ gì?", "label": "medication"}
+{"text": "Kiểm tra tương tác giữa Berberin và Spironolactone", "label": "medication"}
+{"text": "Vắc xin dại bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "chồng tôi đau bụng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Bạn biết xem tử vi không?", "label": "non_medical"}
+{"text": "tổng hợp các lần đi khám gần đây của ông nội", "label": "record_summary"}
+{"text": "Bố tôi bị sốt 3 hôm", "label": "symptom_check"}
+{"text": "Ăn gì để tốt cho tim mạch", "label": "general_qa"}
+{"text": "Lần khám trước bác sĩ kết luận gì về bà ngoại?", "label": "record_summary"}
+{"text": "kiểm tra tương tác giữa aspirin và spironolactone", "label": "medication"}
+{"text": "Cách phòng bệnh thủy đậu cho ông nội?", "label": "general_qa"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho bé nhà tôi?", "label": "general_qa"}
+{"text": "Chỉ số creatinin 120 có cao không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh phế cầu cho con tôi?", "label": "general_qa"}
+{"text": "Biểu đồ đường huyết của bố tôi 7 ngày qua", "label": "vitals_trend"}
+{"text": "Tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Cách phòng bệnh sởi cho vợ tôi?", "label": "general_qa"}
+{"text": "Bé nhà tôi đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "tôi buồn nôn nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Tôi vừa mệt mỏi vừa đau bụng", "label": "symptom_check"}
+{"text": "em trai tôi bị đau đầu 2 ngày", "label": "symptom_check"}
+{"text": "Biểu đồ cân nặng của bé nhà tôi dạo gần đây", "label": "vitals_trend"}
+{"text": "Efferalgan uống trước hay sau ăn?", "label": "medication"}
+{"text": "Em trai tôi co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "khi nào em trai tôi cần tiêm uốn ván?", "label": "vaccination"}
+{"text": "Paracetamol có tác dụng phụ gì?", "label": "medication"}
+{"text": "Biểu đồ cân nặng của mẹ tôi tháng này", "label": "vitals_trend"}
+{"text": "Bà ngoại ho khan nên uống thuốc gì", "label": "symptom_check"}
+{"text": "bố tôi huyết áp 90/60 và méo miệng yếu nửa người", "label": "emergency"}
+{"text": "mẹ tôi bị đau bụng 3 hôm", "label": "symptom_check"}
+{"text": "Ông nội đo huyết áp 140/90 sáng nay", "label": "vitals_trend"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho ông nội", "label": "general_qa"}
+{"text": "Theo dõi đường huyết của bà ngoại giúp tôi", "label": "vitals_trend"}
+{"text": "Tư vấn giải phương trình bậc hai", "label": "non_medical"}
+{"text": "Kết quả xét nghiệm acid uric của bà ngoại là 420 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Bố tôi huyết áp 160/100 và sốt cao co giật", "label": "emergency"}
+{"text": "Xét nghiệm men gan bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh sởi cho bà ngoại", "label": "general_qa"}
+{"text": "Xét nghiệm LDL bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "Giúp tôi giá bitcoin", "label": "non_medical"}
+{"text": "Bà ngoại đột nhiên nôn ra máu", "label": "emergency"}
+{"text": "Cho tôi xem lịch sử khám bệnh của chồng tôi", "label": "record_summary"}
+{"text": "Lần khám trước bác sĩ kết luận gì về tôi", "label": "record_summary"}
+{"text": "Theo dõi nhiệt độ của em trai tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Xét nghiệm acid uric bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "chỉ số hba1c 190 có cao không?", "label": "lab_analysis"}
+{"text": "Bố tôi bất tỉnh phải làm gì ngay?", "label": "emergency"}
+{"text": "Bị buồn nôn thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Kết quả xét nghiệm AST của vợ tôi là 190 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Sau tiêm viêm não Nhật Bản bị sốt có sao không", "label": "vaccination"}
+{"text": "Cách phòng bệnh uốn ván cho chồng tôi?", "label": "general_qa"}
+{"text": "Con tôi đột nhiên méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Em trai tôi bị đau đầu 1 tuần", "label": "symptom_check"}
+{"text": "Cách phòng bệnh dại cho bố tôi?", "label": "general_qa"}
+{"text": "khi nào tôi cần tiêm rota?", "label": "vaccination"}
+{"text": "Lịch tiêm chủng cho mẹ tôi", "label": "vaccination"}
+{"text": "Biểu đồ chỉ số BMI của em trai tôi 7 ngày qua", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh cúm cho bà ngoại?", "label": "general_qa"}
+{"text": "Sau tiêm HPV bị sốt có sao không?", "label": "vaccination"}
+{"text": "Huyết áp 130/85 có cao không?", "label": "vitals_trend"}
+{"text": "Liều Ibuprofen cho tôi là bao nhiêu", "label": "medication"}
+{"text": "Liều Aspirin cho bố tôi là bao nhiêu?", "label": "medication"}
+{"text": "Cứu với, vợ tôi bị méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Giúp tôi viết code Python", "label": "non_medical"}
+{"text": "Chồng tôi có triglycerid 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Tôi bị đau họng và đau bụng 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "Cho tôi xem lịch sử khám bệnh của bố tôi", "label": "record_summary"}
+{"text": "uống bao nhiêu nước mỗi ngày là đủ cho tôi?", "label": "general_qa"}
+{"text": "Hôm nay xem tử vi thế nào?", "label": "non_medical"}
+{"text": "Đau họng kéo dài 1 tuần có sao không?", "label": "symptom_check"}
+{"text": "Bà ngoại vừa tiêu chảy vừa ho khan", "label": "symptom_check"}
+{"text": "Vắc xin cúm bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Bố tôi huyết áp 180/110 và khó thở dữ dội", "label": "emergency"}
+{"text": "Tiêm dại mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Liều Ibuprofen cho bé nhà tôi là bao nhiêu?", "label": "medication"}
+{"text": "tôi bị đau đầu và sốt 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "giải thích giúp tôi phiếu xét nghiệm máu, tiểu cầu 250", "label": "lab_analysis"}
+{"text": "Bố tôi huyết áp 150/95 và sốt cao co giật", "label": "emergency"}
+{"text": "Khi nào chồng tôi cần tiêm cúm?", "label": "vaccination"}
+{"text": "cách phòng bệnh dại cho con tôi?", "label": "general_qa"}
+{"text": "Cách phòng bệnh viêm gan B cho con tôi?", "label": "general_qa"}
+{"text": "Ibuprofen có tác dụng phụ gì?", "label": "medication"}
+{"text": "Kết quả xét nghiệm tiểu cầu của em trai tôi là 190 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Tư vấn kết quả bóng đá", "label": "non_medical"}
+{"text": "Tư vấn xem tử vi", "label": "non_medical"}
+{"text": "kết quả xét nghiệm triglycerid của mẹ tôi là 12 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Tiêm uốn ván mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Bé nhà tôi đột nhiên sốt cao co giật", "label": "emergency"}
+{"text": "Huyết áp 30 ngày qua tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh cúm cho vợ tôi", "label": "general_qa"}
+{"text": "Cách phòng bệnh rota cho bà ngoại?", "label": "general_qa"}
+{"text": "Vắc xin thủy đậu bảo vệ được bao lâu", "label": "vaccination"}
+{"text": "Ông nội vừa đau lưng vừa ho khan", "label": "symptom_check"}
+{"text": "Bé nhà tôi có LDL 120, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Con tôi bị đau đầu 2 ngày", "label": "symptom_check"}
+{"text": "Losartan uống trước hay sau ăn?", "label": "medication"}
+{"text": "quên uống aspirin một liều thì làm sao?", "label": "medication"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho ông nội?", "label": "general_qa"}
+{"text": "Bạn biết cổ phiếu nào tốt không?", "label": "non_medical"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho con tôi?", "label": "general_qa"}
+{"text": "Augmentin uống trước hay sau ăn", "label": "medication"}
+{"text": "Ho khan kéo dài cả tháng nay có sao không?", "label": "symptom_check"}
+{"text": "Vắc xin 6 trong 1 bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Tôi bị đau bụng và đau đầu cả tháng nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "Vắc xin viêm não Nhật Bản bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Nổi mẩn ngứa kéo dài từ sáng có sao không?", "label": "symptom_check"}
+{"text": "Xu hướng đường huyết 2 tuần nay thế nào", "label": "vitals_trend"}
+{"text": "Lịch tiêm chủng cho chồng tôi", "label": "vaccination"}
+{"text": "Huyết áp tháng này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Cứu với, tôi bị co giật", "label": "emergency"}
+{"text": "Vắc xin uốn ván bảo vệ được bao lâu", "label": "vaccination"}
+{"text": "Chồng tôi buồn nôn nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Kết quả xét nghiệm HbA1c của vợ tôi là 45 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Xét nghiệm bạch cầu bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Thời tiết ngày mai được không", "label": "non_medical"}
+{"text": "Bố tôi huyết áp 90/60 và bất tỉnh", "label": "emergency"}
+{"text": "Mẹ tôi trễ lịch tiêm rota thì làm sao", "label": "vaccination"}
+{"text": "Khi nào mẹ tôi cần tiêm thủy đậu?", "label": "vaccination"}
+{"text": "Cách phòng bệnh phế cầu cho vợ tôi?", "label": "general_qa"}
+{"text": "Tôi bị đau lưng và nổi mẩn ngứa 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "Bà ngoại tiêu chảy nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "chồng tôi có triglycerid 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Hôm nay giải phương trình bậc hai thế nào", "label": "non_medical"}
+{"text": "Kiểm tra tương tác giữa Ibuprofen và Simvastatin", "label": "medication"}
+{"text": "Tôi bị chóng mặt và mất ngủ từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Vợ tôi đột nhiên bất tỉnh", "label": "emergency"}
+{"text": "Tiêm HPV mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Cân nặng của ông nội dạo gần đây có ổn không?", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh sởi cho tôi?", "label": "general_qa"}
+{"text": "Làm sao để ngủ ngon hơn", "label": "general_qa"}
+{"text": "liều ibuprofen cho bố tôi là bao nhiêu?", "label": "medication"}
+{"text": "Tôi bị mất ngủ và đau lưng từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "lần khám trước bác sĩ kết luận gì về mẹ tôi?", "label": "record_summary"}
+{"text": "Tôi có acid uric 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh 6 trong 1 cho vợ tôi?", "label": "general_qa"}
+{"text": "Chỉ số BMI của chồng tôi 7 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "cách phòng bệnh hpv cho tôi?", "label": "general_qa"}
+{"text": "Cách phòng bệnh viêm gan B cho ông nội?", "label": "general_qa"}
+{"text": "Cách phòng bệnh uốn ván cho con tôi", "label": "general_qa"}
+{"text": "Em trai tôi đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "kết quả xét nghiệm triglycerid của bé nhà tôi là 250 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Sốt cao co giật có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Bà ngoại có LDL 12, cần đi khám lại không", "label": "lab_analysis"}
+{"text": "Con tôi đau đầu nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Uống Omeprazole chung với men vi sinh được không", "label": "medication"}
+{"text": "lịch tiêm chủng cho ông nội", "label": "vaccination"}
+{"text": "kết quả bóng đá được không?", "label": "non_medical"}
+{"text": "Ông nội bị đau bụng cả tháng nay", "label": "symptom_check"}
+{"text": "Khi nào bà ngoại cần tiêm cúm?", "label": "vaccination"}
+{"text": "Theo dõi nhiệt độ của bà ngoại giúp tôi", "label": "vitals_trend"}
+{"text": "Biểu đồ nhịp tim của tôi dạo gần đây", "label": "vitals_trend"}
+{"text": "Uống Aspirin chung với Clopidogrel được không?", "label": "medication"}
+{"text": "Đau họng kéo dài cả tháng nay có sao không?", "label": "symptom_check"}
+{"text": "Bố tôi huyết áp 140/90 và bất tỉnh", "label": "emergency"}
+{"text": "Vợ tôi sốt cao co giật phải làm gì ngay", "label": "emergency"}
+{"text": "Tôi có ALT 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Ông nội trễ lịch tiêm phế cầu thì làm sao", "label": "vaccination"}
+{"text": "Xu hướng SpO2 2 tuần nay thế nào", "label": "vitals_trend"}
+{"text": "Con tôi mệt mỏi nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Con tôi đo huyết áp 140/90 sáng nay", "label": "vitals_trend"}
+{"text": "Tôi bị chóng mặt và ho khan 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "Xét nghiệm đường huyết lúc đói bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "cách phòng bệnh viêm não nhật bản cho bà ngoại?", "label": "general_qa"}
+{"text": "Khi nào vợ tôi cần tiêm HPV?", "label": "vaccination"}
+{"text": "Cách phòng bệnh thủy đậu cho bà ngoại?", "label": "general_qa"}
+{"text": "Tôi nôn ra máu phải làm gì ngay?", "label": "emergency"}
+{"text": "Nhịp tim của chồng tôi dạo gần đây có ổn không", "label": "vitals_trend"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, tiểu cầu 12", "label": "lab_analysis"}
+{"text": "Metformin có tác dụng phụ gì?", "label": "medication"}
+{"text": "vợ tôi bị buồn nôn 1 tuần", "label": "symptom_check"}
+{"text": "Xu hướng cân nặng 30 ngày qua thế nào?", "label": "vitals_trend"}
+{"text": "Men gan tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Em trai tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "cho tôi xem lịch sử khám bệnh của em trai tôi", "label": "record_summary"}
+{"text": "Giúp tôi cổ phiếu nào tốt", "label": "non_medical"}
+{"text": "Kiểm tra tương tác giữa Aspirin và Simvastatin", "label": "medication"}
+{"text": "Bố tôi bị sốt mấy hôm nay", "label": "symptom_check"}
+{"text": "Liều Alpha Choay cho mẹ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Giải phương trình bậc hai được không?", "label": "non_medical"}
+{"text": "Cách phòng bệnh phế cầu cho em trai tôi?", "label": "general_qa"}
+{"text": "bà ngoại đo huyết áp 160/100 sáng nay", "label": "vitals_trend"}
+{"text": "Hôm nay kết quả bóng đá thế nào", "label": "non_medical"}
+{"text": "Bố tôi đang uống Amlodipin, có cần ngưng Spironolactone không?", "label": "medication"}
+{"text": "Bé nhà tôi đột nhiên co giật", "label": "emergency"}
+{"text": "Con tôi co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Kết quả xét nghiệm tiểu cầu của bà ngoại là 250 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Chồng tôi đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "Có cần tiêm nhắc thủy đậu không?", "label": "vaccination"}
+{"text": "Em trai tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "bố tôi huyết áp 160/100 và co giật", "label": "emergency"}
+{"text": "khi nào mẹ tôi cần tiêm 6 trong 1?", "label": "vaccination"}
+{"text": "bị nổi mẩn ngứa thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Cứu với, bé nhà tôi bị tím tái", "label": "emergency"}
+{"text": "kết quả xét nghiệm tiểu cầu của bà ngoại là 8.2 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "kiểm tra tương tác giữa berberin và men vi sinh", "label": "medication"}
+{"text": "Mệt mỏi kéo dài mấy hôm nay có sao không?", "label": "symptom_check"}
+{"text": "Hôm nay viết code Python thế nào?", "label": "non_medical"}
+{"text": "Khi nào bố tôi cần tiêm phế cầu", "label": "vaccination"}
+{"text": "Bạn biết cổ phiếu nào tốt không", "label": "non_medical"}
+{"text": "Tôi bị đau đầu và đau bụng 1 tuần, là bệnh gì", "label": "symptom_check"}
+{"text": "Kết quả xét nghiệm đường huyết lúc đói của bé nhà tôi là 78 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Quên uống Amlodipin một liều thì làm sao", "label": "medication"}
+{"text": "Bố tôi huyết áp 150/95 và tím tái", "label": "emergency"}
+{"text": "Con tôi sốt cao co giật phải làm gì ngay?", "label": "emergency"}
+{"text": "Biểu đồ cân nặng của bé nhà tôi 2 tuần nay", "label": "vitals_trend"}
+{"text": "Huyết áp 150/95 có cao không?", "label": "vitals_trend"}
+{"text": "Tôi bị mất ngủ và chóng mặt từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Khi nào ông nội cần tiêm dại", "label": "vaccination"}
+{"text": "Cứu với, chồng tôi bị bất tỉnh", "label": "emergency"}
+{"text": "Khi nào bé nhà tôi cần tiêm HPV?", "label": "vaccination"}
+{"text": "Bố tôi huyết áp 90/60 và nôn ra máu", "label": "emergency"}
+{"text": "Em trai tôi vừa mệt mỏi vừa sốt", "label": "symptom_check"}
+{"text": "Có cần tiêm nhắc sởi không", "label": "vaccination"}
+{"text": "Biểu đồ SpO2 của bố tôi 7 ngày qua", "label": "vitals_trend"}
+{"text": "Hôm nay cổ phiếu nào tốt thế nào", "label": "non_medical"}
+{"text": "Cách phòng bệnh uốn ván cho ông nội?", "label": "general_qa"}
+{"text": "Cách phòng bệnh sởi cho bà ngoại?", "label": "general_qa"}
+{"text": "Cách phòng bệnh cúm cho con tôi?", "label": "general_qa"}
+{"text": "Chỉ số ALT 12 có cao không?", "label": "lab_analysis"}
+{"text": "Kiểm tra tương tác giữa Amlodipin và thuốc ho", "label": "medication"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, HbA1c 420", "label": "lab_analysis"}
+{"text": "Em trai tôi trễ lịch tiêm uốn ván thì làm sao", "label": "vaccination"}
+{"text": "Cứu với, bố tôi bị co giật", "label": "emergency"}
+{"text": "Cách phòng bệnh rota cho em trai tôi?", "label": "general_qa"}
+{"text": "Hôm nay phim hay thế nào?", "label": "non_medical"}
+{"text": "Cách phòng bệnh 6 trong 1 cho bé nhà tôi?", "label": "general_qa"}
+{"text": "vắc xin phế cầu bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Uống Ibuprofen chung với Clopidogrel được không?", "label": "medication"}
+{"text": "biểu đồ chỉ số bmi của tôi 2 tuần nay", "label": "vitals_trend"}
+{"text": "Tôi bị đau đầu và đau đầu 2 ngày, là bệnh gì", "label": "symptom_check"}
+{"text": "Theo dõi chỉ số BMI của bà ngoại giúp tôi", "label": "vitals_trend"}
+{"text": "Con tôi tím tái phải làm gì ngay?", "label": "emergency"}
+{"text": "Liều Alpha Choay cho bố tôi là bao nhiêu?", "label": "medication"}
+{"text": "Tôi có men gan 78, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho tôi", "label": "general_qa"}
+{"text": "Bạn biết chơi game gì không?", "label": "non_medical"}
+{"text": "Em trai tôi trễ lịch tiêm viêm gan B thì làm sao", "label": "vaccination"}
+{"text": "Mẹ tôi tiêu chảy nên uống thuốc gì", "label": "symptom_check"}
+{"text": "Sau tiêm cúm bị sốt có sao không", "label": "vaccination"}
+{"text": "Xét nghiệm ALT bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Tiêm cúm mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Theo dõi SpO2 của con tôi giúp tôi", "label": "vitals_trend"}
+{"text": "cách phòng bệnh cúm cho vợ tôi?", "label": "general_qa"}
+{"text": "Xu hướng SpO2 2 tuần nay thế nào?", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh uốn ván cho con tôi?", "label": "general_qa"}
+{"text": "Đường huyết của vợ tôi 7 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Con tôi có cholesterol 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Mất ngủ kéo dài 2 ngày có sao không?", "label": "symptom_check"}
+{"text": "Xu hướng nhịp tim tháng này thế nào?", "label": "vitals_trend"}
+{"text": "Chồng tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Vợ tôi có creatinin 6.8, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Vợ tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Cách phòng bệnh 6 trong 1 cho chồng tôi?", "label": "general_qa"}
+{"text": "Huyết áp 180/110 có cao không?", "label": "vitals_trend"}
+{"text": "Sau tiêm rota bị sốt có sao không?", "label": "vaccination"}
+{"text": "Cứu với, tôi bị đau thắt ngực", "label": "emergency"}
+{"text": "Khi nào vợ tôi cần tiêm cúm?", "label": "vaccination"}
+{"text": "Liều Ibuprofen cho em trai tôi là bao nhiêu?", "label": "medication"}
+{"text": "Bé nhà tôi trễ lịch tiêm 6 trong 1 thì làm sao?", "label": "vaccination"}
+{"text": "Tôi bị đau bụng và ho khan 3 hôm, là bệnh gì?", "label": "symptom_check"}
+{"text": "Theo dõi cân nặng của mẹ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Tôi bị nổi mẩn ngứa và sốt 1 tuần, là bệnh gì?", "label": "symptom_check"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho em trai tôi", "label": "general_qa"}
+{"text": "bà ngoại vừa buồn nôn vừa sốt", "label": "symptom_check"}
+{"text": "có cần tiêm nhắc uốn ván không?", "label": "vaccination"}
+{"text": "Đau thắt ngực có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Tôi bị ho khan và tiêu chảy 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "Lần khám trước bác sĩ kết luận gì về bố tôi", "label": "record_summary"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho vợ tôi?", "label": "general_qa"}
+{"text": "Cứu với, con tôi bị bất tỉnh", "label": "emergency"}
+{"text": "Cách phòng bệnh phế cầu cho mẹ tôi?", "label": "general_qa"}
+{"text": "Sau tiêm sởi bị sốt có sao không?", "label": "vaccination"}
+{"text": "cứu với, bà ngoại bị sốt cao co giật", "label": "emergency"}
+{"text": "losartan có tác dụng phụ gì?", "label": "medication"}
+{"text": "Sau tiêm HPV bị sốt có sao không", "label": "vaccination"}
+{"text": "Em trai tôi sốt nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Tiêm uốn ván mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Cứu với, ông nội bị tím tái", "label": "emergency"}
+{"text": "Berberin có tác dụng phụ gì", "label": "medication"}
+{"text": "AST tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "giúp tôi phim hay", "label": "non_medical"}
+{"text": "Liều Losartan cho vợ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Huyết áp của mẹ tôi 30 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "tôi đang uống ibuprofen, có cần ngưng vitamin c không?", "label": "medication"}
+{"text": "Lần khám trước bác sĩ kết luận gì về con tôi?", "label": "record_summary"}
+{"text": "Xét nghiệm acid uric bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Berberin có tác dụng phụ gì?", "label": "medication"}
+{"text": "Có cần tiêm nhắc viêm não Nhật Bản không", "label": "vaccination"}
+{"text": "Theo dõi đường huyết của ông nội giúp tôi", "label": "vitals_trend"}
+{"text": "cách phòng bệnh hpv cho bố tôi?", "label": "general_qa"}
+{"text": "Khi nào ông nội cần tiêm phế cầu?", "label": "vaccination"}
+{"text": "Theo dõi nhiệt độ của mẹ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Cách phòng bệnh viêm não Nhật Bản cho mẹ tôi?", "label": "general_qa"}
+{"text": "Quên uống Ibuprofen một liều thì làm sao?", "label": "medication"}
+{"text": "lịch tiêm chủng cho con tôi", "label": "vaccination"}
+{"text": "chồng tôi có alt 12, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Bố tôi huyết áp 150/95 và méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Em trai tôi trễ lịch tiêm phế cầu thì làm sao?", "label": "vaccination"}
+{"text": "Theo dõi huyết áp của mẹ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Metformin uống trước hay sau ăn?", "label": "medication"}
+{"text": "Theo dõi SpO2 của vợ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Kết quả xét nghiệm cholesterol của bà ngoại là 6.8 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Lịch tiêm chủng cho tôi", "label": "vaccination"}
+{"text": "Em trai tôi bị đau bụng từ sáng", "label": "symptom_check"}
+{"text": "Xét nghiệm AST bao nhiêu là bình thường", "label": "lab_analysis"}
+{"text": "Tư vấn giá bitcoin", "label": "non_medical"}
+{"text": "Tóm tắt bệnh án của tôi", "label": "record_summary"}
+{"text": "Kết quả xét nghiệm cholesterol của chồng tôi là 8.2 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Ông nội mất ngủ nên uống thuốc gì", "label": "symptom_check"}
+{"text": "Liều Aspirin cho chồng tôi là bao nhiêu?", "label": "medication"}
+{"text": "liều alpha choay cho vợ tôi là bao nhiêu?", "label": "medication"}
+{"text": "Hôm nay kết quả bóng đá thế nào?", "label": "non_medical"}
+{"text": "Chỉ số ALT 120 có cao không?", "label": "lab_analysis"}
+{"text": "chồng tôi tím tái phải làm gì ngay?", "label": "emergency"}
+{"text": "cứu với, em trai tôi bị bất tỉnh", "label": "emergency"}
+{"text": "Chồng tôi mất ngủ nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Vắc xin dại bảo vệ được bao lâu", "label": "vaccination"}
+{"text": "Uống Amlodipin chung với Clopidogrel được không?", "label": "medication"}
+{"text": "Tư vấn làm bài thơ", "label": "non_medical"}
+{"text": "Biểu đồ SpO2 của chồng tôi tuần này", "label": "vitals_trend"}
+{"text": "Liều Panadol cho vợ tôi là bao nhiêu", "label": "medication"}
+{"text": "tiểu cầu tăng thì có nguy hiểm không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh uốn ván cho em trai tôi?", "label": "general_qa"}
+{"text": "Biểu đồ cân nặng của bà ngoại 2 tuần nay", "label": "vitals_trend"}
+{"text": "Tóm tắt bệnh án của em trai tôi", "label": "record_summary"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho chồng tôi", "label": "general_qa"}
+{"text": "Tổng hợp các lần đi khám gần đây của bé nhà tôi", "label": "record_summary"}
+{"text": "Tôi méo miệng yếu nửa người phải làm gì ngay?", "label": "emergency"}
+{"text": "Kiểm tra tương tác giữa Efferalgan và thuốc dạ dày", "label": "medication"}
+{"text": "tôi bị mệt mỏi và nổi mẩn ngứa 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "Đường huyết 2 tuần nay tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Bố tôi đo huyết áp 140/90 sáng nay", "label": "vitals_trend"}
+{"text": "Tư vấn phim hay", "label": "non_medical"}
+{"text": "Mẹ tôi trễ lịch tiêm cúm thì làm sao?", "label": "vaccination"}
+{"text": "Đau bụng kéo dài 2 ngày có sao không?", "label": "symptom_check"}
+{"text": "Buồn nôn kéo dài 3 hôm có sao không?", "label": "symptom_check"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, acid uric 420", "label": "lab_analysis"}
+{"text": "xét nghiệm men gan bao nhiêu là bình thường?", "label": "lab_analysis"}
+{"text": "Chồng tôi có triglycerid 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, creatinin 120", "label": "lab_analysis"}
+{"text": "Ông nội trễ lịch tiêm dại thì làm sao?", "label": "vaccination"}
+{"text": "Tổng hợp các lần đi khám gần đây của em trai tôi", "label": "record_summary"}
+{"text": "Đau đầu kéo dài từ sáng có sao không?", "label": "symptom_check"}
+{"text": "Kiểm tra tương tác giữa Ibuprofen và men vi sinh", "label": "medication"}
+{"text": "Con tôi đột nhiên nôn ra máu", "label": "emergency"}
+{"text": "Con tôi trễ lịch tiêm phế cầu thì làm sao?", "label": "vaccination"}
+{"text": "Tôi bị ho khan và nổi mẩn ngứa cả tháng nay, là bệnh gì", "label": "symptom_check"}
+{"text": "Uống Omeprazole chung với Vitamin C được không?", "label": "medication"}
+{"text": "Bà ngoại trễ lịch tiêm HPV thì làm sao", "label": "vaccination"}
+{"text": "cách phòng bệnh rota cho con tôi?", "label": "general_qa"}
+{"text": "tôi bị đau lưng và ho khan 2 ngày, là bệnh gì?", "label": "symptom_check"}
+{"text": "SpO2 tháng này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Sau tiêm 6 trong 1 bị sốt có sao không?", "label": "vaccination"}
+{"text": "Theo dõi chỉ số BMI của ông nội giúp tôi", "label": "vitals_trend"}
+{"text": "Alpha Choay uống trước hay sau ăn", "label": "medication"}
+{"text": "Ông nội vừa nổi mẩn ngứa vừa ho khan", "label": "symptom_check"}
+{"text": "Khi nào bà ngoại cần tiêm cúm", "label": "vaccination"}
+{"text": "Ông nội đang uống Augmentin, có cần ngưng Warfarin không?", "label": "medication"}
+{"text": "Ông nội vừa nổi mẩn ngứa vừa đau họng", "label": "symptom_check"}
+{"text": "Bạn biết kết quả bóng đá không?", "label": "non_medical"}
+{"text": "Em trai tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Co giật có cần gọi cấp cứu không", "label": "emergency"}
+{"text": "con tôi đột nhiên tím tái", "label": "emergency"}
+{"text": "xu hướng chỉ số bmi 7 ngày qua thế nào?", "label": "vitals_trend"}
+{"text": "Theo dõi chỉ số BMI của chồng tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Vắc xin thủy đậu bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Con tôi vừa đau họng vừa mất ngủ", "label": "symptom_check"}
+{"text": "Kiểm tra tương tác giữa Augmentin và Simvastatin", "label": "medication"}
+{"text": "kết quả xét nghiệm triglycerid của em trai tôi là 6.8 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Liều Losartan cho bố tôi là bao nhiêu?", "label": "medication"}
+{"text": "Bị đau lưng thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Nổi mẩn ngứa kéo dài 2 ngày có sao không?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh rota cho em trai tôi", "label": "general_qa"}
+{"text": "cứu với, bố tôi bị nôn ra máu", "label": "emergency"}
+{"text": "Theo dõi cân nặng của con tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Sau tiêm sởi bị sốt có sao không", "label": "vaccination"}
+{"text": "Tóm tắt bệnh án của mẹ tôi", "label": "record_summary"}
+{"text": "vợ tôi trễ lịch tiêm thủy đậu thì làm sao?", "label": "vaccination"}
+{"text": "Bố tôi huyết áp 140/90 và co giật", "label": "emergency"}
+{"text": "Uống Alpha Choay chung với Vitamin C được không?", "label": "medication"}
+{"text": "cách phòng bệnh viêm gan b cho bà ngoại?", "label": "general_qa"}
+{"text": "Tôi trễ lịch tiêm 6 trong 1 thì làm sao?", "label": "vaccination"}
+{"text": "Khi nào ông nội cần tiêm viêm gan B", "label": "vaccination"}
+{"text": "Hôm nay giải phương trình bậc hai thế nào?", "label": "non_medical"}
+{"text": "Sau tiêm cúm bị sốt có sao không?", "label": "vaccination"}
+{"text": "Con tôi méo miệng yếu nửa người phải làm gì ngay?", "label": "emergency"}
+{"text": "Tiêm dại mũi 2 cách mũi 1 bao lâu", "label": "vaccination"}
+{"text": "Con tôi có HbA1c 250, cần đi khám lại không", "label": "lab_analysis"}
+{"text": "Mẹ tôi đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Lịch tiêm chủng cho bố tôi", "label": "vaccination"}
+{"text": "Hôm nay cổ phiếu nào tốt thế nào?", "label": "non_medical"}
+{"text": "đau bụng kéo dài 3 hôm có sao không?", "label": "symptom_check"}
+{"text": "Lần khám trước bác sĩ kết luận gì về em trai tôi", "label": "record_summary"}
+{"text": "Có cần tiêm nhắc rota không?", "label": "vaccination"}
+{"text": "Bố tôi đang uống Aspirin, có cần ngưng Spironolactone không?", "label": "medication"}
+{"text": "Cân nặng của mẹ tôi tuần này có ổn không?", "label": "vitals_trend"}
+{"text": "Tôi đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Bà ngoại đau họng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "Bố tôi vừa mất ngủ vừa nổi mẩn ngứa", "label": "symptom_check"}
+{"text": "Chỉ số BMI 2 tuần nay tăng hay giảm", "label": "vitals_trend"}
+{"text": "Sau tiêm viêm não Nhật Bản bị sốt có sao không?", "label": "vaccination"}
+{"text": "Bạn biết làm bài thơ không?", "label": "non_medical"}
+{"text": "Cứu với, ông nội bị co giật", "label": "emergency"}
+{"text": "Panadol có tác dụng phụ gì", "label": "medication"}
+{"text": "Theo dõi SpO2 của chồng tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Bố tôi bị đau bụng mấy hôm nay", "label": "symptom_check"}
+{"text": "bị sốt thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "bà ngoại đột nhiên méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Quên uống Omeprazole một liều thì làm sao?", "label": "medication"}
+{"text": "Tôi đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "thiếu máu nên bổ sung thực phẩm gì?", "label": "general_qa"}
+{"text": "Bạn biết viết code Python không", "label": "non_medical"}
+{"text": "Tôi bị nổi mẩn ngứa và chóng mặt 2 ngày, là bệnh gì", "label": "symptom_check"}
+{"text": "Liều Efferalgan cho con tôi là bao nhiêu?", "label": "medication"}
+{"text": "Uống Losartan chung với men vi sinh được không?", "label": "medication"}
+{"text": "Bố tôi trễ lịch tiêm thủy đậu thì làm sao?", "label": "vaccination"}
+{"text": "Cứu với, vợ tôi bị đau thắt ngực", "label": "emergency"}
+{"text": "Chỉ số BMI 2 tuần nay tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Bà ngoại đang uống Augmentin, có cần ngưng thuốc dạ dày không?", "label": "medication"}
+{"text": "Chỉ số BMI tuần này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Con tôi có creatinin 12, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Tiêm viêm não Nhật Bản mũi 2 cách mũi 1 bao lâu?", "label": "vaccination"}
+{"text": "Quên uống Augmentin một liều thì làm sao?", "label": "medication"}
+{"text": "Mẹ tôi mất ngủ nên uống thuốc gì", "label": "symptom_check"}
+{"text": "Sau tiêm phế cầu bị sốt có sao không?", "label": "vaccination"}
+{"text": "biểu đồ đường huyết của bà ngoại 30 ngày qua", "label": "vitals_trend"}
+{"text": "Biểu đồ cân nặng của mẹ tôi dạo gần đây", "label": "vitals_trend"}
+{"text": "Bà ngoại đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Theo dõi đường huyết của vợ tôi giúp tôi", "label": "vitals_trend"}
+{"text": "Kết quả xét nghiệm tiểu cầu của tôi là 6.8 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Khi nào bố tôi cần tiêm thủy đậu?", "label": "vaccination"}
+{"text": "ông nội đau thắt ngực phải làm gì ngay?", "label": "emergency"}
+{"text": "Nhịp tim tuần này tăng hay giảm", "label": "vitals_trend"}
+{"text": "Khi nào tôi cần tiêm thủy đậu?", "label": "vaccination"}
+{"text": "Tổng hợp các lần đi khám gần đây của bố tôi", "label": "record_summary"}
+{"text": "Biểu đồ nhịp tim của vợ tôi 30 ngày qua", "label": "vitals_trend"}
+{"text": "Nhiệt độ 30 ngày qua tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Bà ngoại có bạch cầu 78, cần đi khám lại không", "label": "lab_analysis"}
+{"text": "Xu hướng huyết áp 2 tuần nay thế nào?", "label": "vitals_trend"}
+{"text": "theo dõi cân nặng của bà ngoại giúp tôi", "label": "vitals_trend"}
+{"text": "Ông nội đang uống Amlodipin, có cần ngưng Simvastatin không?", "label": "medication"}
+{"text": "Cứu với, bé nhà tôi bị đau thắt ngực", "label": "emergency"}
+{"text": "tư vấn thời tiết ngày mai", "label": "non_medical"}
+{"text": "Nhiệt độ tuần này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Kết quả xét nghiệm acid uric của con tôi là 6.8 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Tư vấn viết code Python", "label": "non_medical"}
+{"text": "Cách phòng bệnh rota cho vợ tôi?", "label": "general_qa"}
+{"text": "bạn biết thời tiết ngày mai không?", "label": "non_medical"}
+{"text": "Con tôi bị cao huyết áp thì nên tập thể dục thế nào", "label": "general_qa"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, bạch cầu 1.5", "label": "lab_analysis"}
+{"text": "Vắc xin uốn ván bảo vệ được bao lâu?", "label": "vaccination"}
+{"text": "Phim hay được không", "label": "non_medical"}
+{"text": "Cách phòng bệnh HPV cho chồng tôi?", "label": "general_qa"}
+{"text": "Ông nội đã khám những bệnh gì trong năm nay?", "label": "record_summary"}
+{"text": "Bố tôi đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "kết quả xét nghiệm acid uric của con tôi là 250 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Đường huyết tháng này tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Giúp tôi chơi game gì", "label": "non_medical"}
+{"text": "Cách phòng bệnh dại cho vợ tôi?", "label": "general_qa"}
+{"text": "Cách phòng bệnh cúm cho chồng tôi?", "label": "general_qa"}
+{"text": "Tôi đang uống Amlodipin, có cần ngưng Simvastatin không?", "label": "medication"}
+{"text": "Kết quả xét nghiệm men gan của em trai tôi là 45 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Kết quả xét nghiệm creatinin của vợ tôi là 45 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Hôm nay làm bài thơ thế nào", "label": "non_medical"}
+{"text": "Cholesterol tăng thì có nguy hiểm không", "label": "lab_analysis"}
+{"text": "Con tôi đột nhiên co giật", "label": "emergency"}
+{"text": "Chỉ số BMI của bố tôi 7 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Biểu đồ SpO2 của ông nội tuần này", "label": "vitals_trend"}
+{"text": "Tôi bị đau họng và đau lưng từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "bị tiêu chảy thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Giúp tôi làm bài thơ", "label": "non_medical"}
+{"text": "Uống bao nhiêu nước mỗi ngày là đủ cho bà ngoại", "label": "general_qa"}
+{"text": "Kết quả xét nghiệm HbA1c của vợ tôi là 250 nghĩa là gì", "label": "lab_analysis"}
+{"text": "Aspirin uống trước hay sau ăn", "label": "medication"}
+{"text": "Omeprazole uống trước hay sau ăn", "label": "medication"}
+{"text": "Giải thích giúp tôi phiếu xét nghiệm máu, acid uric 12", "label": "lab_analysis"}
+{"text": "Quên uống Metformin một liều thì làm sao?", "label": "medication"}
+{"text": "chỉ số đường huyết lúc đói 190 có cao không?", "label": "lab_analysis"}
+{"text": "Cách phòng bệnh uốn ván cho bé nhà tôi?", "label": "general_qa"}
+{"text": "bất tỉnh có cần gọi cấp cứu không?", "label": "emergency"}
+{"text": "Đau bụng kéo dài 1 tuần có sao không", "label": "symptom_check"}
+{"text": "Tiêu chảy kéo dài từ sáng có sao không?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh cúm cho bố tôi", "label": "general_qa"}
+{"text": "Tóm tắt bệnh án của vợ tôi", "label": "record_summary"}
+{"text": "Bà ngoại đang uống Amlodipin, có cần ngưng thuốc ho không?", "label": "medication"}
+{"text": "Chỉ số men gan 190 có cao không?", "label": "lab_analysis"}
+{"text": "ông nội có hba1c 190, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "uống metformin chung với thuốc dạ dày được không?", "label": "medication"}
+{"text": "lần khám trước bác sĩ kết luận gì về chồng tôi?", "label": "record_summary"}
+{"text": "Kết quả xét nghiệm ALT của chồng tôi là 78 nghĩa là gì?", "label": "lab_analysis"}
+{"text": "Chồng tôi đang uống Berberin, có cần ngưng men vi sinh không?", "label": "medication"}
+{"text": "Vợ tôi bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Thời tiết ngày mai được không?", "label": "non_medical"}
+{"text": "lịch tiêm chủng cho em trai tôi", "label": "vaccination"}
+{"text": "tôi đau bụng nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "bố tôi huyết áp 180/110 và méo miệng yếu nửa người", "label": "emergency"}
+{"text": "Giá bitcoin được không?", "label": "non_medical"}
+{"text": "Cách phòng bệnh sởi cho mẹ tôi?", "label": "general_qa"}
+{"text": "Đường huyết 30 ngày qua tăng hay giảm?", "label": "vitals_trend"}
+{"text": "Ông nội đo huyết áp 90/60 sáng nay", "label": "vitals_trend"}
+{"text": "Bạn biết thời tiết ngày mai không", "label": "non_medical"}
+{"text": "cách phòng bệnh rota cho mẹ tôi?", "label": "general_qa"}
+{"text": "Ông nội nổi mẩn ngứa nên uống thuốc gì?", "label": "symptom_check"}
+{"text": "ông nội bị cao huyết áp thì nên tập thể dục thế nào?", "label": "general_qa"}
+{"text": "Bé nhà tôi đo huyết áp 140/90 sáng nay", "label": "vitals_trend"}
+{"text": "Bố tôi đã khám những bệnh gì trong năm nay", "label": "record_summary"}
+{"text": "Uống Losartan chung với Vitamin C được không?", "label": "medication"}
+{"text": "Khi nào tôi cần tiêm HPV", "label": "vaccination"}
+{"text": "Cách phòng bệnh uốn ván cho bà ngoại?", "label": "general_qa"}
+{"text": "Bà ngoại đo huyết áp 130/85 sáng nay", "label": "vitals_trend"}
+{"text": "Huyết áp của con tôi 30 ngày qua có ổn không?", "label": "vitals_trend"}
+{"text": "Làm bài thơ được không", "label": "non_medical"}
+{"text": "Bị đau đầu thì nên khám chuyên khoa nào?", "label": "symptom_check"}
+{"text": "Ông nội có creatinin 6.8, cần đi khám lại không", "label": "lab_analysis"}
+{"text": "Người bị tiểu đường nên kiêng gì", "label": "general_qa"}
+{"text": "Tư vấn cổ phiếu nào tốt", "label": "non_medical"}
+{"text": "Đau họng kéo dài từ sáng có sao không?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh thủy đậu cho con tôi?", "label": "general_qa"}
+{"text": "Tôi bị nổi mẩn ngứa và đau bụng từ sáng, là bệnh gì?", "label": "symptom_check"}
+{"text": "Em trai tôi trễ lịch tiêm viêm não Nhật Bản thì làm sao", "label": "vaccination"}
+{"text": "em trai tôi có ast 420, cần đi khám lại không?", "label": "lab_analysis"}
+{"text": "Uống Efferalgan chung với Vitamin C được không?", "label": "medication"}
+{"text": "Mẹ tôi bị chóng mặt cả tháng nay", "label": "symptom_check"}
+{"text": "Liều Augmentin cho con tôi là bao nhiêu?", "label": "medication"}
+{"text": "em trai tôi đột nhiên đau thắt ngực", "label": "emergency"}
+{"text": "Tôi bị đau đầu và mệt mỏi mấy hôm nay, là bệnh gì?", "label": "symptom_check"}
+{"text": "Cách phòng bệnh thủy đậu cho mẹ tôi?", "label": "general_qa"}
+{"text": "Bé nhà tôi có tiểu cầu 78, cần đi khám lại không?", "label": "lab_analysis"}

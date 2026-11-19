@@ -6,8 +6,12 @@ import { buildVaccineScheduleCatalogSeed } from '../data/vaccineScheduleTemplate
 
 dotenv.config();
 
-const DEFAULT_CLOUD_DB_URL = 'postgresql://postgres:XruaLPjXyGGYsShLKTEBnopxuhOCWBQ1@zephyr.proxy.rlwy.net:25287/railway';
-const activeDbUrl = process.env.DATABASE_URL || (!process.env.DB_HOST ? DEFAULT_CLOUD_DB_URL : undefined);
+// Không ghi cứng chuỗi kết nối (có mật khẩu) trong code: cấu hình qua biến môi trường DATABASE_URL
+// (Railway: DATABASE_URL=${{Postgres.DATABASE_URL}}), hoặc DB_HOST/DB_USER/... cho Postgres chạy trên máy.
+const activeDbUrl = process.env.DATABASE_URL || undefined;
+if (!activeDbUrl && !process.env.DB_HOST) {
+  console.warn('⚠️ Chưa cấu hình DATABASE_URL — đang thử kết nối Postgres local (localhost:5432).');
+}
 
 export const pool = activeDbUrl
   ? new Pool({

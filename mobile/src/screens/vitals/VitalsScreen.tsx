@@ -19,6 +19,7 @@ import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
 import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
 import { AIVitalsModal } from '../../components/common/AIVitalsModal';
+import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { AddVitalModal } from './AddVitalModal';
 import { FamilyModal } from '../family/FamilyModal';
@@ -520,6 +521,9 @@ export const VitalsScreen: React.FC = () => {
                   latestVital={vitals.length > 0 ? vitals[0] : null}
                   onRecordVital={canOperateActiveMember ? () => setShowAddModal(true) : undefined}
                 />
+
+                {/* AI phân tích xu hướng sinh hiệu 7/30/90 ngày & cảnh báo sớm */}
+                <VitalsTrendInsightCard memberId={activeMember?.memberId} refreshKey={vitals[0]?.id || vitals.length} />
 
                 {/* Banner Đánh giá Sinh hiệu chuẩn WHO từ AI */}
                 <TouchableOpacity

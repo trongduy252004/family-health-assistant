@@ -133,6 +133,8 @@ export const vaccineService = {
     notes?: string;
     status?: 'completed' | 'upcoming' | 'scheduled' | 'skipped';
     applyToAll?: boolean;
+    /** Bật kiểm tra thời gian giãn cách tối thiểu với các mũi đã có (server trả 409 nếu quá gần) */
+    checkInterval?: boolean;
   }): Promise<VaccineScheduleItem> {
     memberScheduleCache.clear();
     const res = await apiClient.post<{ message: string; vaccine: VaccineScheduleItem }>('/vaccine/custom', payload);

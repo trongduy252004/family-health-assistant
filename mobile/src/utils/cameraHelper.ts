@@ -8,6 +8,43 @@ export interface CapturedImageResult {
 }
 
 /**
+ * Thu nhỏ & nén ảnh trên Web trước khi gửi AI (ảnh điện thoại gốc 5-12MB làm request chậm/timeout).
+ * Giữ cạnh dài tối đa 1800px – đủ nét để AI đọc chữ viết tay và số LCD.
+ */
+const compressImageFileWeb = (file: File, maxSide = 1800, quality = 0.85): Promise<{ dataUrl: string; base64: string }> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('read_failed'));
+    reader.onload = () => {
+      const originalDataUrl = reader.result as string;
+      const img = new (window as any).Image();
+      img.onload = () => {
+        try {
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) throw new Error('no_ctx');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', quality);
+          resolve({ dataUrl, base64: dataUrl.split(',')[1] });
+        } catch {
+          resolve({ dataUrl: originalDataUrl, base64: originalDataUrl.split(',')[1] || originalDataUrl });
+        }
+      };
+      // Định dạng trình duyệt không vẽ được (VD: HEIC) → gửi nguyên bản cho AI tự xử lý
+      img.onerror = () => resolve({ dataUrl: originalDataUrl, base64: originalDataUrl.split(',')[1] || originalDataUrl });
+      img.src = originalDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+
+/**
  * Mở Camera chụp ảnh trực tiếp (Hỗ trợ cả Native Expo Go và Mobile Browser Web)
  */
 export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null> => {
@@ -27,18 +64,9 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
             resolve(null);
             return;
           }
-          const reader = new FileReader();
-          reader.onload = () => {
-            const dataUrl = reader.result as string;
-            const cleanBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-            resolve({
-              uri: dataUrl,
-              base64: cleanBase64,
-              name: file.name,
-            });
-          };
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(file);
+          compressImageFileWeb(file)
+            .then(({ dataUrl, base64 }) => resolve({ uri: dataUrl, base64, name: file.name }))
+            .catch(() => resolve(null));
         };
 
         // Huỷ chọn nếu người dùng đóng hộp thoại mà không chụp
@@ -72,7 +100,7 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
     const result = await ImagePicker.launchCameraAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.5,
+      quality: 0.7,
       base64: true,
     });
 
@@ -114,18 +142,9 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
             resolve(null);
             return;
           }
-          const reader = new FileReader();
-          reader.onload = () => {
-            const dataUrl = reader.result as string;
-            const cleanBase64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-            resolve({
-              uri: dataUrl,
-              base64: cleanBase64,
-              name: file.name,
-            });
-          };
-          reader.onerror = () => resolve(null);
-          reader.readAsDataURL(file);
+          compressImageFileWeb(file)
+            .then(({ dataUrl, base64 }) => resolve({ uri: dataUrl, base64, name: file.name }))
+            .catch(() => resolve(null));
         };
 
         input.oncancel = () => resolve(null);
@@ -158,7 +177,7 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
-      quality: 0.5,
+      quality: 0.7,
       base64: true,
     });
 

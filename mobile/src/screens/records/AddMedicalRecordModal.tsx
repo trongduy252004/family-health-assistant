@@ -27,6 +27,7 @@ import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord,
 import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { parseDocumentImages, takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+import { getReminderDateRange } from '../../utils/datetime';
 
 export interface MedicalExpenseInputItem {
   id: string;
@@ -139,7 +140,78 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     conflictingDrugs: string[];
     warningMessage: string;
     clinicalAdvice: string;
+    interactions?: { drugs: string[]; severity: string; warning: string; advice: string }[];
   } | null>(null);
+  const [currentMedsForCheck, setCurrentMedsForCheck] = useState<string[]>([]);
+
+  // Lấy danh sách thuốc thành viên ĐANG dùng (lịch nhắc uống thuốc còn hiệu lực) để đối chiếu tương tác
+  useEffect(() => {
+    let cancelled = false;
+    if (!visible || !selectedMember?.memberId) {
+      setCurrentMedsForCheck([]);
+      return;
+    }
+    remindersService
+      .getMemberReminders(selectedMember.memberId)
+      .then((list) => {
+        if (cancelled) return;
+        const todayStart = new Date();
+        todayStart.setHours(0, 0, 0, 0);
+        const names = (list || [])
+          .filter((r) => r.reminder_type === 'medication' && r.is_active !== false)
+          .filter((r) => {
+            const { endDate } = getReminderDateRange(r);
+            return !endDate || endDate.getTime() >= todayStart.getTime();
+          })
+          .map((r) => (r.title || '').replace(/^(nhắc\s*)?(uống|dùng)\s*(thuốc)?\s*:?\s*/i, '').trim())
+          .filter(Boolean);
+        setCurrentMedsForCheck(Array.from(new Set(names)));
+      })
+      .catch(() => !cancelled && setCurrentMedsForCheck([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, selectedMember?.memberId]);
+
+  // Tự động kiểm tra tương tác thuốc mỗi khi danh sách thuốc trong đơn thay đổi (nhập tay hoặc quét AI)
+  const newMedNamesKey = medications.map((m) => (m.name || '').trim()).filter(Boolean).join('||');
+  useEffect(() => {
+    if (!visible) return;
+    const newNames = newMedNamesKey ? newMedNamesKey.split('||') : [];
+    const normalize = (x: string) => x.toLowerCase().replace(/\s+/g, ' ').trim();
+    const newSet = new Set(newNames.map(normalize));
+    const existing = currentMedsForCheck.filter((n) => !newSet.has(normalize(n)));
+    const all = [...newNames, ...existing];
+    if (newNames.length === 0 || all.length < 2) {
+      setPrescriptionInteraction(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await aiService.checkDrugInteractions(all);
+        if (cancelled) return;
+        if (res?.hasInteraction) {
+          const existingInvolved = existing.filter((e) => (res.conflictingDrugs || []).includes(e));
+          setPrescriptionInteraction({
+            ...res,
+            warningMessage:
+              existingInvolved.length > 0
+                ? `${res.warningMessage} (Liên quan thuốc đang dùng: ${existingInvolved.join(', ')})`
+                : res.warningMessage,
+          });
+        } else {
+          setPrescriptionInteraction(null);
+        }
+      } catch {
+        // Bỏ qua lỗi mạng, giữ nguyên cảnh báo hiện tại
+      }
+    }, 600);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [visible, newMedNamesKey, currentMedsForCheck]);
 
   // 6. Danh sách Chi phí y tế nhập kèm (Cho phép nhập nhiều khoản)
   const [expensesList, setExpensesList] = useState<MedicalExpenseInputItem[]>([]);
@@ -1435,6 +1507,12 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         💡 Lời khuyên lâm sàng: {prescriptionInteraction.clinicalAdvice}
                       </Text>
                     ) : null}
+                    {(prescriptionInteraction.interactions || []).length > 1 &&
+                      (prescriptionInteraction.interactions || []).map((it, idx) => (
+                        <Text key={idx} style={styles.interactionAdviceMsg}>
+                          {it.severity === 'critical' ? '🔴' : it.severity === 'severe' ? '🟠' : '🟡'} {it.drugs.join(' + ')}: {it.warning}
+                        </Text>
+                      ))}
                   </View>
                 )}
 

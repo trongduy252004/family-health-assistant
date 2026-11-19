@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -13,9 +13,19 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
   const [loading, setLoading] = useState<boolean>(false);
   const [expanded, setExpanded] = useState<boolean>(false);
 
+  // Khoá ổn định theo nội dung danh sách thuốc để không gọi lại API mỗi lần component cha render
+  const medsKey = useMemo(
+    () =>
+      Array.from(new Set((medicationNames || []).map((m) => String(m || '').trim()).filter(Boolean)))
+        .sort()
+        .join('||'),
+    [medicationNames]
+  );
+
   useEffect(() => {
     let isMounted = true;
-    if (!medicationNames || medicationNames.length < 2) {
+    const meds = medsKey ? medsKey.split('||') : [];
+    if (meds.length < 2) {
       setResult(null);
       return;
     }
@@ -23,12 +33,12 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
     const check = async () => {
       setLoading(true);
       try {
-        const data = await aiService.checkDrugInteractions(medicationNames);
+        const data = await aiService.checkDrugInteractions(meds);
         if (isMounted) setResult(data);
       } catch (err) {
         if (isMounted) {
           // Fallback rule check
-          const lower = medicationNames.map((m) => m.toLowerCase());
+          const lower = meds.map((m) => m.toLowerCase());
           if (lower.some((m) => m.includes('aspirin')) && lower.some((m) => m.includes('warfarin'))) {
             setResult({
               hasInteraction: true,
@@ -48,7 +58,7 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
     return () => {
       isMounted = false;
     };
-  }, [medicationNames]);
+  }, [medsKey]);
 
   // Quét tương tác thuốc chạy ngầm (silent background check), chỉ hiển thị khi phát hiện cảnh báo nguy hiểm
   if (!result || !result.hasInteraction) {
@@ -90,6 +100,24 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
           </Text>
           <Text style={[styles.adviceText, { fontSize: scaleFont(12) }]}>
             {result.clinicalAdvice}
+          </Text>
+
+          {Array.isArray(result.interactions) && result.interactions.length > 1 && (
+            <View style={{ marginTop: 8 }}>
+              <Text style={[styles.adviceLabel, { fontSize: scaleFont(12) }]}>📋 Tất cả cặp tương tác:</Text>
+              {result.interactions.map((it: any, idx: number) => (
+                <View key={idx} style={styles.pairRow}>
+                  <Text style={[styles.pairTitle, { fontSize: scaleFont(12) }]}>
+                    {it.severity === 'critical' ? '🔴' : it.severity === 'severe' ? '🟠' : '🟡'} {it.drugs?.join(' + ')}
+                  </Text>
+                  <Text style={[styles.adviceText, { fontSize: scaleFont(11.5) }]}>{it.warning}</Text>
+                  <Text style={[styles.pairAdvice, { fontSize: scaleFont(11.5) }]}>→ {it.advice}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+          <Text style={[styles.disclaimer, { fontSize: scaleFont(10.5) }]}>
+            Thông tin tham khảo, không thay thế tư vấn của bác sĩ/dược sĩ.
           </Text>
         </View>
       )}
@@ -149,6 +177,25 @@ const styles = StyleSheet.create({
   adviceText: {
     color: '#334155',
     lineHeight: 18,
+  },
+  pairRow: {
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.05)',
+  },
+  pairTitle: {
+    fontWeight: '700',
+    color: '#1E293B',
+  },
+  pairAdvice: {
+    color: '#475569',
+    fontStyle: 'italic',
+    lineHeight: 17,
+  },
+  disclaimer: {
+    marginTop: 8,
+    color: '#94A3B8',
   },
   loadingBox: {
     flexDirection: 'row',

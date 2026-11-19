@@ -15,6 +15,17 @@ import {
 } from 'react-native';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { vaccineService } from '../../api/vaccine.service';
+import { confirmDialog } from '../../utils/confirmDialog';
+import {
+  addDaysIso,
+  checkDoseInterval,
+  ExistingDoseInfo,
+  findVaccineIntervalRule,
+  formatIntervalDays,
+  getMinIntervalDays,
+  getRecommendedIntervalDays,
+  normalizeVaccineText,
+} from './vaccineIntervalRules';
 
 const showAppAlert = (title: string, message: string) => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -415,6 +426,12 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
   const [notes, setNotes] = useState<string>('');
   const [applyToAll, setApplyToAll] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
+  const [existingDoses, setExistingDoses] = useState<ExistingDoseInfo[]>([]);
+  const [autoScheduleNext, setAutoScheduleNext] = useState<boolean>(true);
+  const [allDoseOrders, setAllDoseOrders] = useState<number[]>([]);
+
+  // Quy tắc giãn cách & thời gian bảo vệ theo bệnh / vắc-xin đang chọn
+  const intervalRule = useMemo(() => findVaccineIntervalRule(diseaseName, vaccineName), [diseaseName, vaccineName]);
 
   // Khi mở modal hoặc đổi bệnh, reset và điền mặc định
   useEffect(() => {
@@ -425,6 +442,9 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
       setBatchNumber('');
       setNotes('');
       setApplyToAll(false);
+      setAutoScheduleNext(true);
+      setExistingDoses([]);
+      setAllDoseOrders([]);
 
       if (matchedBrands.length > 0) {
         setSelectedBrandIndex(0);
@@ -442,6 +462,83 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
       }
     }
   }, [visible, diseaseName, matchedBrands]);
+
+  // Tải các mũi đã tiêm / đã hẹn của bệnh này để tính giãn cách và gợi ý mũi kế tiếp
+  useEffect(() => {
+    if (!visible || !memberId || !diseaseName) return;
+    let cancelled = false;
+    const diseaseKey = normalizeVaccineText(diseaseName);
+    vaccineService
+      .getMemberSchedule(memberId, true)
+      .then((res) => {
+        if (cancelled) return;
+        const sameDisease = (res?.vaccines || []).filter((v) =>
+          normalizeVaccineText(`${v.disease_prevented || ''} ${v.vaccine_name || ''}`).includes(diseaseKey)
+        );
+        setAllDoseOrders(sameDisease.map((v) => Number(v.dose_order) || 1));
+        const doses: ExistingDoseInfo[] = sameDisease
+          .filter(
+            (v) =>
+              v.status === 'completed' ||
+              Boolean(v.administered_date) ||
+              ['Theo chỉ định', 'Cả gia đình'].includes(v.target_age_group || '')
+          )
+          .filter((v) => v.status !== 'skipped')
+          .map((v) => ({
+            id: v.id,
+            doseOrder: Number(v.dose_order) || 1,
+            doseName: v.dose_name,
+            date: String(v.administered_date || v.scheduled_date || '').slice(0, 10),
+            status: v.status,
+          }))
+          .filter((d) => d.date)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        setExistingDoses(doses);
+
+        if (doses.length > 0) {
+          const last = doses[doses.length - 1];
+          const nextOrder = Math.max(...doses.map((d) => d.doseOrder)) + 1;
+          setDoseOrder(nextOrder);
+          setDoseName(`Mũi ${nextOrder}`);
+          const rule = findVaccineIntervalRule(diseaseName);
+          const suggested = addDaysIso(last.date, getRecommendedIntervalDays(rule, last.doseOrder));
+          const today = new Date().toISOString().slice(0, 10);
+          if (suggested > today) {
+            setIsCompleted(false);
+            setTargetDate(suggested);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setExistingDoses([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, memberId, diseaseName]);
+
+  const intervalCheck = useMemo(
+    () => checkDoseInterval(intervalRule, existingDoses, targetDate, doseOrder || 1),
+    [intervalRule, existingDoses, targetDate, doseOrder]
+  );
+
+  const lastDose = existingDoses.length > 0 ? existingDoses[existingDoses.length - 1] : null;
+  const earliestNextDate = lastDose ? addDaysIso(lastDose.date, getMinIntervalDays(intervalRule, lastDose.doseOrder)) : null;
+
+  // Mũi kế tiếp sau mũi đang thêm (để tự động hẹn lịch)
+  const nextDoseAfterThis = useMemo(() => {
+    if (!intervalRule || !targetDate) return null;
+    const order = doseOrder || 1;
+    // Đã có sẵn mũi kế tiếp trong sổ (theo phác đồ chuẩn) thì không tạo trùng
+    if (allDoseOrders.includes(order + 1)) return null;
+    if (order < intervalRule.totalDoses) {
+      return { order: order + 1, date: addDaysIso(targetDate, getRecommendedIntervalDays(intervalRule, order)), isBooster: false };
+    }
+    if (intervalRule.boosterDays) {
+      return { order: order + 1, date: addDaysIso(targetDate, intervalRule.boosterDays), isBooster: true };
+    }
+    return null;
+  }, [intervalRule, targetDate, doseOrder, allDoseOrders]);
 
   const handleSelectBrand = (index: number) => {
     setSelectedBrandIndex(index);
@@ -465,17 +562,8 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
     }
   };
 
-  const handleSubmit = async () => {
+  const submitDose = async (dateToSave: string) => {
     const trimmedName = vaccineName.trim();
-    if (!trimmedName) {
-      showAppAlert('Thiếu thông tin', 'Vui lòng nhập tên vắc xin hoặc chọn hãng sản xuất.');
-      return;
-    }
-    if (!targetDate) {
-      showAppAlert('Thiếu ngày', 'Vui lòng chọn ngày đã tiêm hoặc ngày khuyến nghị tiêm.');
-      return;
-    }
-
     setLoading(true);
     try {
       const notesParts: string[] = [];
@@ -493,26 +581,96 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
         diseasePrevented: diseaseName || trimmedName,
         doseName: doseName.trim() || 'Mũi tiêm bổ sung',
         doseOrder: doseOrder || 1,
-        scheduledDate: targetDate,
-        administeredDate: isCompleted ? targetDate : undefined,
+        scheduledDate: dateToSave,
+        administeredDate: isCompleted ? dateToSave : undefined,
         administeredLocation: location.trim() || undefined,
         batchNumber: batchNumber.trim() || undefined,
         notes: fullNotes || undefined,
         status: isCompleted ? 'completed' : 'scheduled',
         applyToAll: applyToAll,
+        checkInterval: true,
       });
 
-      showAppAlert(
-        'Thành công',
-        `Đã thêm ${doseName} (${trimmedName}) cho ${memberName} thành công!`
-      );
+      // Tự động hẹn lịch mũi kế tiếp theo đúng khoảng cách khuyến nghị
+      let nextMsg = '';
+      if (isCompleted && autoScheduleNext && nextDoseAfterThis) {
+        const order = doseOrder || 1;
+        try {
+          await vaccineService.addCustomVaccine({
+            familyMemberId: memberId,
+            vaccineName: trimmedName,
+            diseasePrevented: diseaseName || trimmedName,
+            doseName: nextDoseAfterThis.isBooster ? 'Mũi nhắc lại' : `Mũi ${nextDoseAfterThis.order}`,
+            doseOrder: nextDoseAfterThis.order,
+            scheduledDate: nextDoseAfterThis.date,
+            notes: `Tự động hẹn theo khoảng cách khuyến nghị sau ${doseName.trim() || `mũi ${order}`}`,
+            status: 'scheduled',
+          });
+          nextMsg = `\n📅 Đã tự hẹn ${nextDoseAfterThis.isBooster ? 'mũi nhắc lại' : `mũi ${nextDoseAfterThis.order}`} vào ${formatVNDate(nextDoseAfterThis.date)}.`;
+        } catch {
+          // Không chặn luồng chính nếu tạo lịch hẹn thất bại
+        }
+      }
+
+      const protectionMsg = intervalRule ? `\n🛡️ Thời gian bảo vệ: ${intervalRule.protection}` : '';
+      showAppAlert('Thành công', `Đã thêm ${doseName} (${trimmedName}) cho ${memberName} thành công!${nextMsg}${protectionMsg}`);
       await onSuccess();
       onClose();
     } catch (e: any) {
-      showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể thêm mũi tiêm. Vui lòng thử lại.');
+      const data = e?.response?.data;
+      if (data?.code === 'DOSE_INTERVAL_TOO_SHORT' && data?.earliestValidDate) {
+        const earliest: string = data.earliestValidDate;
+        confirmDialog(
+          '⏱️ Chưa đủ thời gian giãn cách',
+          `${data.message}\n\nDời mũi này sang ngày ${formatVNDate(earliest)}?`,
+          () => {
+            setTargetDate(earliest);
+            if (earliest > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+          },
+          'Dời ngày'
+        );
+      } else {
+        showAppAlert(
+          data?.code === 'DOSE_INTERVAL_TOO_SHORT' ? '⏱️ Chưa đủ thời gian giãn cách' : 'Lỗi',
+          data?.message || 'Không thể thêm mũi tiêm. Vui lòng thử lại.'
+        );
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async () => {
+    const trimmedName = vaccineName.trim();
+    if (!trimmedName) {
+      showAppAlert('Thiếu thông tin', 'Vui lòng nhập tên vắc xin hoặc chọn hãng sản xuất.');
+      return;
+    }
+    if (!targetDate) {
+      showAppAlert('Thiếu ngày', 'Vui lòng chọn ngày đã tiêm hoặc ngày khuyến nghị tiêm.');
+      return;
+    }
+
+    // Bắt buộc đảm bảo thời gian giãn cách tối thiểu giữa các mũi
+    if (!intervalCheck.ok) {
+      const earliest = intervalCheck.earliestValidDate;
+      if (earliest) {
+        confirmDialog(
+          '⏱️ Chưa đủ thời gian giãn cách',
+          `${intervalCheck.message}\n\nNgày sớm nhất hợp lệ: ${formatVNDate(earliest)}. Dời mũi này sang ngày đó?`,
+          () => {
+            setTargetDate(earliest);
+            if (earliest > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+          },
+          'Dời ngày'
+        );
+      } else {
+        showAppAlert('⏱️ Chưa đủ thời gian giãn cách', intervalCheck.message || 'Vui lòng chọn ngày khác.');
+      }
+      return;
+    }
+
+    await submitDose(targetDate);
   };
 
   const selectedBrand = selectedBrandIndex !== null ? matchedBrands[selectedBrandIndex] : null;
@@ -590,6 +748,42 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                   )}
                 </View>
               )}
+
+              {/* THỜI GIAN BẢO VỆ & GIÃN CÁCH GIỮA CÁC MŨI */}
+              <View style={styles.intervalInfoBox}>
+                <Text style={styles.intervalInfoTitle}>
+                  🛡️ Thời gian bảo vệ & giãn cách {intervalRule ? `— ${intervalRule.label}` : ''}
+                </Text>
+                {intervalRule ? (
+                  <>
+                    <Text style={styles.intervalInfoLine}>• Hiệu lực: {intervalRule.protection}</Text>
+                    <Text style={styles.intervalInfoLine}>• Phác đồ: {intervalRule.scheduleText}</Text>
+                    {intervalRule.boosterText ? (
+                      <Text style={styles.intervalInfoLine}>• Nhắc lại: {intervalRule.boosterText}</Text>
+                    ) : null}
+                  </>
+                ) : (
+                  <Text style={styles.intervalInfoLine}>
+                    • Chưa có dữ liệu riêng cho vắc-xin này. Mặc định các mũi cùng loại cách nhau tối thiểu 4 tuần — hãy làm theo chỉ định của bác sĩ.
+                  </Text>
+                )}
+                {existingDoses.length > 0 && (
+                  <View style={styles.existingDosesWrap}>
+                    <Text style={styles.intervalInfoSub}>Các mũi đã có:</Text>
+                    {existingDoses.map((d) => (
+                      <Text key={`${d.id}-${d.date}`} style={styles.intervalInfoLine}>
+                        {d.status === 'completed' ? '✅' : '📅'} {d.doseName || `Mũi ${d.doseOrder}`} — {formatVNDate(d.date)}
+                      </Text>
+                    ))}
+                    {lastDose && earliestNextDate && (
+                      <Text style={styles.intervalInfoHighlight}>
+                        ⏱️ Mũi tiếp theo sớm nhất: {formatVNDate(earliestNextDate)} (cách{' '}
+                        {formatIntervalDays(getMinIntervalDays(intervalRule, lastDose.doseOrder))})
+                      </Text>
+                    )}
+                  </View>
+                )}
+              </View>
 
               {/* TÊN VẮC XIN HOẶC HÃNG KHÁC */}
               <View style={styles.fieldWrap}>
@@ -700,6 +894,24 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                   <Text style={styles.dateSelectorIcon}>📆 {showCalendar ? 'Thu gọn' : 'Đổi ngày'}</Text>
                 </TouchableOpacity>
 
+                {!intervalCheck.ok && (
+                  <View style={styles.intervalWarnBox}>
+                    <Text style={styles.intervalWarnText}>⚠️ {intervalCheck.message}</Text>
+                    {intervalCheck.earliestValidDate && (
+                      <TouchableOpacity
+                        style={styles.intervalFixBtn}
+                        onPress={() => {
+                          const d = intervalCheck.earliestValidDate as string;
+                          setTargetDate(d);
+                          if (d > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+                        }}
+                      >
+                        <Text style={styles.intervalFixBtnText}>Dời sang {formatVNDate(intervalCheck.earliestValidDate)}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+
                 {showCalendar && (
                   <View style={styles.calendarWrapper}>
                     <CalendarPicker
@@ -763,6 +975,26 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                 />
               </View>
 
+              {/* TỰ ĐỘNG HẸN MŨI KẾ TIẾP */}
+              {isCompleted && nextDoseAfterThis && (
+                <View style={styles.syncRow}>
+                  <View style={{ flex: 1, paddingRight: 12 }}>
+                    <Text style={styles.syncTitle}>
+                      Tự động hẹn {nextDoseAfterThis.isBooster ? 'mũi nhắc lại' : `mũi ${nextDoseAfterThis.order}`}
+                    </Text>
+                    <Text style={styles.syncSub}>
+                      Dự kiến ngày {formatVNDate(nextDoseAfterThis.date)} theo khoảng cách khuyến nghị
+                    </Text>
+                  </View>
+                  <Switch
+                    value={autoScheduleNext}
+                    onValueChange={setAutoScheduleNext}
+                    trackColor={{ false: '#CBD5E1', true: '#0D9488' }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+              )}
+
               {/* ĐỒNG BỘ CẢ NHÀ HOẶC CHỈ CHO THÀNH VIÊN HIỆN TẠI */}
               <View style={styles.syncRow}>
                 <View style={{ flex: 1, paddingRight: 12 }}>
@@ -807,6 +1039,37 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 };
 
 const styles = StyleSheet.create({
+  intervalInfoBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    padding: 12,
+    marginBottom: 14,
+  },
+  intervalInfoTitle: { fontSize: 13, fontWeight: '800', color: '#0369A1', marginBottom: 6 },
+  intervalInfoSub: { fontSize: 12, fontWeight: '700', color: '#334155', marginTop: 6, marginBottom: 2 },
+  intervalInfoLine: { fontSize: 12, color: '#334155', lineHeight: 18 },
+  intervalInfoHighlight: { fontSize: 12, fontWeight: '700', color: '#0D9488', marginTop: 4 },
+  existingDosesWrap: { marginTop: 4, borderTopWidth: 1, borderTopColor: '#E0F2FE', paddingTop: 4 },
+  intervalWarnBox: {
+    marginTop: 8,
+    backgroundColor: '#FEF2F2',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+    padding: 10,
+  },
+  intervalWarnText: { fontSize: 12, color: '#B91C1C', lineHeight: 18 },
+  intervalFixBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 6,
+    backgroundColor: '#DC2626',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  intervalFixBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.65)',

@@ -27,6 +27,16 @@ const calcDateFromBase = (baseDateStr: string, months: number, days = 0) => {
   return res.toISOString().slice(0, 10);
 };
 
+const INTERVAL_OPTIONS: { label: string; value: number | null }[] = [
+  { label: 'Theo khuyến cáo', value: null },
+  { label: '1 tuần', value: 7 },
+  { label: '2 tuần', value: 14 },
+  { label: '4 tuần', value: 28 },
+  { label: '2 tháng', value: 60 },
+  { label: '6 tháng', value: 180 },
+  { label: '1 năm', value: 365 },
+];
+
 const showAppAlert = (title: string, message: string) => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     window.alert(`${title}\n${message}`);
@@ -40,6 +50,13 @@ import { familyService } from '../../api/family.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
 import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
+import {
+  addDaysIso,
+  findVaccineIntervalRule,
+  formatIntervalDays,
+  getMinIntervalDays,
+  getRecommendedIntervalDays,
+} from './vaccineIntervalRules';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { requestLocalNotificationPermission, syncVaccineReminders } from '../../utils/notifications';
 
@@ -285,6 +302,22 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [customNotes, setCustomNotes] = useState('');
   const [customApplyToAll, setCustomApplyToAll] = useState(false);
   const [savingCustom, setSavingCustom] = useState(false);
+  // Khoảng cách giữa các mũi của phác đồ mới (null = tự động theo khuyến cáo của loại vắc-xin)
+  const [customIntervalDays, setCustomIntervalDays] = useState<number | null>(null);
+  const [customIntervalInput, setCustomIntervalInput] = useState('');
+  const customRule = useMemo(() => findVaccineIntervalRule(customVaccineName), [customVaccineName]);
+  const customMinInterval = getMinIntervalDays(customRule, 1);
+  // Lịch dự kiến các mũi của phác đồ mới theo khoảng cách đã chọn
+  const customDosePlan = useMemo(() => {
+    const count = Math.max(1, Math.min(20, Number(customDoseCount) || 1));
+    const start = customScheduledDate || new Date().toISOString().slice(0, 10);
+    const plan: string[] = [start];
+    for (let i = 1; i < count; i++) {
+      const gap = customIntervalDays ?? getRecommendedIntervalDays(customRule, i);
+      plan.push(addDaysIso(plan[i - 1], gap));
+    }
+    return plan;
+  }, [customDoseCount, customScheduledDate, customIntervalDays, customRule]);
 
   // Modal điền thông tin chi tiết mũi tiêm (Tên vắc-xin, số lô, cơ sở, ngày, ghi chú)
   const [selectedDoseItem, setSelectedDoseItem] = useState<VaccineScheduleItem | null>(null);
@@ -613,8 +646,30 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       const completed = dedupedItems.filter((item) => item.status === 'completed').length;
       const total = dedupedItems.length;
       const ages = [...new Set(dedupedItems.map((item) => getAgeOnlyLabel(item.target_age_group, item.target_age_months, group.name)))];
-      return { ...group, completed, total, ages, items: dedupedItems };
-    }).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+      // Mũi gần nhất cần tiêm (chưa tiêm / chưa bỏ qua) & mũi đã tiêm gần đây nhất
+      const pendingDates = dedupedItems
+        .filter((item) => item.status !== 'completed' && item.status !== 'skipped' && item.scheduled_date)
+        .map((item) => item.scheduled_date.slice(0, 10))
+        .sort();
+      const doneDates = dedupedItems
+        .filter((item) => item.status === 'completed')
+        .map((item) => String(item.administered_date || item.scheduled_date || '').slice(0, 10))
+        .filter(Boolean)
+        .sort();
+      const nextDueDate = pendingDates[0] || '';
+      const lastDoneDate = doneDates[doneDates.length - 1] || '';
+      return { ...group, completed, total, ages, items: dedupedItems, nextDueDate, lastDoneDate };
+    }).sort((a, b) => {
+      // 1. Bệnh còn mũi cần tiêm: ngày gần nhất lên đầu (quá hạn → sắp tới → xa hơn)
+      if (a.nextDueDate && b.nextDueDate) return a.nextDueDate.localeCompare(b.nextDueDate) || a.name.localeCompare(b.name, 'vi');
+      if (a.nextDueDate) return -1;
+      if (b.nextDueDate) return 1;
+      // 2. Bệnh đã tiêm đủ: mũi tiêm gần đây nhất lên trước
+      if (a.lastDoneDate && b.lastDoneDate) return b.lastDoneDate.localeCompare(a.lastDoneDate);
+      if (a.lastDoneDate) return -1;
+      if (b.lastDoneDate) return 1;
+      return a.name.localeCompare(b.name, 'vi');
+    });
   }, [lifetimeVaccines, deduplicateDiseaseDoses]);
 
   const currentFilterOption = useMemo(() => {
@@ -1054,12 +1109,23 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       Alert.alert('Thiếu thông tin', 'Vui lòng nhập tên phác đồ hoặc loại vắc-xin.');
       return;
     }
-    const chosenDate = customScheduledDate || customAdministeredDate || new Date().toISOString().slice(0, 10);
+    const count = Math.max(1, Math.min(20, Number(customDoseCount) || 1));
+    // Bắt buộc khoảng cách giữa các mũi không nhỏ hơn mức tối thiểu của loại vắc-xin
+    if (count > 1 && customIntervalDays !== null && customIntervalDays <= 0) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng nhập khoảng cách giữa các mũi (số ngày).');
+      return;
+    }
+    if (count > 1 && customIntervalDays !== null && customIntervalDays < customMinInterval) {
+      Alert.alert(
+        'Khoảng cách quá ngắn',
+        `${customRule ? customRule.label : 'Vắc-xin này'} cần giãn cách tối thiểu ${formatIntervalDays(customMinInterval)} giữa các mũi. Vui lòng chọn khoảng cách lớn hơn.`
+      );
+      return;
+    }
     setSavingCustom(true);
     try {
-      const count = Math.max(1, Math.min(20, Number(customDoseCount) || 1));
       for (let i = 1; i <= count; i++) {
-        const doseDate = i === 1 ? chosenDate : calcDateFromBase(chosenDate, i - 1, 0);
+        const doseDate = customDosePlan[i - 1];
         const isDoseDone = i === 1 && customIsCompleted;
         await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
@@ -1075,15 +1141,21 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           notes: customNotes.trim() || undefined,
           status: isDoseDone ? 'completed' : 'scheduled',
           applyToAll: customApplyToAll,
+          // Mũi 1 được kiểm tra giãn cách với các mũi cùng bệnh đã có trong sổ
+          checkInterval: i === 1,
         });
       }
 
+      const planText = count > 1 ? `\nLịch các mũi: ${customDosePlan.map((d) => formatVNDate(d)).join(' → ')}` : '';
+      const protectionText = customRule ? `\n🛡️ Thời gian bảo vệ: ${customRule.protection}` : '';
       Alert.alert(
         'Thành công',
-        customApplyToAll
+        (customApplyToAll
           ? `Đã thêm phác đồ "${trimmed}" (${count} mũi) cho cả gia đình thành công!`
-          : `Đã thêm phác đồ "${trimmed}" (${count} mũi) thành công!`
+          : `Đã thêm phác đồ "${trimmed}" (${count} mũi) thành công!`) + planText + protectionText
       );
+      setCustomIntervalDays(null);
+      setCustomIntervalInput('');
       setShowAddCustomModal(false);
       setCustomVaccineName('');
       setCustomDoseCount(1);
@@ -1346,6 +1418,19 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                         <View style={styles.diseaseNameWrap}>
                           <Text style={styles.diseaseCardName}>{card.name}</Text>
                           <Text style={styles.diseaseAge}>Độ tuổi áp dụng: {card.ages.join(', ')}</Text>
+                          {card.nextDueDate ? (
+                            <Text
+                              style={[
+                                styles.diseaseNextDue,
+                                card.nextDueDate < new Date().toISOString().slice(0, 10) && styles.diseaseNextDueOverdue,
+                              ]}
+                            >
+                              {card.nextDueDate < new Date().toISOString().slice(0, 10) ? '⚠️ Quá hạn từ' : '⏰ Mũi gần nhất:'}{' '}
+                              {formatVNDate(card.nextDueDate)}
+                            </Text>
+                          ) : card.lastDoneDate ? (
+                            <Text style={styles.diseaseLastDone}>✅ Tiêm gần nhất: {formatVNDate(card.lastDoneDate)}</Text>
+                          ) : null}
                         </View>
                         <View style={styles.diseaseCardMeta}>
                           <View style={[styles.progressPill, card.completed >= card.total && styles.progressPillComplete]}>
@@ -1374,6 +1459,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   setCustomBatch('');
                   setCustomNotes('');
                   setCustomApplyToAll(false);
+                  setCustomIntervalDays(null);
+                  setCustomIntervalInput('');
                   setShowAddCustomModal(true);
                 }}
                 activeOpacity={0.8}
@@ -1489,6 +1576,75 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                     mũi
                   </Text>
                 </View>
+
+                {/* THỜI GIAN BẢO VỆ & KHOẢNG CÁCH GIỮA CÁC MŨI */}
+                <View style={styles.customIntervalBox}>
+                  <Text style={styles.customIntervalTitle}>
+                    🛡️ {customRule ? customRule.label : 'Thông tin vắc-xin'}
+                  </Text>
+                  <Text style={styles.customIntervalLine}>
+                    {customRule
+                      ? `Thời gian bảo vệ: ${customRule.protection}`
+                      : 'Chưa có dữ liệu riêng cho vắc-xin này — mặc định các mũi cách nhau tối thiểu 4 tuần, hãy làm theo chỉ định của bác sĩ.'}
+                  </Text>
+                  {customRule?.boosterText ? (
+                    <Text style={styles.customIntervalLine}>Nhắc lại: {customRule.boosterText}</Text>
+                  ) : null}
+                  {customRule ? <Text style={styles.customIntervalLine}>Phác đồ: {customRule.scheduleText}</Text> : null}
+                </View>
+
+                {Number(customDoseCount) > 1 && (
+                  <>
+                    <Text style={styles.fieldLabel}>
+                      Khoảng cách giữa các mũi (tối thiểu {formatIntervalDays(customMinInterval)})
+                    </Text>
+                    <View style={styles.customIntervalChips}>
+                      {INTERVAL_OPTIONS.map((opt) => {
+                        const isActive = opt.value === null ? customIntervalDays === null : customIntervalDays === opt.value && customIntervalInput === '';
+                        const tooShort = opt.value !== null && opt.value < customMinInterval;
+                        return (
+                          <TouchableOpacity
+                            key={opt.label}
+                            disabled={tooShort}
+                            style={[
+                              styles.customIntervalChip,
+                              isActive && styles.customIntervalChipActive,
+                              tooShort && styles.customIntervalChipDisabled,
+                            ]}
+                            onPress={() => {
+                              setCustomIntervalDays(opt.value);
+                              setCustomIntervalInput('');
+                            }}
+                          >
+                            <Text style={[styles.customIntervalChipText, isActive && styles.customIntervalChipTextActive]}>
+                              {opt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                    <TextInput
+                      style={styles.input}
+                      value={customIntervalInput}
+                      onChangeText={(val) => {
+                        const clean = val.replace(/\D/g, '');
+                        setCustomIntervalInput(clean);
+                        setCustomIntervalDays(clean ? parseInt(clean, 10) : null);
+                      }}
+                      placeholder="Hoặc nhập số ngày giữa các mũi (VD: 30)"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="number-pad"
+                    />
+                    {customIntervalDays !== null && customIntervalDays < customMinInterval && (
+                      <Text style={styles.customIntervalWarn}>
+                        ⚠️ Khoảng cách {customIntervalDays} ngày ngắn hơn mức tối thiểu {formatIntervalDays(customMinInterval)}.
+                      </Text>
+                    )}
+                    <Text style={styles.customIntervalPlan}>
+                      📅 Lịch dự kiến: {customDosePlan.map((d, i) => `Mũi ${i + 1}: ${formatVNDate(d)}`).join(' · ')}
+                    </Text>
+                  </>
+                )}
 
                 <Text style={styles.fieldLabel}>Trạng thái mũi đầu tiên (Mũi 1)</Text>
                 <View style={{ flexDirection: 'row', gap: 10, marginTop: 4, marginBottom: 8 }}>
@@ -1836,6 +1992,35 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 };
 
 const styles = StyleSheet.create({
+  diseaseNextDue: { fontSize: 12, fontWeight: '700', color: '#0D9488', marginTop: 3 },
+  diseaseNextDueOverdue: { color: '#DC2626' },
+  diseaseLastDone: { fontSize: 12, color: '#64748B', marginTop: 3 },
+  customIntervalBox: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    padding: 10,
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  customIntervalTitle: { fontSize: 13, fontWeight: '800', color: '#0369A1', marginBottom: 4 },
+  customIntervalLine: { fontSize: 12, color: '#334155', lineHeight: 18 },
+  customIntervalChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 8 },
+  customIntervalChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  customIntervalChipActive: { borderColor: '#0D9488', backgroundColor: '#F0FDFA' },
+  customIntervalChipDisabled: { opacity: 0.4 },
+  customIntervalChipText: { fontSize: 12, fontWeight: '600', color: '#64748B' },
+  customIntervalChipTextActive: { color: '#0D9488', fontWeight: '700' },
+  customIntervalWarn: { fontSize: 12, color: '#B91C1C', marginTop: 4 },
+  customIntervalPlan: { fontSize: 12, color: '#0F766E', marginTop: 6, marginBottom: 8, lineHeight: 18 },
   container: { flex: 1 },
   scrollContent: { paddingBottom: 32 },
   loadingBox: {

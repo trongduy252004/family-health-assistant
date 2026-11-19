@@ -206,7 +206,7 @@ export const aiAutomationService = {
     const res = await apiClient.post<{ success: boolean; data: ParsedHealthLogResult }>('/ai/meter-image-parse', {
       imageBase64,
       memberId,
-    }, { timeout: 60000 });
+    }, { timeout: 90000 });
     return res.data.data;
   },
 

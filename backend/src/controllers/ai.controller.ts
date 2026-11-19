@@ -1,6 +1,15 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage } from '../services/ai.service';
+import { VisionError } from '../services/geminiVision';
+
+const sendVisionError = (res: Response, error: unknown, fallbackMessage: string) => {
+  if (error instanceof VisionError) {
+    res.status(error.status).json({ success: false, code: error.code, message: error.message });
+    return;
+  }
+  res.status(500).json({ success: false, message: fallbackMessage, error: (error as Error)?.message });
+};
 import { pool } from '../config/db';
 
 export const askAssistant = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -14,7 +23,10 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
   }
 
   try {
-    const result = await generateHealthAdvice({ userId, familyMemberId, question, presetIntent });
+    // Chỉ dùng hồ sơ của thành viên mà người dùng được phép xem
+    const { canViewMember } = await import('./insights.controller');
+    const allowedMemberId = familyMemberId && (await canViewMember(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
+    const result = await generateHealthAdvice({ userId, familyMemberId: allowedMemberId, question, presetIntent });
     res.status(200).json({
       success: true,
       data: result,
@@ -38,10 +50,7 @@ export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<
       extractedData,
     });
   } catch (error) {
-    res.status(500).json({
-      message: 'Lỗi khi trích xuất hình ảnh bằng AI Vision.',
-      error: (error as Error).message,
-    });
+    sendVisionError(res, error, 'Lỗi khi trích xuất hình ảnh bằng AI Vision.');
   }
 };
 
@@ -56,11 +65,7 @@ export const prescriptionScanHandler = async (req: AuthRequest, res: Response): 
       data: scanResult,
     });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Lỗi khi quét đơn thuốc bằng AI Vision.',
-      error: (error as Error).message,
-    });
+    sendVisionError(res, error, 'Lỗi khi quét đơn thuốc bằng AI Vision.');
   }
 };
 
@@ -188,7 +193,7 @@ export const meterImageParseHandler = async (req: AuthRequest, res: Response): P
     const result = await parseHealthLogFromMeterImage(imageBase64, memberId);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi phân tích hình ảnh máy đo bằng AI.', error: (error as Error).message });
+    sendVisionError(res, error, 'Lỗi khi phân tích hình ảnh máy đo bằng AI.');
   }
 };
 

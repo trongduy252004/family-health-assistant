@@ -81,6 +81,7 @@ export const AIChatScreen: React.FC = () => {
           id: h.id,
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
           content: h.content,
+          intent: h.intent,
           created_at: h.created_at,
         }));
         setMessages(formatted);
@@ -127,13 +128,18 @@ export const AIChatScreen: React.FC = () => {
       const res = await aiService.chatWithAssistant({
         familyMemberId: activeMember?.memberId,
         question,
-        presetIntent: intent || 'general_qa',
+        // Không gửi intent mặc định để backend tự nhận diện loại câu hỏi
+        presetIntent: (intent as any) || undefined,
       });
 
       const aiMsg: AIChatMessage = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         content: res.answer,
+        intent: res.intent,
+        sources: res.sources,
+        memberName: res.memberName,
+        isEmergency: res.isEmergency,
       };
       setMessages((prev) => [...prev, aiMsg]);
     } catch (e: any) {
@@ -190,10 +196,18 @@ export const AIChatScreen: React.FC = () => {
           </View>
         )}
 
-        <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
+        <View
+          style={[
+            styles.bubble,
+            isUser ? styles.userBubble : styles.aiBubble,
+            !isUser && item.isEmergency && styles.emergencyBubble,
+          ]}
+        >
           {!isUser && (
             <View style={styles.aiBadgeRow}>
-              <Text style={styles.aiBadgeText}>Bác sĩ AI • RAG WHO</Text>
+              <Text style={styles.aiBadgeText}>
+                Bác sĩ AI{item.intent && INTENT_LABELS[item.intent] ? ` • ${INTENT_LABELS[item.intent]}` : ' • RAG WHO'}
+              </Text>
               <TouchableOpacity
                 style={[styles.speakBtn, isSpeaking && styles.speakBtnActive]}
                 onPress={() => handleSpeak(item.content, item.id)}
@@ -214,6 +228,20 @@ export const AIChatScreen: React.FC = () => {
           >
             {item.content}
           </Text>
+          {!isUser && item.sources && item.sources.length > 0 && (
+            <View style={styles.sourcesWrap}>
+              <Text style={styles.sourcesLabel}>
+                📚 Dựa trên{item.memberName ? ` dữ liệu của ${item.memberName}` : ''}:
+              </Text>
+              <View style={styles.sourcesChips}>
+                {item.sources.map((src) => (
+                  <View key={src} style={styles.sourceChip}>
+                    <Text style={styles.sourceChipText}>{src}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          )}
         </View>
       </View>
     );
@@ -579,7 +607,25 @@ export const AIChatScreen: React.FC = () => {
   );
 };
 
+const INTENT_LABELS: Record<string, string> = {
+  general_qa: 'Hỏi đáp',
+  lab_analysis: 'Xét nghiệm',
+  record_summary: 'Bệnh án',
+  vitals_trend: 'Sinh hiệu',
+  medication: 'Thuốc',
+  vaccination: 'Tiêm chủng',
+  symptom_check: 'Triệu chứng',
+  emergency: '🚨 Khẩn cấp',
+  guardrail_refused: 'Ngoài phạm vi',
+};
+
 const styles = StyleSheet.create({
+  emergencyBubble: { borderWidth: 1.5, borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
+  sourcesWrap: { marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.06)' },
+  sourcesLabel: { fontSize: 11, color: '#64748B', marginBottom: 4 },
+  sourcesChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  sourceChip: { backgroundColor: '#E6F4F1', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  sourceChipText: { fontSize: 10.5, color: '#0e745d', fontWeight: '600' },
   container: {
     flex: 1,
     backgroundColor: colors.background,

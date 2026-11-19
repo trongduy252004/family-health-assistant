@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { checkMemberOperationPermission } from './family.controller';
+import { checkDoseInterval, findVaccineIntervalRule, formatIntervalDays } from '../utils/vaccineIntervalRules';
 
 // TCMR Việt Nam; Thông tư 52/2025/TT-BYT (hiệu lực 15/02/2026).
 export const VACCINE_SCHEDULE_SOURCE = { name: 'Bộ Y tế Việt Nam — Thông tư 52/2025/TT-BYT', url: 'https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=185600', version: '2026-02-15' };
@@ -426,6 +427,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     notes,
     status,
     applyToAll,
+    checkInterval,
   } = req.body;
   const userId = req.user?.userId;
   const finalScheduledDate = scheduledDate || administeredDate || new Date().toISOString().slice(0, 10);
@@ -467,6 +469,40 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
 
     const targetDisease = diseasePrevented ? diseasePrevented.trim() : vaccineName.trim();
     const targetDoseName = doseName ? doseName.trim() : 'Mũi tiêm bổ sung';
+
+    // Kiểm tra thời gian giãn cách tối thiểu giữa các mũi cùng bệnh của thành viên chính
+    // (client bật checkInterval khi người dùng THÊM MŨI MỚI; các luồng ghi nhận lịch sử cũ không bị chặn)
+    const intervalRule = findVaccineIntervalRule(targetDisease, vaccineName);
+    if (checkInterval === true) {
+      const existingRes = await pool.query(
+        `SELECT id, dose_order, dose_name, status,
+                TO_CHAR(COALESCE(administered_date, scheduled_date), 'YYYY-MM-DD') AS dose_date
+         FROM vaccine_schedules
+         WHERE family_member_id = $1
+           AND (disease_prevented ILIKE $2 OR vaccine_name ILIKE $2)
+           AND (status = 'completed' OR administered_date IS NOT NULL OR target_age_group IN ('Theo chỉ định', 'Cả gia đình'))`,
+        [familyMemberId, `%${targetDisease}%`]
+      );
+      const newDate = String(administeredDate || finalScheduledDate).slice(0, 10);
+      const newOrder = Number(doseOrder) > 0 ? Number(doseOrder) : existingRes.rows.length + 1;
+      const check = checkDoseInterval(
+        intervalRule,
+        existingRes.rows
+          .filter((r: any) => r.dose_date)
+          .map((r: any) => ({ id: r.id, doseOrder: Number(r.dose_order) || 1, doseName: r.dose_name, date: r.dose_date, status: r.status })),
+        newDate,
+        newOrder
+      );
+      if (!check.ok) {
+        res.status(409).json({
+          code: 'DOSE_INTERVAL_TOO_SHORT',
+          message: check.message,
+          requiredDays: check.requiredDays,
+          earliestValidDate: check.earliestValidDate,
+        });
+        return;
+      }
+    }
 
     let primaryResult: any = null;
 
@@ -531,6 +567,15 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
       message: successMsg,
       vaccine: primaryResult,
       totalAdded: targetMembers.length,
+      protectionInfo: intervalRule
+        ? {
+            label: intervalRule.label,
+            protection: intervalRule.protection,
+            boosterText: intervalRule.boosterText,
+            minIntervalText: formatIntervalDays(intervalRule.minIntervalsDays[0]),
+            scheduleText: intervalRule.scheduleText,
+          }
+        : null,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi thêm mũi tiêm.', error: (error as Error).message });

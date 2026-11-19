@@ -469,14 +469,38 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         photo.base64,
         selectedMember?.memberId
       );
-      if (res?.extractedVitals) {
-        const ok = applyExtractedVitalsToForm(res.extractedVitals, res.clinicalNote, 'camera');
-        if (!ok) {
+      const ev = res?.extractedVitals;
+      if (ev) {
+        // Tự chuyển sang đúng loại chỉ số của máy đo để các ô nhập vừa điền hiển thị và lưu được
+        const detectedType: VitalType | null =
+          ev.systolicBp && ev.diastolicBp
+            ? 'blood_pressure'
+            : ev.bloodGlucose
+              ? 'blood_glucose'
+              : ev.spO2
+                ? 'spo2'
+                : ev.temperature
+                  ? 'temperature'
+                  : ev.weight
+                    ? 'weight'
+                    : ev.height
+                      ? 'height'
+                      : ev.heartRate
+                        ? 'heart_rate'
+                        : null;
+        if (detectedType) setVitalType(detectedType);
+        const ok = applyExtractedVitalsToForm(ev, res.clinicalNote, 'camera');
+        if (ok) {
+          setAiStatusBanner(`✅ Đã đọc: ${res.displayText || 'chỉ số từ máy đo'}. Vui lòng kiểm tra lại trước khi lưu.`);
+        } else {
           setAiStatusBanner('⚠️ Không tìm thấy con số rõ ràng. Hãy chụp vuông góc và đủ sáng.');
         }
+      } else {
+        setAiStatusBanner('⚠️ Không tìm thấy con số rõ ràng. Hãy chụp vuông góc và đủ sáng.');
       }
-    } catch {
-      setAiStatusBanner('⚠️ Không thể phân tích ảnh lúc này. Vui lòng thử lại.');
+    } catch (err: any) {
+      const serverMsg = err?.response?.data?.message;
+      setAiStatusBanner(`⚠️ ${serverMsg || 'Không thể phân tích ảnh lúc này. Vui lòng thử lại.'}`);
     } finally {
       setAiExtracting(false);
     }

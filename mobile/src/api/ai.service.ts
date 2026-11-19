@@ -4,13 +4,17 @@ import { AIChatMessage, OCRResultData } from '../types';
 export interface AskAssistantPayload {
   familyMemberId?: string;
   question: string;
-  presetIntent?: 'general_qa' | 'lab_analysis' | 'record_summary' | 'vitals_trend';
+  presetIntent?: 'general_qa' | 'lab_analysis' | 'record_summary' | 'vitals_trend' | 'medication' | 'vaccination' | 'symptom_check';
 }
 
 export interface AskAssistantResponseData {
   answer: string;
   intent?: string;
   disclaimer?: string;
+  isAiGenerated?: boolean;
+  sources?: string[];
+  memberName?: string;
+  isEmergency?: boolean;
 }
 
 export interface ExtractedPrescriptionMedication {
@@ -48,7 +52,7 @@ export const aiService = {
 
   async ocrScanDocument(payload: { imageBase64?: string; imageUrl?: string; documentType?: string }): Promise<OCRResultData> {
     const response = await apiClient.post<{ success: boolean; extractedData: OCRResultData }>('/ai/ocr-scan', payload, {
-      timeout: 60000,
+      timeout: 90000,
     });
     return response.data.extractedData;
   },
@@ -58,7 +62,7 @@ export const aiService = {
       '/ai/scan-prescription',
       payload,
       {
-        timeout: 60000,
+        timeout: 90000,
       }
     );
     return response.data.data;

@@ -392,6 +392,10 @@ export interface AIChatMessage {
   content: string;
   intent?: string;
   created_at?: string;
+  /** Nguồn dữ liệu / tri thức AI đã dùng (hồ sơ, thuốc đang dùng, sinh hiệu...) */
+  sources?: string[];
+  memberName?: string;
+  isEmergency?: boolean;
 }
 
 export interface AIChatResponse {

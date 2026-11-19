@@ -8,8 +8,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      # Khai báo giá trị thật trong Render Dashboard, không ghi bí mật vào file này
       - key: JWT_SECRET
-        value: family_health_secret_key_2026_jwt
+        sync: false
       - key: DATABASE_URL
-        value: postgresql://postgres:XruaLPjXyGGYsShLKTEBnopxuhOCWBQ1@zephyr.proxy.rlwy.net:25287/railway
+        sync: false
 

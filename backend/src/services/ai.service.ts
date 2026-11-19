@@ -2,6 +2,9 @@ import { GoogleGenAI } from '@google/genai';
 import { pool } from '../config/db';
 import fs from 'fs';
 import path from 'path';
+import { VisionError, runVisionJson, extractJson } from './geminiVision';
+
+export { VisionError };
 
 const isValidGeminiKey = (key?: string): boolean => {
   if (!key) return false;
@@ -54,162 +57,221 @@ const loadVectorKnowledgeBase = () => {
   return [];
 };
 
-// Thuật toán Tìm kiếm Tương đồng Vector / Từ khóa (Cosine Similarity / Keyword Search RAG)
+// Truy xuất tri thức RAG: chấm điểm độ trùng từ khoá (TF có trọng số tiêu đề), lấy tối đa 2 tài liệu liên quan nhất
+const RAG_STOPWORDS = new Set(
+  'có không được bị là và với của cho thì mà này kia nào gì sao thế như nên khi đang đã sẽ rồi hay hoặc các những một tôi bạn mình em anh chị ông bà ba mẹ bố con bé cần muốn hỏi giúp uống dùng thuốc ngày tuần tháng'.split(' ')
+);
+
+const ragTokens = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !RAG_STOPWORDS.has(w));
+
 const retrieveRAGContext = (query: string): string => {
   const kb = loadVectorKnowledgeBase();
   if (!kb || kb.length === 0) return '';
+  const qLower = query.toLowerCase();
+  const qTokens = Array.from(new Set(ragTokens(query)));
+  if (qTokens.length === 0) return '';
 
-  const matched = kb.filter((doc: any) => {
-    const qLower = query.toLowerCase();
-    const catLower = doc.category.toLowerCase();
-    const titleLower = doc.title.toLowerCase();
-    const contentLower = doc.content.toLowerCase();
-    return (
-      qLower.includes(catLower) ||
-      qLower.split(' ').some((w: string) => w.length > 3 && (titleLower.includes(w) || contentLower.includes(w)))
-    );
-  });
+  const scored = kb
+    .map((doc: any) => {
+      const title = String(doc.title || '').toLowerCase();
+      const content = String(doc.content || '').toLowerCase();
+      const titleTokens = new Set(ragTokens(title));
+      const contentTokens = new Set(ragTokens(content));
+      let score = String(doc.category || '') && qLower.includes(String(doc.category).toLowerCase()) ? 5 : 0;
+      for (const t of qTokens) {
+        if (titleTokens.has(t)) score += 3;
+        else if (contentTokens.has(t)) score += 1;
+      }
+      return { doc, score };
+    })
+    .filter((x: any) => x.score >= 3)
+    .sort((a: any, b: any) => b.score - a.score)
+    .slice(0, 2);
 
-  if (matched.length > 0) {
-    return matched.map((m: any) => `[Tri thức y tế: ${m.title}]: ${m.content}`).join('\n');
-  }
-
-  return kb[0] ? `[Tri thức y tế: ${kb[0].title}]: ${kb[0].content}` : '';
+  return scored.map(({ doc }: any) => `[Tri thức y tế: ${doc.title}]: ${doc.content}`).join('\n');
 };
 
 export interface AskAssistantParams {
   userId: string;
   familyMemberId?: string;
   question: string;
-  presetIntent?: 'general_qa' | 'lab_analysis' | 'record_summary' | 'vitals_trend';
+  presetIntent?: string;
 }
+
+export interface AskAssistantResult {
+  answer: string;
+  intent: string;
+  isAiGenerated?: boolean;
+  /** Nguồn dữ liệu / tri thức đã dùng để trả lời (hiển thị dưới câu trả lời) */
+  sources?: string[];
+  memberName?: string;
+  isEmergency?: boolean;
+}
+
+const EMERGENCY_PATTERN =
+  /(đau (thắt )?ngực|tức ngực|khó thở (dữ dội|nặng)|không thở được|méo miệng|yếu nửa người|liệt nửa người|nói ngọng đột ngột|bất tỉnh|ngất xỉu|co giật|nôn ra máu|ho ra máu|đi ngoài ra máu|tím tái|uống nhầm|ngộ độc|sốc phản vệ|sốt (cao )?40)/i;
+
+/** Đoán ý định câu hỏi (sẽ được thay bằng model ViHealthBERT fine-tune — xem ai-training/). */
+const detectIntent = (q: string): string => {
+  if (EMERGENCY_PATTERN.test(q)) return 'emergency';
+  if (/xét nghiệm|men gan|\balt\b|\bast\b|cholesterol|triglycerid|hba1c|acid uric|creatinin|bạch cầu|tiểu cầu|\bldl\b|\bhdl\b/i.test(q)) return 'lab_analysis';
+  if (/tiêm|vắc[\s-]?xin|vaccine|mũi (1|2|3|nhắc)|chích ngừa/i.test(q)) return 'vaccination';
+  if (/thuốc|liều|uống chung|tương tác|tác dụng phụ|kháng sinh|viên|mg\b/i.test(q)) return 'medication';
+  if (/tóm tắt|bệnh án|lịch sử khám|lần khám|chẩn đoán trước/i.test(q)) return 'record_summary';
+  if (/xu hướng|huyết áp|đường huyết|nhịp tim|spo2|cân nặng|chỉ số|theo dõi|\d{2,3}\s*\/\s*\d{2,3}/i.test(q)) return 'vitals_trend';
+  if (/bị |đau |sốt|ho |chóng mặt|buồn nôn|tiêu chảy|ngứa|mệt|mất ngủ|triệu chứng/i.test(q)) return 'symptom_check';
+  return 'general_qa';
+};
+
+const INTENT_GUIDE: Record<string, string> = {
+  lab_analysis: 'Giải thích từng chỉ số xét nghiệm người dùng nêu: ngưỡng bình thường, ý nghĩa khi cao/thấp, cần làm gì tiếp.',
+  record_summary: 'Tóm tắt có cấu trúc từ dữ liệu bệnh án/thuốc/sinh hiệu trong hồ sơ, không bịa thông tin không có.',
+  vitals_trend: 'Dựa vào số liệu xu hướng sinh hiệu 30 ngày trong hồ sơ để nhận xét, so với ngưỡng WHO/ADA.',
+  medication: 'Đối chiếu với DANH SÁCH THUỐC ĐANG DÙNG và DỊ ỨNG trong hồ sơ; cảnh báo tương tác/trùng hoạt chất nếu có.',
+  vaccination: 'Dựa vào sổ tiêm chủng trong hồ sơ (mũi sắp tới/đã tiêm); nêu khoảng cách giữa các mũi và thời gian bảo vệ.',
+  symptom_check: 'Hỏi thêm nếu thiếu thông tin quan trọng, nêu dấu hiệu nguy hiểm cần đi khám ngay, gợi ý chuyên khoa phù hợp.',
+  emergency: 'ĐÂY LÀ TÌNH HUỐNG CÓ THỂ NGUY CẤP: câu đầu tiên phải khuyên gọi 115 / đến cấp cứu ngay, sau đó hướng dẫn sơ cứu ngắn gọn.',
+  general_qa: 'Trả lời ngắn gọn, thực tế, cá nhân hoá theo tuổi và bệnh nền trong hồ sơ.',
+};
 
 export const generateHealthAdvice = async ({
   userId,
   familyMemberId,
   question,
   presetIntent,
-}: AskAssistantParams): Promise<{ answer: string; intent: string; isAiGenerated?: boolean }> => {
-  let healthContext = 'Chưa có dữ liệu hồ sơ cá nhân.';
-
-  if (familyMemberId) {
-    try {
-      const memberRes = await pool.query(
-        `SELECT fm.display_name, fm.relationship, u.gender, u.date_of_birth, u.blood_type, u.allergies, u.underlying_conditions
-         FROM family_members fm
-         LEFT JOIN users u ON fm.user_id = u.id
-         WHERE fm.id = $1`,
-        [familyMemberId]
-      );
-
-      const vitalsRes = await pool.query(
-        `SELECT systolic_bp, diastolic_bp, blood_glucose, glucose_state, heart_rate, bmi, warning_level, measured_at
-         FROM vital_signs
-         WHERE family_member_id = $1
-         ORDER BY measured_at DESC
-         LIMIT 5`,
-        [familyMemberId]
-      );
-
-      const recordsRes = await pool.query(
-        `SELECT medical_facility, reason_for_visit, preliminary_diagnosis, doctor_conclusion, examination_date
-         FROM medical_records
-         WHERE family_member_id = $1
-         ORDER BY examination_date DESC
-         LIMIT 3`,
-        [familyMemberId]
-      );
-
-      if (memberRes.rows.length > 0) {
-        const m = memberRes.rows[0];
-        const vList = vitalsRes.rows
-          .map(
-            (v: any) =>
-              `• Huyết áp ${v.systolic_bp || 120}/${v.diastolic_bp || 80} mmHg, Đường huyết ${v.blood_glucose || 100} mg/dL (${v.glucose_state || 'fasting'}), Nhịp tim ${v.heart_rate || 75} bpm [Cảnh báo: ${v.warning_level}]`
-          )
-          .join('\n');
-
-        const rList = recordsRes.rows
-          .map(
-            (r: any) =>
-              `• Ngày ${r.examination_date}: ${r.medical_facility} - Lý do: ${r.reason_for_visit} - Chẩn đoán: ${r.preliminary_diagnosis || r.doctor_conclusion}`
-          )
-          .join('\n');
-
-        healthContext = `Hồ sơ bệnh nhân: ${m.display_name} (${m.relationship || 'Thành viên'}). Dị ứng: ${
-          m.allergies || 'Không'
-        }. Bệnh nền: ${m.underlying_conditions || 'Không'}.\nLịch sử sinh hiệu gần đây:\n${vList || 'Chưa có'}\nLịch sử bệnh án:\n${rList || 'Chưa có'}`;
-      }
-    } catch (e) {}
-  }
-
-  // Truy xuất tri thức y khoa RAG theo thuật toán Cosine Similarity / Matching
-  const ragTriThuc = retrieveRAGContext(question);
-
-  let intent = presetIntent || 'general_qa';
-  if (!presetIntent) {
-    if (/xét nghiệm|men gan|alt|ast|cholesterol|acid uric|gút/i.test(question)) intent = 'lab_analysis';
-    else if (/tóm tắt|bệnh án|lịch sử khám/i.test(question)) intent = 'record_summary';
-    else if (/xu hướng|huyết áp|đường huyết|theo dõi/i.test(question)) intent = 'vitals_trend';
-  }
+}: AskAssistantParams): Promise<AskAssistantResult> => {
+  // presetIntent 'general_qa' là mặc định từ app → vẫn tự nhận diện để chọn đúng luồng
+  const intent = presetIntent && presetIntent !== 'general_qa' ? presetIntent : detectIntent(question);
+  const isEmergency = intent === 'emergency';
 
   // Medical Domain Guardrail: Kiểm tra xem câu hỏi có thuộc lĩnh vực Y tế hay không
   const nonMedicalPattern = /(viết code|lập trình|code python|javascript|html|css|c\+\+|giải toán|phương trình|chính trị|bầu cử|chứng khoán|tiền ảo|bitcoin|bóng đá|cá cược|ca sĩ|diễn viên|phim ảnh|bài thơ|truyện cười|chơi game|thời tiết ngày mai|tử vi|bói toán)/i;
-  const isExplicitlyNonMedical = nonMedicalPattern.test(question);
-
   const guardrailRefusalMessage = `Chào bạn, tôi là Trợ lý Sức khỏe Gia đình AI chuyên biệt về Y tế. Tôi chỉ hỗ trợ giải đáp các thắc mắc về sức khỏe, chỉ số sinh hiệu, đơn thuốc và tiêm chủng. Bạn vui lòng đặt câu hỏi liên quan đến sức khỏe để tôi có thể hỗ trợ tốt nhất nhé! 🩺`;
-
-  if (isExplicitlyNonMedical) {
-    return {
-      answer: guardrailRefusalMessage,
-      intent: 'guardrail_refused',
-      isAiGenerated: true,
-    };
+  if (!isEmergency && nonMedicalPattern.test(question)) {
+    return { answer: guardrailRefusalMessage, intent: 'guardrail_refused', isAiGenerated: true, sources: [] };
   }
 
+  // 1. Ngữ cảnh sức khỏe của thành viên: hồ sơ, dị ứng, thuốc đang dùng, bệnh án, tiêm chủng, xu hướng sinh hiệu, tuân thủ
+  let healthContext = 'Người dùng chưa chọn thành viên — chưa có dữ liệu hồ sơ cá nhân.';
+  let memberName: string | undefined;
+  const sources: string[] = [];
+  if (familyMemberId) {
+    try {
+      const { buildMemberHealthContext } = await import('./healthInsights.service');
+      const ctx = await buildMemberHealthContext(familyMemberId);
+      healthContext = ctx.text;
+      memberName = ctx.memberName;
+      sources.push(...ctx.sources);
+    } catch (e) {
+      console.warn('Không lấy được ngữ cảnh sức khỏe:', (e as Error).message);
+    }
+  }
+
+  // 2. Kiểm tra tương tác giữa thuốc được hỏi và thuốc đang dùng (cơ sở dữ liệu cục bộ, không cần AI)
+  let interactionNote = '';
+  if (intent === 'medication' && familyMemberId) {
+    const currentMeds = (healthContext.match(/Thuốc đang dùng: (.*)\./)?.[1] || '')
+      .split(';')
+      .map((s) => s.replace(/\(.*\)/, '').trim())
+      .filter((s) => s && !/không có lịch/i.test(s));
+    const mentioned = question.match(/[A-ZĐ][\p{L}\d-]+(?:\s\d+\s?mg)?/gu) || [];
+    const pairs = checkDrugInteractionsLocal([...currentMeds, ...mentioned]);
+    if (pairs.length) {
+      interactionNote = `CẢNH BÁO TƯƠNG TÁC (từ cơ sở dữ liệu app): ${pairs
+        .slice(0, 3)
+        .map((p) => `${p.drugs.join(' + ')} — ${p.warning}`)
+        .join(' | ')}`;
+      sources.push('Cơ sở dữ liệu tương tác thuốc');
+    }
+  }
+
+  // 3. Tri thức y khoa RAG
+  const ragTriThuc = retrieveRAGContext(question);
+  if (ragTriThuc) {
+    const titles = Array.from(ragTriThuc.matchAll(/\[Tri thức y tế: ([^\]]+)\]/g)).map((m) => m[1]);
+    sources.push(...titles.map((t) => `Tri thức: ${t}`));
+  }
+
+  // 4. Lịch sử hội thoại gần nhất (giúp hỏi tiếp "còn thuốc đó thì sao?")
+  let historyText = '';
+  try {
+    const hist = await pool.query(
+      `SELECT role, content FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 6`,
+      [userId]
+    );
+    historyText = hist.rows
+      .reverse()
+      .map((h: any) => `${h.role === 'user' ? 'Người dùng' : 'Trợ lý'}: ${String(h.content).slice(0, 400)}`)
+      .join('\n');
+  } catch {}
+
   let replyText = '';
+  let isAiGenerated = false;
 
   if (getAiClient()) {
     try {
       const systemInstruction = `
-        Bạn là Trợ lý Sức khỏe Gia đình AI (Family Health Assistant 4.0), chuyên gia tư vấn y tế gia đình.
+Bạn là Trợ lý Sức khỏe Gia đình AI, tư vấn y tế cho các thành viên trong một gia đình Việt Nam.
 
-        QUY TẮC BẢO VỆ CHUYÊN MÔN Y TẾ (MEDICAL DOMAIN GUARDRAIL - BẮT BUỘC):
-        1. Phạm vi hỗ trợ: Bạn CHỈ ĐƯỢC PHÉP trả lời các câu hỏi liên quan đến Y TẾ, SỨC KHỎE, BỆNH HỌC, ĐƠN THUỐC, CHỈ SỐ SINH HIỆU, TIÊM CHỦNG, DINH DƯỠNG LÂM SÀNG, THÓI QUEN LÀNH MẠNH VÀ CHĂM SÓC NGƯỜI BỆNH.
-        2. Từ chối câu hỏi ngoài ngành: Nếu người dùng hỏi bất kỳ chủ đề nào KHÔNG thuộc y tế/sức khỏe (ví dụ: lập trình, viết code, giải toán, chính trị, thể thao giải trí, tài chính chứng khoán, công nghệ thông thường, văn học,...), bạn PHẢI TỪ CHỐI LỊCH SỰ theo đúng nguyên văn sau:
-        "${guardrailRefusalMessage}"
-        3. Đối với các câu hỏi y tế hợp lệ:
-        - Trả lời bằng tiếng Việt chuyên nghiệp, ân cần, rõ ràng, phân chia các đề mục bullet points khoa học.
-        - Tận dụng tri thức y khoa RAG: "${ragTriThuc}".
-        - Tham chiếu dữ liệu hồ sơ bệnh nhân: "${healthContext}".
-        - Luôn kèm lời khuyên chế độ ăn uống, theo dõi và nhắc nhở thăm khám Bác sĩ khi cần thiết.
-        - Luôn kết thúc bằng: "⚠️ Khuyến cáo: Thông tin tư vấn chỉ mang tính tham khảo y khoa, không thay thế chẩn đoán chuyên khoa của bác sĩ."
-      `;
+QUY TẮC BẮT BUỘC:
+1. Chỉ trả lời chủ đề y tế, sức khỏe, thuốc, sinh hiệu, tiêm chủng, dinh dưỡng, chăm sóc người bệnh. Câu hỏi ngoài ngành → trả lời nguyên văn: "${guardrailRefusalMessage}"
+2. Cá nhân hoá theo HỒ SƠ SỨC KHỎE bên dưới (tuổi, bệnh nền, dị ứng, thuốc đang dùng, sinh hiệu, tiêm chủng). Khi dùng dữ liệu hồ sơ hãy nói rõ (VD "Theo số đo 30 ngày qua của ${memberName || 'bạn'}...").
+3. KHÔNG bịa số liệu, thuốc hay chẩn đoán không có trong hồ sơ. Thiếu dữ liệu thì nói rõ và gợi ý đo/ghi nhận thêm.
+4. Không kê đơn hay tự ý đổi liều; luôn nhắc tham khảo bác sĩ khi cần.
+5. Trình bày tiếng Việt rõ ràng, ngắn gọn (tối đa ~180 từ), dùng gạch đầu dòng "•", không dùng tiêu đề markdown (#) hay bảng.
+6. Kết thúc bằng: "⚠️ Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ."
+Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTENT_GUIDE.general_qa}
+`;
 
-      const response = await callGemini(
-        `[Chức năng RAG Intent: ${intent}]\nTri thức y tế: ${ragTriThuc}\nHồ sơ bệnh nhân: ${healthContext}\nCâu hỏi: "${question}"`,
-        { systemInstruction, temperature: 0.3 }
-      );
+      const prompt = [
+        `HỒ SƠ SỨC KHỎE:\n${healthContext}`,
+        interactionNote ? interactionNote : '',
+        ragTriThuc ? `TRI THỨC Y KHOA THAM KHẢO:\n${ragTriThuc}` : '',
+        historyText ? `HỘI THOẠI GẦN ĐÂY:\n${historyText}` : '',
+        `CÂU HỎI MỚI: "${question}"`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
 
-      replyText = response.text || 'Trợ lý AI đã phân tích câu hỏi của bạn.';
+      const response = await callGemini(prompt, { systemInstruction, temperature: 0.3 });
+      replyText = (response.text || '').trim();
+      isAiGenerated = Boolean(replyText);
     } catch (error) {
-      console.warn('Lỗi gọi Gemini API, chuyển sang chế độ tư vấn RAG thông minh:', (error as Error).message);
+      console.warn('Lỗi gọi Gemini API, chuyển sang chế độ tư vấn theo luật:', (error as Error).message);
     }
   }
 
   if (!replyText) {
-    replyText = `Chào bạn,\n\nDựa trên phân tích Trợ lý Y tế AI RAG (${ragTriThuc ? 'Đã truy xuất tri thức y học' : 'Dữ liệu cá nhân hóa'}):\n\n${healthContext}\n\n• **Phân tích cho câu hỏi**: "${question}"\n• Các chỉ số của bạn nằm trong phạm vi cần tiếp tục duy trì sinh hoạt khoa học, uống đủ nước và giảm muối.\n• Nếu có dấu hiệu sốt cao dai dẳng, ngực đau nhói hoặc huyết áp vượt 140 mmHg, hãy thăm khám Bác sĩ ngay.\n\n⚠️ Khuyến cáo pháp lý: Thông tin tư vấn từ Trợ lý AI chỉ mang tính tham khảo y khoa, không thay thế chẩn đoán chuyên khoa.`;
+    const lines: string[] = [];
+    if (isEmergency) {
+      lines.push('🚨 Đây có thể là tình huống cấp cứu. Hãy gọi ngay 115 hoặc đưa người bệnh đến cơ sở y tế gần nhất, không tự lái xe.');
+    }
+    lines.push(`Câu hỏi: "${question}"`);
+    if (familyMemberId) lines.push(`\nThông tin hồ sơ đang có:\n${healthContext}`);
+    if (interactionNote) lines.push(`\n${interactionNote}`);
+    if (ragTriThuc) lines.push(`\n${ragTriThuc}`);
+    lines.push('\n• Trợ lý AI tạm thời chưa kết nối được mô hình ngôn ngữ, thông tin trên được tổng hợp từ hồ sơ và kho tri thức của ứng dụng.');
+    lines.push('• Nếu sốt cao kéo dài, đau ngực, khó thở hoặc huyết áp ≥ 180/120 mmHg, hãy đi khám ngay.');
+    lines.push('\n⚠️ Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ.');
+    replyText = lines.join('\n');
+  } else if (isEmergency && !/115|cấp cứu/i.test(replyText.slice(0, 200))) {
+    replyText = `🚨 Có thể là tình huống cấp cứu — hãy gọi 115 hoặc đến cơ sở y tế gần nhất ngay.\n\n${replyText}`;
   }
 
   try {
     await pool.query(
       `INSERT INTO ai_conversations (user_id, role, content, intent)
        VALUES ($1, 'user', $2, $3), ($1, 'assistant', $4, $3)`,
-      [userId, question, intent, replyText]
+      [userId, question.slice(0, 2000), intent, replyText.slice(0, 2000)]
     );
     // Retention Policy: Giữ tối đa 30 tin nhắn gần nhất mỗi user để tối ưu dung lượng DB
     await pool.query(
-      `DELETE FROM ai_conversations 
+      `DELETE FROM ai_conversations
        WHERE user_id = $1 AND id NOT IN (
          SELECT id FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30
        )`,
@@ -217,7 +279,7 @@ export const generateHealthAdvice = async ({
     );
   } catch (e) {}
 
-  return { answer: replyText, intent, isAiGenerated: true };
+  return { answer: replyText, intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
 };
 
 // OCR Vision Multimodal: Bóc tách đơn thuốc & sổ khám từ hình ảnh ra JSON
@@ -254,30 +316,24 @@ export const scanMedicalDocumentImage = async ({
     }
   `;
 
-  if (getAiClient() && (imageBase64 || imageUrl)) {
-    try {
-      const parts: any[] = [{ text: promptInstruction }];
-      if (imageBase64) {
-        const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
-        parts.push({
-          inlineData: {
-            mimeType: 'image/jpeg',
-            data: cleanBase64,
-          },
-        });
-      }
-
-      const response = await callGemini(parts);
-
-      const rawText = response.text || '';
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        return JSON.parse(jsonMatch[0]);
-      }
-    } catch (e) {
-      console.warn('Lỗi AI Vision OCR:', (e as Error).message);
+  const isSampleRequest = !imageBase64 || imageBase64 === 'simulated_ocr_base64_data';
+  if (!isSampleRequest) {
+    promptInstruction += `
+    Quy tắc: chỉ ghi lại thông tin THỰC SỰ có trong ảnh, không bịa. Trường nào không có thì để null. Ngày dạng YYYY-MM-DD.
+    Loại tài liệu người dùng chọn: ${documentType}.`;
+    const parsed: any = await runVisionJson(promptInstruction, imageBase64 as string);
+    const hasContent =
+      parsed &&
+      (parsed.medicalFacility || parsed.preliminaryDiagnosis || parsed.doctorConclusion || parsed.reasonForVisit ||
+        (Array.isArray(parsed.medications) && parsed.medications.length > 0));
+    if (!hasContent) {
+      throw new VisionError('Không đọc được nội dung y tế trong ảnh. Hãy chụp rõ nét, đủ sáng và thẳng góc.', 'NO_CONTENT_FOUND', 422);
     }
+    if (parsed.examinationDate && !/^\d{4}-\d{2}-\d{2}$/.test(parsed.examinationDate)) parsed.examinationDate = undefined;
+    parsed.medications = Array.isArray(parsed.medications) ? parsed.medications.filter((m: any) => m?.name) : [];
+    return parsed;
   }
+  void imageUrl;
 
   // Trả về dữ liệu bóc tách mẫu nếu OCR giả lập
   return {
@@ -301,113 +357,234 @@ export const scanMedicalDocumentImage = async ({
 // ==============================================================================
 // BIG UPDATE: CẢNH BÁO TƯƠNG TÁC THUỐC TỰ ĐỘNG (DRUG-DRUG INTERACTION CHECKER)
 // ==============================================================================
+export interface DrugInteractionPair {
+  drugs: string[];
+  severity: 'moderate' | 'severe' | 'critical';
+  warning: string;
+  advice: string;
+  source: 'rule' | 'duplicate' | 'ai';
+}
+
 export interface DrugInteractionResult {
   hasInteraction: boolean;
   severity: 'none' | 'moderate' | 'severe' | 'critical';
   conflictingDrugs: string[];
   warningMessage: string;
   clinicalAdvice: string;
+  interactions?: DrugInteractionPair[];
 }
 
-const KNOWN_DRUG_INTERACTIONS = [
-  {
-    drugs: ['aspirin', 'warfarin'],
-    severity: 'critical' as const,
-    warning: 'Tăng nguy cơ xuất huyết nghiêm trọng (chảy máu dạ dày, xuất huyết não).',
-    advice: 'Không tự ý dùng chung! Cần chỉ định và theo dõi sát sao chỉ số INR từ bác sĩ tim mạch/huyết học.',
+// Nhóm hoạt chất (kèm tên biệt dược phổ biến tại Việt Nam) dùng để so khớp tên thuốc người dùng nhập
+const DRUG_GROUPS: Record<string, { label: string; aliases: string[] }> = {
+  paracetamol: {
+    label: 'Paracetamol (Acetaminophen)',
+    aliases: ['paracetamol', 'acetaminophen', 'panadol', 'tylenol', 'efferalgan', 'hapacol', 'partamol', 'decolgen', 'tiffy', 'coldacmin', 'ameflu', 'babycanyl'],
   },
-  {
-    drugs: ['ibuprofen', 'aspirin'],
-    severity: 'moderate' as const,
-    warning: 'Ibuprofen làm giảm tác dụng bảo vệ tim mạch của Aspirin liều thấp và tăng nguy cơ loét dạ dày.',
-    advice: 'Uống Ibuprofen cách Aspirin ít nhất 2 đến 4 giờ hoặc tham khảo thuốc giảm đau thay thế (như Paracetamol).',
+  aspirin: { label: 'Aspirin', aliases: ['aspirin', 'aspegic', 'acetylsalicylic', 'aspilets', 'aspirin 81'] },
+  nsaid: {
+    label: 'NSAID (giảm đau kháng viêm)',
+    aliases: ['ibuprofen', 'gofen', 'advil', 'brufen', 'diclofenac', 'voltaren', 'meloxicam', 'mobic', 'naproxen', 'piroxicam', 'celecoxib', 'celebrex', 'etoricoxib', 'arcoxia', 'ketoprofen', 'ketorolac'],
   },
-  {
-    drugs: ['metformin', 'contrast'],
-    severity: 'severe' as const,
-    warning: 'Nguy cơ nhiễm toan acid lactic khi chụp X-quang/CT có tiêm thuốc cản quang.',
-    advice: 'Tạm ngừng Metformin trước và sau khi chụp cản quang ít nhất 48 giờ theo hướng dẫn của bác sĩ.',
+  warfarin: { label: 'Thuốc chống đông kháng vitamin K', aliases: ['warfarin', 'coumadin', 'sintrom', 'acenocoumarol'] },
+  doac: { label: 'Thuốc chống đông thế hệ mới', aliases: ['rivaroxaban', 'xarelto', 'apixaban', 'eliquis', 'dabigatran', 'pradaxa'] },
+  clopidogrel: { label: 'Clopidogrel', aliases: ['clopidogrel', 'plavix', 'pidogrel'] },
+  ppi_cyp2c19: { label: 'Omeprazole/Esomeprazole', aliases: ['omeprazole', 'esomeprazole', 'nexium', 'losec'] },
+  acei_arb: {
+    label: 'Thuốc huyết áp nhóm ức chế men chuyển / chẹn thụ thể',
+    aliases: ['lisinopril', 'enalapril', 'perindopril', 'coversyl', 'captopril', 'ramipril', 'losartan', 'cozaar', 'valsartan', 'diovan', 'telmisartan', 'micardis', 'irbesartan', 'aprovel'],
   },
-  {
-    drugs: ['lisinopril', 'spironolactone'],
-    severity: 'severe' as const,
-    warning: 'Nguy cơ tăng kali máu nghiêm trọng (Hyperkalemia) có thể gây rối loạn nhịp tim nguy hiểm.',
-    advice: 'Cần xét nghiệm nồng độ Kali máu định kỳ nếu phối hợp 2 thuốc này.',
-  },
-  {
-    drugs: ['clopidogrel', 'omeprazole'],
-    severity: 'moderate' as const,
-    warning: 'Omeprazole làm giảm hoạt tính chống kết tập tiểu cầu của Clopidogrel.',
-    advice: 'Có thể cân nhắc chuyển sang Pantoprazole theo chỉ định của bác sĩ.',
-  },
-  {
-    drugs: ['paracetamol', 'panadol', 'tylenol'],
-    severity: 'severe' as const,
-    warning: 'Trùng lặp hoạt chất Acetaminophen/Paracetamol (nguy cơ quá liều gây ngộ độc và hoại tử gan).',
-    advice: 'Không uống đồng thời nhiều thuốc cảm sốt có cùng chứa Paracetamol. Tổng liều tối đa không quá 4g/ngày.',
-  },
+  k_sparing: { label: 'Lợi tiểu giữ kali / bổ sung kali', aliases: ['spironolactone', 'verospiron', 'aldactone', 'eplerenone', 'kali clorid', 'kaleorid', 'potassium chloride'] },
+  metformin: { label: 'Metformin', aliases: ['metformin', 'glucophage', 'panfor', 'glumeform'] },
+  contrast: { label: 'Thuốc cản quang', aliases: ['contrast', 'cản quang', 'iod', 'omnipaque', 'ultravist'] },
+  statin_cyp3a4: { label: 'Statin (Simvastatin/Atorvastatin)', aliases: ['simvastatin', 'zocor', 'atorvastatin', 'lipitor', 'lovastatin'] },
+  macrolide: { label: 'Kháng sinh Macrolid', aliases: ['clarithromycin', 'klacid', 'erythromycin'] },
+  azole: { label: 'Kháng nấm nhóm azol', aliases: ['ketoconazole', 'itraconazole', 'fluconazole', 'diflucan'] },
+  fluoroquinolone: { label: 'Kháng sinh Quinolon', aliases: ['ciprofloxacin', 'ciprobay', 'levofloxacin', 'tavanic', 'moxifloxacin', 'ofloxacin'] },
+  antacid_mineral: { label: 'Thuốc kháng acid / Canxi / Sắt / Magie', aliases: ['antacid', 'maalox', 'phosphalugel', 'gaviscon', 'calcium', 'canxi', 'calci', 'ferrous', 'sắt', 'tardyferon', 'magnesium', 'magie'] },
+  ssri: { label: 'Thuốc chống trầm cảm SSRI', aliases: ['sertraline', 'zoloft', 'fluoxetine', 'prozac', 'paroxetine', 'escitalopram', 'citalopram'] },
+  tramadol: { label: 'Tramadol', aliases: ['tramadol', 'ultracet', 'tramadol/paracetamol'] },
+  benzodiazepine: { label: 'Thuốc an thần Benzodiazepin', aliases: ['diazepam', 'seduxen', 'alprazolam', 'xanax', 'lorazepam', 'bromazepam', 'lexomil'] },
+  opioid: { label: 'Thuốc giảm đau Opioid', aliases: ['morphine', 'codeine', 'oxycodone', 'fentanyl', 'terpin codein', 'terpincodein'] },
+  methotrexate: { label: 'Methotrexate', aliases: ['methotrexate'] },
+  digoxin: { label: 'Digoxin', aliases: ['digoxin'] },
+  amiodarone: { label: 'Amiodarone', aliases: ['amiodarone', 'cordarone'] },
+  sildenafil: { label: 'Sildenafil/Tadalafil', aliases: ['sildenafil', 'viagra', 'tadalafil', 'cialis'] },
+  nitrate: { label: 'Nitrat (giãn mạch vành)', aliases: ['nitroglycerin', 'isosorbide', 'imdur', 'nitromint'] },
+  levothyroxine: { label: 'Levothyroxine', aliases: ['levothyroxine', 'levothyrox', 'berlthyrox'] },
+  allopurinol: { label: 'Allopurinol', aliases: ['allopurinol', 'zyloric', 'milurit'] },
+  sulfonylurea: { label: 'Thuốc hạ đường huyết Sulfonylurea', aliases: ['gliclazide', 'diamicron', 'glimepiride', 'amaryl', 'glibenclamide'] },
+  insulin: { label: 'Insulin', aliases: ['insulin', 'mixtard', 'lantus', 'novomix'] },
+  beta_blocker: { label: 'Thuốc chẹn beta', aliases: ['bisoprolol', 'concor', 'metoprolol', 'betaloc', 'propranolol', 'atenolol', 'carvedilol'] },
+};
+
+const INTERACTION_RULES: { groups: [string, string]; severity: 'moderate' | 'severe' | 'critical'; warning: string; advice: string }[] = [
+  { groups: ['aspirin', 'warfarin'], severity: 'critical', warning: 'Tăng nguy cơ xuất huyết nghiêm trọng (xuất huyết tiêu hoá, xuất huyết não).', advice: 'Không tự ý dùng chung. Chỉ phối hợp khi bác sĩ chỉ định và theo dõi INR sát sao.' },
+  { groups: ['nsaid', 'warfarin'], severity: 'critical', warning: 'NSAID làm tăng mạnh nguy cơ chảy máu khi dùng cùng thuốc chống đông.', advice: 'Tránh phối hợp. Có thể dùng Paracetamol giảm đau thay thế (hỏi ý kiến bác sĩ).' },
+  { groups: ['nsaid', 'doac'], severity: 'severe', warning: 'Tăng nguy cơ xuất huyết khi dùng NSAID cùng thuốc chống đông thế hệ mới.', advice: 'Hạn chế dùng NSAID, ưu tiên Paracetamol và báo bác sĩ.' },
+  { groups: ['aspirin', 'doac'], severity: 'severe', warning: 'Tăng nguy cơ chảy máu khi phối hợp Aspirin với thuốc chống đông.', advice: 'Chỉ dùng chung khi có chỉ định của bác sĩ tim mạch.' },
+  { groups: ['clopidogrel', 'warfarin'], severity: 'critical', warning: 'Phối hợp kháng tiểu cầu và chống đông làm tăng nguy cơ xuất huyết.', advice: 'Cần theo dõi chặt chẽ dưới chỉ định bác sĩ.' },
+  { groups: ['nsaid', 'aspirin'], severity: 'moderate', warning: 'NSAID làm giảm tác dụng bảo vệ tim mạch của Aspirin liều thấp và tăng nguy cơ loét dạ dày.', advice: 'Uống Ibuprofen cách Aspirin ít nhất 2–4 giờ hoặc dùng Paracetamol thay thế.' },
+  { groups: ['nsaid', 'acei_arb'], severity: 'moderate', warning: 'NSAID làm giảm tác dụng hạ áp và có thể gây suy giảm chức năng thận.', advice: 'Theo dõi huyết áp, chức năng thận; hạn chế dùng NSAID kéo dài.' },
+  { groups: ['nsaid', 'ssri'], severity: 'moderate', warning: 'Tăng nguy cơ xuất huyết tiêu hoá.', advice: 'Cân nhắc thuốc bảo vệ dạ dày, báo bác sĩ nếu đi ngoài phân đen.' },
+  { groups: ['nsaid', 'methotrexate'], severity: 'severe', warning: 'NSAID làm tăng độc tính của Methotrexate (suy tuỷ, độc thận).', advice: 'Tránh phối hợp nếu không có chỉ định chuyên khoa.' },
+  { groups: ['metformin', 'contrast'], severity: 'severe', warning: 'Nguy cơ nhiễm toan acid lactic khi chụp có tiêm thuốc cản quang.', advice: 'Tạm ngừng Metformin trước và 48 giờ sau chụp cản quang theo hướng dẫn bác sĩ.' },
+  { groups: ['acei_arb', 'k_sparing'], severity: 'severe', warning: 'Nguy cơ tăng kali máu có thể gây rối loạn nhịp tim nguy hiểm.', advice: 'Cần xét nghiệm kali máu định kỳ khi phối hợp.' },
+  { groups: ['clopidogrel', 'ppi_cyp2c19'], severity: 'moderate', warning: 'Omeprazole/Esomeprazole làm giảm hiệu quả chống kết tập tiểu cầu của Clopidogrel.', advice: 'Có thể đổi sang Pantoprazole theo chỉ định của bác sĩ.' },
+  { groups: ['statin_cyp3a4', 'macrolide'], severity: 'severe', warning: 'Tăng nồng độ statin, nguy cơ tiêu cơ vân (đau cơ, nước tiểu sẫm màu).', advice: 'Tạm ngưng statin trong thời gian dùng kháng sinh hoặc đổi kháng sinh khác.' },
+  { groups: ['statin_cyp3a4', 'azole'], severity: 'severe', warning: 'Kháng nấm azol làm tăng nồng độ statin, nguy cơ tổn thương cơ.', advice: 'Hỏi bác sĩ để tạm ngưng statin trong đợt điều trị nấm.' },
+  { groups: ['statin_cyp3a4', 'amiodarone'], severity: 'moderate', warning: 'Tăng nguy cơ bệnh lý cơ khi dùng cùng Amiodarone.', advice: 'Giới hạn liều Simvastatin, theo dõi triệu chứng đau cơ.' },
+  { groups: ['fluoroquinolone', 'antacid_mineral'], severity: 'moderate', warning: 'Canxi/sắt/magie/thuốc kháng acid làm giảm hấp thu kháng sinh Quinolon.', advice: 'Uống kháng sinh trước 2 giờ hoặc sau 6 giờ so với các thuốc này.' },
+  { groups: ['levothyroxine', 'antacid_mineral'], severity: 'moderate', warning: 'Giảm hấp thu Levothyroxine.', advice: 'Uống Levothyroxine lúc đói buổi sáng, cách các thuốc này ít nhất 4 giờ.' },
+  { groups: ['ssri', 'tramadol'], severity: 'severe', warning: 'Nguy cơ hội chứng serotonin và co giật.', advice: 'Tránh phối hợp; báo bác sĩ ngay nếu kích động, sốt, run cơ.' },
+  { groups: ['benzodiazepine', 'opioid'], severity: 'critical', warning: 'Ức chế hô hấp nguy hiểm, có thể gây tử vong.', advice: 'Không tự ý dùng chung. Chỉ dùng khi bác sĩ chỉ định và theo dõi sát.' },
+  { groups: ['digoxin', 'amiodarone'], severity: 'severe', warning: 'Amiodarone làm tăng nồng độ Digoxin, nguy cơ ngộ độc.', advice: 'Cần giảm liều Digoxin và theo dõi nồng độ thuốc trong máu.' },
+  { groups: ['digoxin', 'macrolide'], severity: 'moderate', warning: 'Tăng nồng độ Digoxin trong máu.', advice: 'Theo dõi dấu hiệu buồn nôn, rối loạn nhịp tim.' },
+  { groups: ['sildenafil', 'nitrate'], severity: 'critical', warning: 'Tụt huyết áp nghiêm trọng, có thể gây ngất hoặc nhồi máu cơ tim.', advice: 'Chống chỉ định phối hợp tuyệt đối.' },
+  { groups: ['warfarin', 'macrolide'], severity: 'severe', warning: 'Tăng tác dụng chống đông, nguy cơ chảy máu.', advice: 'Theo dõi INR thường xuyên trong đợt kháng sinh.' },
+  { groups: ['warfarin', 'fluoroquinolone'], severity: 'severe', warning: 'Quinolon làm tăng tác dụng của Warfarin, nguy cơ chảy máu.', advice: 'Theo dõi INR thường xuyên.' },
+  { groups: ['warfarin', 'azole'], severity: 'severe', warning: 'Kháng nấm azol làm tăng mạnh tác dụng chống đông.', advice: 'Cần điều chỉnh liều Warfarin theo INR.' },
+  { groups: ['warfarin', 'paracetamol'], severity: 'moderate', warning: 'Dùng Paracetamol liều cao kéo dài có thể làm tăng INR.', advice: 'Dùng liều thấp nhất có hiệu quả, theo dõi INR nếu dùng nhiều ngày.' },
+  { groups: ['allopurinol', 'methotrexate'], severity: 'moderate', warning: 'Tăng độc tính trên tuỷ xương.', advice: 'Theo dõi công thức máu.' },
+  { groups: ['sulfonylurea', 'fluoroquinolone'], severity: 'moderate', warning: 'Rối loạn đường huyết (hạ hoặc tăng đường huyết).', advice: 'Đo đường huyết thường xuyên trong đợt dùng kháng sinh.' },
+  { groups: ['insulin', 'beta_blocker'], severity: 'moderate', warning: 'Chẹn beta có thể che lấp dấu hiệu hạ đường huyết (run tay, tim nhanh).', advice: 'Đo đường huyết đều đặn, chú ý vã mồ hôi, chóng mặt.' },
+  { groups: ['sulfonylurea', 'beta_blocker'], severity: 'moderate', warning: 'Chẹn beta có thể che lấp dấu hiệu hạ đường huyết.', advice: 'Theo dõi đường huyết thường xuyên.' },
 ];
 
-export const checkDrugInteractions = async (medicationNames: string[]): Promise<DrugInteractionResult> => {
-  if (!medicationNames || medicationNames.length < 2) {
+const SEVERITY_RANK = { none: 0, moderate: 1, severe: 2, critical: 3 } as const;
+
+const stripVietnamese = (s: string) =>
+  s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+
+const findGroupsForDrug = (drugName: string): string[] => {
+  const n = stripVietnamese(drugName);
+  return Object.entries(DRUG_GROUPS)
+    .filter(([, g]) => g.aliases.some((a) => n.includes(stripVietnamese(a))))
+    .map(([key]) => key);
+};
+
+const summarizeInteractions = (interactions: DrugInteractionPair[]): DrugInteractionResult => {
+  if (interactions.length === 0) {
     return {
       hasInteraction: false,
       severity: 'none',
       conflictingDrugs: [],
-      warningMessage: 'Danh sách thuốc an toàn hoặc chỉ có 1 loại thuốc.',
+      warningMessage: 'Chưa phát hiện tương tác nguy hiểm giữa các thuốc đã chọn.',
+      clinicalAdvice: 'Uống thuốc đúng liều và giờ giấc. Báo ngay bác sĩ nếu có dấu hiệu bất thường.',
+      interactions: [],
+    };
+  }
+  const sorted = [...interactions].sort((a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity]);
+  const top = sorted[0];
+  const conflicting = Array.from(new Set(sorted.flatMap((i) => i.drugs)));
+  return {
+    hasInteraction: true,
+    severity: top.severity,
+    conflictingDrugs: conflicting,
+    warningMessage:
+      sorted.length > 1
+        ? `Phát hiện ${sorted.length} cặp tương tác. Nghiêm trọng nhất: ${top.drugs.join(' + ')} — ${top.warning}`
+        : `${top.drugs.join(' + ')}: ${top.warning}`,
+    clinicalAdvice: top.advice,
+    interactions: sorted,
+  };
+};
+
+/** Kiểm tra cục bộ theo cơ sở dữ liệu tương tác & trùng hoạt chất (nhanh, không cần AI). */
+export const checkDrugInteractionsLocal = (medicationNames: string[]): DrugInteractionPair[] => {
+  const meds = Array.from(new Set(medicationNames.map((m) => String(m || '').trim()).filter(Boolean)));
+  const medGroups = meds.map((name) => ({ name, groups: findGroupsForDrug(name) }));
+  const found: DrugInteractionPair[] = [];
+  const seen = new Set<string>();
+
+  for (let i = 0; i < medGroups.length; i++) {
+    for (let j = i + 1; j < medGroups.length; j++) {
+      const a = medGroups[i];
+      const b = medGroups[j];
+      if (stripVietnamese(a.name) === stripVietnamese(b.name)) continue;
+
+      // Trùng hoạt chất (VD: Panadol + Efferalgan đều là Paracetamol)
+      const dupGroup = a.groups.find((g) => b.groups.includes(g));
+      if (dupGroup) {
+        const key = `dup:${dupGroup}:${a.name}:${b.name}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          found.push({
+            drugs: [a.name, b.name],
+            severity: dupGroup === 'paracetamol' || dupGroup === 'nsaid' || dupGroup === 'warfarin' ? 'severe' : 'moderate',
+            warning: `Trùng nhóm hoạt chất ${DRUG_GROUPS[dupGroup].label} — nguy cơ quá liều.`,
+            advice:
+              dupGroup === 'paracetamol'
+                ? 'Không dùng đồng thời nhiều thuốc chứa Paracetamol. Tổng liều tối đa 4g/ngày (người lớn).'
+                : 'Hỏi bác sĩ/dược sĩ trước khi dùng chung hai thuốc cùng nhóm.',
+            source: 'duplicate',
+          });
+        }
+      }
+
+      for (const rule of INTERACTION_RULES) {
+        const [g1, g2] = rule.groups;
+        const match = (a.groups.includes(g1) && b.groups.includes(g2)) || (a.groups.includes(g2) && b.groups.includes(g1));
+        if (!match) continue;
+        const key = `rule:${g1}:${g2}:${a.name}:${b.name}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        found.push({ drugs: [a.name, b.name], severity: rule.severity, warning: rule.warning, advice: rule.advice, source: 'rule' });
+      }
+    }
+  }
+  return found;
+};
+
+export const checkDrugInteractions = async (medicationNames: string[]): Promise<DrugInteractionResult> => {
+  const meds = Array.from(new Set((medicationNames || []).map((m) => String(m || '').trim()).filter(Boolean)));
+  if (meds.length < 2) {
+    return {
+      hasInteraction: false,
+      severity: 'none',
+      conflictingDrugs: [],
+      warningMessage: 'Cần ít nhất 2 loại thuốc để kiểm tra tương tác.',
       clinicalAdvice: 'Tiếp tục dùng thuốc đúng theo hướng dẫn của bác sĩ.',
+      interactions: [],
     };
   }
 
-  const normalized = medicationNames.map((m) => m.toLowerCase().trim());
+  const localFound = checkDrugInteractionsLocal(meds);
 
-  // 1. Kiểm tra cơ sở dữ liệu tương tác chuẩn
-  for (const rule of KNOWN_DRUG_INTERACTIONS) {
-    const matchCount = rule.drugs.filter((d) => normalized.some((n) => n.includes(d))).length;
-    if (matchCount >= 2) {
-      return {
-        hasInteraction: true,
-        severity: rule.severity,
-        conflictingDrugs: rule.drugs,
-        warningMessage: rule.warning,
-        clinicalAdvice: rule.advice,
-      };
-    }
-  }
-
-  // 2. Nếu có AI Gemini, yêu cầu AI kiểm tra tương tác chuyên sâu
+  // Bổ sung bằng AI để phát hiện các cặp ngoài cơ sở dữ liệu cục bộ
+  let aiFound: DrugInteractionPair[] = [];
   if (getAiClient()) {
     try {
-      const prompt = `
-        Bạn là Dược sĩ Lâm sàng Chuyên gia.
-        Kiểm tra tương tác thuốc giữa danh sách các thuốc sau: ${medicationNames.join(', ')}.
-        Trả về JSON đúng dạng:
-        {
-          "hasInteraction": boolean,
-          "severity": "none" | "moderate" | "severe" | "critical",
-          "conflictingDrugs": ["thuốc A", "thuốc B"],
-          "warningMessage": "Mô tả nguy cơ ngắn gọn bằng tiếng Việt",
-          "clinicalAdvice": "Lời khuyên lâm sàng ngắn gọn"
-        }
-      `;
-      const response = await callGemini(prompt);
-      const raw = response.text || '';
-      const match = raw.match(/\{[\s\S]*\}/);
-      if (match) {
-        return JSON.parse(match[0]);
-      }
+      const prompt = `Bạn là dược sĩ lâm sàng. Kiểm tra tương tác thuốc có ý nghĩa lâm sàng giữa TỪNG CẶP trong danh sách: ${meds
+        .map((m) => `"${m}"`)
+        .join(', ')}.
+Chỉ liệt kê tương tác có bằng chứng rõ ràng (không bịa). Tên thuốc trong "drugs" phải giữ nguyên như danh sách đầu vào.
+Trả về JSON: {"interactions":[{"drugs":["A","B"],"severity":"moderate"|"severe"|"critical","warning":"mô tả nguy cơ ngắn gọn tiếng Việt","advice":"lời khuyên ngắn gọn"}]}
+Nếu không có tương tác, trả {"interactions":[]}.`;
+      const response = await Promise.race([
+        callGemini(prompt, { temperature: 0, responseMimeType: 'application/json' }),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000)),
+      ]);
+      const parsed = extractJson<{ interactions?: any[] }>(response.text || '');
+      aiFound = (parsed?.interactions || [])
+        .filter((it: any) => Array.isArray(it?.drugs) && it.drugs.length >= 2 && ['moderate', 'severe', 'critical'].includes(it.severity))
+        .map((it: any) => ({
+          drugs: it.drugs.slice(0, 2).map(String),
+          severity: it.severity,
+          warning: String(it.warning || 'Có nguy cơ tương tác thuốc.'),
+          advice: String(it.advice || 'Hỏi ý kiến bác sĩ hoặc dược sĩ trước khi dùng chung.'),
+          source: 'ai' as const,
+        }));
     } catch (e) {
       console.warn('Lỗi AI Drug Interaction:', (e as Error).message);
     }
   }
 
-  return {
-    hasInteraction: false,
-    severity: 'none',
-    conflictingDrugs: [],
-    warningMessage: 'Chưa phát hiện tương tác đối kháng nguy hiểm giữa các thuốc đã chọn.',
-    clinicalAdvice: 'Uống thuốc đúng liều lượng và giờ giấc. Uống nhiều nước và báo ngay bác sĩ nếu có dấu hiệu bất thường.',
-  };
+  // Gộp, bỏ trùng cặp thuốc (ưu tiên kết quả cục bộ)
+  const pairKey = (d: string[]) => d.map(stripVietnamese).sort().join('|');
+  const localKeys = new Set(localFound.map((i) => pairKey(i.drugs)));
+  const merged = [...localFound, ...aiFound.filter((i) => !localKeys.has(pairKey(i.drugs)))];
+
+  return summarizeInteractions(merged);
 };
 
 // ==============================================================================
@@ -434,168 +611,177 @@ export interface PrescriptionScanResult {
   interactionWarning?: DrugInteractionResult;
 }
 
-export const scanPrescriptionImage = async ({
-  imageBase64,
-  imageUrl,
-}: OCRScanParams): Promise<PrescriptionScanResult> => {
-  const promptInstruction = `
-    Bạn là Trợ lý Dược sĩ Lâm sàng & Chuyên gia Phân tích Đơn thuốc AI (Medical Prescription OCR).
-    Nhiệm vụ: Phân tích kỹ bức ảnh đơn thuốc (bao gồm chữ in, chữ viết tay bác sĩ, tên biệt dược tiếng Việt/quốc tế, liều lượng viết tắt) và trích xuất thông tin thành cấu trúc JSON chuẩn.
+const DEFAULT_SLOT_TIMES = { morning: '08:00', noon: '12:00', evening: '20:00' };
 
-    Các nguyên tắc trích xuất quan trọng:
-    1. Tên thuốc: Nhận diện chính xác tên biệt dược hoặc hoạt chất (ví dụ: "Augmentin 1g", "Paracetamol 500mg", "Amlodipin 5mg", "Nexium 40mg", "Panadol Extra", "Alpha Choay", "Klamentin 500/125").
-    2. Liều dùng & Tần suất:
-       - "Sáng 1, Chiều 1" hoặc "Sáng 1v, Tối 1v" -> timing: morning: true, noon: false, evening: true. frequency: "2 lần/ngày". reminderTimes: ["08:00", "20:00"].
-       - "Sáng 1, Trưa 1, Tối 1" -> timing: morning: true, noon: true, evening: true. frequency: "3 lần/ngày". reminderTimes: ["08:00", "12:00", "20:00"].
-       - "Tối 1 viên trước khi ngủ" -> timing: morning: false, noon: false, evening: true. instructions: "before_sleep". reminderTimes: ["21:30"].
-       - "Uống sau ăn", "sau khi ăn 30p" -> instructions: "after_meal".
-       - "Uống trước ăn" -> instructions: "before_meal".
-       - "Uống cùng bữa ăn" -> instructions: "with_meal".
-       - Số ngày uống: Nếu có số ngày (ví dụ: "uống 5 ngày", "uống 7 ngày", "Số lượng 14 viên / ngày 2 viên -> 7 ngày"), trích xuất trường days là số nguyên.
-    3. Thông tin bệnh viện / cơ sở y tế (facility), tên bác sĩ (doctorName), chẩn đoán bệnh (diagnosis), ngày kê đơn (examinationDate định dạng YYYY-MM-DD).
+const normalizeTimeStr = (t: any): string | null => {
+  const m = String(t || '').match(/^(\d{1,2})[:hH.](\d{2})?/);
+  if (!m) return null;
+  const h = Math.min(23, Math.max(0, parseInt(m[1], 10)));
+  const mi = Math.min(59, Math.max(0, parseInt(m[2] || '0', 10)));
+  return `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+};
 
-    Trả về DUY NHẤT mã JSON theo định dạng chuẩn sau:
-    {
-      "prescriptionName": "Đơn thuốc điều trị ngoại trú",
-      "doctorName": "BS. Nguyễn Văn A",
-      "facility": "Bệnh viện Đa khoa...",
-      "diagnosis": "Viêm đường hô hấp trên",
-      "examinationDate": "YYYY-MM-DD",
-      "medications": [
-        {
-          "name": "Tên thuốc",
-          "dosage": "1 viên/lần, 2 lần/ngày",
-          "frequency": "2 lần/ngày",
-          "timing": { "morning": true, "noon": false, "evening": true },
-          "instructions": "after_meal",
-          "days": 7,
-          "reminderTimes": ["08:00", "20:00"],
-          "notes": "Uống sau ăn 30 phút"
-        }
-      ]
-    }
-  `;
+const normalizeScannedMedication = (m: any): ExtractedPrescriptionMedication | null => {
+  const name = String(m?.name || '').trim();
+  if (!name || name.length < 2) return null;
 
-  if (getAiClient() && (imageBase64 || imageUrl)) {
-    try {
-      const parts: any[] = [{ text: promptInstruction }];
-      if (imageBase64) {
-        let mimeType = 'image/jpeg';
-        const matchMime = imageBase64.match(/^data:(image\/[a-zA-Z+]+);base64,/);
-        if (matchMime) {
-          mimeType = matchMime[1];
-        }
-        const cleanBase64 = imageBase64.replace(/^data:image\/[^;]+;base64,/, '');
-        parts.push({
-          inlineData: {
-            mimeType,
-            data: cleanBase64,
-          },
-        });
-      }
+  const timing = {
+    morning: Boolean(m?.timing?.morning),
+    noon: Boolean(m?.timing?.noon),
+    evening: Boolean(m?.timing?.evening),
+  };
 
-      const response = await callGemini(parts);
-      const rawText = response.text || '';
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-
-      if (jsonMatch) {
-        const parsed: PrescriptionScanResult = JSON.parse(jsonMatch[0]);
-
-        if (Array.isArray(parsed.medications) && parsed.medications.length > 0) {
-          parsed.medications = parsed.medications.map((m: any) => {
-            const timing = m.timing || { morning: true, noon: false, evening: true };
-            let reminderTimes = m.reminderTimes;
-            if (!Array.isArray(reminderTimes) || reminderTimes.length === 0) {
-              reminderTimes = [];
-              if (timing.morning) reminderTimes.push('08:00');
-              if (timing.noon) reminderTimes.push('12:00');
-              if (timing.evening) reminderTimes.push('20:00');
-              if (reminderTimes.length === 0) reminderTimes = ['08:00', '20:00'];
-            }
-            return {
-              name: String(m.name || 'Thuốc chỉ định').trim(),
-              dosage: String(m.dosage || '1 viên/lần').trim(),
-              frequency: String(m.frequency || (reminderTimes.length > 1 ? `${reminderTimes.length} lần/ngày` : '1 lần/ngày')).trim(),
-              timing,
-              instructions: (['before_meal', 'after_meal', 'with_meal', 'before_sleep', 'other'].includes(m.instructions)
-                ? m.instructions
-                : 'after_meal') as any,
-              days: Number(m.days) > 0 ? Number(m.days) : 7,
-              reminderTimes,
-              notes: m.notes ? String(m.notes).trim() : undefined,
-            };
-          });
-
-          // Tự động rà soát tương tác thuốc giữa các thuốc trong đơn
-          if (parsed.medications.length >= 2) {
-            try {
-              const medNames = parsed.medications.map((m) => m.name);
-              const interaction = await checkDrugInteractions(medNames);
-              if (interaction && interaction.hasInteraction) {
-                parsed.interactionWarning = interaction;
-              }
-            } catch (err) {
-              console.warn('Lỗi rà soát tương tác thuốc sau quét đơn:', err);
-            }
-          }
-        }
-
-        return parsed;
-      }
-    } catch (e) {
-      console.warn('Lỗi Gemini Vision OCR đơn thuốc:', (e as Error).message);
-    }
+  let reminderTimes: string[] = Array.isArray(m?.reminderTimes)
+    ? (m.reminderTimes.map(normalizeTimeStr).filter(Boolean) as string[])
+    : [];
+  if (reminderTimes.length === 0) {
+    if (timing.morning) reminderTimes.push(DEFAULT_SLOT_TIMES.morning);
+    if (timing.noon) reminderTimes.push(DEFAULT_SLOT_TIMES.noon);
+    if (timing.evening) reminderTimes.push(m?.instructions === 'before_sleep' ? '21:30' : DEFAULT_SLOT_TIMES.evening);
+  }
+  if (reminderTimes.length === 0) {
+    const perDay = parseInt(String(m?.frequency || '').match(/(\d)\s*lần/)?.[1] || '0', 10);
+    reminderTimes = perDay >= 3 ? ['08:00', '12:00', '20:00'] : perDay === 1 ? ['08:00'] : ['08:00', '20:00'];
+  }
+  reminderTimes = Array.from(new Set(reminderTimes)).sort();
+  if (!timing.morning && !timing.noon && !timing.evening) {
+    reminderTimes.forEach((t) => {
+      const h = parseInt(t.slice(0, 2), 10);
+      if (h < 11) timing.morning = true;
+      else if (h < 16) timing.noon = true;
+      else timing.evening = true;
+    });
   }
 
-  // Dữ liệu mẫu bóc tách thông minh dự phòng (Khi không có mạng hoặc thử nghiệm giả lập)
-  const fallbackMeds: ExtractedPrescriptionMedication[] = [
+  const days = Number(m?.days);
+  return {
+    name,
+    dosage: String(m?.dosage || '1 viên/lần').trim(),
+    frequency: String(m?.frequency || `${reminderTimes.length} lần/ngày`).trim(),
+    timing,
+    instructions: (['before_meal', 'after_meal', 'with_meal', 'before_sleep', 'other'].includes(m?.instructions)
+      ? m.instructions
+      : 'after_meal') as ExtractedPrescriptionMedication['instructions'],
+    days: Number.isFinite(days) && days > 0 && days <= 365 ? Math.round(days) : undefined,
+    reminderTimes,
+    notes: m?.notes ? String(m.notes).trim() : undefined,
+  };
+};
+
+const SAMPLE_PRESCRIPTION: PrescriptionScanResult = {
+  prescriptionName: 'Đơn thuốc mẫu (dữ liệu thử nghiệm)',
+  doctorName: 'BS. CKII Nguyễn Văn Hùng',
+  facility: 'Bệnh viện Tai Mũi Họng',
+  diagnosis: 'Viêm mũi họng cấp tính',
+  medications: [
     {
       name: 'Augmentin 1g (Amoxicillin + Clavulanic acid)',
-      dosage: '1 viên/lần, ngày 2 lần',
+      dosage: '1 viên/lần',
       frequency: '2 lần/ngày',
       timing: { morning: true, noon: false, evening: true },
       instructions: 'after_meal',
       days: 7,
       reminderTimes: ['08:00', '20:00'],
-      notes: 'Uống ngay đầu bữa ăn hoặc sau ăn no',
     },
     {
       name: 'Paracetamol 500mg',
-      dosage: '1 viên/lần khi đau họng hoặc sốt',
+      dosage: '1 viên/lần khi sốt',
       frequency: '3 lần/ngày',
       timing: { morning: true, noon: true, evening: true },
       instructions: 'after_meal',
       days: 5,
       reminderTimes: ['08:00', '13:00', '20:00'],
-      notes: 'Cách nhau tối thiểu 4-6 giờ nếu còn sốt',
     },
-    {
-      name: 'Alpha Choay (Chymotrypsin)',
-      dosage: '2 viên/lần, ngậm dưới lưỡi',
-      frequency: '2 lần/ngày',
-      timing: { morning: true, noon: false, evening: true },
-      instructions: 'after_meal',
-      days: 5,
-      reminderTimes: ['08:00', '20:00'],
-      notes: 'Ngậm dưới lưỡi tan từ từ để giảm phù nề',
-    },
-  ];
+  ],
+};
 
-  return {
-    prescriptionName: 'Đơn thuốc điều trị viêm đường hô hấp',
-    doctorName: 'BS. CKII Nguyễn Văn Hùng',
-    facility: 'Bệnh viện Tai Mũi Họng',
-    diagnosis: 'Viêm mũi họng cấp tính & Phù nề niêm mạc',
-    examinationDate: new Date().toISOString().split('T')[0],
-    medications: fallbackMeds,
-    interactionWarning: {
-      hasInteraction: false,
-      severity: 'none',
-      conflictingDrugs: [],
-      warningMessage: 'Các thuốc trong đơn phối hợp điều trị an toàn, không có tương tác đối kháng.',
-      clinicalAdvice: 'Uống đủ liều lượng và thời gian theo chỉ định của bác sĩ.',
-    },
+export const scanPrescriptionImage = async ({
+  imageBase64,
+  imageUrl,
+}: OCRScanParams): Promise<PrescriptionScanResult> => {
+  // Chỉ trả dữ liệu mẫu khi client chủ động yêu cầu demo (không gửi ảnh)
+  if (!imageBase64 || imageBase64 === 'simulated_ocr_base64_data') {
+    if (imageUrl) {
+      throw new VisionError('Vui lòng gửi ảnh dạng base64 để AI nhận diện đơn thuốc.', 'IMAGE_REQUIRED', 400);
+    }
+    return { ...SAMPLE_PRESCRIPTION, examinationDate: new Date().toISOString().split('T')[0], isSample: true } as any;
+  }
+
+  const prompt = `
+Bạn là dược sĩ lâm sàng người Việt, chuyên đọc đơn thuốc (chữ in và chữ viết tay của bác sĩ Việt Nam).
+Hãy đọc KỸ ảnh và trích xuất CHÍNH XÁC những gì có trong ảnh. TUYỆT ĐỐI không bịa thuốc không có trong ảnh.
+
+Quy tắc:
+1. "name": tên thuốc kèm hàm lượng đúng như ghi trong đơn (VD "Amlodipin 5mg", "Augmentin 1g", "Klamentin 500/125"). Sửa lỗi chính tả rõ ràng của tên biệt dược phổ biến. Bỏ qua dòng không phải thuốc (chữ ký, lời dặn chung, tổng tiền...).
+2. "dosage": liều mỗi lần (VD "1 viên/lần", "2 viên/lần", "5ml/lần").
+3. "timing": buổi uống. "Sáng 1 - Chiều 1" / "S1 C1" / "ngày 2 lần" => morning=true, evening=true. "Trưa" => noon=true. "Tối" / "Chiều" => evening=true.
+4. "frequency": dạng "N lần/ngày".
+5. "instructions": "before_meal" (trước ăn), "after_meal" (sau ăn / không ghi), "with_meal" (trong bữa ăn), "before_sleep" (trước khi ngủ), "other".
+6. "days": số ngày dùng. Nếu đơn ghi tổng số lượng (VD "SL: 14 viên") và liều/ngày (2 viên/ngày) => days = 14/2 = 7. Nếu không xác định được thì để null.
+7. "reminderTimes": giờ nhắc dạng "HH:mm" theo buổi (sáng 08:00, trưa 12:00, chiều/tối 20:00, trước ngủ 21:30). Nếu đơn ghi giờ cụ thể thì dùng giờ đó.
+8. "examinationDate": ngày kê đơn dạng YYYY-MM-DD (nếu không có thì null).
+9. Nếu ảnh KHÔNG phải đơn thuốc / không đọc được, trả "isPrescription": false và "medications": [].
+
+Chỉ trả về JSON đúng cấu trúc:
+{
+  "isPrescription": true,
+  "prescriptionName": "string | null",
+  "doctorName": "string | null",
+  "facility": "string | null",
+  "diagnosis": "string | null",
+  "examinationDate": "YYYY-MM-DD | null",
+  "medications": [
+    {
+      "name": "string",
+      "dosage": "string",
+      "frequency": "string",
+      "timing": { "morning": boolean, "noon": boolean, "evening": boolean },
+      "instructions": "before_meal | after_meal | with_meal | before_sleep | other",
+      "days": number | null,
+      "reminderTimes": ["HH:mm"],
+      "notes": "string | null"
+    }
+  ]
+}`;
+
+  const raw: any = await runVisionJson(prompt, imageBase64);
+
+  const medications = (Array.isArray(raw?.medications) ? raw.medications : [])
+    .map(normalizeScannedMedication)
+    .filter(Boolean) as ExtractedPrescriptionMedication[];
+
+  if (raw?.isPrescription === false || medications.length === 0) {
+    throw new VisionError(
+      'Không tìm thấy thuốc nào trong ảnh. Hãy chụp thẳng, rõ nét, đủ sáng toàn bộ phần kê thuốc của đơn.',
+      'NO_MEDICATION_FOUND',
+      422
+    );
+  }
+
+  const examinationDate =
+    typeof raw?.examinationDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.examinationDate)
+      ? raw.examinationDate
+      : undefined;
+
+  const result: PrescriptionScanResult = {
+    prescriptionName: raw?.prescriptionName || undefined,
+    doctorName: raw?.doctorName || undefined,
+    facility: raw?.facility || undefined,
+    diagnosis: raw?.diagnosis || undefined,
+    examinationDate,
+    medications,
   };
+
+  if (medications.length >= 2) {
+    try {
+      const interaction = await checkDrugInteractions(medications.map((m) => m.name));
+      if (interaction?.hasInteraction) result.interactionWarning = interaction;
+    } catch (err) {
+      console.warn('Lỗi rà soát tương tác thuốc sau quét đơn:', err);
+    }
+  }
+
+  return result;
 };
 
 // ==============================================================================

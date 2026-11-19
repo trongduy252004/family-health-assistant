@@ -33,6 +33,8 @@ import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
 import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { AllRemindersView } from './AllRemindersView';
+import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 export type StreamModule = 'daily' | 'treatment' | 'vaccine';
@@ -146,6 +148,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     return new Date();
   });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
+  // Chế độ xem: theo ngày đang chọn hoặc toàn bộ lịch nhắc
+  const [dailyViewMode, setDailyViewMode] = useState<'by_date' | 'all'>('by_date');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [menuReminderData, setMenuReminderData] = useState<{
@@ -542,6 +546,21 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     setShowDatePickerModal(true);
   };
 
+  // Chỉ kiểm tra tương tác giữa các thuốc ĐANG dùng (bỏ lịch đã tạm dừng / đã kết thúc)
+  const activeMedicationNames = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const names = reminders
+      .filter((r) => r.reminder_type === 'medication' && r.is_active !== false)
+      .filter((r) => {
+        const { endDate } = getReminderDateRange(r);
+        return !endDate || endDate.getTime() >= todayStart.getTime();
+      })
+      .map((r) => (r.title || '').replace(/^(nhắc\s*)?(uống|dùng)\s*(thuốc)?\s*:?\s*/i, '').trim())
+      .filter(Boolean);
+    return Array.from(new Set(names));
+  }, [reminders]);
+
   // Lọc 1: Lịch dùng thuốc & đo sinh hiệu trong ngày hôm đó (theo điều kiện lặp lại frequency_type)
   const dailyReminders = reminders.filter((r) => {
     if (r.reminder_type === 'vaccination' || r.reminder_type === 'appointment' || r.reminder_type === 'checkup') return false;
@@ -722,8 +741,45 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#129477']} />
           }
         >
+          {/* Chuyển chế độ xem: Theo ngày / Toàn bộ lịch nhắc */}
+          <View style={styles.viewModeRow}>
+            <TouchableOpacity
+              style={[styles.viewModeBtn, dailyViewMode === 'by_date' && styles.viewModeBtnActive]}
+              onPress={() => setDailyViewMode('by_date')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.viewModeText, dailyViewMode === 'by_date' && styles.viewModeTextActive]}>🗓 Theo ngày</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.viewModeBtn, dailyViewMode === 'all' && styles.viewModeBtnActive]}
+              onPress={() => setDailyViewMode('all')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.viewModeText, dailyViewMode === 'all' && styles.viewModeTextActive]}>
+                📋 Tất cả lịch nhắc ({reminders.length})
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {loading && !refreshing ? (
             <LoadingState message="Đang tải lịch y tế..." />
+          ) : dailyViewMode === 'all' ? (
+            <View style={styles.sectionContainer}>
+              <DrugInteractionBanner medicationNames={activeMedicationNames} />
+              <AdherenceReportCard
+                memberId={activeMember?.memberId}
+                refreshKey={Object.keys(localStatuses).length + reminders.length}
+              />
+              <AllRemindersView
+                memberId={activeMember?.memberId}
+                memberName={activeMember?.displayName}
+                reminders={reminders}
+                canEdit={canOperateActiveMember}
+                onViewDetails={handleViewReminderDetails}
+                onEdit={handleEditReminder}
+                onDelete={handleDeleteReminder}
+              />
+            </View>
           ) : (
             <>
               {/* Lịch dùng thuốc hàng ngày (Daily Schedule) */}
@@ -810,11 +866,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 </View>
 
                 {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
-                <DrugInteractionBanner
-                  medicationNames={reminders
-                    .filter((r) => r.reminder_type === 'medication')
-                    .map((r) => r.title)}
-                />
+                <DrugInteractionBanner medicationNames={activeMedicationNames} />
 
                 {dailyReminders.length === 0 ? (
                   <View style={styles.emptyCard}>
@@ -1171,6 +1223,29 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 };
 
 const styles = StyleSheet.create({
+  viewModeRow: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 12,
+  },
+  viewModeBtn: {
+    flex: 1,
+    paddingVertical: 9,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  viewModeBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  viewModeText: { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  viewModeTextActive: { color: '#129477' },
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',

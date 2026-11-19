@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+outputs/
+vncorenlp/
+*.pt
+*.bin
+*.safetensors

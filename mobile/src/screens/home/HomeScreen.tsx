@@ -44,6 +44,8 @@ import { HealthInsurance } from '../../types';
 import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
 import { isReminderActiveOnDate, formatDateVN } from '../../utils/datetime';
+import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
+import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
@@ -681,6 +683,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 </TouchableOpacity>
               );
             })}
+          </View>
+        )}
+
+        {/* 4b. AI chủ động: xu hướng sinh hiệu & tuân thủ uống thuốc của thành viên đang chọn */}
+        {activeMember?.memberId && (
+          <View style={{ marginHorizontal: spacing.md }}>
+            <VitalsTrendInsightCard memberId={activeMember.memberId} refreshKey={vitals[0]?.id || vitals.length} compact />
+            <AdherenceReportCard memberId={activeMember.memberId} compact />
           </View>
         )}
 

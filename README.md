@@ -41,15 +41,14 @@ Trong bối cảnh chuyển đổi số y tế và xu hướng Y học 4.0, các
 
 ## 🏗️ KIẾN TRÚC HỆ THỐNG VÀ PHÂN QUYỀN
 
-### 1. Kiến trúc Monorepo 3 tầng
+### 1. Kiến trúc Monorepo
 ```
 family-health-assistant/
-├── backend/          # RESTful API Server (Node.js, Express, TypeScript, JWT, PostgreSQL)
-├── web/              # Cổng Web Quản trị & Y tế Gia đình (React 19, TypeScript, Vite)
-├── mobile/           # Ứng dụng Di động Đa nền tảng (React Native, Expo SDK 57, TypeScript)
-├── docs/             # Tài liệu kiểm toán (AUDIT.md), tối ưu DB, báo cáo test & triển khai
-└── tailieu.docx      # Bản đặc tả yêu cầu nghiệp vụ chuẩn
+├── backend/          # RESTful API Server (Node.js, Express, TypeScript, JWT, PostgreSQL) + phục vụ bản mobile chạy trên trình duyệt
+├── mobile/           # Ứng dụng Di động Đa nền tảng (React Native, Expo, TypeScript) — giao diện duy nhất của hệ thống
+└── ai-training/      # Script fine-tune ViHealthBERT (phân loại ý định & NER y tế tiếng Việt) + tài liệu thực nghiệm
 ```
+> Cổng Web quản trị (React/Vite) đã được gỡ bỏ — toàn bộ nghiệp vụ thực hiện trên ứng dụng mobile.
 
 ### 2. Mô hình 4 Tác nhân (Actors) theo chuẩn phân quyền RBAC
 1. **Trưởng nhóm (Family Owner):** Người khởi tạo nhóm gia đình, nắm quyền quản trị tối cao. Bổ nhiệm/bãi nhiệm Phó nhóm, xóa thành viên thường, giải tán nhóm hoặc chuyển giao quyền trước khi rời nhóm. Quản lý toàn quyền dữ liệu của bản thân và các thành viên phụ thuộc (trẻ em, người cao tuổi không dùng smartphone).
@@ -69,15 +68,30 @@ family-health-assistant/
 | **4. Chỉ số sinh hiệu & Cảnh báo**| 5 | Ghi nhận 5 nhóm sinh hiệu (HA, Đường huyết, BMI, Thân nhiệt, SpO2), Biểu đồ xu hướng, Cảnh báo ngưỡng WHO, Điểm sức khỏe gia đình (Health Score 100đ), Cấp cứu SOS GPS. |
 | **5. Lịch y tế & Nhắc nhở** | 3 | Wheel Time Picker, Lịch ma trận/Agenda trực quan chấm màu theo sự kiện, Thông báo offline/online & ghi nhận tuân thủ y lệnh ("Đã uống" / "Bỏ qua"). |
 | **6. Chi phí y tế & Bảo hiểm** | 4 | Quản lý thẻ BHYT số 2 mặt, Ghi nhận chi phí (khám, xét nghiệm, thuốc, BHYT chi trả), Thống kê tài chính toàn gia đình, Xuất tóm tắt lâm sàng kèm mã QR Bác sĩ. |
-| **7. Trợ lý AI Y tế 4.0** | 6 | Hỏi đáp y tế GPT-4.0 RAG, Sàng lọc triệu chứng chuẩn Ada Health (3 mức rủi ro), Nhập liệu giọng nói (Voice AI), Phân tích xét nghiệm (ALT, Glucose...), Tóm tắt bệnh án, Dự báo xu hướng sức khỏe 14 ngày. |
+| **7. Trợ lý AI Y tế** | 8 | Hỏi đáp y tế theo ngữ cảnh gia đình (Gemini + RAG), Sàng lọc triệu chứng (3 mức rủi ro), Nhập liệu giọng nói, Quét đơn thuốc & màn hình máy đo (Gemini Vision), Phân tích xét nghiệm, Tóm tắt bệnh án, **Phân tích xu hướng sinh hiệu & cảnh báo sớm**, **Báo cáo tuân thủ uống thuốc**. |
+
+---
+
+## 🤖 KIẾN TRÚC TRỢ LÝ AI
+
+| Thành phần | Vị trí trong code | Mô tả |
+| :--- | :--- | :--- |
+| **Chat AI theo ngữ cảnh gia đình** | `backend/src/services/ai.service.ts` (`generateHealthAdvice`) | Tự nhận diện 9 loại câu hỏi (thuốc, tiêm chủng, sinh hiệu, xét nghiệm, cấp cứu...). Ghép **hồ sơ sức khỏe của thành viên** (tuổi, dị ứng, bệnh nền, thuốc đang dùng, bệnh án gần đây, sổ tiêm chủng, xu hướng sinh hiệu 30 ngày, tỉ lệ tuân thủ 14 ngày) + **6 lượt hội thoại gần nhất** + **tri thức RAG** rồi gửi Gemini. Câu trả lời hiển thị kèm **nguồn dữ liệu đã dùng**. Câu cấp cứu luôn được nhắc gọi 115. |
+| **Phân tích xu hướng sinh hiệu** | `backend/src/services/healthInsights.service.ts` · `GET /api/insights/vitals-trend/:memberId?days=30` | Hồi quy tuyến tính theo thời gian (thay đổi/tuần), so sánh nửa đầu – nửa sau kỳ, hệ số biến thiên, số lần vượt ngưỡng WHO/ADA cho 8 chỉ số. Sinh cảnh báo (huyết áp cao kéo dài / có xu hướng tăng, hạ đường huyết, đường huyết dao động, SpO2 giảm, tăng/sụt cân nhanh, sốt nhiều lần...) kèm khuyến nghị. Gemini chỉ viết đoạn tóm tắt từ số liệu đã tính. |
+| **Báo cáo tuân thủ uống thuốc** | `GET /api/insights/adherence/:memberId?days=30` | Đối chiếu lịch nhắc uống thuốc (tần suất, khoảng ngày) với nhật ký "Đã uống / Bỏ qua": tỉ lệ từng thuốc, theo tuần, chuỗi ngày liên tiếp, ngày trong tuần hay quên, gợi ý cải thiện từ AI. |
+| **Quét đơn thuốc / máy đo / bệnh án** | `backend/src/services/geminiVision.ts` | Gemini Vision ép trả JSON, tự chuyển model khi lỗi, kiểm tra hợp lệ số liệu; báo lỗi rõ ràng thay vì trả dữ liệu mẫu. |
+| **Kiểm tra tương tác thuốc** | `checkDrugInteractions` trong `ai.service.ts` | ~30 nhóm hoạt chất (kèm biệt dược VN) & ~30 cặp tương tác + phát hiện trùng hoạt chất, bổ sung bằng AI. |
+| **Giãn cách mũi tiêm** | `vaccineIntervalRules.ts` (mobile & backend) | Khoảng cách tối thiểu/khuyến nghị và thời gian bảo vệ của ~22 loại vắc-xin. |
+| **ViHealthBERT (thực nghiệm)** | `ai-training/` | Fine-tune mô hình ngôn ngữ y tế tiếng Việt cho phân loại ý định câu hỏi & NER (triệu chứng, thuốc, thủ thuật, liều). Xem `ai-training/README.md`. |
+
+Trên app mobile: thẻ **"AI phân tích xu hướng sinh hiệu"** ở Trang chủ và tab Sinh hiệu; thẻ **"Báo cáo tuân thủ uống thuốc"** ở Trang chủ và Lịch nhắc → "Tất cả lịch nhắc".
 
 ---
 
 ## 🛠️ CÔNG NGHỆ SỬ DỤNG
 - **Backend API:** Node.js, Express Framework, TypeScript, PostgreSQL (Neon Cloud / Local), pg Pool, In-Memory Failover Store.
-- **Web Admin Portal:** React 19, TypeScript, Vite, CSS Modules, Lucide Icons, Canvas Charts.
 - **Mobile Application:** React Native (0.86), Expo SDK 57, TypeScript, React Navigation v7, Expo Notifications, Expo Image Picker, Expo Secure Store.
-- **Trí tuệ nhân tạo (AI):** Google Gemini Multimodal Vision API, Local Vector Medical Knowledge Base (RAG).
+- **Trí tuệ nhân tạo (AI):** Google Gemini (chat & Vision), kho tri thức y khoa cục bộ cho RAG, thuật toán phân tích xu hướng/tuân thủ; ViHealthBERT (PyTorch, HuggingFace Transformers) cho thực nghiệm NLP y tế tiếng Việt.
 - **Bảo mật & Mã hóa:** JSON Web Token (JWT), bcryptjs (salt rounds 10), OTP 6 chữ số có thời hạn 60s.
 
 ---
@@ -119,15 +133,7 @@ npm run dev
 # Kiểm tra trạng thái: http://localhost:5001/api/health
 ```
 
-### 2. Khởi chạy Cổng Web Quản trị (Web Portal)
-```bash
-cd web
-npm install
-npm run dev
-# Truy cập giao diện tại: http://localhost:3000
-```
-
-### 3. Khởi chạy Ứng dụng Di động (Mobile App)
+### 2. Khởi chạy Ứng dụng Di động (Mobile App)
 ```bash
 cd mobile
 npm install
@@ -152,25 +158,27 @@ node backend/scripts/test_comprehensive.js
 
 ## 📦 HƯỚNG DẪN BUILD & ĐÓNG GÓI SẢN PHẨM
 
-### 1. Đóng gói Web Admin Portal
-```bash
-cd web
-npm run build
-# Bản build tối ưu sẵn sàng deploy nằm trong thư mục web/dist/
-```
-
-### 2. Đóng gói Backend API
+### 1. Đóng gói Backend API
 ```bash
 cd backend
 npm run build
 # Bản build Node.js JavaScript thuần nằm trong thư mục backend/dist/
 ```
 
-### 3. Đóng gói Ứng dụng Mobile (.APK cho Android)
+### 2. Đóng gói Ứng dụng Mobile (.APK cho Android)
 ```bash
 cd mobile
 # Build file APK nội bộ qua Expo EAS:
 npx eas build -p android --profile preview
+```
+
+### 3. Huấn luyện mô hình ViHealthBERT (tuỳ chọn)
+```bash
+cd ai-training
+pip install -r requirements.txt   # Python 3.9–3.11
+python build_intent_dataset.py
+python train_intent.py --epochs 5
+python train_ner.py --epochs 10
 ```
 
 ---

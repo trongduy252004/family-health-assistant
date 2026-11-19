@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { pool } from '../config/db';
+import { runVisionJson, VisionError } from './geminiVision';
 
 const isValidGeminiKey = (key?: string): boolean => {
   if (!key) return false;
@@ -344,73 +345,113 @@ export const parseHealthLogFromMeterImage = async (
   imageBase64: string,
   _memberId?: string
 ): Promise<ParsedHealthLog> => {
-  const cleanBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+  const prompt = `
+Bạn là chuyên gia đọc màn hình thiết bị y tế gia đình (máy đo huyết áp Omron/Microlife/Beurer, máy đo đường huyết Accu-Chek/OneTouch/On Call,
+máy SpO2 kẹp ngón tay, nhiệt kế điện tử, cân điện tử, thước đo chiều cao).
 
-  if (getAiClient()) {
-    try {
-      const prompt = `
-        Bạn là Hệ thống AI Chuyên gia Thị giác Máy tính Y tế (Medical Device Screen Multimodal Vision OCR).
-        Nhiệm vụ: Phân tích ảnh chụp màn hình thiết bị đo sức khỏe (ví dụ: màn hình máy đo huyết áp điện tử Omron / Microlife, máy đo đường huyết Accu-Chek / OneTouch, máy đo độ bão hòa oxy SpO2 kẹp ngón tay, nhiệt kế điện tử hồng ngoại, cân điện tử...).
-        
-        Bóc tách TẤT CẢ các chỉ số đo hiển thị trên màn hình và trả về đúng 1 JSON duy nhất:
-        {
-          "logType": "vitals",
-          "confidence": 0.95,
-          "extractedVitals": {
-            "systolicBp": number | null,
-            "diastolicBp": number | null,
-            "heartRate": number | null,
-            "spO2": number | null,
-            "bloodGlucose": number | null,
-            "glucoseState": "fasting" | "after_meal" | "random" | null,
-            "temperature": number | null,
-            "weight": number | null,
-            "height": number | null,
-            "warningLevel": "normal" | "warning" | "danger"
-          },
-          "displayText": "Tóm tắt các chỉ số nhận diện từ máy đo bằng tiếng Việt",
-          "clinicalNote": "Nhận xét lâm sàng ngắn gọn về các chỉ số đọc được từ thiết bị"
-        }
-      `;
+Đọc CHÍNH XÁC các con số đang hiển thị trên màn hình (thường là màn hình LCD 7 đoạn). Không bịa số không có trong ảnh.
+Hướng dẫn nhận diện:
+- Máy huyết áp: số lớn nhất ở trên là SYS (tâm thu, mmHg), số dưới là DIA (tâm trương), số nhỏ cạnh biểu tượng trái tim/"PULSE"/"/min" là nhịp tim.
+- Máy SpO2: số cạnh "%SpO2" là SpO2, số cạnh "PR"/"bpm"/biểu tượng trái tim là nhịp tim.
+- Máy đường huyết: đọc giá trị và ĐƠN VỊ hiển thị ("mg/dL" hoặc "mmol/L"). Ghi đơn vị vào "glucoseUnit".
+  Nếu máy có biểu tượng quả táo/ "AC" => fasting, quả táo bị cắn / "PC" => after_meal, còn lại => random.
+- Nhiệt kế: số dạng 36.5 (°C). Nếu hiển thị °F thì đổi sang °C.
+- Cân: số kg. Thước: số cm.
+- Màn hình bị lóa / mờ / không phải thiết bị đo => để tất cả chỉ số null và confidence thấp.
 
-      const parts: any[] = [
-        { text: prompt },
-        {
-          inlineData: {
-            mimeType: 'image/jpeg',
-            data: cleanBase64,
-          },
-        },
-      ];
+Trả về đúng 1 JSON:
+{
+  "deviceType": "blood_pressure" | "glucose" | "spo2" | "thermometer" | "scale" | "height" | "unknown",
+  "confidence": number (0-1),
+  "extractedVitals": {
+    "systolicBp": number | null,
+    "diastolicBp": number | null,
+    "heartRate": number | null,
+    "spO2": number | null,
+    "bloodGlucose": number | null,
+    "glucoseUnit": "mg/dL" | "mmol/L" | null,
+    "glucoseState": "fasting" | "after_meal" | "random" | null,
+    "temperature": number | null,
+    "weight": number | null,
+    "height": number | null
+  },
+  "displayText": "Tóm tắt chỉ số đọc được bằng tiếng Việt",
+  "clinicalNote": "Nhận xét ngắn gọn"
+}`;
 
-      const response = await callGemini(parts);
+  const raw: any = await runVisionJson(prompt, imageBase64);
+  const v = raw?.extractedVitals || {};
+  const num = (x: any, min: number, max: number): number | undefined => {
+    const n = typeof x === 'string' ? parseFloat(x.replace(',', '.')) : Number(x);
+    return Number.isFinite(n) && n >= min && n <= max ? n : undefined;
+  };
 
-      const raw = response.text || '';
-      const match = raw.match(/\{[\s\S]*\}/);
-      if (match) {
-        return JSON.parse(match[0]);
-      }
-    } catch (e) {
-      console.warn('Lỗi phân tích ảnh máy đo bằng AI Vision:', (e as Error).message);
+  const vitals: NonNullable<ParsedHealthLog['extractedVitals']> = {};
+  let sys = num(v.systolicBp, 50, 280);
+  let dia = num(v.diastolicBp, 30, 180);
+  if (sys && dia && dia > sys) [sys, dia] = [dia, sys];
+  if (sys && dia) {
+    vitals.systolicBp = Math.round(sys);
+    vitals.diastolicBp = Math.round(dia);
+  }
+  const hr = num(v.heartRate, 30, 230);
+  if (hr) vitals.heartRate = Math.round(hr);
+  const sp = num(v.spO2, 50, 100);
+  if (sp) vitals.spO2 = Math.round(sp);
+
+  let glu = num(v.bloodGlucose, 1, 700);
+  if (glu !== undefined) {
+    // Biểu mẫu trong app dùng mg/dL → quy đổi nếu máy hiển thị mmol/L
+    const isMmol = String(v.glucoseUnit || '').toLowerCase().includes('mmol') || glu < 35;
+    if (isMmol) glu = Math.round(glu * 18);
+    if (glu >= 20 && glu <= 700) {
+      vitals.bloodGlucose = Math.round(glu);
+      vitals.glucoseState = ['fasting', 'after_meal', 'random'].includes(v.glucoseState) ? v.glucoseState : 'random';
     }
   }
 
-  // Fallback mẫu thông minh nếu không có kết nối Vision
+  let temp = num(v.temperature, 30, 115);
+  if (temp !== undefined && temp > 45) temp = Math.round(((temp - 32) * 5) / 9 * 10) / 10;
+  if (temp !== undefined && temp >= 30 && temp <= 45) vitals.temperature = temp;
+  const w = num(v.weight, 1, 300);
+  if (w) vitals.weight = w;
+  const h = num(v.height, 30, 250);
+  if (h) vitals.height = h;
+
+  if (Object.keys(vitals).length === 0) {
+    throw new VisionError(
+      'Không đọc được chỉ số nào trên màn hình máy đo. Hãy chụp thẳng góc, đủ sáng, tránh lóa và lấy trọn màn hình.',
+      'NO_VITALS_FOUND',
+      422
+    );
+  }
+
+  let warningLevel: 'normal' | 'warning' | 'danger' = 'normal';
+  if ((vitals.systolicBp && (vitals.systolicBp >= 180 || vitals.systolicBp < 90)) || (vitals.spO2 && vitals.spO2 < 90) ||
+      (vitals.bloodGlucose && (vitals.bloodGlucose < 70 || vitals.bloodGlucose >= 250)) || (vitals.temperature && vitals.temperature >= 39.5)) {
+    warningLevel = 'danger';
+  } else if ((vitals.systolicBp && vitals.systolicBp >= 140) || (vitals.diastolicBp && vitals.diastolicBp >= 90) ||
+      (vitals.spO2 && vitals.spO2 < 95) || (vitals.bloodGlucose && vitals.bloodGlucose >= 126) ||
+      (vitals.temperature && vitals.temperature >= 37.5) || (vitals.heartRate && (vitals.heartRate > 100 || vitals.heartRate < 50))) {
+    warningLevel = 'warning';
+  }
+  vitals.warningLevel = warningLevel;
+
+  const parts: string[] = [];
+  if (vitals.systolicBp) parts.push(`Huyết áp ${vitals.systolicBp}/${vitals.diastolicBp} mmHg`);
+  if (vitals.heartRate) parts.push(`Nhịp tim ${vitals.heartRate} bpm`);
+  if (vitals.spO2) parts.push(`SpO2 ${vitals.spO2}%`);
+  if (vitals.bloodGlucose) parts.push(`Đường huyết ${vitals.bloodGlucose} mg/dL`);
+  if (vitals.temperature) parts.push(`Nhiệt độ ${vitals.temperature}°C`);
+  if (vitals.weight) parts.push(`Cân nặng ${vitals.weight} kg`);
+  if (vitals.height) parts.push(`Chiều cao ${vitals.height} cm`);
+
   return {
     logType: 'vitals',
-    confidence: 0.9,
-    extractedVitals: {
-      systolicBp: 122,
-      diastolicBp: 78,
-      heartRate: 72,
-      spO2: 98,
-      bloodGlucose: 5.6,
-      glucoseState: 'fasting',
-      temperature: 36.6,
-      warningLevel: 'normal',
-    },
-    displayText: 'Huyết áp 122/78 mmHg • Nhịp tim 72 bpm • SpO2 98%',
-    clinicalNote: '✅ Chỉ số nhận diện từ máy đo điện tử hoàn toàn bình thường và ổn định.',
+    confidence: num(raw?.confidence, 0, 1) ?? 0.8,
+    extractedVitals: vitals,
+    displayText: parts.join(' • '),
+    clinicalNote: String(raw?.clinicalNote || ''),
   };
 };
 

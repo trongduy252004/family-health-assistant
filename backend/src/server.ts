@@ -17,6 +17,7 @@ import emergencyRoutes from './routes/emergency.routes';
 import reportRoutes from './routes/report.routes';
 import treatmentRoutes from './routes/treatment.routes';
 import vaccineRoutes from './routes/vaccine.routes';
+import insightsRoutes from './routes/insights.routes';
 
 dotenv.config();
 
@@ -58,6 +59,7 @@ app.use('/api/insurances', insuranceRoutes);
 app.use('/api/ai', aiRoutes);
 app.use('/api/emergency', emergencyRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/insights', insightsRoutes);
 
 app.get('/api/health', async (req: Request, res: Response) => {
   try {
@@ -90,7 +92,7 @@ app.get('/api/health', async (req: Request, res: Response) => {
   }
 });
 
-// Phục vụ trực tiếp bản build Mobile App (Expo Web) và Web Portal (Hỗ trợ cả Cloud 24/7 & Local)
+// Phục vụ trực tiếp bản build Mobile App (Expo Web) (Hỗ trợ cả Cloud 24/7 & Local)
 const resolveStaticDir = (candidates: string[]): string | null => {
   for (const candidate of candidates) {
     if (fs.existsSync( path.join(candidate, 'index.html') )) {
@@ -106,24 +108,10 @@ const mobileDistPath = resolveStaticDir([
   path.resolve(process.cwd(), 'public/mobile'),
 ]);
 
-const webDistPath = resolveStaticDir([
-  path.resolve(__dirname, '../../web/dist'),
-  path.resolve(__dirname, '../public/portal'),
-  path.resolve(process.cwd(), 'public/portal'),
-]);
-
-if (webDistPath) {
-  app.use('/assets', express.static(path.join(webDistPath, 'assets')));
-  app.use('/portal', express.static(webDistPath));
-  app.use('/portal', (_req: Request, res: Response) => {
-    res.sendFile(path.join(webDistPath, 'index.html'));
-  });
-}
-
 if (mobileDistPath) {
   app.use(express.static(mobileDistPath));
   app.use((req: Request, res: Response, next: NextFunction) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/portal')) {
+    if (req.path.startsWith('/api')) {
       return next();
     }
     res.sendFile(path.join(mobileDistPath, 'index.html'));

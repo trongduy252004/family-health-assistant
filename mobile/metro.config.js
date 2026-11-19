@@ -39,13 +39,13 @@ config.server = {
           const proxyToCloud = () => {
             const cloudReq = https.request(
               {
-                hostname: 'family-health-assistant-production-5478.up.railway.app',
+                hostname: 'family-health-assistant-production-9491b214.up.railway.app',
                 port: 443,
                 path: req.url,
                 method: req.method,
                 headers: {
                   ...forwardHeaders,
-                  host: 'family-health-assistant-production-5478.up.railway.app',
+                  host: 'family-health-assistant-production-9491b214.up.railway.app',
                 },
               },
               (cloudRes) => {
