@@ -656,18 +656,26 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         .map((item) => String(item.administered_date || item.scheduled_date || '').slice(0, 10))
         .filter(Boolean)
         .sort();
-      const nextDueDate = pendingDates[0] || '';
+      // Mũi "quá hạn" từ hơn 1 năm trước (VD mũi trẻ em của người lớn tuổi chưa từng ghi nhận) không còn là việc gấp
+      const oneYearAgo = (() => {
+        const d = new Date();
+        d.setFullYear(d.getFullYear() - 1);
+        return d.toISOString().slice(0, 10);
+      })();
+      const nextDueDate = pendingDates.find((d) => d >= oneYearAgo) || '';
+      const longMissedDate = !nextDueDate && pendingDates.length > 0 ? pendingDates[0] : '';
       const lastDoneDate = doneDates[doneDates.length - 1] || '';
-      return { ...group, completed, total, ages, items: dedupedItems, nextDueDate, lastDoneDate };
+      return { ...group, completed, total, ages, items: dedupedItems, nextDueDate, lastDoneDate, longMissedDate };
     }).sort((a, b) => {
-      // 1. Bệnh còn mũi cần tiêm: ngày gần nhất lên đầu (quá hạn → sắp tới → xa hơn)
+      // 1. Mũi cần tiêm (quá hạn trong 1 năm hoặc sắp tới): ngày gần nhất lên đầu
       if (a.nextDueDate && b.nextDueDate) return a.nextDueDate.localeCompare(b.nextDueDate) || a.name.localeCompare(b.name, 'vi');
       if (a.nextDueDate) return -1;
       if (b.nextDueDate) return 1;
-      // 2. Bệnh đã tiêm đủ: mũi tiêm gần đây nhất lên trước
+      // 2. Bệnh đã có mũi tiêm: mũi tiêm gần đây nhất lên trước
       if (a.lastDoneDate && b.lastDoneDate) return b.lastDoneDate.localeCompare(a.lastDoneDate);
       if (a.lastDoneDate) return -1;
       if (b.lastDoneDate) return 1;
+      // 3. Mũi theo độ tuổi chưa từng ghi nhận từ lâu
       return a.name.localeCompare(b.name, 'vi');
     });
   }, [lifetimeVaccines, deduplicateDiseaseDoses]);
@@ -1430,6 +1438,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                             </Text>
                           ) : card.lastDoneDate ? (
                             <Text style={styles.diseaseLastDone}>✅ Tiêm gần nhất: {formatVNDate(card.lastDoneDate)}</Text>
+                          ) : card.longMissedDate ? (
+                            <Text style={styles.diseaseLastDone}>📋 Chưa ghi nhận (lịch theo độ tuổi từ {formatVNDate(card.longMissedDate).slice(-4)})</Text>
                           ) : null}
                         </View>
                         <View style={styles.diseaseCardMeta}>
