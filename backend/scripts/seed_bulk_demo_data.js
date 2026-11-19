@@ -14,8 +14,9 @@
  *      "mũi gần nhất lên đầu" & quy tắc giãn cách).
  *   6. Lịch sử hội thoại Trợ lý AI.
  *
- * An toàn khi chạy nhiều lần: mọi bản ghi do script tạo đều được gắn nhãn [DEMO+] (hoặc danh sách
- * cố định) và được xoá trước khi nạp lại. KHÔNG đụng tới dữ liệu do người dùng tự nhập.
+ * An toàn khi chạy nhiều lần: id của mọi bản ghi do script tạo được lưu trong bảng demo_seed_rows và
+ * được xoá trước khi nạp lại (không gắn nhãn vào nội dung nên không lộ ra giao diện).
+ * KHÔNG đụng tới dữ liệu do người dùng tự nhập.
  *
  * Chạy:  cd backend && node scripts/seed_bulk_demo_data.js
  */
@@ -105,10 +106,24 @@ async function main() {
 
   await client.query('BEGIN');
   try {
-    // ---------------------------------------------------------------- Dọn dữ liệu [DEMO+] cũ
-    await client.query(`DELETE FROM vital_signs WHERE family_member_id = ANY($1::uuid[]) AND notes LIKE $2`, [memberIds, `%${TAG}%`]);
-    await client.query(`DELETE FROM reminders WHERE family_member_id = ANY($1::uuid[]) AND notes LIKE $2`, [memberIds, `%${TAG}%`]);
-    await client.query(`DELETE FROM vaccine_schedules WHERE family_member_id = ANY($1::uuid[]) AND notes LIKE $2`, [memberIds, `%${TAG}%`]);
+    // ---------------------------------------------------------------- Bảng ghi nhớ các bản ghi do seed tạo
+    await client.query(`CREATE TABLE IF NOT EXISTS demo_seed_rows (
+      table_name VARCHAR(40) NOT NULL, row_id UUID NOT NULL, created_at TIMESTAMPTZ DEFAULT NOW(),
+      PRIMARY KEY (table_name, row_id))`);
+    // Tương thích bản seed cũ: chuyển các bản ghi còn nhãn [DEMO+] sang bảng ghi nhớ
+    for (const t of ['vital_signs', 'reminders', 'vaccine_schedules']) {
+      await client.query(
+        `INSERT INTO demo_seed_rows (table_name, row_id) SELECT $1, id FROM ${t} WHERE notes LIKE $2 ON CONFLICT DO NOTHING`,
+        [t, `%${TAG}%`]
+      );
+    }
+    // Dọn dữ liệu demo của lần chạy trước
+    for (const t of ['vital_signs', 'reminders', 'vaccine_schedules']) {
+      await client.query(`DELETE FROM ${t} WHERE id IN (SELECT row_id FROM demo_seed_rows WHERE table_name = $1)`, [t]);
+      await client.query(`DELETE FROM demo_seed_rows WHERE table_name = $1`, [t]);
+    }
+    const track = (table, id) =>
+      client.query(`INSERT INTO demo_seed_rows (table_name, row_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [table, id]);
 
     // ================================================================ 1. SINH HIỆU 120 NGÀY
     console.log('1. Nạp sinh hiệu 120 ngày có xu hướng...');
@@ -116,7 +131,9 @@ async function main() {
     const vitals = [];
     const push = (mem, rec, daysAgo, hh, mm, data, note) => {
       const v = { ...data };
-      vitals.push({ mem, rec, at: vnTime(daysAgo, hh, mm), v, note: `${note} ${TAG}` });
+      const at = vnTime(daysAgo, hh, mm);
+      if (at.getTime() > Date.now()) return; // không tạo số đo ở thời điểm tương lai
+      vitals.push({ mem, rec, at, v, note });
     };
 
     for (let d = DAYS; d >= 0; d--) {
@@ -181,13 +198,13 @@ async function main() {
       await client.query(
         `INSERT INTO vital_signs (family_member_id, recorded_by, systolic_bp, diastolic_bp, heart_rate, blood_glucose, glucose_state,
                                   temperature, spo2, height, weight, bmi, warning_level, notes, measured_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
         [
           r.mem, r.rec, clamp(v.sys, 70, 220), clamp(v.dia, 40, 140), clamp(v.hr, 40, 180),
           v.glu ?? null, v.glu ? v.state || 'random' : null, v.temp ?? null, spo2, v.height ?? null, v.weight ?? null, bmi,
           warningLevel({ ...v, spo2 }), r.note.slice(0, 255), r.at,
         ]
-      );
+      ).then((res) => track('vital_signs', res.rows[0].id));
     }
     console.log(`   → ${vitals.length} bản ghi sinh hiệu`);
 
@@ -195,8 +212,6 @@ async function main() {
     console.log('2. Nạp lịch uống thuốc & nhật ký tuân thủ 60 ngày...');
     const meds = [
       // mem, người tạo, tên, giờ, bắt đầu (ngày trước), kết thúc (ngày tới, null = dài hạn), xác suất uống, quên cuối tuần?
-      { mem: ong, by: dadId, title: 'Amlodipin 5mg', times: ['07:00'], start: 60, end: null, p: 0.88, weekendDrop: 0.3, note: 'Thuốc huyết áp, uống sau ăn sáng' },
-      { mem: ong, by: dadId, title: 'Metformin 850mg', times: ['07:00', '19:00'], start: 60, end: null, p: 0.7, weekendDrop: 0.35, note: 'Uống ngay sau ăn' },
       { mem: ong, by: dadId, title: 'Aspirin 81mg', times: ['08:00'], start: 60, end: null, p: 0.9, weekendDrop: 0.1, note: 'Chống kết tập tiểu cầu' },
       { mem: ong, by: momId, title: 'Ibuprofen 400mg', times: ['12:00'], start: 5, end: 3, p: 0.8, weekendDrop: 0, note: 'Đau khớp gối (BS tư nhân kê) — kiểm tra tương tác với Aspirin' },
       { mem: ba, by: momId, title: 'Calci D3 500mg', times: ['08:00'], start: 60, end: null, p: 0.95, weekendDrop: 0, note: 'Loãng xương, uống sau ăn sáng' },
@@ -219,9 +234,10 @@ async function main() {
         await client.query(
           `INSERT INTO reminders (family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times, start_date, end_date, is_active, created_at)
            VALUES ($1,$2,'medication',$3,$4,'daily',$5::time[],$6,$7,TRUE,$8) RETURNING id`,
-          [m.mem, m.by, m.title, `${m.note} ${TAG}`, m.times, startDate, endDate, vnTime(m.start, 6)]
+          [m.mem, m.by, m.title, m.note, m.times, startDate, endDate, vnTime(m.start, 6)]
         )
       ).rows[0];
+      await track('reminders', rem.id);
 
       const lastDay = m.end !== null && m.end < 0 ? -m.end : 1; // kết thúc trong quá khứ → dừng log tại đó
       for (let d = m.start; d >= lastDay; d--) {
@@ -248,8 +264,9 @@ async function main() {
     const baseMeds = (
       await client.query(
         `SELECT id, family_member_id, reminder_times, start_date FROM reminders
-         WHERE family_member_id = ANY($1::uuid[]) AND reminder_type = 'medication' AND (notes IS NULL OR notes NOT LIKE $2)`,
-        [memberIds, `%${TAG}%`]
+         WHERE family_member_id = ANY($1::uuid[]) AND reminder_type = 'medication'
+           AND id NOT IN (SELECT row_id FROM demo_seed_rows WHERE table_name = 'reminders')`,
+        [memberIds]
       )
     ).rows;
     for (const r of baseMeds) {
@@ -300,10 +317,10 @@ async function main() {
     for (const r of others) {
       await client.query(
         `INSERT INTO reminders (family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times, start_date, end_date, custom_days, is_active, created_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7::time[],$8,$9,$10,$11,$12)`,
-        [r.mem, r.by, r.type, r.title, `${r.note} ${TAG}`, r.freq, r.times, vnDate(-r.start), r.end === null ? null : vnDate(-r.end),
+         VALUES ($1,$2,$3,$4,$5,$6,$7::time[],$8,$9,$10,$11,$12) RETURNING id`,
+        [r.mem, r.by, r.type, r.title, r.note, r.freq, r.times, vnDate(-r.start), r.end === null ? null : vnDate(-r.end),
           r.days || null, r.active !== false, vnTime(Math.max(0, r.start), 6)]
-      );
+      ).then((res) => track('reminders', res.rows[0].id));
     }
     console.log(`   → ${others.length} lịch nhắc khác`);
 
@@ -387,9 +404,9 @@ async function main() {
       await client.query(
         `INSERT INTO vaccine_schedules (family_member_id, vaccine_name, disease_prevented, dose_order, dose_name, target_age_group,
                                         scheduled_date, status, administered_date, administered_location, notes)
-         VALUES ($1,$2,$3,$4,$5,'Theo chỉ định',$6,$7,$8,$9,$10)`,
-        [s.mem, s.vac, s.dis, s.order, s.name, date, s.status, done ? date : null, done ? s.loc || null : null, `Dữ liệu demo ${TAG}`]
-      );
+         VALUES ($1,$2,$3,$4,$5,'Theo chỉ định',$6,$7,$8,$9,$10) RETURNING id`,
+        [s.mem, s.vac, s.dis, s.order, s.name, date, s.status, done ? date : null, done ? s.loc || null : null, s.note || null]
+      ).then((res) => track('vaccine_schedules', res.rows[0].id));
     }
     console.log(`   → ${shots.length} mũi tiêm`);
 

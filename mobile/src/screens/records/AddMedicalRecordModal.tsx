@@ -164,6 +164,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             return !endDate || endDate.getTime() >= todayStart.getTime();
           })
           .map((r) => (r.title || '').replace(/^(nhắc\s*)?(uống|dùng)\s*(thuốc)?\s*:?\s*/i, '').trim())
+      .flatMap((t) => t.split(/\s*[&+,;]\s*|\s+và\s+/i))
+      .map((t) => t.replace(/\(.*?\)/g, '').trim())
+      .filter((t) => t.length >= 3)
           .filter(Boolean);
         setCurrentMedsForCheck(Array.from(new Set(names)));
       })

@@ -155,9 +155,12 @@ export const AIAssistantBubble: React.FC<AIAssistantBubbleProps> = ({
       borderColor: '#A7F3D0',
       icon: '🩺',
       headline: 'Sức khỏe ổn định theo chuẩn WHO',
-      message: `Chỉ số huyết áp (${systolic}/${diastolic} mmHg) và sức khỏe của ${memberName} đang ở trạng thái tối ưu! Tiếp tục duy trì nhé.`,
+      message:
+        systolic && diastolic
+          ? `Chỉ số huyết áp (${systolic}/${diastolic} mmHg) và sức khỏe của ${memberName} đang ở trạng thái tối ưu! Tiếp tục duy trì nhé.`
+          : `Các chỉ số đo gần nhất của ${memberName} đang ở mức an toàn. Tiếp tục duy trì nhé.`,
       details: [
-        `Huyết áp: ${systolic}/${diastolic} mmHg (Rất chuẩn)`,
+        systolic && diastolic ? `Huyết áp: ${systolic}/${diastolic} mmHg (Rất chuẩn)` : 'Chưa có số đo huyết áp gần đây',
         heart_rate ? `Nhịp tim: ${heart_rate} bpm (Nhịp xoang đều đặn)` : 'Nhịp tim ổn định',
         blood_sugar ? `Đường huyết: ${blood_sugar} mmol/L` : 'Các chỉ số khác bình thường',
       ],

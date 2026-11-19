@@ -418,7 +418,7 @@ export const analyzeVitalsTrend = async (memberId: string, periodDays = 30, with
       `Bạn là bác sĩ gia đình. Viết nhận xét NGẮN (tối đa 4 câu, tiếng Việt, giọng ân cần, không dùng markdown) về xu hướng sinh hiệu ${days} ngày của "${memberName}" dựa CHÍNH XÁC trên số liệu sau, không bịa thêm số:
 ${JSON.stringify(compact)}
 Cảnh báo hệ thống đã phát hiện: ${JSON.stringify(alerts.map((a) => a.title))}.
-Nêu điều đáng chú ý nhất và 1-2 việc nên làm. Không chẩn đoán bệnh.`
+Nêu điều đáng chú ý nhất và 1-2 việc nên làm. Không chẩn đoán bệnh. Không mở đầu bằng lời chào, không dùng đại từ xưng hô (chú/bác/anh/chị/ông/bà/em); nhắc tới người bệnh bằng họ tên.`
     );
     if (ai) {
       summary = ai.replace(/[*#]/g, '').trim();
@@ -675,7 +675,7 @@ export const computeMedicationAdherence = async (memberId: string, periodDays = 
       `Bạn là dược sĩ tư vấn tuân thủ điều trị. Người bệnh "${memberName}" có tỉ lệ uống thuốc đúng lịch ${overallRate}% trong ${days} ngày.
 Chi tiết: ${JSON.stringify(medications.map((m) => ({ thuoc: m.title, gio: m.reminderTimes, tiLe: m.adherenceRate, boLo: m.missedDays, boQua: m.skippedDays })))}.
 Nhận định: ${insights.join(' ')}
-Viết 2-3 câu tiếng Việt (không markdown) gợi ý mẹo cụ thể giúp uống thuốc đều hơn, nhắc hậu quả của việc bỏ liều với loại thuốc liên quan nếu rõ ràng. Không thay đổi chỉ định của bác sĩ.`
+Viết 2-3 câu tiếng Việt (không markdown) gợi ý mẹo cụ thể giúp uống thuốc đều hơn, nhắc hậu quả của việc bỏ liều với loại thuốc liên quan nếu rõ ràng. Không thay đổi chỉ định của bác sĩ. Không mở đầu bằng lời chào, không dùng đại từ xưng hô (chú/bác/anh/chị/ông/bà/em); nhắc tới người bệnh bằng họ tên.`
     );
     if (aiAdvice) aiAdvice = aiAdvice.replace(/[*#]/g, '').trim();
   }

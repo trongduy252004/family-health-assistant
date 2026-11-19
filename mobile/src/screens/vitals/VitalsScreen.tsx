@@ -518,7 +518,11 @@ export const VitalsScreen: React.FC = () => {
                 {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
                 <AIAssistantBubble
                   memberName={activeMember?.displayName || 'Thành viên'}
-                  latestVital={vitals.length > 0 ? vitals[0] : null}
+                  latestVital={
+                    // Ưu tiên lần đo gần nhất có huyết áp (lần đo mới nhất có thể chỉ là đường huyết / cân nặng)
+                    vitals.find((v: any) => (v.systolic_bp ?? v.systolicBp) && (v.diastolic_bp ?? v.diastolicBp)) ||
+                    (vitals.length > 0 ? vitals[0] : null)
+                  }
                   onRecordVital={canOperateActiveMember ? () => setShowAddModal(true) : undefined}
                 />
 
