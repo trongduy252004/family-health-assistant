@@ -210,20 +210,12 @@ async function main() {
 
     // ================================================================ 2. LỊCH UỐNG THUỐC + NHẬT KÝ TUÂN THỦ
     console.log('2. Nạp lịch uống thuốc & nhật ký tuân thủ 60 ngày...');
+    // Chỉ thêm thuốc CHƯA có trong seed gốc (seed gốc đã có thuốc mạn tính của từng người)
     const meds = [
       // mem, người tạo, tên, giờ, bắt đầu (ngày trước), kết thúc (ngày tới, null = dài hạn), xác suất uống, quên cuối tuần?
       { mem: ong, by: dadId, title: 'Aspirin 81mg', times: ['08:00'], start: 60, end: null, p: 0.9, weekendDrop: 0.1, note: 'Chống kết tập tiểu cầu' },
       { mem: ong, by: momId, title: 'Ibuprofen 400mg', times: ['12:00'], start: 5, end: 3, p: 0.8, weekendDrop: 0, note: 'Đau khớp gối (BS tư nhân kê) — kiểm tra tương tác với Aspirin' },
-      { mem: ba, by: momId, title: 'Calci D3 500mg', times: ['08:00'], start: 60, end: null, p: 0.95, weekendDrop: 0, note: 'Loãng xương, uống sau ăn sáng' },
-      { mem: ba, by: momId, title: 'Glucosamine 1500mg', times: ['19:00'], start: 45, end: 15, p: 0.9, weekendDrop: 0.05, note: 'Hỗ trợ khớp gối' },
-      { mem: cha, by: dadId, title: 'Rosuvastatin 10mg', times: ['21:00'], start: 60, end: null, p: 0.85, weekendDrop: 0.15, note: 'Mỡ máu, uống buổi tối' },
-      { mem: cha, by: dadId, title: 'Allopurinol 300mg', times: ['08:00'], start: 60, end: null, p: 0.9, weekendDrop: 0.05, note: 'Hạ acid uric' },
-      { mem: me, by: momId, title: 'Sắt Fumafer B9', times: ['10:00'], start: 60, end: 30, p: 0.6, weekendDrop: 0.2, note: 'Thiếu máu thiếu sắt, uống xa bữa ăn' },
-      { mem: me, by: momId, title: 'Esomeprazole 20mg', times: ['06:30'], start: 30, end: 10, p: 0.8, weekendDrop: 0.1, note: 'Viêm dạ dày, uống trước ăn sáng 30 phút' },
       { mem: me, by: momId, title: 'Paracetamol 500mg', times: ['08:00', '14:00', '20:00'], start: 5, end: -1, p: 0.95, weekendDrop: 0, note: 'Hạ sốt đợt viêm họng' },
-      { mem: duy, by: sonId || dadId, title: 'Xịt mũi Fluticasone', times: ['07:30'], start: 40, end: 20, p: 0.65, weekendDrop: 0.25, note: 'Viêm mũi dị ứng' },
-      { mem: be, by: dadId, title: 'Xịt Seretide 25/125', times: ['07:00', '20:00'], start: 60, end: null, p: 0.95, weekendDrop: 0.02, note: 'Dự phòng hen, súc miệng sau xịt' },
-      { mem: be, by: momId, title: 'Singulair 5mg', times: ['20:30'], start: 60, end: null, p: 0.9, weekendDrop: 0.05, note: 'Nhai trước khi ngủ' },
     ];
 
     let logCount = 0;
@@ -270,7 +262,8 @@ async function main() {
       )
     ).rows;
     for (const r of baseMeds) {
-      const start = r.start_date ? Math.min(60, Math.round((Date.now() - new Date(r.start_date).getTime()) / DAY)) : 30;
+      await client.query(`UPDATE reminders SET start_date = $1 WHERE id = $2 AND (start_date IS NULL OR start_date > $1)`, [vnDate(-60), r.id]);
+      const start = 60;
       const time = String((Array.isArray(r.reminder_times) ? r.reminder_times[0] : '08:00') || '08:00').slice(0, 5);
       const [hh, mm] = time.split(':').map(Number);
       for (let d = start; d >= 1; d--) {
@@ -327,18 +320,18 @@ async function main() {
     // ================================================================ 4. BỆNH ÁN + ĐƠN THUỐC
     console.log('4. Nạp bệnh án & đơn thuốc 12 tháng...');
     const records = [
-      { mem: ong, by: dadId, d: 300, fac: 'Bệnh viện Thống Nhất', type: 'periodic_exam', reason: 'Khám định kỳ tăng huyết áp', diag: 'Tăng huyết áp độ 1', concl: 'Duy trì Amlodipin 5mg, giảm muối', meds: [['Amlodipin 5mg', '1 viên', '1 lần/ngày', 'after_meal']] },
-      { mem: ong, by: dadId, d: 210, fac: 'Bệnh viện Thống Nhất', type: 'lab_test', reason: 'Xét nghiệm đường huyết, HbA1c', diag: 'Đái tháo đường type 2 (HbA1c 7.1%)', concl: 'Bắt đầu Metformin 850mg 2 lần/ngày', meds: [['Metformin 850mg', '1 viên', '2 lần/ngày', 'after_meal']] },
-      { mem: ong, by: momId, d: 120, fac: 'Phòng khám Đa khoa Hòa Hảo', type: 're_exam', reason: 'Tái khám tim mạch, đau ngực nhẹ khi gắng sức', diag: 'Bệnh động mạch vành ổn định', concl: 'Thêm Aspirin 81mg, hẹn điện tâm đồ gắng sức', meds: [['Aspirin 81mg', '1 viên', '1 lần/ngày', 'after_meal'], ['Amlodipin 5mg', '1 viên', '1 lần/ngày', 'after_meal']] },
-      { mem: ong, by: dadId, d: 25, fac: 'Bệnh viện Thống Nhất', type: 're_exam', reason: 'Tái khám ĐTĐ, đường huyết dao động', diag: 'ĐTĐ type 2 kiểm soát chưa tốt (HbA1c 7.6%)', concl: 'Nhắc tuân thủ Metformin, tái khám sau 1 tháng', meds: [['Metformin 850mg', '1 viên', '2 lần/ngày', 'after_meal']] },
+      { mem: ong, by: dadId, d: 300, fac: 'Bệnh viện Thống Nhất', type: 'periodic_exam', reason: 'Khám định kỳ tăng huyết áp', diag: 'Tăng huyết áp độ 1', concl: 'Duy trì Amlodipine 5mg, giảm muối', meds: [['Amlodipine 5mg', '1 viên', '1 lần/ngày', 'after_meal']] },
+      { mem: ong, by: dadId, d: 210, fac: 'Bệnh viện Thống Nhất', type: 'lab_test', reason: 'Xét nghiệm đường huyết, HbA1c', diag: 'Đái tháo đường type 2 (HbA1c 7.1%)', concl: 'Bắt đầu Metformin 500mg 2 lần/ngày', meds: [['Metformin 500mg', '1 viên', '2 lần/ngày', 'after_meal']] },
+      { mem: ong, by: momId, d: 120, fac: 'Phòng khám Đa khoa Hòa Hảo', type: 're_exam', reason: 'Tái khám tim mạch, đau ngực nhẹ khi gắng sức', diag: 'Bệnh động mạch vành ổn định', concl: 'Thêm Aspirin 81mg, hẹn điện tâm đồ gắng sức', meds: [['Aspirin 81mg', '1 viên', '1 lần/ngày', 'after_meal'], ['Amlodipine 5mg', '1 viên', '1 lần/ngày', 'after_meal']] },
+      { mem: ong, by: dadId, d: 25, fac: 'Bệnh viện Thống Nhất', type: 're_exam', reason: 'Tái khám ĐTĐ, đường huyết dao động', diag: 'ĐTĐ type 2 kiểm soát chưa tốt (HbA1c 7.6%)', concl: 'Nhắc tuân thủ Metformin, thêm Rosuvastatin 10mg, tái khám sau 1 tháng', meds: [['Metformin 500mg', '1 viên', '2 lần/ngày', 'after_meal'], ['Rosuvastatin 10mg', '1 viên', '1 lần/ngày', 'after_meal']] },
       { mem: ba, by: momId, d: 270, fac: 'BV Chấn thương Chỉnh hình', type: 'new_exam', reason: 'Đau khớp gối 2 bên khi đi lại', diag: 'Thoái hóa khớp gối độ II', concl: 'Vật lý trị liệu, bổ sung Glucosamine', meds: [['Glucosamine 1500mg', '1 gói', '1 lần/ngày', 'after_meal']] },
       { mem: ba, by: momId, d: 150, fac: 'Bệnh viện Nhân dân 115', type: 'lab_test', reason: 'Đo mật độ xương', diag: 'Loãng xương (T-score -2.6)', concl: 'Bổ sung Calci D3, tập chịu lực nhẹ', meds: [['Calci D3 500mg', '1 viên', '1 lần/ngày', 'after_meal']] },
       { mem: cha, by: dadId, d: 330, fac: 'BV Đại học Y Dược TP.HCM', type: 'periodic_exam', reason: 'Khám sức khỏe tổng quát', diag: 'Rối loạn lipid máu, acid uric 510 µmol/L', concl: 'Điều chỉnh ăn uống, tái khám 3 tháng', meds: [] },
-      { mem: cha, by: dadId, d: 95, fac: 'BV Đại học Y Dược TP.HCM', type: 're_exam', reason: 'Tái khám mỡ máu, cơn đau ngón chân cái', diag: 'Gout cấp, LDL 4.1 mmol/L', concl: 'Allopurinol 300mg, Rosuvastatin 10mg', meds: [['Allopurinol 300mg', '1 viên', '1 lần/ngày', 'after_meal'], ['Rosuvastatin 10mg', '1 viên', '1 lần/ngày', 'after_meal']] },
-      { mem: me, by: momId, d: 240, fac: 'Bệnh viện Nhân dân Gia Định', type: 'new_exam', reason: 'Đau thượng vị, ợ chua', diag: 'Viêm trợt hang vị dạ dày Hp(-)', concl: 'Esomeprazole 4 tuần, ăn đúng giờ', meds: [['Esomeprazole 20mg', '1 viên', '1 lần/ngày', 'before_meal']] },
+      { mem: cha, by: dadId, d: 95, fac: 'BV Đại học Y Dược TP.HCM', type: 're_exam', reason: 'Tái khám mỡ máu, cơn đau ngón chân cái', diag: 'Gout cấp, LDL 4.1 mmol/L', concl: 'Febuxostat 40mg, Atorvastatin 10mg', meds: [['Febuxostat 40mg', '1 viên', '1 lần/ngày', 'after_meal'], ['Atorvastatin 10mg', '1 viên', '1 lần/ngày', 'after_meal']] },
+      { mem: me, by: momId, d: 240, fac: 'Bệnh viện Nhân dân Gia Định', type: 'new_exam', reason: 'Đau thượng vị, ợ chua', diag: 'Viêm trợt hang vị dạ dày Hp(-)', concl: 'Esomeprazole 40mg 4 tuần, ăn đúng giờ', meds: [['Esomeprazole 40mg', '1 viên', '1 lần/ngày', 'before_meal']] },
       { mem: me, by: momId, d: 70, fac: 'Phòng khám Đa khoa Pasteur', type: 'lab_test', reason: 'Mệt mỏi, hoa mắt', diag: 'Thiếu máu thiếu sắt nhẹ (Hb 10.8 g/dL)', concl: 'Bổ sung sắt 2 tháng', meds: [['Sắt Fumafer B9', '1 viên', '1 lần/ngày', 'before_meal']] },
       { mem: me, by: momId, d: 4, fac: 'Phòng khám Tai Mũi Họng Sài Gòn', type: 'new_exam', reason: 'Sốt 38.9°C, đau họng', diag: 'Viêm họng cấp do virus', concl: 'Hạ sốt Paracetamol, không cần kháng sinh (dị ứng Penicillin)', meds: [['Paracetamol 500mg', '1 viên', '3 lần/ngày', 'after_meal']] },
-      { mem: duy, by: sonId || dadId, d: 45, fac: 'Phòng khám Tai Mũi Họng Sài Gòn', type: 'new_exam', reason: 'Hắt hơi, nghẹt mũi kéo dài', diag: 'Viêm mũi dị ứng', concl: 'Xịt Fluticasone 3 tuần', meds: [['Xịt mũi Fluticasone', '2 nhát', '1 lần/ngày', 'after_meal']] },
+      { mem: duy, by: sonId || dadId, d: 45, fac: 'Phòng khám Tai Mũi Họng Sài Gòn', type: 'new_exam', reason: 'Hắt hơi, nghẹt mũi kéo dài', diag: 'Viêm mũi dị ứng', concl: 'Rửa mũi nước muối, xịt Avamys (Fluticasone) 3 tuần', meds: [['Xịt mũi Avamys', '2 nhát', '1 lần/ngày', 'after_meal']] },
       { mem: be, by: dadId, d: 180, fac: 'Bệnh viện Nhi Đồng 2', type: 're_exam', reason: 'Tái khám hen phế quản', diag: 'Hen phế quản bậc 2 kiểm soát tốt', concl: 'Duy trì Seretide & Singulair', meds: [['Xịt Seretide 25/125', '2 nhát', '2 lần/ngày', 'after_meal'], ['Singulair 5mg', '1 viên', '1 lần/ngày', 'after_meal']] },
       { mem: be, by: momId, d: 22, fac: 'Bệnh viện Nhi Đồng 2', type: 'new_exam', reason: 'Khò khè, SpO2 94% khi giao mùa', diag: 'Cơn hen nhẹ', concl: 'Thêm Ventolin khi cần, theo dõi SpO2 hằng ngày', meds: [['Ventolin xịt', '2 nhát', 'Khi khó thở', 'with_meal']] },
     ];
