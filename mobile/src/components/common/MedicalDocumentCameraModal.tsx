@@ -9,11 +9,22 @@ import {
   Alert,
   SafeAreaView,
   Image,
+  ScrollView,
 } from 'react-native';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+
+type DocHint = 'auto' | 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
+const DOC_HINTS: { key: DocHint; label: string; guide: string }[] = [
+  { key: 'auto', label: '✨ Tự nhận diện', guide: 'giấy tờ y tế' },
+  { key: 'exam', label: '📖 Phiếu khám', guide: 'phiếu khám / sổ khám' },
+  { key: 'prescription', label: '💊 Đơn thuốc', guide: 'đơn thuốc' },
+  { key: 'lab_test', label: '🧪 Xét nghiệm', guide: 'phiếu xét nghiệm' },
+  { key: 'discharge', label: '🏥 Giấy ra viện', guide: 'giấy ra viện' },
+  { key: 'vaccination', label: '💉 Phiếu tiêm', guide: 'phiếu tiêm chủng' },
+];
 
 interface MedicalDocumentCameraModalProps {
   visible: boolean;
@@ -29,7 +40,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   const [flashOn, setFlashOn] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
-  const [documentType, setDocumentType] = useState<'prescription' | 'exam_book' | 'lab_report'>('exam_book');
+  const [documentType, setDocumentType] = useState<DocHint>('auto');
   const autoLaunchedRef = useRef(false);
 
   // Tự động mở thẳng máy ảnh khi người dùng bấm chức năng chụp ảnh hồ sơ
@@ -58,7 +69,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       if (!photo) return;
 
       setPreviewImageUri(photo.uri);
-      await executeOcrAnalysis(photo.base64, documentType);
+      await executeOcrAnalysis(photo.base64, documentType, photo.uri);
     } catch (e: any) {
       console.warn('Lỗi mở camera:', e);
       Alert.alert(
@@ -75,7 +86,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       if (!photo) return;
 
       setPreviewImageUri(photo.uri);
-      await executeOcrAnalysis(photo.base64, documentType);
+      await executeOcrAnalysis(photo.base64, documentType, photo.uri);
     } catch (e: any) {
       console.warn('Lỗi mở thư viện:', e);
       Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
@@ -83,13 +94,13 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   };
 
   // Chạy thử với dữ liệu mẫu (cho trường hợp không có sẵn hồ sơ giấy gần đó)
-  const handleSimulatedDemo = async (sampleType: 'exam_book' | 'prescription' | 'lab_report') => {
+  const handleSimulatedDemo = async (sampleType: DocHint) => {
     setPreviewImageUri(null);
     await executeOcrAnalysis(null, sampleType);
   };
 
   // Gửi ảnh Base64 lên AI Gemini Multimodal OCR
-  const executeOcrAnalysis = async (base64Data?: string | null, docType: string = 'exam_book') => {
+  const executeOcrAnalysis = async (base64Data?: string | null, docType: DocHint = 'auto', imageUri?: string) => {
     setIsProcessing(true);
     try {
       const result = await aiService.ocrScanDocument({
@@ -101,7 +112,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       setPreviewImageUri(null);
       onClose();
       // Chuyển dữ liệu bóc tách sang form xác nhận bệnh án
-      onScanCompleted(result);
+      onScanCompleted({ ...result, scannedImageUri: imageUri });
     } catch (err: any) {
       setIsProcessing(false);
       Alert.alert(
@@ -134,33 +145,18 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
           </TouchableOpacity>
         </View>
 
-        {/* Document type selector */}
-        <View style={styles.docTypeRow}>
-          <TouchableOpacity
-            style={[styles.docTypeTab, documentType === 'exam_book' && styles.docTypeTabActive]}
-            onPress={() => setDocumentType('exam_book')}
-          >
-            <Text style={[styles.docTypeText, documentType === 'exam_book' && styles.docTypeTextActive]}>
-              📖 Sổ khám
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.docTypeTab, documentType === 'prescription' && styles.docTypeTabActive]}
-            onPress={() => setDocumentType('prescription')}
-          >
-            <Text style={[styles.docTypeText, documentType === 'prescription' && styles.docTypeTextActive]}>
-              💊 Đơn thuốc
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.docTypeTab, documentType === 'lab_report' && styles.docTypeTabActive]}
-            onPress={() => setDocumentType('lab_report')}
-          >
-            <Text style={[styles.docTypeText, documentType === 'lab_report' && styles.docTypeTextActive]}>
-              🧪 Xét nghiệm
-            </Text>
-          </TouchableOpacity>
-        </View>
+        {/* Loại giấy tờ: mặc định để AI tự nhận diện */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.docTypeRow}>
+          {DOC_HINTS.map((d) => (
+            <TouchableOpacity
+              key={d.key}
+              style={[styles.docTypeTab, documentType === d.key && styles.docTypeTabActive]}
+              onPress={() => setDocumentType(d.key)}
+            >
+              <Text style={[styles.docTypeText, documentType === d.key && styles.docTypeTextActive]}>{d.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
         {/* Camera Viewport with Rectangular Document Frame */}
         <View style={styles.cameraViewport}>
@@ -172,7 +168,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
               <Text style={styles.processingTitle}>Đang nhận diện bệnh án...</Text>
               <Text style={styles.processingSub}>
-                AI Multimodal đang quét ảnh chụp, tự động trích xuất cơ sở y tế, chẩn đoán bệnh và danh mục thuốc.
+                AI đang nhận diện loại giấy tờ và đọc các trường tương ứng (chẩn đoán, thuốc, chỉ số xét nghiệm, ngày hẹn...).
               </Text>
             </View>
           ) : (
@@ -200,7 +196,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <Text style={styles.guideText}>
                 {previewImageUri
                   ? 'Đang chuẩn bị gửi ảnh lên AI...'
-                  : `Căn chỉnh tờ ${documentType === 'exam_book' ? 'sổ khám' : documentType === 'prescription' ? 'đơn thuốc' : 'xét nghiệm'} vào trong khung hình`}
+                  : `Căn chỉnh ${DOC_HINTS.find((d) => d.key === documentType)?.guide || 'giấy tờ'} vào trong khung hình`}
               </Text>
             </View>
           )}
@@ -297,7 +293,7 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   docTypeTab: {
-    flex: 1,
+    paddingHorizontal: 12,
     paddingVertical: spacing.xs + 2,
     alignItems: 'center',
     borderRadius: borderRadius.sm,

@@ -760,6 +760,39 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
     sources.push('Bệnh án');
   }
 
+  // Chỉ số xét nghiệm gần nhất (có cấu trúc) + lịch hẹn tái khám sắp tới
+  const [labRes, followRes] = await Promise.all([
+    pool.query(
+      `SELECT lr.test_name, lr.result_value, lr.unit, lr.reference_range, lr.flag, mr.examination_date
+       FROM lab_results lr JOIN medical_records mr ON mr.id = lr.medical_record_id
+       WHERE mr.family_member_id = $1 AND mr.examination_date >= CURRENT_DATE - INTERVAL '365 days'
+       ORDER BY mr.examination_date DESC, lr.sort_order ASC LIMIT 20`,
+      [memberId]
+    ).catch(() => ({ rows: [] as any[] })),
+    pool.query(
+      `SELECT follow_up_date, medical_facility, department FROM medical_records
+       WHERE family_member_id = $1 AND follow_up_date >= CURRENT_DATE
+       ORDER BY follow_up_date ASC LIMIT 3`,
+      [memberId]
+    ).catch(() => ({ rows: [] as any[] })),
+  ]);
+  if (labRes.rows.length) {
+    const flagText = (f: string) => (f === 'high' ? ' (CAO)' : f === 'low' ? ' (THẤP)' : '');
+    lines.push(
+      `Kết quả xét nghiệm gần đây: ${labRes.rows
+        .map((r: any) => `${dateOnly(r.examination_date) || ''} ${r.test_name} ${r.result_value}${r.unit ? ' ' + r.unit : ''}${r.reference_range ? ` [tham chiếu ${r.reference_range}]` : ''}${flagText(r.flag)}`)
+        .join('; ')}.`
+    );
+    sources.push('Kết quả xét nghiệm');
+  }
+  if (followRes.rows.length) {
+    lines.push(
+      `Lịch hẹn tái khám: ${followRes.rows
+        .map((r: any) => `${dateOnly(r.follow_up_date)} tại ${r.medical_facility}${r.department ? ` (${r.department})` : ''}`)
+        .join('; ')}.`
+    );
+  }
+
   if (vacRes.rows.length) {
     const due = vacRes.rows.filter((v: any) => v.status !== 'completed');
     const done = vacRes.rows.filter((v: any) => v.status === 'completed');

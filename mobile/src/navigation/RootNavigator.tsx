@@ -10,6 +10,7 @@ import { ProfileSetupScreen } from '../screens/auth/ProfileSetupScreen';
 import { LoadingState } from '../components/common/LoadingState';
 import { VaccineDiseaseDetailsScreen } from '../screens/vaccine/VaccineDiseaseDetailsScreen';
 import { UserGuideScreen } from '../screens/profile/UserGuideScreen';
+import { ReportsScreen } from '../screens/reports/ReportsScreen';
 
 export { navigationRef, navigate };
 
@@ -36,6 +37,7 @@ export const RootNavigator = () => {
           <>
             <Stack.Screen name="VaccineDiseaseDetails" component={VaccineDiseaseDetailsScreen} />
             <Stack.Screen name="UserGuide" component={UserGuideScreen} />
+            <Stack.Screen name="Reports" component={ReportsScreen} />
           </>
         )}
       </Stack.Navigator>

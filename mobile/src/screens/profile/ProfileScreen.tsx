@@ -775,6 +775,19 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={styles.hairlineDivider} />
 
+            {/* Báo cáo & thống kê gia đình */}
+            <TouchableOpacity style={styles.actionRow} onPress={() => navigate('Reports')} activeOpacity={0.7}>
+              <View style={styles.settingTextContainer}>
+                <Text style={[styles.actionRowText, dynActionText]}>📊 Báo cáo & thống kê</Text>
+                <Text style={[styles.settingSubLabel, dynSettingSubText]}>
+                  Chi phí, lượt khám, tuân thủ thuốc, sinh hiệu, tiêm chủng theo 3/6/12 tháng
+                </Text>
+              </View>
+              <Text style={styles.actionRowChevron}>›</Text>
+            </TouchableOpacity>
+
+            <View style={styles.hairlineDivider} />
+
             {/* Hướng dẫn sử dụng ứng dụng */}
             <TouchableOpacity
               style={styles.actionRow}

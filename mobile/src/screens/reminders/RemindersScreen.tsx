@@ -34,6 +34,7 @@ import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { AllRemindersView } from './AllRemindersView';
+import { MonthCalendarView } from './MonthCalendarView';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
@@ -149,7 +150,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   // Chế độ xem: theo ngày đang chọn hoặc toàn bộ lịch nhắc
-  const [dailyViewMode, setDailyViewMode] = useState<'by_date' | 'all'>('by_date');
+  const [dailyViewMode, setDailyViewMode] = useState<'by_date' | 'month' | 'all'>('by_date');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [menuReminderData, setMenuReminderData] = useState<{
@@ -751,7 +752,14 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
               onPress={() => setDailyViewMode('by_date')}
               activeOpacity={0.8}
             >
-              <Text style={[styles.viewModeText, dailyViewMode === 'by_date' && styles.viewModeTextActive]}>🗓 Theo ngày</Text>
+              <Text style={[styles.viewModeText, dailyViewMode === 'by_date' && styles.viewModeTextActive]}>🗓 Ngày</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.viewModeBtn, dailyViewMode === 'month' && styles.viewModeBtnActive]}
+              onPress={() => setDailyViewMode('month')}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.viewModeText, dailyViewMode === 'month' && styles.viewModeTextActive]}>📆 Tháng</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.viewModeBtn, dailyViewMode === 'all' && styles.viewModeBtnActive]}
@@ -759,13 +767,26 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
               activeOpacity={0.8}
             >
               <Text style={[styles.viewModeText, dailyViewMode === 'all' && styles.viewModeTextActive]}>
-                📋 Tất cả lịch nhắc ({reminders.length})
+                📋 Tất cả ({reminders.length})
               </Text>
             </TouchableOpacity>
           </View>
 
           {loading && !refreshing ? (
             <LoadingState message="Đang tải lịch y tế..." />
+          ) : dailyViewMode === 'month' ? (
+            <View style={styles.sectionContainer}>
+              <MonthCalendarView
+                memberId={activeMember?.memberId}
+                reminders={reminders}
+                selectedDate={selectedDate}
+                onSelectDate={setSelectedDate}
+                onOpenDay={(d) => {
+                  setSelectedDate(d);
+                  setDailyViewMode('by_date');
+                }}
+              />
+            </View>
           ) : dailyViewMode === 'all' ? (
             <View style={styles.sectionContainer}>
               <DrugInteractionBanner medicationNames={activeMedicationNames} />

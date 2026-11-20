@@ -282,76 +282,201 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
   return { answer: replyText, intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
 };
 
-// OCR Vision Multimodal: Bóc tách đơn thuốc & sổ khám từ hình ảnh ra JSON
+// OCR Vision Multimodal: nhận diện LOẠI giấy tờ y tế rồi chỉ bóc tách nhóm trường của loại đó
 export interface OCRScanParams {
   imageBase64?: string;
   imageUrl?: string;
-  documentType?: 'medical_record' | 'prescription' | 'lab_test';
+  /** Gợi ý loại giấy tờ từ người dùng; 'auto' (mặc định) = để AI tự nhận diện */
+  documentType?: 'auto' | 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination' | 'medical_record';
 }
 
-export const scanMedicalDocumentImage = async ({
-  imageBase64,
-  imageUrl,
-  documentType = 'medical_record',
-}: OCRScanParams) => {
-  let promptInstruction = `
-    Bạn là mô hình OCR Multimodal Chuyên ngành Y tế.
-    Nhiệm vụ: Trích xuất và bóc tách thông tin từ ảnh chụp sổ khám bệnh, đơn thuốc hoặc kết quả xét nghiệm thành dữ liệu JSON chuẩn có cấu trúc.
-    Trả về đúng dạng JSON nguyên bản với các trường:
-    {
-      "medicalFacility": "Tên bệnh viện/phòng khám",
-      "reasonForVisit": "Lý do khám",
-      "preliminaryDiagnosis": "Chẩn đoán sơ bộ hoặc kết quả",
-      "doctorConclusion": "Kết luận bác sĩ",
-      "examinationDate": "YYYY-MM-DD",
-      "medications": [
-        {
-          "name": "Tên thuốc",
-          "dosage": "Liều dùng",
-          "frequency": "Tần suất",
-          "timing": {"morning": true, "noon": false, "evening": true},
-          "instructions": "after_meal"
-        }
-      ]
-    }
-  `;
+export type ScannedDocumentType = 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
 
-  const isSampleRequest = !imageBase64 || imageBase64 === 'simulated_ocr_base64_data';
-  if (!isSampleRequest) {
-    promptInstruction += `
-    Quy tắc: chỉ ghi lại thông tin THỰC SỰ có trong ảnh, không bịa. Trường nào không có thì để null. Ngày dạng YYYY-MM-DD.
-    Loại tài liệu người dùng chọn: ${documentType}.`;
-    const parsed: any = await runVisionJson(promptInstruction, imageBase64 as string);
-    const hasContent =
-      parsed &&
-      (parsed.medicalFacility || parsed.preliminaryDiagnosis || parsed.doctorConclusion || parsed.reasonForVisit ||
-        (Array.isArray(parsed.medications) && parsed.medications.length > 0));
-    if (!hasContent) {
-      throw new VisionError('Không đọc được nội dung y tế trong ảnh. Hãy chụp rõ nét, đủ sáng và thẳng góc.', 'NO_CONTENT_FOUND', 422);
-    }
-    if (parsed.examinationDate && !/^\d{4}-\d{2}-\d{2}$/.test(parsed.examinationDate)) parsed.examinationDate = undefined;
-    parsed.medications = Array.isArray(parsed.medications) ? parsed.medications.filter((m: any) => m?.name) : [];
-    return parsed;
+const DOC_TYPE_TO_RECORD_TYPE: Record<ScannedDocumentType, string> = {
+  exam: 'new_exam',
+  prescription: 'new_exam',
+  lab_test: 'lab_test',
+  discharge: 'inpatient',
+  vaccination: 'vaccination',
+};
+
+export const DOC_TYPE_LABELS: Record<ScannedDocumentType, string> = {
+  exam: 'Phiếu khám / Sổ khám bệnh',
+  prescription: 'Đơn thuốc',
+  lab_test: 'Phiếu kết quả xét nghiệm',
+  discharge: 'Giấy ra viện',
+  vaccination: 'Phiếu tiêm chủng',
+};
+
+const t = (v: any, max = 300): string | undefined => {
+  if (v === undefined || v === null) return undefined;
+  const s = String(v).replace(/\s+/g, ' ').trim();
+  if (!s || /^(null|undefined|none|n\/a|không có|không rõ|-)$/i.test(s)) return undefined;
+  return s.slice(0, max);
+};
+const d = (v: any): string | undefined => {
+  const s = t(v, 10);
+  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s).getTime()) ? s : undefined;
+};
+const n = (v: any, min: number, max: number): number | undefined => {
+  if (v === undefined || v === null || v === '') return undefined;
+  const x = Number(String(v).replace(',', '.'));
+  return Number.isFinite(x) && x >= min && x <= max ? x : undefined;
+};
+
+/** Chuẩn hoá kết quả AI theo đúng loại giấy tờ; bỏ trường không thuộc loại đó */
+export const normalizeScannedDocument = (raw: any, hint?: OCRScanParams['documentType']) => {
+  const types: ScannedDocumentType[] = ['exam', 'prescription', 'lab_test', 'discharge', 'vaccination'];
+  let docType: ScannedDocumentType = types.includes(raw?.documentType) ? raw.documentType : 'exam';
+  if (hint && hint !== 'auto' && hint !== 'medical_record' && types.includes(hint as ScannedDocumentType) && !types.includes(raw?.documentType)) {
+    docType = hint as ScannedDocumentType;
   }
-  void imageUrl;
 
-  // Trả về dữ liệu bóc tách mẫu nếu OCR giả lập
-  return {
-    medicalFacility: 'Bệnh viện Bạch Mai',
-    reasonForVisit: 'Khám sức khỏe định kỳ & Kiểm tra chỉ số',
-    preliminaryDiagnosis: 'Huyết áp ổn định, mỡ máu nhẹ',
-    doctorConclusion: 'Tái khám sau 3 tháng, tăng cường vận động',
-    examinationDate: new Date().toISOString().split('T')[0],
-    medications: [
-      {
-        name: 'Multivitamin Fort',
-        dosage: '1 viên/ngày',
-        frequency: '1 lần/ngày',
-        timing: { morning: true, noon: false, evening: false },
-        instructions: 'after_meal',
-      },
-    ],
+  const icd = String(raw?.icdCode || '').toUpperCase().replace(/\s+/g, '').match(/^[A-Z]\d{2}(\.\d{1,2})?/)?.[0];
+  const out: any = {
+    documentType: docType,
+    documentTypeLabel: DOC_TYPE_LABELS[docType],
+    recordType: raw?.isFollowUpVisit === true && (docType === 'exam' || docType === 'prescription') ? 're_exam' : DOC_TYPE_TO_RECORD_TYPE[docType],
+    medicalFacility: t(raw?.medicalFacility, 255),
+    department: t(raw?.department, 150),
+    doctorName: t(raw?.doctorName, 150),
+    examinationDate: d(raw?.examinationDate),
+    preliminaryDiagnosis: t(raw?.diagnosis, 500),
+    icdCode: icd,
+    doctorConclusion: t(raw?.doctorAdvice, 1000),
+    followUpDate: d(raw?.followUpDate),
   };
+
+  const meds = (Array.isArray(raw?.medications) ? raw.medications : [])
+    .map((m: any) => ({ name: t(m?.name, 150), quantity: t(m?.quantity, 100) || '', usage: t(m?.usage, 500) || '' }))
+    .filter((m: any) => m.name && m.name.length >= 2);
+
+  if (docType === 'exam' || docType === 'prescription') {
+    out.reasonForVisit = t(raw?.reasonForVisit, 500);
+    const v = raw?.visitVitals || {};
+    const vitals = {
+      pulse: n(v.pulse, 20, 250),
+      systolicBp: n(v.systolicBp, 50, 260),
+      diastolicBp: n(v.diastolicBp, 30, 180),
+      temperature: n(v.temperature, 30, 45),
+      weight: n(v.weight, 0.5, 400),
+      spo2: n(v.spo2, 50, 100),
+    };
+    if (Object.values(vitals).some((x) => x !== undefined)) out.visitVitals = vitals;
+    out.medications = meds;
+  } else if (docType === 'lab_test') {
+    out.labResults = (Array.isArray(raw?.labResults) ? raw.labResults : [])
+      .map((r: any) => ({
+        testName: t(r?.testName, 150),
+        value: t(r?.value, 50),
+        unit: t(r?.unit, 30),
+        referenceRange: t(r?.referenceRange, 80),
+      }))
+      .filter((r: any) => r.testName && r.value)
+      .slice(0, 60);
+    out.reasonForVisit = t(raw?.reasonForVisit, 500) || (out.labResults.length ? `Xét nghiệm ${out.labResults.slice(0, 3).map((r: any) => r.testName).join(', ')}${out.labResults.length > 3 ? '…' : ''}` : 'Xét nghiệm');
+  } else if (docType === 'discharge') {
+    out.admissionDate = d(raw?.admissionDate);
+    out.dischargeDate = d(raw?.dischargeDate);
+    out.treatmentMethod = t(raw?.treatmentMethod, 1000);
+    out.reasonForVisit = t(raw?.reasonForVisit, 500) || 'Điều trị nội trú';
+    out.examinationDate = out.examinationDate || out.admissionDate;
+    out.medications = meds;
+  } else if (docType === 'vaccination') {
+    const vac = raw?.vaccine || {};
+    out.vaccine = {
+      name: t(vac.name, 150),
+      disease: t(vac.disease, 255),
+      doseOrder: n(vac.doseOrder, 1, 10),
+      lotNumber: t(vac.lotNumber, 50),
+    };
+    out.reasonForVisit = out.vaccine.name ? `Tiêm ${out.vaccine.name}${out.vaccine.doseOrder ? ` - mũi ${out.vaccine.doseOrder}` : ''}` : 'Tiêm chủng';
+    delete out.preliminaryDiagnosis;
+    delete out.icdCode;
+  }
+  return out;
+};
+
+const DOCUMENT_SCAN_PROMPT = `
+Bạn là chuyên gia đọc giấy tờ y tế Việt Nam (chữ in và chữ viết tay). Đọc KỸ ảnh và:
+
+BƯỚC 1 - Nhận diện "documentType" (chọn 1):
+- "exam": phiếu khám bệnh, sổ khám bệnh, phiếu chỉ định khám, tóm tắt bệnh án ngoại trú
+- "prescription": đơn thuốc (có danh sách thuốc, số lượng, cách dùng)
+- "lab_test": phiếu kết quả xét nghiệm (máu, nước tiểu, sinh hóa, huyết học...) có bảng chỉ số
+- "discharge": giấy ra viện / tóm tắt hồ sơ bệnh án nội trú (có ngày vào viện, ra viện)
+- "vaccination": phiếu tiêm chủng / giấy xác nhận tiêm
+
+BƯỚC 2 - Chỉ trích xuất các trường của loại đó, giữ nguyên nội dung như trong ảnh. TUYỆT ĐỐI không bịa; trường không có trong ảnh để null.
+
+Trường chung (mọi loại):
+- "medicalFacility": tên bệnh viện / phòng khám / trung tâm tiêm chủng
+- "department": khoa / phòng khám (VD "Khoa Tim mạch", "Phòng khám Nội 3")
+- "doctorName": họ tên bác sĩ / người ký
+- "examinationDate": ngày khám / ngày lấy mẫu / ngày tiêm, dạng YYYY-MM-DD
+- "diagnosis": chẩn đoán (không kèm mã)
+- "icdCode": mã ICD-10 nếu có ghi (VD "I10", "E11.9", "J02")
+- "doctorAdvice": lời dặn / hướng điều trị / kết luận của bác sĩ
+- "followUpDate": ngày hẹn tái khám, dạng YYYY-MM-DD (nếu ghi "tái khám sau N ngày" thì tính từ examinationDate)
+
+Theo loại:
+- exam / prescription: "reasonForVisit" (lý do khám / triệu chứng), "isFollowUpVisit" (true nếu là lần tái khám),
+  "visitVitals": {"pulse","systolicBp","diastolicBp","temperature","weight","spo2"} (số, đọc từ phần sinh hiệu nếu có),
+  "medications": [{"name": tên thuốc + hàm lượng, "quantity": tổng số lượng kèm đơn vị, "usage": cách dùng}]
+- lab_test: "labResults": [{"testName": tên chỉ số, "value": kết quả (chỉ số, giữ dấu thập phân), "unit": đơn vị, "referenceRange": khoảng tham chiếu / trị số bình thường như ghi trong phiếu}]
+- discharge: "admissionDate", "dischargeDate" (YYYY-MM-DD), "reasonForVisit" (lý do vào viện), "treatmentMethod" (phương pháp điều trị), "medications" như trên (thuốc ra viện)
+- vaccination: "vaccine": {"name": tên vắc-xin, "disease": bệnh phòng ngừa, "doseOrder": mũi thứ mấy (số), "lotNumber": số lô}
+
+Bỏ qua: họ tên/địa chỉ/số thẻ BHYT của người bệnh, chữ ký, con dấu, tổng tiền.
+Nếu ảnh không phải giấy tờ y tế, trả {"documentType": null}.
+
+Chỉ trả về JSON:
+{"documentType":"...","medicalFacility":null,"department":null,"doctorName":null,"examinationDate":null,"diagnosis":null,"icdCode":null,"doctorAdvice":null,"followUpDate":null,
+ "reasonForVisit":null,"isFollowUpVisit":false,"visitVitals":null,"medications":[],"labResults":[],"admissionDate":null,"dischargeDate":null,"treatmentMethod":null,"vaccine":null}`;
+
+export const scanMedicalDocumentImage = async ({ imageBase64, imageUrl, documentType = 'auto' }: OCRScanParams) => {
+  const isSampleRequest = !imageBase64 || imageBase64 === 'simulated_ocr_base64_data';
+  if (isSampleRequest) {
+    if (imageUrl) {
+      throw new VisionError('Vui lòng gửi ảnh dạng base64 để AI nhận diện giấy tờ.', 'IMAGE_REQUIRED', 400);
+    }
+    return {
+      ...normalizeScannedDocument({
+        documentType: 'lab_test',
+        medicalFacility: 'Bệnh viện Bạch Mai',
+        department: 'Khoa Sinh hóa',
+        examinationDate: new Date().toISOString().split('T')[0],
+        diagnosis: 'Đái tháo đường type 2, rối loạn lipid máu',
+        icdCode: 'E11',
+        doctorAdvice: 'Kiểm soát chế độ ăn, tái khám nội tiết',
+        labResults: [
+          { testName: 'Glucose (đói)', value: '7.4', unit: 'mmol/L', referenceRange: '3.9 - 6.4' },
+          { testName: 'HbA1c', value: '7.1', unit: '%', referenceRange: '4.0 - 6.0' },
+          { testName: 'LDL-Cholesterol', value: '4.1', unit: 'mmol/L', referenceRange: '< 3.4' },
+          { testName: 'Creatinin', value: '88', unit: 'µmol/L', referenceRange: '62 - 106' },
+        ],
+      }),
+      isSample: true,
+    };
+  }
+
+  const hint =
+    documentType && documentType !== 'auto' && documentType !== 'medical_record'
+      ? `\nGợi ý từ người dùng: đây có thể là "${documentType}" — vẫn ưu tiên nội dung thực tế trong ảnh.`
+      : '';
+  const parsed: any = await runVisionJson(DOCUMENT_SCAN_PROMPT + hint, imageBase64 as string);
+  if (!parsed || !parsed.documentType) {
+    throw new VisionError('Ảnh không giống giấy tờ y tế hoặc không đọc được. Hãy chụp rõ nét, đủ sáng và thẳng góc.', 'NO_CONTENT_FOUND', 422);
+  }
+
+  const result = normalizeScannedDocument(parsed, documentType);
+  const hasContent =
+    result.medicalFacility || result.preliminaryDiagnosis || result.doctorConclusion ||
+    result.medications?.length || result.labResults?.length || result.vaccine?.name;
+  if (!hasContent) {
+    throw new VisionError('Không đọc được nội dung y tế trong ảnh. Hãy chụp rõ nét, đủ sáng và thẳng góc.', 'NO_CONTENT_FOUND', 422);
+  }
+  return result;
 };
 
 // ==============================================================================

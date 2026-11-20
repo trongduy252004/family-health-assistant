@@ -37,6 +37,35 @@ Trong bối cảnh chuyển đổi số y tế và xu hướng Y học 4.0, các
 2. **Trợ lý AI Y tế 4.0 (Multimodal Vision & RAG):** Ứng dụng kỹ thuật Retrieval-Augmented Generation (RAG) đối soát tri thức y học chuẩn WHO/Bộ Y tế để tư vấn triệu chứng, bóc tách đơn thuốc bằng thị giác máy tính (OCR), giải thích kết quả xét nghiệm cận lâm sàng và chủ động cảnh báo nguy cấp khi sinh hiệu bất thường.
 3. **Nhắc nhở y lệnh & Lịch trực quan:** Hỗ trợ bộ chọn giờ bánh xe (Wheel Time Picker), ma trận lịch y tế trực quan (thuốc, khám, tiêm, xét nghiệm) và cảnh báo uống thuốc cả online/offline.
 
+### Tham khảo các ứng dụng hiện có
+
+| Ứng dụng | Điểm mạnh | Hạn chế so với nhu cầu gia đình | Hệ thống này bổ sung |
+| :--- | :--- | :--- | :--- |
+| **Sổ sức khỏe điện tử (VNeID)** | Dữ liệu chính thống: tiêm chủng quốc gia, khám BHYT | Chỉ xem cá nhân; không nhắc uống thuốc, không nhập được giấy tờ từ cơ sở tư nhân | Hồ sơ cả gia đình 3 thế hệ, quét giấy tờ bất kỳ cơ sở nào, nhắc thuốc/tái khám |
+| **Medpro / YouMed** | Đặt lịch khám, trả kết quả tại bệnh viện liên kết | Dữ liệu nằm ở từng bệnh viện, không tổng hợp lịch sử, không theo dõi sinh hiệu | Lưu tập trung bệnh án, xét nghiệm, đơn thuốc của mọi nơi khám |
+| **eDoctor / Hello Bacsi** | Tư vấn bác sĩ, kiến thức y khoa | Tư vấn không biết hồ sơ của người hỏi | Chatbot AI đọc hồ sơ thật (thuốc đang dùng, chỉ số xét nghiệm, xu hướng sinh hiệu) |
+| **Apple Health / Google Fit** | Đồng bộ thiết bị đeo, biểu đồ sinh hiệu | Cá nhân, không có bệnh án/BHYT/tiêm chủng Việt Nam | Phân tích xu hướng + cảnh báo theo ngưỡng WHO/ADA cho cả nhà |
+| **Medisafe** | Nhắc uống thuốc, báo cáo tuân thủ | Không có tiếng Việt, không có bệnh án | Nhắc thuốc sinh tự động từ đơn thuốc quét, tương tác thuốc theo biệt dược VN |
+
+### Yêu cầu chức năng chính
+- **Quản lý:** thành viên gia đình (phân quyền chủ/phó/thành viên, hồ sơ người phụ thuộc), hồ sơ sức khỏe, bệnh án theo **loại giấy tờ y tế VN**, lịch khám, tiêm chủng, chỉ số sức khỏe, thẻ BHYT, chi phí y tế.
+- **Nhắc nhở:** uống thuốc, tái khám (tự tạo từ ngày hẹn trên bệnh án), khám định kỳ, xét nghiệm, mũi tiêm tiếp theo, đo chỉ số; ghi nhận "Đã uống / Bỏ qua".
+- **Báo cáo, thống kê:** màn **Báo cáo & thống kê** theo 3/6/12 tháng (chi phí theo tháng/loại/BHYT, lượt khám, chẩn đoán hay gặp, xét nghiệm bất thường, tuân thủ thuốc và tình trạng sinh hiệu từng người, tiêm chủng, lịch hẹn sắp tới).
+- **AI:** chatbot sức khỏe theo ngữ cảnh gia đình (triệu chứng, toa thuốc, giải thích xét nghiệm, xu hướng & nguy cơ sức khỏe, tóm tắt bệnh án), quét giấy tờ, nhắc nhở thông minh.
+- **Lịch trực quan:** xem theo ngày, **lịch tháng chấm màu** theo loại (thuốc, khám, xét nghiệm, tiêm), danh sách toàn bộ lịch nhắc.
+
+### Trường dữ liệu bệnh án theo giấy tờ y tế Việt Nam
+
+| Loại giấy tờ | Trường chung | Trường riêng |
+| :--- | :--- | :--- |
+| Phiếu khám / Sổ khám bệnh | Cơ sở y tế, khoa/phòng, bác sĩ, ngày, chẩn đoán + **mã ICD-10**, lời dặn, **ngày hẹn tái khám** | Lý do khám/triệu chứng, sinh hiệu lúc khám (HA, mạch, nhiệt độ, cân nặng, SpO₂) |
+| Đơn thuốc | như trên | Mỗi thuốc: tên + hàm lượng, **tổng số lượng**, **cách dùng** |
+| Phiếu kết quả xét nghiệm | như trên | Bảng chỉ số: tên, kết quả, đơn vị, khoảng tham chiếu → tự gắn cờ **Cao/Thấp** |
+| Giấy ra viện | như trên | Ngày vào viện, ngày ra viện, phương pháp điều trị, thuốc ra viện |
+| Phiếu tiêm chủng | Cơ sở, ngày tiêm, hẹn mũi tiếp | Tên vắc-xin, bệnh phòng ngừa, mũi số, số lô, phản ứng sau tiêm → tự ghi vào Sổ tiêm chủng |
+
+AI quét giấy tờ **tự nhận diện loại** rồi chỉ bóc tách nhóm trường của loại đó (`scanMedicalDocumentImage` trong `backend/src/services/ai.service.ts`); form nhập tay chỉ hiện 4–6 ô chính theo loại, phần phụ gom vào "Thêm chi tiết".
+
 ---
 
 ## 🏗️ KIẾN TRÚC HỆ THỐNG VÀ PHÂN QUYỀN
@@ -64,10 +93,10 @@ family-health-assistant/
 | :--- | :---: | :--- |
 | **1. Xác thực & Tài khoản** | 6 | Đăng ký (OTP 6 số đếm ngược 60s), Đăng nhập JWT, Đổi mật khẩu bcrypt, Quên mật khẩu OTP, Chế độ người cao tuổi (Senior Mode font +30%). |
 | **2. Quản lý Nhóm gia đình** | 9 | Tạo không gian gia đình, Tạo hồ sơ người phụ thuộc, Sinh mã QR/Mã mời 6 ký tự, Quét mã camera gia nhập, Phân quyền Chủ/Phó, Giải tán/Rời nhóm. |
-| **3. Hồ sơ bệnh án & Đơn thuốc**| 6 | Quản lý lịch sử khám, Số hóa đơn thuốc bằng AI Vision (Preview modal), Quản lý thuốc 4 buổi (Sáng/Trưa/Chiều/Tối), Cảnh báo tương tác thuốc nguy hiểm (Drug Interaction). |
+| **3. Hồ sơ bệnh án & Đơn thuốc**| 6 | Bệnh án theo 6 loại (khám, tái khám, định kỳ, xét nghiệm, nằm viện, tiêm chủng) với ICD-10, khoa, bác sĩ, ngày hẹn tái khám tự tạo lịch nhắc; bảng chỉ số xét nghiệm tự gắn cờ Cao/Thấp; quét giấy tờ bằng AI tự nhận loại; đơn thuốc 3 trường (tên, tổng số lượng, cách dùng); cảnh báo tương tác thuốc. |
 | **4. Chỉ số sinh hiệu & Cảnh báo**| 5 | Ghi nhận 5 nhóm sinh hiệu (HA, Đường huyết, BMI, Thân nhiệt, SpO2), Biểu đồ xu hướng, Cảnh báo ngưỡng WHO, Điểm sức khỏe gia đình (Health Score 100đ), Cấp cứu SOS GPS. |
-| **5. Lịch y tế & Nhắc nhở** | 3 | Wheel Time Picker, Lịch ma trận/Agenda trực quan chấm màu theo sự kiện, Thông báo offline/online & ghi nhận tuân thủ y lệnh ("Đã uống" / "Bỏ qua"). |
-| **6. Chi phí y tế & Bảo hiểm** | 4 | Quản lý thẻ BHYT số 2 mặt, Ghi nhận chi phí (khám, xét nghiệm, thuốc, BHYT chi trả), Thống kê tài chính toàn gia đình, Xuất tóm tắt lâm sàng kèm mã QR Bác sĩ. |
+| **5. Lịch y tế & Nhắc nhở** | 3 | Wheel Time Picker, xem theo Ngày / **Tháng (chấm màu theo loại lịch)** / Tất cả, Thông báo offline/online & ghi nhận tuân thủ y lệnh ("Đã uống" / "Bỏ qua"). |
+| **6. Chi phí y tế, Bảo hiểm & Báo cáo** | 5 | Quản lý thẻ BHYT số 2 mặt, Ghi nhận chi phí (khám, xét nghiệm, thuốc, BHYT chi trả), Thống kê tài chính toàn gia đình, Xuất tóm tắt lâm sàng kèm mã QR Bác sĩ, **Báo cáo & thống kê sức khỏe gia đình** (`GET /api/reports/family-summary/:familyId?months=6`). |
 | **7. Trợ lý AI Y tế** | 8 | Hỏi đáp y tế theo ngữ cảnh gia đình (Gemini + RAG), Sàng lọc triệu chứng (3 mức rủi ro), Nhập liệu giọng nói, Quét đơn thuốc & màn hình máy đo (Gemini Vision), Phân tích xét nghiệm, Tóm tắt bệnh án, **Phân tích xu hướng sinh hiệu & cảnh báo sớm**, **Báo cáo tuân thủ uống thuốc**. |
 
 ---
@@ -79,7 +108,7 @@ family-health-assistant/
 | **Chat AI theo ngữ cảnh gia đình** | `backend/src/services/ai.service.ts` (`generateHealthAdvice`) | Tự nhận diện 9 loại câu hỏi (thuốc, tiêm chủng, sinh hiệu, xét nghiệm, cấp cứu...). Ghép **hồ sơ sức khỏe của thành viên** (tuổi, dị ứng, bệnh nền, thuốc đang dùng, bệnh án gần đây, sổ tiêm chủng, xu hướng sinh hiệu 30 ngày, tỉ lệ tuân thủ 14 ngày) + **6 lượt hội thoại gần nhất** + **tri thức RAG** rồi gửi Gemini. Câu trả lời hiển thị kèm **nguồn dữ liệu đã dùng**. Câu cấp cứu luôn được nhắc gọi 115. |
 | **Phân tích xu hướng sinh hiệu** | `backend/src/services/healthInsights.service.ts` · `GET /api/insights/vitals-trend/:memberId?days=30` | Hồi quy tuyến tính theo thời gian (thay đổi/tuần), so sánh nửa đầu – nửa sau kỳ, hệ số biến thiên, số lần vượt ngưỡng WHO/ADA cho 8 chỉ số. Sinh cảnh báo (huyết áp cao kéo dài / có xu hướng tăng, hạ đường huyết, đường huyết dao động, SpO2 giảm, tăng/sụt cân nhanh, sốt nhiều lần...) kèm khuyến nghị. Gemini chỉ viết đoạn tóm tắt từ số liệu đã tính. |
 | **Báo cáo tuân thủ uống thuốc** | `GET /api/insights/adherence/:memberId?days=30` | Đối chiếu lịch nhắc uống thuốc (tần suất, khoảng ngày) với nhật ký "Đã uống / Bỏ qua": tỉ lệ từng thuốc, theo tuần, chuỗi ngày liên tiếp, ngày trong tuần hay quên, gợi ý cải thiện từ AI. |
-| **Quét đơn thuốc / máy đo / bệnh án** | `backend/src/services/geminiVision.ts` | Gemini Vision ép trả JSON, tự chuyển model khi lỗi, kiểm tra hợp lệ số liệu; báo lỗi rõ ràng thay vì trả dữ liệu mẫu. |
+| **Quét đơn thuốc / máy đo / bệnh án** | `backend/src/services/geminiVision.ts` | Gemini Vision ép trả JSON, tự chuyển model khi lỗi, kiểm tra hợp lệ số liệu; báo lỗi rõ ràng thay vì trả dữ liệu mẫu. Quét bệnh án tự nhận 5 loại giấy tờ và chỉ trả nhóm trường tương ứng. |
 | **Kiểm tra tương tác thuốc** | `checkDrugInteractions` trong `ai.service.ts` | ~30 nhóm hoạt chất (kèm biệt dược VN) & ~30 cặp tương tác + phát hiện trùng hoạt chất, bổ sung bằng AI. |
 | **Giãn cách mũi tiêm** | `vaccineIntervalRules.ts` (mobile & backend) | Khoảng cách tối thiểu/khuyến nghị và thời gian bảo vệ của ~22 loại vắc-xin. |
 | **ViHealthBERT (thực nghiệm)** | `ai-training/` | Fine-tune mô hình ngôn ngữ y tế tiếng Việt cho phân loại ý định câu hỏi & NER (triệu chứng, thuốc, thủ thuật, liều). Xem `ai-training/README.md`. |

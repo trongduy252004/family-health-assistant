@@ -29,6 +29,40 @@ import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { parseDocumentImages } from '../../utils/cameraHelper';
 
+type FilterKey = 'all' | 'exam' | 'lab_test' | 'inpatient' | 'vaccination';
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'all', label: 'Tất cả' },
+  { key: 'exam', label: '🩺 Khám' },
+  { key: 'lab_test', label: '🧪 Xét nghiệm' },
+  { key: 'inpatient', label: '🏥 Nằm viện' },
+  { key: 'vaccination', label: '💉 Tiêm chủng' },
+];
+const TYPE_META: Record<RecordType, { icon: string; label: string }> = {
+  new_exam: { icon: '🩺', label: 'Khám bệnh' },
+  re_exam: { icon: '🔄', label: 'Tái khám' },
+  periodic_exam: { icon: '📅', label: 'Khám định kỳ' },
+  lab_test: { icon: '🧪', label: 'Xét nghiệm' },
+  inpatient: { icon: '🏥', label: 'Nằm viện' },
+  vaccination: { icon: '💉', label: 'Tiêm chủng' },
+};
+const MONTHS_VI = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+
+/** "2026-11-05" hoặc ISO → Date theo giờ địa phương (không lệch múi giờ) */
+const toLocalDate = (v?: string | null): Date | null => {
+  if (!v) return null;
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m && String(v).length <= 10) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(v);
+  return isNaN(d.getTime()) ? null : d;
+};
+const fmtDate = (d: Date | null) =>
+  d ? `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}` : '';
+const daysUntil = (d: Date) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((d.getTime() - today.getTime()) / 86400000);
+};
+
 export const MedicalRecordsScreen: React.FC = () => {
   const { activeMember, canOperateActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
@@ -52,8 +86,8 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRecordType, setSelectedRecordType] = useState<'all' | RecordType>('all');
-  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [selectedRecordType, setSelectedRecordType] = useState<FilterKey>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Phân trang danh sách bệnh án: hiển thị 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
   const PAGE_SIZE = 10;
@@ -115,7 +149,11 @@ export const MedicalRecordsScreen: React.FC = () => {
   // Helper function to normalize record_type from various stored values (code, Vietnamese string, reason, etc.)
   const normalizeRecordType = (typeStr?: string, reason?: string, diagnosis?: string): RecordType => {
     if (!typeStr) return 'new_exam';
+    if ((Object.keys(TYPE_META) as string[]).includes(typeStr)) return typeStr as RecordType;
     const s = `${typeStr} ${reason || ''} ${diagnosis || ''}`.toLowerCase().trim();
+    if (s.includes('inpatient') || s.includes('nằm viện') || s.includes('nội trú') || s.includes('ra viện')) {
+      return 'inpatient';
+    }
     if (s.includes('vaccin') || s.includes('tiêm') || s.includes('tiem')) {
       return 'vaccination';
     }
@@ -139,8 +177,9 @@ export const MedicalRecordsScreen: React.FC = () => {
       r.reason_for_visit || r.reasonForVisit,
       r.preliminary_diagnosis || r.preliminaryDiagnosis
     );
-    if (selectedRecordType !== 'all' && rType !== selectedRecordType) {
-      return false;
+    if (selectedRecordType !== 'all') {
+      const group = rType === 'new_exam' || rType === 're_exam' || rType === 'periodic_exam' ? 'exam' : rType;
+      if (group !== selectedRecordType) return false;
     }
 
     // 2. Keyword search
@@ -149,7 +188,8 @@ export const MedicalRecordsScreen: React.FC = () => {
     const facility = (r.medical_facility || r.medicalFacility || '').toLowerCase();
     const reason = (r.reason_for_visit || r.reasonForVisit || '').toLowerCase();
     const diagnosis = (r.preliminary_diagnosis || r.preliminaryDiagnosis || '').toLowerCase();
-    return facility.includes(q) || reason.includes(q) || diagnosis.includes(q);
+    const extra = `${r.icd_code || ''} ${r.department || ''} ${r.doctor_name || ''} ${(r.lab_results || []).map((l) => l.test_name).join(' ')} ${(r.prescriptions?.[0]?.medications || []).map((m: any) => m.name).join(' ')}`.toLowerCase();
+    return facility.includes(q) || reason.includes(q) || diagnosis.includes(q) || extra.includes(q);
   });
 
   const formatExamDateTime = (examDateStr?: string, createdAtStr?: string) => {
@@ -192,217 +232,260 @@ export const MedicalRecordsScreen: React.FC = () => {
     return `${hh}:${mm} ${d}/${m}/${y}`;
   };
 
+  // Lịch hẹn tái khám sắp tới (ghim trên đầu danh sách)
+  const upcomingFollowUps = useMemo(() => {
+    return records
+      .map((r) => ({ r, d: toLocalDate(r.follow_up_date) }))
+      .filter((x) => x.d && daysUntil(x.d as Date) >= 0)
+      .sort((a, b) => (a.d as Date).getTime() - (b.d as Date).getTime())
+      .slice(0, 2);
+  }, [records]);
+
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
-    const examDate = item.examination_date || item.examinationDate || '';
-    const createdAt = item.created_at || (item as any).createdAt || '';
-    const formattedDate = formatExamDateTime(examDate, createdAt);
+    const examDateObj = toLocalDate(item.examination_date || item.examinationDate || item.created_at);
+    const prev = index > 0 ? displayedRecords[index - 1] : null;
+    const prevDate = prev ? toLocalDate(prev.examination_date || prev.examinationDate || prev.created_at) : null;
+    const showMonthHeader =
+      !!examDateObj &&
+      (!prevDate || prevDate.getMonth() !== examDateObj.getMonth() || prevDate.getFullYear() !== examDateObj.getFullYear());
+
     const facility = item.medical_facility || item.medicalFacility || '';
     const reason = item.reason_for_visit || item.reasonForVisit || '';
     const diagnosis = item.preliminary_diagnosis || item.preliminaryDiagnosis || '';
     const conclusion = item.doctor_conclusion || item.doctorConclusion || '';
-    const prescriptions = item.prescriptions || [];
-    const recordType = normalizeRecordType(
-      item.record_type || item.recordType,
-      item.reason_for_visit || item.reasonForVisit,
-      item.preliminary_diagnosis || item.preliminaryDiagnosis
+    const meds: any[] = item.prescriptions?.[0]?.medications || [];
+    const labs = item.lab_results || [];
+    const abnormal = labs.filter((l) => l.flag === 'high' || l.flag === 'low');
+    const details: any = item.details || {};
+    const vac = details.vaccine;
+    const recordType = normalizeRecordType(item.record_type || item.recordType, reason, diagnosis);
+    const meta = TYPE_META[recordType];
+    const title =
+      recordType === 'vaccination'
+        ? vac?.name
+          ? `${vac.name}${vac.doseOrder ? ` · mũi ${vac.doseOrder}` : ''}`
+          : reason
+        : recordType === 'lab_test'
+          ? reason || 'Xét nghiệm'
+          : diagnosis || reason;
+    const followUp = toLocalDate(item.follow_up_date);
+    const discharge = toLocalDate(item.discharge_date);
+    const expanded = expandedId === item.id;
+    const documentImgs = parseDocumentImages(
+      item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl
     );
-    const typeLabel =
-      recordType === 're_exam'
-        ? '🔄 Tái khám'
-        : recordType === 'periodic_exam'
-          ? '📅 Khám định kỳ'
-          : recordType === 'vaccination'
-            ? '💉 Tiêm chủng'
-            : recordType === 'lab_test'
-              ? '🧪 Xét nghiệm'
-              : '🩺 Khám mới';
-
-    const rawDocs = item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl;
-    const documentImgs = parseDocumentImages(rawDocs);
+    const expList = item.expenses && item.expenses.length > 0 ? item.expenses : item.expense ? [item.expense] : [];
+    const totalCost = expList.reduce((sum: number, e: any) => sum + Number(e.total_amount ?? e.amount ?? 0), 0);
+    const insurance = expList.reduce((sum: number, e: any) => sum + Number(e.insurance_covered ?? 0), 0);
 
     return (
-      <View style={styles.timelineRow}>
-        <View style={styles.timelineLeft}>
-          <View style={styles.timelineDot} />
-          {index < filteredRecords.length - 1 ? <View style={styles.timelineLine} /> : null}
-        </View>
-
+      <View>
+        {showMonthHeader && examDateObj ? (
+          <Text style={styles.monthHeader}>
+            {MONTHS_VI[examDateObj.getMonth()]}/{examDateObj.getFullYear()}
+          </Text>
+        ) : null}
         <TouchableOpacity
-          style={styles.timelineCard}
-          activeOpacity={0.8}
-          onPress={() => {
-            setEditingRecord(item);
-            setShowAddModal(true);
-          }}
+          style={[styles.recordCard, expanded && styles.recordCardExpanded]}
+          activeOpacity={0.85}
+          onPress={() => setExpandedId(expanded ? null : item.id)}
         >
-          <View style={styles.cardHeader}>
-            <View style={styles.facilityRow}>
-              <Text style={styles.facilityIcon}>🏥</Text>
-              <Text style={styles.facilityName} numberOfLines={1}>{facility} </Text>
+          <View style={styles.recordHeadRow}>
+            <View style={styles.recordIconBubble}>
+              <Text style={styles.recordIcon}>{meta.icon}</Text>
             </View>
-            <View style={styles.headerBadgesRow}>
-              <Text style={styles.typeBadge}>{typeLabel}</Text>
-              {canOperateActiveMember && (
-                <TouchableOpacity
-                  style={styles.moreOptionsBtn}
-                  onPress={(e) => {
-                    e?.stopPropagation?.();
-                    setSelectedRecordForAction(item);
-                    setShowActionModal(true);
-                  }}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <Text style={styles.moreOptionsText}>⋮</Text>
-                </TouchableOpacity>
-              )}
+            <View style={{ flex: 1 }}>
+              <View style={styles.recordTitleRow}>
+                <Text style={styles.recordTitle} numberOfLines={expanded ? undefined : 2}>
+                  {title || meta.label}
+                </Text>
+                {item.icd_code ? <Text style={styles.icdBadge}>{item.icd_code}</Text> : null}
+              </View>
+              <Text style={styles.recordSub} numberOfLines={1}>
+                {facility}
+                {item.department ? ` · ${item.department}` : ''}
+              </Text>
+              <Text style={styles.recordSub}>
+                {meta.label} · {fmtDate(examDateObj)}
+                {recordType === 'inpatient' && discharge
+                  ? ` → ${fmtDate(discharge)} (${Math.max(1, Math.round((discharge.getTime() - (examDateObj?.getTime() || 0)) / 86400000))} ngày)`
+                  : ''}
+              </Text>
             </View>
+            {canOperateActiveMember ? (
+              <TouchableOpacity
+                style={styles.moreOptionsBtn}
+                onPress={(e) => {
+                  e?.stopPropagation?.();
+                  setSelectedRecordForAction(item);
+                  setShowActionModal(true);
+                }}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.moreOptionsText}>⋮</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
-          {formattedDate ? (
-            <View style={styles.timeSubRow}>
-              <Text style={styles.dateBadgeText}>{formattedDate}</Text>
-            </View>
-          ) : null}
-
-          <Text style={styles.reasonText}>
-            {recordType === 're_exam'
-              ? 'Lý do tái khám: '
-              : recordType === 'periodic_exam'
-                ? 'Nội dung khám: '
-                : recordType === 'vaccination'
-                  ? 'Vắc-xin / Mũi tiêm: '
-                  : recordType === 'lab_test'
-                    ? 'Tên xét nghiệm: '
-                    : 'Lý do khám: '}
-            <Text style={styles.textBold}>{reason}</Text>
-          </Text>
-
-          {diagnosis ? (
-            <View style={styles.diagnosisBox}>
-              <Text style={styles.diagnosisTitle}>
-                {recordType === 're_exam'
-                  ? 'Đáp ứng điều trị:'
-                  : recordType === 'periodic_exam'
-                    ? 'Kết quả xét nghiệm / Chẩn đoán:'
-                    : recordType === 'vaccination'
-                      ? 'Phản ứng sau tiêm:'
-                      : recordType === 'lab_test'
-                        ? 'Kết quả chỉ số:'
-                        : 'Chẩn đoán:'}
+          {/* Dòng tóm tắt */}
+          <View style={styles.summaryChipsRow}>
+            {abnormal.length > 0 ? (
+              <Text style={[styles.summaryChip, styles.summaryChipDanger]}>
+                {abnormal.length} chỉ số bất thường
               </Text>
-              <Text style={styles.diagnosisContent}>{diagnosis}</Text>
-            </View>
-          ) : null}
-
-          {conclusion ? (
-            <Text style={styles.conclusionText}>
-              👨‍⚕️{' '}
-              {recordType === 're_exam'
-                ? 'Kết luận & Hướng điều trị: '
-                : recordType === 'periodic_exam'
-                  ? 'Lời khuyên bác sĩ: '
-                  : recordType === 'vaccination'
-                    ? 'Dặn dò theo dõi: '
-                    : 'Kết luận bác sĩ: '}
-              {conclusion}
+            ) : labs.length > 0 ? (
+              <Text style={[styles.summaryChip, styles.summaryChipOk]}>{labs.length} chỉ số bình thường</Text>
+            ) : null}
+            {meds.length > 0 ? <Text style={styles.summaryChip}>💊 {meds.length} thuốc</Text> : null}
+            {followUp ? (
+              <Text style={[styles.summaryChip, daysUntil(followUp) >= 0 ? styles.summaryChipWarn : null]}>
+                🔔 Hẹn {fmtDate(followUp)}
+              </Text>
+            ) : null}
+            {totalCost > 0 ? <Text style={styles.summaryChip}>💵 {totalCost.toLocaleString('vi-VN')}đ</Text> : null}
+            {documentImgs.length > 0 ? <Text style={styles.summaryChip}>📎 {documentImgs.length}</Text> : null}
+          </View>
+          {!expanded && abnormal.length > 0 ? (
+            <Text style={styles.abnormalPreview} numberOfLines={1}>
+              {abnormal
+                .slice(0, 3)
+                .map((l) => `${l.test_name} ${l.result_value}${l.flag === 'high' ? '↑' : '↓'}`)
+                .join(' · ')}
             </Text>
           ) : null}
 
-          {documentImgs.length > 0 ? (
-            <View style={styles.attachedImagesContainer}>
-              <Text style={styles.attachedImagesTitle}>📎 Ảnh đính kèm ({documentImgs.length}) - Chạm để xem:</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachedImagesScroll}>
-                {documentImgs.map((imgUri, imgIdx) => (
-                  <TouchableOpacity
-                    key={imgIdx}
-                    onPress={() => setPreviewImageUri(imgUri)}
-                    activeOpacity={0.8}
-                  >
-                    <Image source={{ uri: imgUri }} style={styles.attachedImageThumb} />
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
+          {/* Chi tiết khi mở rộng */}
+          {expanded ? (
+            <View style={styles.expandBody}>
+              {recordType !== 'vaccination' && recordType !== 'lab_test' && reason && reason !== title ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>{recordType === 'inpatient' ? 'Lý do vào viện: ' : 'Lý do khám: '}</Text>
+                  {reason}
+                </Text>
+              ) : null}
+              {recordType === 'lab_test' && diagnosis ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Chẩn đoán: </Text>
+                  {diagnosis}
+                </Text>
+              ) : null}
+              {item.doctor_name ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Bác sĩ: </Text>
+                  {item.doctor_name}
+                </Text>
+              ) : null}
+              {details.visitVitals ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Sinh hiệu: </Text>
+                  {[
+                    details.visitVitals.systolicBp && details.visitVitals.diastolicBp
+                      ? `HA ${details.visitVitals.systolicBp}/${details.visitVitals.diastolicBp}`
+                      : '',
+                    details.visitVitals.pulse ? `mạch ${details.visitVitals.pulse}` : '',
+                    details.visitVitals.temperature ? `${details.visitVitals.temperature}°C` : '',
+                    details.visitVitals.weight ? `${details.visitVitals.weight} kg` : '',
+                    details.visitVitals.spo2 ? `SpO₂ ${details.visitVitals.spo2}%` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Text>
+              ) : null}
+              {details.treatmentMethod ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Điều trị: </Text>
+                  {details.treatmentMethod}
+                </Text>
+              ) : null}
+              {vac ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Vắc-xin: </Text>
+                  {[vac.disease ? `phòng ${vac.disease}` : '', vac.lotNumber ? `lô ${vac.lotNumber}` : '', vac.reaction ? `phản ứng: ${vac.reaction}` : '']
+                    .filter(Boolean)
+                    .join(' · ') || vac.name}
+                </Text>
+              ) : null}
+
+              {labs.length > 0 ? (
+                <View style={styles.labTable}>
+                  {labs.map((l, i) => (
+                    <View key={i} style={[styles.labTableRow, i % 2 === 1 && styles.labTableRowAlt]}>
+                      <Text style={styles.labTableName} numberOfLines={1}>{l.test_name}</Text>
+                      <Text
+                        style={[
+                          styles.labTableValue,
+                          l.flag === 'high' || l.flag === 'low' ? styles.labTableValueBad : null,
+                        ]}
+                      >
+                        {l.result_value}
+                        {l.flag === 'high' ? ' ↑' : l.flag === 'low' ? ' ↓' : ''}
+                      </Text>
+                      <Text style={styles.labTableRef} numberOfLines={1}>
+                        {[l.unit, l.reference_range].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {conclusion ? (
+                <View style={styles.diagnosisBox}>
+                  <Text style={styles.diagnosisTitle}>
+                    {recordType === 'lab_test' ? 'Kết luận' : recordType === 'inpatient' ? 'Lời dặn khi ra viện' : 'Lời dặn của bác sĩ'}
+                  </Text>
+                  <Text style={styles.diagnosisContent}>{conclusion}</Text>
+                </View>
+              ) : null}
+
+              {meds.length > 0 ? (
+                <View style={styles.prescriptionBox}>
+                  <Text style={styles.prescTitle}>💊 Đơn thuốc</Text>
+                  {meds.map((med: any, mIdx: number) => (
+                    <View key={mIdx} style={styles.medRow}>
+                      <Text style={styles.medName}>
+                        • {med.name}
+                        {med.total_quantity || med.quantity ? ` — SL: ${med.total_quantity || med.quantity}` : med.dosage ? ` (${med.dosage})` : ''}
+                      </Text>
+                      <Text style={styles.medFreq}>{med.usage_instructions || med.usage || med.frequency}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {totalCost > 0 ? (
+                <Text style={styles.detailLine}>
+                  <Text style={styles.detailLabel}>Chi phí: </Text>
+                  {totalCost.toLocaleString('vi-VN')}đ{insurance > 0 ? ` (BHYT chi trả ${insurance.toLocaleString('vi-VN')}đ)` : ''}
+                </Text>
+              ) : null}
+
+              {documentImgs.length > 0 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachedImagesScroll}>
+                  {documentImgs.map((imgUri, imgIdx) => (
+                    <TouchableOpacity key={imgIdx} onPress={() => setPreviewImageUri(imgUri)} activeOpacity={0.8}>
+                      <Image source={{ uri: imgUri }} style={styles.attachedImageThumb} />
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              ) : null}
+
+              {canOperateActiveMember ? (
+                <TouchableOpacity
+                  style={styles.editInlineBtn}
+                  onPress={() => {
+                    setEditingRecord(item);
+                    setShowAddModal(true);
+                  }}
+                >
+                  <Text style={styles.editInlineText}>✏️ Sửa bệnh án</Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
-
-          {prescriptions.length > 0 && prescriptions[0].medications ? (
-            <View style={styles.prescriptionBox}>
-              <Text style={styles.prescTitle}>💊 Đơn thuốc điều trị:</Text>
-              {prescriptions[0].medications.map((med: any, mIdx: number) => (
-                <View key={mIdx} style={styles.medRow}>
-                  <Text style={styles.medName}>
-                    • {med.name}
-                    {med.total_quantity || med.quantity ? ` — SL: ${med.total_quantity || med.quantity}` : med.dosage ? ` (${med.dosage})` : ''}
-                  </Text>
-                  <Text style={styles.medFreq}>{med.usage_instructions || med.usage || med.frequency}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          {/* Phần Chi phí khám & dịch vụ */}
-          {(() => {
-            const expList = item.expenses && item.expenses.length > 0
-              ? item.expenses
-              : (item.expense ? [item.expense] : []);
-            if (expList.length === 0) return null;
-
-            let calculatedTotal = 0;
-            let totalInsurance = 0;
-            expList.forEach((e: any) => {
-              const amt = Number(e.total_amount ?? e.amount ?? 0);
-              const cFee = Number(e.consultation_fee ?? 0);
-              const lFee = Number(e.lab_test_fee ?? 0);
-              const mFee = Number(e.medicine_fee ?? 0);
-              const ins = Number(e.insurance_covered ?? 0);
-              totalInsurance += ins;
-              calculatedTotal += amt > 0 ? amt : (cFee + lFee + mFee);
-            });
-
-            if (calculatedTotal <= 0 && totalInsurance <= 0) return null;
-
-            return (
-              <View style={styles.expenseCardSection}>
-                <View style={styles.expenseHeaderRow}>
-                  <Text style={styles.expenseTitleText}>💵 Chi phí viện phí & dịch vụ:</Text>
-                  <Text style={styles.expenseTotalText}>
-                    {calculatedTotal > 0 ? `${calculatedTotal.toLocaleString('vi-VN')} VNĐ` : 'Miễn phí'}
-                  </Text>
-                </View>
-
-                <View style={styles.expenseBreakdownList}>
-                  {expList.map((e: any, idx: number) => {
-                    const eAmt = Number(e.total_amount ?? e.amount ?? 0);
-                    const eCat = e.category || 'Chi phí y tế';
-                    const eIns = Number(e.insurance_covered ?? 0);
-                    return (
-                      <View key={idx} style={{ marginBottom: 4 }}>
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <Text style={styles.expenseItemText}>• {eCat}:</Text>
-                          <Text style={[styles.expenseItemText, { fontWeight: '700', color: '#111827' }]}>
-                            {eAmt > 0 ? `${eAmt.toLocaleString('vi-VN')} VNĐ` : '0 VNĐ'}
-                          </Text>
-                        </View>
-                        {eIns > 0 ? (
-                          <Text style={styles.expenseInsuranceText}>
-                            🛡️ BHYT chi trả: -{eIns.toLocaleString('vi-VN')} VNĐ
-                          </Text>
-                        ) : null}
-                        {e.notes ? (
-                          <Text style={styles.expenseNotesText}>📌 Ghi chú: {e.notes}</Text>
-                        ) : null}
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-            );
-          })()}
         </TouchableOpacity>
       </View>
     );
   };
-
   // Danh sách hiển thị phân trang 10 cái đầu tiên
   const displayedRecords = useMemo(() => {
     return filteredRecords.slice(0, visibleCount);
@@ -455,12 +538,40 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   const renderSearchAndFilter = () => (
     <>
+      {canOperateActiveMember ? (
+        <View style={styles.quickActionsRow}>
+          <TouchableOpacity style={[styles.quickActionBtn, styles.quickActionPrimary]} onPress={() => setShowCameraModal(true)} activeOpacity={0.85}>
+            <Text style={styles.quickActionIcon}>📷</Text>
+            <Text style={styles.quickActionTextPrimary}>Quét giấy tờ</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.quickActionBtn} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
+            <Text style={styles.quickActionIcon}>✍️</Text>
+            <Text style={styles.quickActionText}>Nhập tay</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      {upcomingFollowUps.map(({ r, d }) => {
+        const n = daysUntil(d as Date);
+        return (
+          <View key={r.id} style={styles.followUpBanner}>
+            <Text style={styles.followUpText}>
+              🔔 {normalizeRecordType(r.record_type) === 'vaccination' ? 'Hẹn mũi tiếp' : 'Tái khám'} {r.medical_facility}
+              {r.department ? ` · ${r.department}` : ''}
+            </Text>
+            <Text style={styles.followUpDate}>
+              {fmtDate(d)} · {n === 0 ? 'hôm nay' : n === 1 ? 'ngày mai' : `còn ${n} ngày`}
+            </Text>
+          </View>
+        );
+      })}
+
       <View style={styles.searchFilterRow}>
         <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>🔍</Text>
           <TextInput
             style={styles.searchInput}
-            placeholder="Tìm theo bệnh viện, lý do, chẩn đoán..."
+            placeholder="Tìm bệnh viện, chẩn đoán, thuốc, chỉ số..."
             value={searchQuery}
             onChangeText={setSearchQuery}
           />
@@ -470,41 +581,18 @@ export const MedicalRecordsScreen: React.FC = () => {
             </TouchableOpacity>
           ) : null}
         </View>
-
-        <TouchableOpacity
-          style={[styles.filterBtn, selectedRecordType !== 'all' && styles.filterBtnActive]}
-          onPress={() => setShowFilterModal(true)}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.filterBtnIcon}>🌪️</Text>
-          <Text style={[styles.filterBtnText, selectedRecordType !== 'all' && styles.filterBtnTextActive]}>
-            {selectedRecordType === 'all'
-              ? 'Lọc'
-              : selectedRecordType === 'new_exam'
-                ? 'Khám mới'
-                : selectedRecordType === 're_exam'
-                  ? 'Tái khám'
-                  : selectedRecordType === 'periodic_exam'
-                    ? 'Khám định kỳ'
-                    : selectedRecordType === 'vaccination'
-                      ? 'Tiêm chủng'
-                      : 'Xét nghiệm'}
-          </Text>
-        </TouchableOpacity>
       </View>
-
-      {selectedRecordType !== 'all' && (
-        <View style={styles.activeFilterRow}>
-          <View style={styles.activeFilterBadge}>
-            <Text style={styles.activeFilterText}>
-              Đang lọc: {selectedRecordType === 'new_exam' ? 'Khám mới' : selectedRecordType === 're_exam' ? 'Tái khám' : selectedRecordType === 'periodic_exam' ? 'Khám định kỳ' : selectedRecordType === 'vaccination' ? 'Tiêm chủng' : 'Xét nghiệm'} ({filteredRecords.length})
-            </Text>
-            <TouchableOpacity onPress={() => setSelectedRecordType('all')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.activeFilterClose}>✕</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      )}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.filterChipRow}>
+        {FILTERS.map((f) => (
+          <TouchableOpacity
+            key={f.key}
+            style={[styles.filterChip, selectedRecordType === f.key && styles.filterChipActive]}
+            onPress={() => setSelectedRecordType(f.key)}
+          >
+            <Text style={[styles.filterChipText, selectedRecordType === f.key && styles.filterChipTextActive]}>{f.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
     </>
   );
 
@@ -512,7 +600,7 @@ export const MedicalRecordsScreen: React.FC = () => {
     <View style={styles.container}>
       <Header
         title="Hồ sơ Bệnh án"
-        subtitle="Lịch sử khám bệnh & Trích xuất AI"
+        subtitle="Khám bệnh, xét nghiệm, nằm viện, tiêm chủng"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -553,7 +641,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                 searchQuery || selectedRecordType !== 'all'
                   ? "✕ Bỏ bộ lọc (Xem tất cả)"
                   : canOperateActiveMember
-                  ? "📸 Chụp ảnh bệnh án"
+                  ? "📷 Quét giấy tờ"
                   : undefined
               }
               onAction={
@@ -684,112 +772,6 @@ export const MedicalRecordsScreen: React.FC = () => {
         </TouchableOpacity>
       </Modal>
 
-      {/* Filter Modal by Record Type */}
-      <Modal visible={showFilterModal} transparent animationType="fade" onRequestClose={() => setShowFilterModal(false)}>
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowFilterModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.filterModalCard}>
-            <Text style={styles.filterModalTitle}>Lọc theo loại khám</Text>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 'all' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('all');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>📋</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 'all' && styles.filterOptionTextActive]}>
-                Tất cả loại khám
-              </Text>
-              {selectedRecordType === 'all' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 'new_exam' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('new_exam');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>🩺</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 'new_exam' && styles.filterOptionTextActive]}>
-                Khám mới
-              </Text>
-              {selectedRecordType === 'new_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 're_exam' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('re_exam');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>🔄</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 're_exam' && styles.filterOptionTextActive]}>
-                Tái khám
-              </Text>
-              {selectedRecordType === 're_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 'periodic_exam' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('periodic_exam');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>📅</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 'periodic_exam' && styles.filterOptionTextActive]}>
-                Khám định kỳ
-              </Text>
-              {selectedRecordType === 'periodic_exam' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 'vaccination' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('vaccination');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>💉</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 'vaccination' && styles.filterOptionTextActive]}>
-                Tiêm chủng
-              </Text>
-              {selectedRecordType === 'vaccination' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.filterOptionRow, selectedRecordType === 'lab_test' && styles.filterOptionRowActive]}
-              onPress={() => {
-                setSelectedRecordType('lab_test');
-                setShowFilterModal(false);
-              }}
-            >
-              <Text style={styles.filterOptionIcon}>🧪</Text>
-              <Text style={[styles.filterOptionText, selectedRecordType === 'lab_test' && styles.filterOptionTextActive]}>
-                Xét nghiệm
-              </Text>
-              {selectedRecordType === 'lab_test' && <Text style={styles.checkmarkIcon}>✓</Text>}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.closeFilterBtn}
-              onPress={() => setShowFilterModal(false)}
-            >
-              <Text style={styles.closeFilterBtnText}>Đóng</Text>
-            </TouchableOpacity>
-          </View>
-        </TouchableWithoutFeedback>
-      </TouchableOpacity>
-    </Modal>
-
     {/* Modal xem ảnh bệnh án đầy đủ */}
     <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
       <TouchableOpacity
@@ -820,6 +802,114 @@ export const MedicalRecordsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  quickActionsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  quickActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  quickActionPrimary: { backgroundColor: '#129477', borderColor: '#129477' },
+  quickActionIcon: { fontSize: 18 },
+  quickActionText: { fontSize: 15, fontWeight: '700', color: '#334155' },
+  quickActionTextPrimary: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
+  followUpBanner: {
+    backgroundColor: '#FFF7E6',
+    borderWidth: 1,
+    borderColor: '#F6CF7A',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  followUpText: { fontSize: 13, fontWeight: '700', color: '#8A5A00' },
+  followUpDate: { fontSize: 12, color: '#A06A00', marginTop: 2 },
+  filterChipRow: { gap: 8, paddingVertical: 8 },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  filterChipActive: { backgroundColor: '#E6F6F1', borderColor: '#129477' },
+  filterChipText: { fontSize: 13, fontWeight: '600', color: '#475569' },
+  filterChipTextActive: { color: '#0B6B53' },
+  monthHeader: { fontSize: 13, fontWeight: '700', color: '#64748B', marginTop: 12, marginBottom: 6, marginLeft: 2 },
+  recordCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    marginBottom: 8,
+  },
+  recordCardExpanded: { borderColor: '#9FDCC8' },
+  recordHeadRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  recordIconBubble: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recordIcon: { fontSize: 18 },
+  recordTitleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  recordTitle: { flex: 1, fontSize: 15, fontWeight: '700', color: '#0F172A' },
+  icdBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  recordSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  summaryChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  summaryChip: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#475569',
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  summaryChipDanger: { color: '#B42318', backgroundColor: '#FDECEC' },
+  summaryChipOk: { color: '#0B6B53', backgroundColor: '#E6F6F1' },
+  summaryChipWarn: { color: '#8A5A00', backgroundColor: '#FFF4D6' },
+  abnormalPreview: { fontSize: 12, color: '#B42318', marginTop: 6 },
+  expandBody: { marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E2E8F0', paddingTop: 8, gap: 6 },
+  detailLine: { fontSize: 13, color: '#334155', lineHeight: 19 },
+  detailLabel: { fontWeight: '700', color: '#0F172A' },
+  labTable: { borderRadius: 8, borderWidth: 1, borderColor: '#E2E8F0', overflow: 'hidden' },
+  labTableRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6, gap: 6 },
+  labTableRowAlt: { backgroundColor: '#F8FAFC' },
+  labTableName: { flex: 1.4, fontSize: 12, color: '#0F172A' },
+  labTableValue: { flex: 0.7, fontSize: 13, fontWeight: '700', color: '#0F172A', textAlign: 'right' },
+  labTableValueBad: { color: '#B42318' },
+  labTableRef: { flex: 1.3, fontSize: 11, color: '#64748B', textAlign: 'right' },
+  editInlineBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  editInlineText: { fontSize: 13, fontWeight: '600', color: '#334155' },
   container: {
     flex: 1,
     backgroundColor: colors.background,

@@ -4,7 +4,33 @@ export const STANDARD_RELATIONSHIPS: StandardRelationship[] = ['Ông', 'Bà', 'B
 export type UserRole = 'owner' | 'caregiver' | 'deputy' | 'monitored_member' | 'member';
 export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
-export type RecordType = 'new_exam' | 're_exam' | 'periodic_exam' | 'vaccination' | 'lab_test';
+export type RecordType = 'new_exam' | 're_exam' | 'periodic_exam' | 'vaccination' | 'lab_test' | 'inpatient';
+
+/** Một chỉ số trong phiếu kết quả xét nghiệm */
+export interface LabResultItem {
+  id?: string;
+  testName: string;
+  value: string;
+  unit?: string;
+  referenceRange?: string;
+  flag?: 'high' | 'low' | 'normal' | null;
+}
+
+/** Sinh hiệu đo lúc khám (ghi trên phiếu khám) */
+export interface VisitVitals {
+  pulse?: number | null;
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  temperature?: number | null;
+  weight?: number | null;
+  spo2?: number | null;
+}
+
+export interface MedicalRecordDetails {
+  visitVitals?: VisitVitals;
+  treatmentMethod?: string;
+  vaccine?: { name?: string; disease?: string; doseOrder?: number; lotNumber?: string; reaction?: string };
+}
 export type ReminderType = 'medication' | 'appointment' | 'checkup' | 'vital_check' | 'vaccination' | 'buy_medicine' | 'other';
 export type FrequencyType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 export type ReminderStatus = 'pending' | 'completed' | 'skipped';
@@ -201,6 +227,14 @@ export interface MedicalRecord {
   expense?: MedicalRecordExpense;
   expenses?: MedicalExpense[];
   created_at?: string;
+  department?: string | null;
+  doctor_name?: string | null;
+  icd_code?: string | null;
+  follow_up_date?: string | null;
+  admission_date?: string | null;
+  discharge_date?: string | null;
+  details?: MedicalRecordDetails | null;
+  lab_results?: { id?: string; test_name: string; result_value: string; unit?: string | null; reference_range?: string | null; flag?: string | null }[];
 }
 
 export interface ReminderLog {
@@ -383,13 +417,32 @@ export interface FamilyExpenseStats {
   allExpenses?: MedicalExpense[];
 }
 
+export type ScannedDocumentType = 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
+
+/** Kết quả AI quét giấy tờ y tế: chỉ chứa nhóm trường đúng với loại giấy tờ nhận diện được */
 export interface OCRResultData {
+  documentType?: ScannedDocumentType;
+  documentTypeLabel?: string;
+  recordType?: RecordType;
   medicalFacility?: string;
+  department?: string;
+  doctorName?: string;
   reasonForVisit?: string;
   preliminaryDiagnosis?: string;
+  icdCode?: string;
   doctorConclusion?: string;
   examinationDate?: string;
-  medications?: MedicationItem[];
+  followUpDate?: string;
+  visitVitals?: VisitVitals;
+  medications?: (Partial<MedicationItem> & { name: string; quantity?: string; usage?: string })[];
+  labResults?: LabResultItem[];
+  admissionDate?: string;
+  dischargeDate?: string;
+  treatmentMethod?: string;
+  vaccine?: { name?: string; disease?: string; doseOrder?: number; lotNumber?: string };
+  /** Ảnh vừa quét, để tự đính kèm vào bệnh án */
+  scannedImageUri?: string;
+  isSample?: boolean;
 }
 
 export interface AIChatMessage {
@@ -423,6 +476,7 @@ export type RootStackParamList = {
     initialItems?: VaccineScheduleItem[];
   };
   UserGuide: undefined;
+  Reports: undefined;
 };
 
 export type AuthStackParamList = {

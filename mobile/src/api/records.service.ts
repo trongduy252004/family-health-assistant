@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { MedicalRecord, RecordType, MedicationItem } from '../types';
+import { MedicalRecord, RecordType, MedicationItem, MedicalRecordDetails, LabResultItem } from '../types';
 
 export interface CreateMedicalRecordPayload {
   familyMemberId: string;
@@ -20,7 +20,17 @@ export interface CreateMedicalRecordPayload {
     amount: number;
     notes?: string;
     receiptUrl?: string;
+    insuranceCovered?: number;
   }>;
+  // Trường theo giấy tờ y tế VN
+  department?: string | null;
+  doctorName?: string | null;
+  icdCode?: string | null;
+  followUpDate?: string | null;
+  admissionDate?: string | null;
+  dischargeDate?: string | null;
+  details?: MedicalRecordDetails | null;
+  labResults?: LabResultItem[];
 }
 
 export const recordsService = {

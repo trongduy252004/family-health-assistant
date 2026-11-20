@@ -3,6 +3,27 @@ import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { MedicationItem } from '../types';
 import { checkMemberOperationPermission } from './family.controller';
+import {
+  isoDateOrNull,
+  normalizeDetails,
+  normalizeIcd,
+  normalizeLabResults,
+  saveRecordExtras,
+} from '../utils/medicalRecordFields';
+
+const LAB_RESULTS_SQL = `COALESCE((
+          SELECT json_agg(json_build_object(
+            'id', lr.id, 'test_name', lr.test_name, 'result_value', lr.result_value, 'unit', lr.unit,
+            'reference_range', lr.reference_range, 'flag', lr.flag
+          ) ORDER BY lr.sort_order, lr.created_at)
+          FROM lab_results lr WHERE lr.medical_record_id = mr.id
+        ), '[]'::json) AS lab_results`;
+
+const cleanText = (v: any, max: number): string | null => {
+  if (v === undefined || v === null) return null;
+  const t = String(v).trim();
+  return t ? t.slice(0, max) : null;
+};
 
 // 1. Tạo hồ sơ khám bệnh kèm đơn thuốc (sử dụng Transaction)
 export const createMedicalRecord = async (req: AuthRequest, res: Response): Promise<void> => {
@@ -19,6 +40,14 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     examinationDate,
     prescription, // { prescriptionName?: string, medications?: MedicationItem[] }
     expenses, // [{ category, amount, notes, receiptUrl }]
+    department,
+    doctorName,
+    icdCode,
+    followUpDate,
+    admissionDate,
+    dischargeDate,
+    details,
+    labResults,
   } = req.body;
 
   if (userId && familyMemberId) {
@@ -57,12 +86,15 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
     await client.query('BEGIN');
 
     // 1. Lưu thông tin hồ sơ khám bệnh
+    const normDetails = normalizeDetails(details);
+    const normFollowUp = isoDateOrNull(followUpDate);
     const recordResult = await client.query(
       `INSERT INTO medical_records (
         family_member_id, recorded_by, medical_facility, record_type,
         reason_for_visit, preliminary_diagnosis, doctor_conclusion,
-        document_image_url, examination_date
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        document_image_url, examination_date,
+        department, doctor_name, icd_code, follow_up_date, admission_date, discharge_date, details
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
       RETURNING *`,
       [
         familyMemberId,
@@ -74,10 +106,31 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
         doctorConclusion || null,
         docImg,
         examinationDate,
+        cleanText(department, 150),
+        cleanText(doctorName, 150),
+        normalizeIcd(icdCode),
+        normFollowUp,
+        isoDateOrNull(admissionDate),
+        isoDateOrNull(dischargeDate),
+        normDetails ? JSON.stringify(normDetails) : null,
       ]
     );
 
     const newRecord = recordResult.rows[0];
+    const normLabs = normalizeLabResults(labResults);
+    await saveRecordExtras(client, {
+      recordId: newRecord.id,
+      memberId: familyMemberId,
+      userId: userId as string,
+      facility: medicalFacility,
+      diagnosis: preliminaryDiagnosis || null,
+      examinationDate,
+      followUpDate: normFollowUp,
+      labResults: normLabs,
+      details: normDetails,
+      recordType,
+      isUpdate: false,
+    });
     let createdPrescription = null;
     const createdMedications: any[] = [];
 
@@ -163,6 +216,10 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
       message: 'Tạo hồ sơ khám bệnh và đơn thuốc thành công.',
       medicalRecord: {
         ...newRecord,
+        lab_results: normLabs.map((r) => ({
+          test_name: r.testName, result_value: r.value, unit: r.unit || null,
+          reference_range: r.referenceRange || null, flag: r.flag || null,
+        })),
         prescription: createdPrescription
           ? {
               ...createdPrescription,
@@ -248,7 +305,8 @@ export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): 
             WHERE me.medical_record_id = mr.id
           ),
           '[]'::json
-        ) AS expenses
+        ) AS expenses,
+        ${LAB_RESULTS_SQL}
       FROM medical_records mr
       LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
@@ -331,7 +389,8 @@ export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): P
             WHERE me.medical_record_id = mr.id
           ),
           '[]'::json
-        ) AS expenses
+        ) AS expenses,
+        ${LAB_RESULTS_SQL}
       FROM medical_records mr
       LEFT JOIN users u ON mr.recorded_by = u.id
       LEFT JOIN prescriptions p ON mr.id = p.medical_record_id
@@ -385,6 +444,14 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
     examinationDate,
     prescription,
     expenses,
+    department,
+    doctorName,
+    icdCode,
+    followUpDate,
+    admissionDate,
+    dischargeDate,
+    details,
+    labResults,
   } = req.body;
 
   const hasImagesField = (documentImages !== undefined) || (documentImageUrl !== undefined);
@@ -413,6 +480,12 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
   try {
     await client.query('BEGIN');
 
+    // Client mới luôn gửi các trường mở rộng; client cũ không gửi thì giữ nguyên dữ liệu đã lưu
+    const hasExtendedFields = [department, doctorName, icdCode, followUpDate, admissionDate, dischargeDate, details].some(
+      (v) => v !== undefined
+    );
+    const normDetails = normalizeDetails(details);
+
     const updateResult = await client.query(
       `UPDATE medical_records
        SET family_member_id = COALESCE($1, family_member_id),
@@ -423,6 +496,13 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
            doctor_conclusion = $6,
            document_image_url = CASE WHEN $7::boolean THEN $8 ELSE document_image_url END,
            examination_date = COALESCE($9, examination_date),
+           department = CASE WHEN $11::boolean THEN $12 ELSE department END,
+           doctor_name = CASE WHEN $11::boolean THEN $13 ELSE doctor_name END,
+           icd_code = CASE WHEN $11::boolean THEN $14 ELSE icd_code END,
+           follow_up_date = CASE WHEN $11::boolean THEN $15::date ELSE follow_up_date END,
+           admission_date = CASE WHEN $11::boolean THEN $16::date ELSE admission_date END,
+           discharge_date = CASE WHEN $11::boolean THEN $17::date ELSE discharge_date END,
+           details = CASE WHEN $11::boolean THEN $18::jsonb ELSE details END,
            updated_at = CURRENT_TIMESTAMP
        WHERE id = $10
        RETURNING *`,
@@ -437,6 +517,14 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
         docImg,
         examinationDate || null,
         id,
+        hasExtendedFields,
+        cleanText(department, 150),
+        cleanText(doctorName, 150),
+        normalizeIcd(icdCode),
+        isoDateOrNull(followUpDate),
+        isoDateOrNull(admissionDate),
+        isoDateOrNull(dischargeDate),
+        normDetails ? JSON.stringify(normDetails) : null,
       ]
     );
 
@@ -447,6 +535,26 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
     }
 
     const updatedRecord = updateResult.rows[0];
+    if (hasExtendedFields || labResults !== undefined) {
+      const dates = await client.query(
+        `SELECT to_char(examination_date, 'YYYY-MM-DD') AS ed, to_char(follow_up_date, 'YYYY-MM-DD') AS fd
+         FROM medical_records WHERE id = $1`,
+        [id]
+      );
+      await saveRecordExtras(client, {
+        recordId: id as string,
+        memberId: updatedRecord.family_member_id,
+        userId: userId as string,
+        facility: updatedRecord.medical_facility,
+        diagnosis: updatedRecord.preliminary_diagnosis,
+        examinationDate: dates.rows[0].ed,
+        followUpDate: dates.rows[0].fd || null,
+        labResults: labResults !== undefined ? normalizeLabResults(labResults) : null,
+        details: updatedRecord.details || null,
+        recordType: updatedRecord.record_type,
+        isUpdate: true,
+      });
+    }
 
     if (prescription && prescription.medications) {
       await client.query(

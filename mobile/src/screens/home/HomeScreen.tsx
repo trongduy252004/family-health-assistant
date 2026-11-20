@@ -11,6 +11,7 @@ import {
   TouchableWithoutFeedback,
   Alert,
 } from 'react-native';
+import { navigate } from '../../navigation/navigationRef';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
@@ -591,7 +592,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.quickActionEmoji}>🩺</Text>
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
-              Khám bệnh AI
+              Khám AI
             </Text>
           </TouchableOpacity>
 
@@ -604,7 +605,20 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={styles.quickActionEmoji}>💳</Text>
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
-              Chi phí & BHYT
+              Chi phí
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => navigate('Reports')}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#EDE9FE' }]}>
+              <Text style={styles.quickActionEmoji}>📊</Text>
+            </View>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Báo cáo
             </Text>
           </TouchableOpacity>
         </View>

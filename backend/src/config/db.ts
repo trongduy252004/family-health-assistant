@@ -206,10 +206,31 @@ const initDbSchema = async () => {
 
       ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
       ALTER TABLE medical_records ALTER COLUMN record_type TYPE VARCHAR(100);
+      -- Trường bệnh án theo giấy tờ y tế Việt Nam (phiếu khám, xét nghiệm, giấy ra viện, phiếu tiêm)
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS department VARCHAR(150);
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS doctor_name VARCHAR(150);
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS icd_code VARCHAR(20);
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS follow_up_date DATE;
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS admission_date DATE;
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS discharge_date DATE;
+      ALTER TABLE medical_records ADD COLUMN IF NOT EXISTS details JSONB;
+      CREATE TABLE IF NOT EXISTS lab_results (
+        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+        medical_record_id UUID NOT NULL REFERENCES medical_records(id) ON DELETE CASCADE,
+        test_name VARCHAR(150) NOT NULL,
+        result_value VARCHAR(50) NOT NULL,
+        unit VARCHAR(30),
+        reference_range VARCHAR(80),
+        flag VARCHAR(10),
+        sort_order INT DEFAULT 0,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_lab_results_record ON lab_results(medical_record_id);
       ALTER TABLE reminders ALTER COLUMN reminder_type TYPE VARCHAR(100);
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS start_date DATE;
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS end_date DATE;
       ALTER TABLE reminders ADD COLUMN IF NOT EXISTS custom_days INTEGER[];
+      ALTER TABLE reminders ADD COLUMN IF NOT EXISTS medical_record_id UUID REFERENCES medical_records(id) ON DELETE CASCADE;
       ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_frequency_type_check;
       ALTER TABLE reminders DROP CONSTRAINT IF EXISTS reminders_reminder_type_check;
 
@@ -274,6 +295,7 @@ const initDbSchema = async () => {
       );
 
       ALTER TABLE vaccine_schedules ALTER COLUMN scheduled_date DROP NOT NULL;
+      ALTER TABLE vaccine_schedules ADD COLUMN IF NOT EXISTS medical_record_id UUID REFERENCES medical_records(id) ON DELETE SET NULL;
 
       -- Xóa ngày khuyến nghị cho các bệnh không có độ tuổi tiêm cố định (tiêm theo chỉ định / sau phơi nhiễm như Bệnh dại, Tả, Thương hàn)
       UPDATE vaccine_schedules
