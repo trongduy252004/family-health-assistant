@@ -10,12 +10,28 @@ import { AIChatScreen } from '../screens/ai/AIChatScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors, typography, spacing } from '../theme';
 
+import { AppIcon, AppIconName } from '../components/common/AppIcon';
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-const TabIcon = ({ symbol, focused, label }: { symbol: string; focused: boolean; label: string }) => {
+const TabIcon = ({
+  icon,
+  iconActive,
+  focused,
+  label,
+}: {
+  icon: AppIconName;
+  iconActive: AppIconName;
+  focused: boolean;
+  label: string;
+}) => {
   return (
     <View style={[styles.tabItem, focused && styles.tabItemActive]}>
-      <Text style={[styles.iconText, focused && styles.iconTextActive]}>{symbol}</Text>
+      <AppIcon
+        name={focused ? iconActive : icon}
+        size={22}
+        color={focused ? colors.primary : colors.textSecondary}
+        style={[styles.iconText, focused && styles.iconTextActive]}
+      />
       <Text
         style={[styles.labelText, focused && styles.labelTextActive]}
         numberOfLines={1}
@@ -91,14 +107,14 @@ export const MainTabNavigator = () => {
         name="HomeTab"
         component={HomeScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="🏠" focused={focused} label="Trang chủ" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="home-outline" iconActive="home" focused={focused} label="Trang chủ" />,
         }}
       />
       <Tab.Screen
         name="VitalsTab"
         component={VitalsScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="❤️" focused={focused} label="Sinh hiệu" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="heart-pulse" iconActive="heart-pulse" focused={focused} label="Sinh hiệu" />,
         }}
       />
       <Tab.Screen
@@ -106,14 +122,14 @@ export const MainTabNavigator = () => {
         component={MedicalRecordsScreen}
         options={{
           tabBarButton: () => null,
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="📁" focused={focused} label="Bệnh án" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="folder-outline" iconActive="folder" focused={focused} label="Bệnh án" />,
         }}
       />
       <Tab.Screen
         name="RemindersTab"
         component={RemindersScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="⏰" focused={focused} label="Lịch nhắc" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="alarm" iconActive="alarm" focused={focused} label="Lịch nhắc" />,
         }}
       />
 
@@ -121,14 +137,14 @@ export const MainTabNavigator = () => {
         name="AITab"
         component={AIChatScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="🤖" focused={focused} label="Trợ lý AI" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="robot-outline" iconActive="robot" focused={focused} label="Trợ lý AI" />,
         }}
       />
       <Tab.Screen
         name="ProfileTab"
         component={ProfileScreen}
         options={{
-          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon symbol="👤" focused={focused} label="Cá nhân" />,
+          tabBarIcon: ({ focused }: { focused: boolean }) => <TabIcon icon="account-outline" iconActive="account" focused={focused} label="Cá nhân" />,
         }}
       />
     </Tab.Navigator>
@@ -178,13 +194,10 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   iconText: {
-    fontSize: 18,
     marginBottom: 2,
-    opacity: 0.6,
   },
   iconTextActive: {
-    opacity: 1,
-    transform: [{ scale: 1.15 }],
+    transform: [{ scale: 1.1 }],
   },
   labelText: {
     ...typography.caption,

@@ -14,6 +14,7 @@ import { useThemeMode } from '../../context/ThemeContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { GUIDE_SECTIONS } from '../../data/userGuideData';
 
+import { AppIcon } from '../../components/common/AppIcon';
 export const UserGuideScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { scaleFont } = useSeniorMode();
@@ -56,7 +57,7 @@ export const UserGuideScreen: React.FC = () => {
       {/* Thanh tìm kiếm nhanh nội dung hướng dẫn */}
       <View style={[styles.searchContainer, { backgroundColor: isDarkMode ? themeColors.surface : '#FFFFFF' }]}>
         <View style={[styles.searchBox, { backgroundColor: isDarkMode ? '#1E293B' : '#F1F5F9' }]}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <AppIcon name="magnify" style={styles.searchIcon} standalone />
           <TextInput
             style={[styles.searchInput, { color: isDarkMode ? '#F8FAFC' : '#0F172A', fontSize: scaleFont(13.5) }]}
             placeholder="Tìm tính năng: đo sinh hiệu, đơn thuốc, lịch nhắc..."
@@ -66,7 +67,7 @@ export const UserGuideScreen: React.FC = () => {
           />
           {searchQuery ? (
             <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.clearIcon}>✕</Text>
+              <AppIcon name="close" style={styles.clearIcon} standalone />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -93,7 +94,7 @@ export const UserGuideScreen: React.FC = () => {
                 selectedSectionId === 'all' && styles.filterPillTextActive,
               ]}
             >
-              📚 Tất cả ({GUIDE_SECTIONS.length} mục)
+              <AppIcon name="bookshelf" /> Tất cả ({GUIDE_SECTIONS.length} mục)
             </Text>
           </TouchableOpacity>
 
@@ -135,7 +136,7 @@ export const UserGuideScreen: React.FC = () => {
         {!searchQuery && selectedSectionId === 'all' && (
           <View style={styles.introBanner}>
             <Text style={[styles.introTitle, { fontSize: scaleFont(14) }]}>
-              💡 Quy tắc vàng khi sử dụng:
+              <AppIcon name="lightbulb-on-outline" /> Quy tắc vàng khi sử dụng:
             </Text>
             <Text style={[styles.introText, { fontSize: scaleFont(12.5) }]}>
               Ứng dụng quản lý sức khỏe cho cả gia đình đa thế hệ. Trước khi ghi nhận chỉ số, thêm hồ sơ bệnh án hay đặt lịch nhắc, bạn hãy nhìn lên <Text style={{ fontWeight: '700', color: '#129477' }}>Thanh chọn thành viên</Text> ở đầu mỗi màn hình để chắc chắn đang chọn đúng người thân cần thao tác nhé!
@@ -145,7 +146,7 @@ export const UserGuideScreen: React.FC = () => {
 
         {filteredSections.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyIcon}>🔍</Text>
+            <AppIcon name="magnify" style={styles.emptyIcon} standalone />
             <Text style={[styles.emptyTitle, { fontSize: scaleFont(15) }]}>Không tìm thấy nội dung hướng dẫn</Text>
             <Text style={[styles.emptyDesc, { fontSize: scaleFont(13) }]}>
               Hãy thử tìm kiếm với từ khóa khác như "sinh hiệu", "thuốc", "bệnh án", "bác sĩ"...
@@ -224,7 +225,7 @@ export const UserGuideScreen: React.FC = () => {
                 {section.tips ? (
                   <View style={[styles.tipBox, { backgroundColor: isDarkMode ? '#1E293B' : '#FEF3C7' }]}>
                     <Text style={[styles.tipText, { fontSize: scaleFont(12), color: isDarkMode ? '#FDE68A' : '#92400E' }]}>
-                      ✨ {section.tips}
+                      <AppIcon name="star-four-points-outline" /> {section.tips}
                     </Text>
                   </View>
                 ) : null}

@@ -16,6 +16,7 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 import { CalendarPicker } from '../common/CalendarPicker';
 
+import { AppIcon } from '../common/AppIcon';
 export interface ExpenseFormValues {
   category: string;
   amount: number;
@@ -254,7 +255,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               activeOpacity={0.8}
             >
               <Text style={styles.dropdownValueText}>{formatDateDisplay(expenseDate)}</Text>
-              <Text style={styles.calendarIcon}>📅</Text>
+              <AppIcon name="calendar-month-outline" style={styles.calendarIcon} standalone />
             </TouchableOpacity>
 
             {dateError ? <Text style={styles.errorText}>{dateError}</Text> : null}
@@ -286,7 +287,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                   <Image source={{ uri: receiptUrl }} style={styles.previewImage} resizeMode="cover" />
                 ) : (
                   <View style={styles.fileBox}>
-                    <Text style={styles.fileIcon}>📄</Text>
+                    <AppIcon name="file-document-outline" style={styles.fileIcon} standalone />
                     <Text style={styles.fileNameText} numberOfLines={1}>
                       {fileName || 'Tệp hóa đơn đã chọn'}
                     </Text>
@@ -319,7 +320,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 activeOpacity={0.7}
               >
                 <View style={styles.uploadIconCircle}>
-                  <Text style={styles.uploadIconText}>📷</Text>
+                  <AppIcon name="camera-outline" style={styles.uploadIconText} standalone />
                 </View>
                 <Text style={styles.uploadMainText}>Chọn ảnh hoặc tệp</Text>
               </TouchableOpacity>
@@ -378,7 +379,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     >
                       {item}
                     </Text>
-                    {category === item && <Text style={styles.checkmarkIcon}>✓</Text>}
+                    {category === item && <AppIcon name="check" style={styles.checkmarkIcon} standalone />}
                   </TouchableOpacity>
                 ))}
               </ScrollView>
@@ -432,12 +433,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               <Text style={styles.modalCardTitle}>Đính kèm hóa đơn y tế</Text>
 
               <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickCamera}>
-                <Text style={styles.uploadOptionIcon}>📸</Text>
+                <AppIcon name="camera-outline" style={styles.uploadOptionIcon} standalone />
                 <Text style={styles.uploadOptionText}>Chụp ảnh bằng máy ảnh</Text>
               </TouchableOpacity>
 
               <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickLibrary}>
-                <Text style={styles.uploadOptionIcon}>🖼️</Text>
+                <AppIcon name="image-outline" style={styles.uploadOptionIcon} standalone />
                 <Text style={styles.uploadOptionText}>Chọn ảnh từ thư viện</Text>
               </TouchableOpacity>
 

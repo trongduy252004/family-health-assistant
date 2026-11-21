@@ -16,6 +16,7 @@ import { TreatmentRoadmap, TreatmentMedication, CycleStatus } from '../../types'
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 // Helper format date sang chuẩn Việt Nam DD/MM/YYYY
 const formatVNDate = (dateStr?: string): string => {
   if (!dateStr) return '';
@@ -204,7 +205,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
       {/* Header Bar */}
       <View style={styles.topBar}>
         <View style={styles.topBarLeft}>
-          <Text style={styles.sectionHeading}>💊 Lộ Trình Điều Trị Theo Đợt</Text>
+          <Text style={styles.sectionHeading}><AppIcon name="pill" /> Lộ Trình Điều Trị Theo Đợt</Text>
           <Text style={styles.sectionSubtitle}>
             Hồ sơ thuốc của {memberName} • Chu kỳ uống/nghỉ khoa học
           </Text>
@@ -222,7 +223,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
 
       {/* Banner giải thích lộ trình điều trị */}
       <View style={styles.infoBanner}>
-        <Text style={styles.infoBannerIcon}>💡</Text>
+        <AppIcon name="lightbulb-on-outline" style={styles.infoBannerIcon} standalone />
         <View style={styles.infoBannerContent}>
           <Text style={styles.infoBannerTitle}>Lộ trình điều trị là gì?</Text>
           <Text style={styles.infoBannerText}>
@@ -238,7 +239,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
         </View>
       ) : roadmaps.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>💊</Text>
+          <AppIcon name="pill" style={styles.emptyIcon} standalone />
           <Text style={styles.emptyTitle}>Chưa có lộ trình điều trị nào</Text>
           <Text style={styles.emptyDesc}>
             Thiết lập đợt điều trị (ngày bắt đầu/kết thúc, chu kỳ uống X ngày nghỉ Y ngày) để AI nhắc nhở chính xác.
@@ -264,7 +265,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                 {/* Status Badge & Actions */}
                 <View style={styles.cardHeader}>
                   <View style={styles.cardHeaderLeft}>
-                    <Text style={styles.roadmapTitle}>{rm.title}</Text>
+                    <Text style={styles.roadmapTitle}>{withIcons(rm.title)}</Text>
                     {rm.diagnosis ? (
                       <Text style={styles.diagnosisText}>Chẩn đoán: {rm.diagnosis}</Text>
                     ) : null}
@@ -282,7 +283,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                           { color: isOnCycle ? '#15803D' : '#B45309' },
                         ]}
                       >
-                        {isOnCycle ? '🟢 Giai đoạn UỐNG' : '⏸️ Giai đoạn NGHỈ'}
+                        {isOnCycle ? <><AppIcon name="circle" color="#16A34A" />{" Giai đoạn UỐNG"}</> : <><AppIcon name="pause" />{" Giai đoạn NGHỈ"}</>}
                       </Text>
                     </View>
                   </View>
@@ -300,20 +301,20 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     <View style={[styles.progressBarFill, { width: `${pct}%` }]} />
                   </View>
                   <Text style={styles.cycleNote}>
-                    📅 Thời gian đợt: {formatVNDate(rm.start_date)} ➔ {formatVNDate(rm.end_date)}
+                    <AppIcon name="calendar-month-outline" /> Thời gian đợt: {formatVNDate(rm.start_date)} ➔ {formatVNDate(rm.end_date)}
                   </Text>
                 </View>
 
                 {/* Medications List */}
                 <View style={styles.medsSection}>
-                  <Text style={styles.medsHeading}>📋 Danh sách thuốc ({rm.medications?.length || 0}):</Text>
+                  <Text style={styles.medsHeading}><AppIcon name="clipboard-text-outline" /> Danh sách thuốc ({rm.medications?.length || 0}):</Text>
                   {rm.medications && rm.medications.length > 0 ? (
                     rm.medications.map((m, idx) => {
                       const timingObj = typeof m.timing === 'object' ? m.timing : {};
                       return (
                         <View key={m.id || idx} style={styles.medItem}>
                           <View style={styles.medItemMain}>
-                            <Text style={styles.medName}>• {m.name}</Text>
+                            <Text style={styles.medName}>• {withIcons(m.name)}</Text>
                             <Text style={styles.medDose}>
                               Liều: {m.dosage} •{' '}
                               {m.instructions === 'before_meal'
@@ -366,7 +367,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                                         isTakenToday && { color: '#15803D', fontWeight: '800' },
                                       ]}
                                     >
-                                      {slotLabel}{timeDisplay}{isTakenToday ? ' ✓' : ''}
+                                      {slotLabel}{timeDisplay}{isTakenToday ? <AppIcon name="check" /> : ''}
                                     </Text>
                                   </TouchableOpacity>
                                 );
@@ -388,7 +389,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                       style={styles.btnDelete}
                       onPress={() => handleDeleteRoadmap(rm.id)}
                     >
-                      <Text style={styles.btnDeleteText}>🗑️ Xóa đợt này</Text>
+                      <Text style={styles.btnDeleteText}><AppIcon name="trash-can-outline" /> Xóa đợt này</Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -410,7 +411,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>+ Tạo Lộ Trình Điều Trị Mới</Text>
                 <TouchableOpacity onPress={() => setShowAddModal(false)}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -439,7 +440,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     onPress={() => setPickerTarget('start')}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.datePickerBtnIcon}>📅</Text>
+                    <AppIcon name="calendar-month-outline" style={styles.datePickerBtnIcon} standalone />
                     <Text style={styles.datePickerBtnText}>{formatVNDate(startDate)}</Text>
                   </TouchableOpacity>
                 </View>
@@ -450,7 +451,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     onPress={() => setPickerTarget('end')}
                     activeOpacity={0.7}
                   >
-                    <Text style={styles.datePickerBtnIcon}>📅</Text>
+                    <AppIcon name="calendar-month-outline" style={styles.datePickerBtnIcon} standalone />
                     <Text style={styles.datePickerBtnText}>{formatVNDate(endDate)}</Text>
                   </TouchableOpacity>
                 </View>
@@ -458,7 +459,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
 
               {/* Cycle config */}
               <View style={styles.cycleBox}>
-                <Text style={styles.cycleTitle}>🔄 Cấu hình chu kỳ uống / nghỉ ngắt quãng</Text>
+                <Text style={styles.cycleTitle}><AppIcon name="refresh" /> Cấu hình chu kỳ uống / nghỉ ngắt quãng</Text>
                 <View style={styles.rowInputs}>
                   <View style={styles.halfInput}>
                     <Text style={styles.fieldLabel}>Số ngày uống liên tục</Text>
@@ -592,8 +593,8 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                               isChecked && styles.slotCheckboxTextChecked,
                             ]}
                           >
-                            {isChecked ? '✓ ' : ''}
-                            {slot.label}
+                            {isChecked ? <AppIcon name="check" /> : ''}
+                            {withIcons(slot.label)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -642,10 +643,10 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
             <View style={styles.dateModalContent}>
               <View style={styles.dateModalHeader}>
                 <Text style={styles.dateModalTitle}>
-                  {pickerTarget === 'start' ? '📅 Chọn ngày bắt đầu lộ trình' : '📅 Chọn ngày kết thúc lộ trình'}
+                  {pickerTarget === 'start' ? <><AppIcon name="calendar-month-outline" />{" Chọn ngày bắt đầu lộ trình"}</> : <><AppIcon name="calendar-month-outline" />{" Chọn ngày kết thúc lộ trình"}</>}
                 </Text>
                 <TouchableOpacity onPress={() => setPickerTarget(null)}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
               <CalendarPicker

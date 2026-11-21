@@ -12,6 +12,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { GUIDE_SECTIONS } from '../../data/userGuideData';
 
+import { AppIcon } from './AppIcon';
 interface UserGuideModalProps {
   visible: boolean;
   onClose: () => void;
@@ -50,7 +51,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
                 </Text>
               </View>
               <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-                <Text style={[styles.closeBtnText, { fontSize: scaleFont(18) }]}>✕</Text>
+                <AppIcon name="close" style={[styles.closeBtnText, { fontSize: scaleFont(18) }]} standalone />
               </TouchableOpacity>
             </View>
 
@@ -74,7 +75,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
                     selectedSectionId === 'all' && styles.filterPillTextActive,
                   ]}
                 >
-                  📚 Tất cả (7 phần)
+                  <AppIcon name="bookshelf" /> Tất cả (7 phần)
                 </Text>
               </TouchableOpacity>
               {GUIDE_SECTIONS.map((sec) => {
@@ -112,7 +113,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
             {/* Quick Overview Banner */}
             <View style={styles.introBanner}>
               <Text style={[styles.introTitle, { fontSize: scaleFont(14) }]}>
-                💡 Quy tắc vàng khi sử dụng:
+                <AppIcon name="lightbulb-on-outline" /> Quy tắc vàng khi sử dụng:
               </Text>
               <Text style={[styles.introText, { fontSize: scaleFont(12.5) }]}>
                 Ứng dụng quản lý cho cả gia đình 3 thế hệ. Trước khi nhập chỉ số, thêm bệnh án hay đặt lịch nhắc, bạn hãy nhìn lên <Text style={{ fontWeight: '700', color: colors.primary }}>Thanh chọn thành viên</Text> ở đầu màn hình để chắc chắn đang chọn đúng người thân cần thao tác nhé!
@@ -162,7 +163,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
                   {section.tips ? (
                     <View style={styles.tipBox}>
                       <Text style={[styles.tipText, { fontSize: scaleFont(12) }]}>
-                        ✨ {section.tips}
+                        <AppIcon name="star-four-points-outline" /> {section.tips}
                       </Text>
                     </View>
                   ) : null}
@@ -175,7 +176,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({ visible, onClose
           <View style={styles.footer}>
             <TouchableOpacity style={styles.gotItBtn} onPress={onClose} activeOpacity={0.8}>
               <Text style={[styles.gotItBtnText, { fontSize: scaleFont(15) }]}>
-                Đã hiểu cách sử dụng ✓
+                Đã hiểu cách sử dụng <AppIcon name="check" />
               </Text>
             </TouchableOpacity>
           </View>

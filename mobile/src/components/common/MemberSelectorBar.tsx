@@ -12,6 +12,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatAgeAndDob } from '../../utils/datetime';
 
+import { AppIcon } from './AppIcon';
 interface MemberSelectorBarProps {
   onAddPress?: () => void;
   style?: ViewStyle;
@@ -126,7 +127,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                 )}
                 {isSelected ? (
                   <View style={[styles.checkBadge, isDependent && styles.checkBadgeDependent]}>
-                    <Text style={styles.checkText}>✓</Text>
+                    <AppIcon color="#FFFFFF" name="check" style={styles.checkText} />
                   </View>
                 ) : null}
               </View>

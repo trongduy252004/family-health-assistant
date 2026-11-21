@@ -21,6 +21,7 @@ import { formatDateVN } from '../../utils/datetime';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
+import { AppIcon } from '../../components/common/AppIcon';
 interface AddInsuranceModalProps {
   visible: boolean;
   onClose: () => void;
@@ -159,7 +160,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
             <View style={styles.header}>
               <Text style={styles.headerTitle}>Thông tin BHYT</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <Text style={styles.closeText}>✕</Text>
+                <AppIcon name="close" style={styles.closeText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -274,7 +275,7 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
                         onPress={handleTakePhoto}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.uploadBtnText}>📷 Chụp theo khung</Text>
+                        <Text style={styles.uploadBtnText}><AppIcon name="camera-outline" /> Chụp theo khung</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[styles.uploadBtn, styles.uploadBtnSecondary]}
@@ -317,14 +318,14 @@ export const AddInsuranceModal: React.FC<AddInsuranceModalProps> = ({
             <View style={styles.calendarModalCard}>
               <View style={styles.calendarModalHeader}>
                 <View>
-                  <Text style={styles.calendarModalTitle}>📅 Chọn hạn sử dụng thẻ BHYT</Text>
+                  <Text style={styles.calendarModalTitle}><AppIcon name="calendar-month-outline" /> Chọn hạn sử dụng thẻ BHYT</Text>
                   <Text style={styles.calendarModalSub}>Chạm để chọn ngày hoặc chuyển tháng/năm</Text>
                 </View>
                 <TouchableOpacity
                   onPress={() => setShowDatePickerModal(false)}
                   style={styles.calendarCloseBtn}
                 >
-                  <Text style={styles.calendarCloseText}>✕</Text>
+                  <AppIcon name="close" style={styles.calendarCloseText} standalone />
                 </TouchableOpacity>
               </View>
 

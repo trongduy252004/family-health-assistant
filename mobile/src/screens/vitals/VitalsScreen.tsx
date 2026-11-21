@@ -28,6 +28,7 @@ import { VitalSign } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 export type VitalTypeKey =
   | 'blood_pressure'
   | 'heart_rate'
@@ -454,7 +455,7 @@ export const VitalsScreen: React.FC = () => {
       return (
         <View style={styles.endOfListContainer}>
           <Text style={styles.endOfListText}>
-            ✓ Đã hiển thị đầy đủ {historyVitals.length} bản ghi đo
+            <AppIcon name="check" /> Đã hiển thị đầy đủ {historyVitals.length} bản ghi đo
           </Text>
         </View>
       );
@@ -485,7 +486,7 @@ export const VitalsScreen: React.FC = () => {
         {!canOperateActiveMember && (
           <View style={styles.readOnlyBanner}>
             <Text style={styles.readOnlyBannerText}>
-              👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu sinh hiệu của thành viên này.
+              <AppIcon name="eye-outline" /> Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu sinh hiệu của thành viên này.
             </Text>
           </View>
         )}
@@ -518,7 +519,7 @@ export const VitalsScreen: React.FC = () => {
                   <View style={styles.otherChartCard}>
                     <View style={styles.otherChartTopRow}>
                       <View style={{ flex: 1, marginRight: 8 }}>
-                        <Text style={styles.otherChartTitle}>📋 Chỉ số đo tùy chỉnh (Khác)</Text>
+                        <Text style={styles.otherChartTitle}><AppIcon name="clipboard-text-outline" /> Chỉ số đo tùy chỉnh (Khác)</Text>
                         <Text style={styles.otherChartSubtitle}>
                           Toàn bộ chỉ số đo tùy chỉnh được lưu lại và hiển thị chi tiết trong danh sách Lịch sử ghi nhận bên dưới.
                         </Text>
@@ -529,7 +530,7 @@ export const VitalsScreen: React.FC = () => {
                         activeOpacity={0.8}
                       >
                         <Text style={styles.vitalTypeDropdownText}>
-                          {currentVitalOption.icon} {currentVitalOption.label}
+                          {withIcons(currentVitalOption.icon)} {withIcons(currentVitalOption.label)}
                         </Text>
                         <Text style={styles.vitalTypeDropdownChevron}> ▾</Text>
                       </TouchableOpacity>
@@ -549,7 +550,7 @@ export const VitalsScreen: React.FC = () => {
                         activeOpacity={0.8}
                       >
                         <Text style={styles.vitalTypeDropdownText}>
-                          {currentVitalOption.icon} {currentVitalOption.label}
+                          {withIcons(currentVitalOption.icon)} {withIcons(currentVitalOption.label)}
                         </Text>
                         <Text style={styles.vitalTypeDropdownChevron}> ▾</Text>
                       </TouchableOpacity>
@@ -575,7 +576,7 @@ export const VitalsScreen: React.FC = () => {
                         historyFilterMode !== 'all' && styles.historyDateFilterTextActive,
                       ]}
                     >
-                      📅 {getHistoryFilterLabel()}
+                      <AppIcon name="calendar-month-outline" /> {getHistoryFilterLabel()}
                     </Text>
                     <Text
                       style={[
@@ -649,9 +650,9 @@ export const VitalsScreen: React.FC = () => {
                         selectedVitalType === opt.key && styles.typeOptionTextActive,
                       ]}
                     >
-                      {opt.icon} {opt.label} ({opt.unit})
+                      {withIcons(opt.icon)} {withIcons(opt.label)} ({opt.unit})
                     </Text>
-                    {selectedVitalType === opt.key && <Text style={styles.checkmarkIcon}>✓</Text>}
+                    {selectedVitalType === opt.key && <AppIcon name="check" style={styles.checkmarkIcon} standalone />}
                   </TouchableOpacity>
                 ))}
               </ScrollView>

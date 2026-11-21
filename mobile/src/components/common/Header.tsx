@@ -6,6 +6,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, typography, spacing, shadows } from '../../theme';
 
+import { AppIcon } from './AppIcon';
 interface HeaderProps {
   title: string;
   subtitle?: string;
@@ -73,7 +74,7 @@ export const Header: React.FC<HeaderProps> = ({
               activeOpacity={0.75}
               accessibilityLabel="Quản lý nhóm gia đình"
             >
-              <Text style={styles.familyBtnText}>{hasFamily ? '🏠' : '👥'}</Text>
+              <Text style={styles.familyBtnText}>{hasFamily ? <AppIcon name="home-outline" /> : <AppIcon name="account-group-outline" />}</Text>
             </TouchableOpacity>
           ) : null}
           <NotificationBellButton />

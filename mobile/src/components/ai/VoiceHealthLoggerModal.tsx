@@ -18,6 +18,7 @@ import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
+import { AppIcon, withIcons } from '../common/AppIcon';
 interface VoiceHealthLoggerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -233,7 +234,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
           <View style={styles.header}>
             <View>
               <View style={styles.titleRow}>
-                <Text style={styles.titleIcon}>🎙️</Text>
+                <AppIcon name="microphone-outline" style={styles.titleIcon} standalone />
                 <Text style={styles.title}>Ghi nhận Sức khỏe Bằng AI</Text>
               </View>
               <Text style={styles.subtitle}>
@@ -241,7 +242,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+              <AppIcon name="close" style={styles.closeBtnText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -261,7 +262,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
 
               <View style={styles.voiceTipBanner}>
                 <Text style={styles.voiceTipText}>
-                  💡 <Text style={styles.voiceTipTextBold}>Mẹo nói giọng nói:</Text> Chạm vào ô nhập và bấm biểu tượng <Text style={styles.voiceTipTextBold}>Micro 🎙️</Text> trên bàn phím điện thoại để nói tiếng Việt tự nhiên!
+                  <AppIcon name="lightbulb-on-outline" /> <Text style={styles.voiceTipTextBold}>Mẹo nói giọng nói:</Text> Chạm vào ô nhập và bấm biểu tượng <Text style={styles.voiceTipTextBold}>Micro <AppIcon name="microphone-outline" /></Text> trên bàn phím điện thoại để nói tiếng Việt tự nhiên!
                 </Text>
               </View>
 
@@ -270,7 +271,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                   style={[styles.micButton, isRecording && styles.micButtonActive]}
                   onPress={toggleVoiceInput}
                 >
-                  <Text style={styles.micIcon}>{isRecording ? '🔴' : '🎙️'}</Text>
+                  <Text style={styles.micIcon}>{isRecording ? <AppIcon name="circle" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
                   <Text style={[styles.micText, isRecording && styles.micTextActive]}>
                     {isRecording ? 'Đang lắng nghe...' : inputText.trim() ? 'Phân tích câu này' : 'Nói giọng nói'}
                   </Text>
@@ -285,7 +286,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.parseBtnIcon}>✨</Text>
+                      <AppIcon color="#FFFFFF" name="star-four-points-outline" style={styles.parseBtnIcon} />
                       <Text style={styles.parseBtnText}>AI Bóc Tách</Text>
                     </>
                   )}
@@ -300,7 +301,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                   activeOpacity={0.8}
                   disabled={analyzing}
                 >
-                  <Text style={styles.meterScanIcon}>📸</Text>
+                  <AppIcon color="#FFFFFF" name="camera-outline" style={styles.meterScanIcon} />
                   <Text style={styles.meterScanText}>Chụp màn hình máy đo</Text>
                 </TouchableOpacity>
 
@@ -310,7 +311,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                   activeOpacity={0.8}
                   disabled={analyzing}
                 >
-                  <Text style={styles.meterScanIcon}>🖼️</Text>
+                  <AppIcon name="image-outline" style={styles.meterScanIcon} standalone />
                   <Text style={styles.meterScanTextSecondary}>Tải ảnh máy đo</Text>
                 </TouchableOpacity>
               </View>
@@ -339,10 +340,10 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                   <View style={styles.resultTypeBadge}>
                     <Text style={styles.resultTypeBadgeText}>
                       {parsedResult.logType === 'vitals'
-                        ? '📊 Chỉ số sinh hiệu'
+                        ? <><AppIcon name="chart-bar" />{" Chỉ số sinh hiệu"}</>
                         : parsedResult.logType === 'medication_dose'
-                        ? '💊 Liều uống thuốc'
-                        : '📝 Ghi chú sức khỏe'}
+                        ? <><AppIcon name="pill" />{" Liều uống thuốc"}</>
+                        : <><AppIcon name="note-edit-outline" />{" Ghi chú sức khỏe"}</>}
                     </Text>
                   </View>
 
@@ -359,7 +360,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                           { color: getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).text },
                         ]}
                       >
-                        {getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).label}
+                        {withIcons(getWarningBadgeStyle(parsedResult.extractedVitals.warningLevel).label)}
                       </Text>
                     </View>
                   )}
@@ -416,7 +417,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                 {parsedResult.logType === 'medication_dose' && parsedResult.extractedMedication && (
                   <View style={styles.medBox}>
                     <Text style={styles.medName}>
-                      💊 {parsedResult.extractedMedication.medicationName || 'Thuốc điều trị'}
+                      <AppIcon name="pill" /> {parsedResult.extractedMedication.medicationName || 'Thuốc điều trị'}
                     </Text>
                     <Text style={styles.medDetail}>
                       Liều lượng: {parsedResult.extractedMedication.dosage || 'Theo đơn'} • Buổi:{' '}
@@ -428,7 +429,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                 {/* Clinical Note from AI */}
                 {parsedResult.clinicalNote ? (
                   <View style={styles.clinicalNoteBox}>
-                    <Text style={styles.clinicalNoteTitle}>💡 Nhận định AI:</Text>
+                    <Text style={styles.clinicalNoteTitle}><AppIcon name="lightbulb-on-outline" /> Nhận định AI:</Text>
                     <Text style={styles.clinicalNoteText}>{parsedResult.clinicalNote}</Text>
                   </View>
                 ) : null}
@@ -443,7 +444,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.saveBtnIcon}>💾</Text>
+                      <AppIcon color="#FFFFFF" name="content-save-outline" style={styles.saveBtnIcon} />
                       <Text style={styles.saveBtnText}>Lưu Trực Tiếp Vào Hồ Sơ</Text>
                     </>
                   )}

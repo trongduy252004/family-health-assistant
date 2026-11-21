@@ -8,6 +8,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { colors, spacing, borderRadius } from '../../theme';
 import { formatDateTimeVN } from '../../utils/datetime';
 
+import { AppIcon } from '../common/AppIcon';
 export interface VitalHistoryCardProps {
   item: VitalSign;
   memberName?: string;
@@ -158,7 +159,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
 
         {cleanNotes ? (
           <Text style={[styles.notesText, { fontSize: scaleFont(11) }]}>
-            📝 Ghi chú: {cleanNotes}
+            <AppIcon name="note-edit-outline" /> Ghi chú: {cleanNotes}
           </Text>
         ) : null}
       </TouchableOpacity>

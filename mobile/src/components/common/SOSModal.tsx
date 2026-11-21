@@ -19,6 +19,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { startHoldVibration, stopHoldVibration, executeEmergencySOS } from '../../utils/sosHelper';
 import { SOSHoldingOverlay } from './SOSHoldingOverlay';
 
+import { AppIcon } from './AppIcon';
 interface SOSModalProps {
   visible: boolean;
   onClose: () => void;
@@ -155,7 +156,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={resetModal} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="close" style={styles.closeText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -177,7 +178,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                     <ActivityIndicator size="large" color="#FFFFFF" />
                   ) : (
                     <>
-                      <Text style={styles.sosIcon}>🚨</Text>
+                      <AppIcon color="#FFFFFF" name="alarm-light-outline" style={styles.sosIcon} />
                       <Text style={[styles.sosBtnText, { fontSize: scaleFont(26) }]}>SOS</Text>
                       <Text style={[styles.sosSubText, { fontSize: scaleFont(11) }]}>
                         GIỮ 2-3 GIÂY ĐỂ BÁO ĐỘNG
@@ -192,7 +193,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                     style={styles.call115Btn}
                   >
                     <Text style={[styles.call115Text, { fontSize: scaleFont(15) }]}>
-                      📞 Gọi Cấp Cứu 115
+                      <AppIcon name="phone-outline" /> Gọi Cấp Cứu 115
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -201,7 +202,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
               /* Màn hình sau khi kích hoạt SOS thành công */
               <View style={styles.alertActiveArea}>
                 <View style={styles.statusBanner}>
-                  <Text style={styles.pulsingIcon}>📡</Text>
+                  <AppIcon name="access-point" style={styles.pulsingIcon} standalone />
                   <View style={styles.statusTextCol}>
                     <Text style={[styles.statusTitle, { fontSize: scaleFont(15) }]}>
                       TÍN HIỆU SOS ĐÃ PHÁT ĐẾN GIA ĐÌNH
@@ -224,7 +225,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                         }}
                         activeOpacity={0.8}
                       >
-                        <Text style={styles.openMapBtnText}>🗺️ Mở Google Maps dẫn đường</Text>
+                        <Text style={styles.openMapBtnText}><AppIcon name="map-outline" /> Mở Google Maps dẫn đường</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -235,7 +236,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                   <View style={styles.medicalIdHeader}>
                     <Text style={styles.medicalIdBadge}>EMERGENCY MEDICAL ID</Text>
                     <Text style={[styles.bloodTypeBadge, { fontSize: scaleFont(13) }]}>
-                      🩸 Nhóm máu: {sosData?.emergencyMedicalId?.bloodType || 'O+'}
+                      <AppIcon name="water-outline" /> Nhóm máu: {sosData?.emergencyMedicalId?.bloodType || 'O+'}
                     </Text>
                   </View>
 
@@ -263,7 +264,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                   {sosData?.emergencyMedicalId?.activeMedications?.length > 0 && (
                     <View style={styles.medsBox}>
                       <Text style={[styles.medsTitle, { fontSize: scaleFont(12) }]}>
-                        💊 Thuốc đang dùng:
+                        <AppIcon name="pill" /> Thuốc đang dùng:
                       </Text>
                       {sosData.emergencyMedicalId.activeMedications.map((m: any, i: number) => (
                         <Text key={i} style={[styles.medItem, { fontSize: scaleFont(12) }]}>
@@ -276,7 +277,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
 
                 {/* Danh bạ khẩn cấp */}
                 <Text style={[styles.contactSectionTitle, { fontSize: scaleFont(14) }]}>
-                  📞 Gọi nhanh cho người thân:
+                  <AppIcon name="phone-outline" /> Gọi nhanh cho người thân:
                 </Text>
                 {sosData?.emergencyMedicalId?.emergencyContacts?.length > 0 ? (
                   sosData.emergencyMedicalId.emergencyContacts.map((c: any, i: number) => (
@@ -294,7 +295,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                         </Text>
                       </View>
                       <View style={styles.callIconBtn}>
-                        <Text style={styles.callIconText}>📞 Gọi</Text>
+                        <Text style={styles.callIconText}><AppIcon name="phone-outline" /> Gọi</Text>
                       </View>
                     </TouchableOpacity>
                   ))
@@ -307,7 +308,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                       Cấp cứu Y tế 115
                     </Text>
                     <View style={styles.callIconBtn}>
-                      <Text style={styles.callIconText}>📞 115</Text>
+                      <Text style={styles.callIconText}><AppIcon name="phone-outline" /> 115</Text>
                     </View>
                   </TouchableOpacity>
                 )}

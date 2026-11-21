@@ -8,6 +8,7 @@ import { colors, spacing, borderRadius } from '../../theme';
 import { getReminderDateRange } from '../../utils/datetime';
 import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
 
+import { AppIcon, withIcons } from '../common/AppIcon';
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
 interface ReminderCardProps {
@@ -154,7 +155,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
             ]}
             numberOfLines={2}
           >
-            {item.title}
+            {withIcons(item.title)}
           </Text>
         </View>
 

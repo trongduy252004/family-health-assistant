@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon } from './AppIcon';
 interface DrugInteractionBannerProps {
   medicationNames: string[];
 }
@@ -70,7 +71,7 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
   return (
     <View style={[styles.container, isCritical ? styles.containerCritical : styles.containerWarning]}>
       <TouchableOpacity onPress={() => setExpanded(!expanded)} style={styles.headerRow}>
-        <Text style={styles.warningIcon}>{isCritical ? '🛑' : '⚠️'}</Text>
+        <Text style={styles.warningIcon}>{isCritical ? <AppIcon name="hand-back-right-outline" color="#DC2626" /> : <AppIcon name="alert-outline" color="#D97706" />}</Text>
         <View style={styles.textCol}>
           <Text
             style={[
@@ -96,7 +97,7 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
       {expanded && (
         <View style={styles.expandedContent}>
           <Text style={[styles.adviceLabel, { fontSize: scaleFont(12) }]}>
-            💡 Lời khuyên lâm sàng:
+            <AppIcon name="lightbulb-on-outline" /> Lời khuyên lâm sàng:
           </Text>
           <Text style={[styles.adviceText, { fontSize: scaleFont(12) }]}>
             {result.clinicalAdvice}
@@ -104,11 +105,11 @@ export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ me
 
           {Array.isArray(result.interactions) && result.interactions.length > 1 && (
             <View style={{ marginTop: 8 }}>
-              <Text style={[styles.adviceLabel, { fontSize: scaleFont(12) }]}>📋 Tất cả cặp tương tác:</Text>
+              <Text style={[styles.adviceLabel, { fontSize: scaleFont(12) }]}><AppIcon name="clipboard-text-outline" /> Tất cả cặp tương tác:</Text>
               {result.interactions.map((it: any, idx: number) => (
                 <View key={idx} style={styles.pairRow}>
                   <Text style={[styles.pairTitle, { fontSize: scaleFont(12) }]}>
-                    {it.severity === 'critical' ? '🔴' : it.severity === 'severe' ? '🟠' : '🟡'} {it.drugs?.join(' + ')}
+                    {it.severity === 'critical' ? <AppIcon name="circle" color="#DC2626" /> : it.severity === 'severe' ? <AppIcon name="circle" color="#F97316" /> : <AppIcon name="circle" color="#EAB308" />} {it.drugs?.join(' + ')}
                   </Text>
                   <Text style={[styles.adviceText, { fontSize: scaleFont(11.5) }]}>{it.warning}</Text>
                   <Text style={[styles.pairAdvice, { fontSize: scaleFont(11.5) }]}>→ {it.advice}</Text>

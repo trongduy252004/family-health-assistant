@@ -12,6 +12,7 @@ import {
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types';
 
+import { AppIcon } from './AppIcon';
 interface AIFinanceModalProps {
   visible: boolean;
   onClose: () => void;
@@ -59,14 +60,14 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
           <View style={styles.modalContent}>
           <View style={styles.header}>
             <View style={styles.headerTitleRow}>
-              <Text style={styles.headerIcon}>💳</Text>
+              <AppIcon name="credit-card-outline" style={styles.headerIcon} standalone />
               <View>
                 <Text style={styles.headerTitle}>AI Tối ưu BHYT & Viện phí</Text>
                 <Text style={styles.headerSubtitle}>Cố vấn tài chính y tế gia đình thông minh</Text>
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+              <AppIcon name="close" style={styles.closeBtnText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -92,7 +93,7 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
             {/* Insurance status info */}
             <View style={styles.insInfoCard}>
               <View style={styles.insHeaderRow}>
-                <Text style={styles.insIcon}>🛡️</Text>
+                <AppIcon name="shield-check-outline" style={styles.insIcon} standalone />
                 <Text style={styles.insTitle}>
                   Tình trạng BHYT:{' '}
                   {insurance?.card_number ? (
@@ -122,7 +123,7 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
                 {loading ? (
                   <ActivityIndicator color="#fff" size="small" />
                 ) : (
-                  <Text style={styles.actionBtnText}>⚡ Phân tích & Tối ưu ngay</Text>
+                  <Text style={styles.actionBtnText}><AppIcon name="lightning-bolt-outline" /> Phân tích & Tối ưu ngay</Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -131,7 +132,7 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
             {adviceGenerated && (
               <View style={styles.adviceContainer}>
                 <View style={styles.tipCard}>
-                  <Text style={styles.tipIcon}>🎯</Text>
+                  <AppIcon name="bullseye-arrow" style={styles.tipIcon} standalone />
                   <View style={styles.tipContent}>
                     <Text style={styles.tipTitle}>1. Tận dụng khám chữa bệnh đúng tuyến</Text>
                     <Text style={styles.tipBody}>
@@ -143,7 +144,7 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
                 </View>
 
                 <View style={styles.tipCard}>
-                  <Text style={styles.tipIcon}>💊</Text>
+                  <AppIcon name="pill" style={styles.tipIcon} standalone />
                   <View style={styles.tipContent}>
                     <Text style={styles.tipTitle}>2. Tối ưu chi phí thuốc điều trị mạn tính</Text>
                     <Text style={styles.tipBody}>
@@ -153,7 +154,7 @@ export const AIFinanceModal: React.FC<AIFinanceModalProps> = ({
                 </View>
 
                 <View style={styles.tipCard}>
-                  <Text style={styles.tipIcon}>📄</Text>
+                  <AppIcon name="file-document-outline" style={styles.tipIcon} standalone />
                   <View style={styles.tipContent}>
                     <Text style={styles.tipTitle}>3. Quyền lợi 5 năm liên tục</Text>
                     <Text style={styles.tipBody}>

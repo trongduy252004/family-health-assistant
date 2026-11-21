@@ -17,6 +17,7 @@ import { Button } from './Button';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
 
+import { AppIcon } from './AppIcon';
 interface OCRScanModalProps {
   visible: boolean;
   onClose: () => void;
@@ -165,7 +166,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                 }}
                 style={styles.closeBtn}
               >
-                <Text style={styles.closeText}>✕</Text>
+                <AppIcon name="close" style={styles.closeText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -182,7 +183,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                   onPress={handleCameraCapture}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.actionCardIcon}>📸</Text>
+                  <AppIcon name="camera-outline" style={styles.actionCardIcon} standalone />
                   <Text style={styles.actionCardTitle}>Chụp Camera</Text>
                   <Text style={styles.actionCardSub}>Mở máy ảnh điện thoại</Text>
                 </TouchableOpacity>
@@ -192,7 +193,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                   onPress={handleGalleryPick}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.actionCardIcon}>🖼️</Text>
+                  <AppIcon name="image-outline" style={styles.actionCardIcon} standalone />
                   <Text style={styles.actionCardTitle}>Từ thư viện</Text>
                   <Text style={styles.actionCardSub}>Chọn ảnh đã lưu</Text>
                 </TouchableOpacity>
@@ -205,7 +206,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                   style={styles.sampleBtn}
                   onPress={() => handleSimulatedScan('prescription')}
                 >
-                  <Text style={styles.sampleIcon}>💊</Text>
+                  <AppIcon name="pill" style={styles.sampleIcon} standalone />
                   <View style={styles.sampleInfo}>
                     <Text style={styles.sampleTitle}>Quét Đơn thuốc & Liều dùng</Text>
                     <Text style={styles.sampleSub}>Tự động nhận diện tên thuốc, liều lượng, cách dùng</Text>
@@ -216,7 +217,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                   style={styles.sampleBtn}
                   onPress={() => handleSimulatedScan('lab_report')}
                 >
-                  <Text style={styles.sampleIcon}>🧪</Text>
+                  <AppIcon name="test-tube" style={styles.sampleIcon} standalone />
                   <View style={styles.sampleInfo}>
                     <Text style={styles.sampleTitle}>Quét Phiếu xét nghiệm</Text>
                     <Text style={styles.sampleSub}>Tự động đọc chỉ số ALT, AST, Glucose, Uric Acid...</Text>
@@ -227,7 +228,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
                   style={styles.sampleBtn}
                   onPress={() => handleSimulatedScan('exam_book')}
                 >
-                  <Text style={styles.sampleIcon}>📖</Text>
+                  <AppIcon name="book-open-page-variant-outline" style={styles.sampleIcon} standalone />
                   <View style={styles.sampleInfo}>
                     <Text style={styles.sampleTitle}>Quét Sổ khám bệnh & Chẩn đoán</Text>
                     <Text style={styles.sampleSub}>Nhận diện bệnh viện, ngày khám, chẩn đoán sơ bộ</Text>
@@ -249,7 +250,7 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
 
           {scanResult && !loading && (
             <ScrollView style={styles.resultContainer}>
-              <Text style={styles.resultHeader}>✨ Kết quả trích xuất AI:</Text>
+              <Text style={styles.resultHeader}><AppIcon name="star-four-points-outline" /> Kết quả trích xuất AI:</Text>
               
               <View style={styles.fieldRow}>
                 <Text style={styles.fieldLabel}>Bệnh viện / Cơ sở:</Text>

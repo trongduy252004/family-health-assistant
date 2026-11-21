@@ -5,6 +5,7 @@ import { remindersService } from '../../api/reminders.service';
 import { useFamily } from '../../context/FamilyContext';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 /**
  * Hiển thị TOÀN BỘ lịch nhắc (không giới hạn theo ngày đang chọn):
  *  - Phạm vi: thành viên đang chọn hoặc cả gia đình
@@ -242,14 +243,14 @@ export const AllRemindersView: React.FC<Props> = ({
         onPress={() => onViewDetails(r)}
       >
         <View style={styles.itemHeader}>
-          <Text style={styles.itemIcon}>{meta.icon}</Text>
+          <AppIcon name={meta.icon} style={styles.itemIcon} standalone />
           <View style={{ flex: 1 }}>
             <Text style={styles.itemTitle} numberOfLines={2}>
-              {r.title}
+              {withIcons(r.title)}
             </Text>
             <Text style={styles.itemSub}>
               {r.custom_type_label || meta.label} · {frequencyText(r)}
-              {scope === 'family' && r.__memberName ? ` · 👤 ${r.__memberName}` : ''}
+              {withIcons(scope === 'family' && r.__memberName ? ` · 👤 ${r.__memberName}` : '')}
             </Text>
           </View>
         </View>
@@ -258,22 +259,22 @@ export const AllRemindersView: React.FC<Props> = ({
           <View style={styles.timeChipsRow}>
             {times.map((t) => (
               <View key={t} style={styles.timeChip}>
-                <Text style={styles.timeChipText}>⏰ {t}</Text>
+                <Text style={styles.timeChipText}><AppIcon name="alarm" /> {t}</Text>
               </View>
             ))}
           </View>
         )}
 
-        {!!dateRange && <Text style={styles.itemMeta}>📅 {dateRange}</Text>}
+        {!!dateRange && <Text style={styles.itemMeta}><AppIcon name="calendar-month-outline" /> {dateRange}</Text>}
         {next && <Text style={[styles.itemNext, { color: GROUP_META[group].color }]}>▶ Lần nhắc tới: {relativeNextText(next, now)}</Text>}
 
         {editable && scope === 'member' && (
           <View style={styles.itemActions}>
             <TouchableOpacity style={styles.actionBtn} onPress={() => onEdit(r)}>
-              <Text style={styles.actionBtnText}>✏️ Sửa</Text>
+              <Text style={styles.actionBtnText}><AppIcon name="pencil-outline" /> Sửa</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.actionBtn, styles.actionBtnDanger]} onPress={() => onDelete(r)}>
-              <Text style={[styles.actionBtnText, { color: '#DC2626' }]}>🗑 Xoá</Text>
+              <Text style={[styles.actionBtnText, { color: '#DC2626' }]}><AppIcon name="trash-can-outline" /> Xoá</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -293,7 +294,7 @@ export const AllRemindersView: React.FC<Props> = ({
             activeOpacity={0.8}
           >
             <Text style={[styles.scopeBtnText, scope === s && styles.scopeBtnTextActive]}>
-              {s === 'member' ? `👤 ${memberName || 'Thành viên'}` : `👨‍👩‍👧 Cả gia đình (${familyMembers.length})`}
+              {withIcons(s === 'member' ? `👤 ${memberName || 'Thành viên'}` : `👨‍👩‍👧 Cả gia đình (${familyMembers.length})`)}
             </Text>
           </TouchableOpacity>
         ))}
@@ -335,7 +336,7 @@ export const AllRemindersView: React.FC<Props> = ({
             onPress={() => setTypeFilter(f.key)}
             activeOpacity={0.8}
           >
-            <Text style={[styles.filterChipText, typeFilter === f.key && styles.filterChipTextActive]}>{f.label}</Text>
+            <Text style={[styles.filterChipText, typeFilter === f.key && styles.filterChipTextActive]}>{withIcons(f.label)}</Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -360,7 +361,7 @@ export const AllRemindersView: React.FC<Props> = ({
               >
                 <View style={[styles.groupDot, { backgroundColor: GROUP_META[g].color }]} />
                 <Text style={styles.groupTitle}>
-                  {GROUP_META[g].title} ({grouped[g].length})
+                  {withIcons(GROUP_META[g].title)} ({grouped[g].length})
                 </Text>
                 <Text style={styles.groupChevron}>{collapsed[g] ? '▸' : '▾'}</Text>
               </TouchableOpacity>

@@ -15,6 +15,7 @@ import { aiAutomationService, DoctorVisitSummaryData } from '../../api/aiAutomat
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
+import { AppIcon, withIcons } from '../common/AppIcon';
 interface DoctorVisitSummaryModalProps {
   visible: boolean;
   onClose: () => void;
@@ -116,13 +117,13 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
           <View style={styles.header}>
             <View>
               <View style={styles.titleRow}>
-                <Text style={styles.titleIcon}>🩺</Text>
+                <AppIcon name="stethoscope" style={styles.titleIcon} standalone />
                 <Text style={styles.title}>Tóm Tắt Khám Bác Sĩ</Text>
               </View>
               <Text style={styles.subtitle}>Báo cáo lâm sàng số hóa 30 ngày cho: {memberName || 'Bệnh nhân'}</Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeBtnText}>✕</Text>
+              <AppIcon name="close" style={styles.closeBtnText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -140,7 +141,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* Patient Banner */}
               <View style={styles.patientBanner}>
                 <View style={styles.patientBannerRow}>
-                  <Text style={styles.patientName}>{summaryData.patientInfo.name}</Text>
+                  <Text style={styles.patientName}>{withIcons(summaryData.patientInfo.name)}</Text>
                   <View style={styles.bloodBadge}>
                     <Text style={styles.bloodBadgeText}>{summaryData.patientInfo.bloodType || 'Chưa rõ nhóm máu'}</Text>
                   </View>
@@ -149,11 +150,11 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
                   Tuổi: {summaryData.patientInfo.age || '--'} • Quan hệ: {summaryData.patientInfo.relationship || 'Thành viên'}
                 </Text>
                 <View style={styles.conditionRow}>
-                  <Text style={styles.conditionLabel}>⚠️ Dị ứng: </Text>
+                  <Text style={styles.conditionLabel}><AppIcon name="alert-outline" color="#D97706" /> Dị ứng: </Text>
                   <Text style={styles.conditionValue}>{summaryData.patientInfo.allergies || 'Không ghi nhận'}</Text>
                 </View>
                 <View style={styles.conditionRow}>
-                  <Text style={styles.conditionLabel}>🏥 Bệnh nền: </Text>
+                  <Text style={styles.conditionLabel}><AppIcon name="hospital-building" /> Bệnh nền: </Text>
                   <Text style={styles.conditionValue}>
                     {summaryData.patientInfo.underlyingConditions || 'Không có'}
                   </Text>
@@ -163,7 +164,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* 30-Day Vitals Card */}
               <View style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <Text style={styles.cardTitle}>📊 Sinh hiệu 30 ngày qua</Text>
+                  <Text style={styles.cardTitle}><AppIcon name="chart-bar" /> Sinh hiệu 30 ngày qua</Text>
                   <Text style={styles.countBadge}>{summaryData.vitals30DaysStats.totalMeasurements} lượt đo</Text>
                 </View>
                 <View style={styles.statGrid}>
@@ -193,7 +194,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* Clinical Highlights */}
               {summaryData.clinicalHighlights && summaryData.clinicalHighlights.length > 0 && (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>📌 Điểm nhấn lâm sàng (AI sàng lọc)</Text>
+                  <Text style={styles.cardTitle}><AppIcon name="pin-outline" /> Điểm nhấn lâm sàng (AI sàng lọc)</Text>
                   {summaryData.clinicalHighlights.map((hl, i) => (
                     <View key={i} style={styles.bulletRow}>
                       <Text style={styles.bulletDot}>•</Text>
@@ -206,16 +207,16 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* Active Prescriptions */}
               {summaryData.currentActiveMedications && summaryData.currentActiveMedications.length > 0 && (
                 <View style={styles.card}>
-                  <Text style={styles.cardTitle}>💊 Đơn thuốc & Phác đồ đang dùng</Text>
+                  <Text style={styles.cardTitle}><AppIcon name="pill" /> Đơn thuốc & Phác đồ đang dùng</Text>
                   {summaryData.currentActiveMedications.map((item, idx) => (
                     <View key={idx} style={styles.medCard}>
-                      <Text style={styles.medRoadmapTitle}>📋 {item.roadmapTitle}</Text>
+                      <Text style={styles.medRoadmapTitle}><AppIcon name="clipboard-text-outline" /> {item.roadmapTitle}</Text>
                       <Text style={styles.medDoctor}>
                         Bác sĩ: {item.doctor || 'BS điều trị'} • {item.hospital || 'Cơ sở y tế'}
                       </Text>
                       {item.medications.map((m, mIdx) => (
                         <View key={mIdx} style={styles.medItem}>
-                          <Text style={styles.medItemName}>• {m.name}: <Text style={styles.medItemDosage}>{m.dosage}</Text></Text>
+                          <Text style={styles.medItemName}>• {withIcons(m.name)}: <Text style={styles.medItemDosage}>{m.dosage}</Text></Text>
                           <Text style={styles.medItemTiming}>{m.timing} - {m.instructions}</Text>
                         </View>
                       ))}
@@ -227,7 +228,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* AI Physician Note */}
               <View style={styles.aiNoteCard}>
                 <View style={styles.aiNoteHeader}>
-                  <Text style={styles.aiNoteTitle}>🤖 Lời dặn Bác sĩ từ Trợ lý AI</Text>
+                  <Text style={styles.aiNoteTitle}><AppIcon name="robot-outline" /> Lời dặn Bác sĩ từ Trợ lý AI</Text>
                 </View>
                 <Text style={styles.aiNoteContent}>{summaryData.aiPhysicianNote}</Text>
               </View>
@@ -235,7 +236,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
               {/* Share & Copy Actions */}
               <View style={styles.actionRow}>
                 <TouchableOpacity style={styles.shareBtn} onPress={handleShareSummary}>
-                  <Text style={styles.shareBtnIcon}>📤</Text>
+                  <AppIcon color="#FFFFFF" name="export-variant" style={styles.shareBtnIcon} />
                   <Text style={styles.shareBtnText}>Chia sẻ ngay cho Bác sĩ</Text>
                 </TouchableOpacity>
               </View>

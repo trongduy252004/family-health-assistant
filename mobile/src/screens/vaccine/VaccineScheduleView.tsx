@@ -60,6 +60,7 @@ import {
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { requestLocalNotificationPermission, syncVaccineReminders } from '../../utils/notifications';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 interface VaccineScheduleViewProps {
   memberId: string;
   memberName: string;
@@ -1231,7 +1232,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         {!hasProfile && (
           <View style={styles.createProfileCard}>
             <View style={styles.createProfileIconWrap}>
-              <Text style={styles.createProfileIcon}>💉</Text>
+              <AppIcon name="needle" style={styles.createProfileIcon} standalone />
             </View>
             <Text style={styles.createProfileTitle}>Hồ sơ tiêm chủng của {memberName}</Text>
             <Text style={styles.createProfileSubtitle}>
@@ -1242,22 +1243,22 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
             {suggestedBirthDate ? (
               <View style={styles.existingDobBadge}>
-                <Text style={styles.existingDobLabel}>🎂 Ngày sinh đã lưu:</Text>
+                <Text style={styles.existingDobLabel}><AppIcon name="cake-variant-outline" /> Ngày sinh đã lưu:</Text>
                 <Text style={styles.existingDobValue}>{formatVNDate(suggestedBirthDate)}</Text>
               </View>
             ) : null}
 
             <View style={styles.profileFeatureList}>
               <View style={styles.profileFeatureItem}>
-                <Text style={styles.profileFeatureIcon}>🛡️</Text>
+                <AppIcon name="shield-check-outline" style={styles.profileFeatureIcon} standalone />
                 <Text style={styles.profileFeatureText}>Lộ trình chuẩn từ sơ sinh, trẻ nhỏ, phụ nữ mang thai đến người cao tuổi</Text>
               </View>
               <View style={styles.profileFeatureItem}>
-                <Text style={styles.profileFeatureIcon}>🔔</Text>
+                <AppIcon name="bell-outline" style={styles.profileFeatureIcon} standalone />
                 <Text style={styles.profileFeatureText}>Tự động tính toán mốc tuổi và nhắc hẹn tiêm chính xác hàng năm</Text>
               </View>
               <View style={styles.profileFeatureItem}>
-                <Text style={styles.profileFeatureIcon}>📋</Text>
+                <AppIcon name="clipboard-text-outline" style={styles.profileFeatureIcon} standalone />
                 <Text style={styles.profileFeatureText}>Ghi nhận cơ sở y tế, ngày tiêm và số lô vắc xin chi tiết</Text>
               </View>
             </View>
@@ -1273,7 +1274,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Text style={styles.btnCreateProfileSubmitIcon}>✨</Text>
+                    <AppIcon color="#FFFFFF" name="star-four-points-outline" style={styles.btnCreateProfileSubmitIcon} />
                     <Text style={styles.btnCreateProfileSubmitText}>Tạo hồ sơ tiêm chủng</Text>
                   </>
                 )}
@@ -1337,7 +1338,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               onPress={() => setShowFilterPicker(true)}
               activeOpacity={0.7}
             >
-              <Text style={styles.comboboxLabel}>{currentFilterOption.label}</Text>
+              <Text style={styles.comboboxLabel}>{withIcons(currentFilterOption.label)}</Text>
               <Text style={styles.comboboxChevron}>▾</Text>
             </TouchableOpacity>
           </View>
@@ -1424,7 +1425,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                     >
                       <View style={styles.diseaseCardTop}>
                         <View style={styles.diseaseNameWrap}>
-                          <Text style={styles.diseaseCardName}>{card.name}</Text>
+                          <Text style={styles.diseaseCardName}>{withIcons(card.name)}</Text>
                           <Text style={styles.diseaseAge}>Độ tuổi áp dụng: {card.ages.join(', ')}</Text>
                           {card.nextDueDate ? (
                             <Text
@@ -1433,13 +1434,13 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                                 card.nextDueDate < new Date().toISOString().slice(0, 10) && styles.diseaseNextDueOverdue,
                               ]}
                             >
-                              {card.nextDueDate < new Date().toISOString().slice(0, 10) ? '⚠️ Quá hạn từ' : '⏰ Mũi gần nhất:'}{' '}
+                              {card.nextDueDate < new Date().toISOString().slice(0, 10) ? <><AppIcon name="alert-outline" color="#D97706" />{" Quá hạn từ"}</> : <><AppIcon name="alarm" />{" Mũi gần nhất:"}</>}{' '}
                               {formatVNDate(card.nextDueDate)}
                             </Text>
                           ) : card.lastDoneDate ? (
-                            <Text style={styles.diseaseLastDone}>✅ Tiêm gần nhất: {formatVNDate(card.lastDoneDate)}</Text>
+                            <Text style={styles.diseaseLastDone}><AppIcon name="check-circle-outline" color="#16A34A" /> Tiêm gần nhất: {formatVNDate(card.lastDoneDate)}</Text>
                           ) : card.longMissedDate ? (
-                            <Text style={styles.diseaseLastDone}>📋 Chưa ghi nhận (lịch theo độ tuổi từ {formatVNDate(card.longMissedDate).slice(-4)})</Text>
+                            <Text style={styles.diseaseLastDone}><AppIcon name="clipboard-text-outline" /> Chưa ghi nhận (lịch theo độ tuổi từ {formatVNDate(card.longMissedDate).slice(-4)})</Text>
                           ) : null}
                         </View>
                         <View style={styles.diseaseCardMeta}>
@@ -1511,7 +1512,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             <View style={styles.dropdownModalHeader}>
               <Text style={styles.dropdownModalTitle}>Chọn độ tuổi hiển thị</Text>
               <TouchableOpacity onPress={() => setShowFilterPicker(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Text style={styles.dropdownModalClose}>✕</Text>
+                <AppIcon name="close" style={styles.dropdownModalClose} standalone />
               </TouchableOpacity>
             </View>
             {AGE_FILTER_OPTIONS.map((opt) => {
@@ -1527,9 +1528,9 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   activeOpacity={0.7}
                 >
                   <Text style={[styles.dropdownModalItemText, isSelected && styles.dropdownModalItemTextActive]}>
-                    {opt.label}
+                    {withIcons(opt.label)}
                   </Text>
-                  {isSelected && <Text style={styles.dropdownCheckmark}>✓</Text>}
+                  {isSelected && <AppIcon name="check" style={styles.dropdownCheckmark} standalone />}
                 </TouchableOpacity>
               );
             })}
@@ -1549,7 +1550,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>Thêm phác đồ mới</Text>
                 <TouchableOpacity onPress={() => setShowAddCustomModal(false)} style={styles.modalCloseBtn}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -1590,7 +1591,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 {/* THỜI GIAN BẢO VỆ & KHOẢNG CÁCH GIỮA CÁC MŨI */}
                 <View style={styles.customIntervalBox}>
                   <Text style={styles.customIntervalTitle}>
-                    🛡️ {customRule ? customRule.label : 'Thông tin vắc-xin'}
+                    <AppIcon name="shield-check-outline" /> {customRule ? customRule.label : 'Thông tin vắc-xin'}
                   </Text>
                   <Text style={styles.customIntervalLine}>
                     {customRule
@@ -1627,7 +1628,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                             }}
                           >
                             <Text style={[styles.customIntervalChipText, isActive && styles.customIntervalChipTextActive]}>
-                              {opt.label}
+                              {withIcons(opt.label)}
                             </Text>
                           </TouchableOpacity>
                         );
@@ -1647,11 +1648,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                     />
                     {customIntervalDays !== null && customIntervalDays < customMinInterval && (
                       <Text style={styles.customIntervalWarn}>
-                        ⚠️ Khoảng cách {customIntervalDays} ngày ngắn hơn mức tối thiểu {formatIntervalDays(customMinInterval)}.
+                        <AppIcon name="alert-outline" color="#D97706" /> Khoảng cách {customIntervalDays} ngày ngắn hơn mức tối thiểu {formatIntervalDays(customMinInterval)}.
                       </Text>
                     )}
                     <Text style={styles.customIntervalPlan}>
-                      📅 Lịch dự kiến: {customDosePlan.map((d, i) => `Mũi ${i + 1}: ${formatVNDate(d)}`).join(' · ')}
+                      <AppIcon name="calendar-month-outline" /> Lịch dự kiến: {customDosePlan.map((d, i) => `Mũi ${i + 1}: ${formatVNDate(d)}`).join(' · ')}
                     </Text>
                   </>
                 )}
@@ -1699,7 +1700,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                         color: customIsCompleted ? '#0D9488' : '#64748B',
                       }}
                     >
-                      ✓ Đã tiêm mũi 1
+                      <AppIcon name="check" /> Đã tiêm mũi 1
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1711,7 +1712,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   <Text style={customScheduledDate ? styles.customDateValue : styles.customDatePlaceholder}>
                     {customScheduledDate ? formatVNDate(customScheduledDate) : 'Chọn ngày'}
                   </Text>
-                  <Text style={styles.customDateIcon}>📅 ›</Text>
+                  <Text style={styles.customDateIcon}><AppIcon name="calendar-month-outline" /> ›</Text>
                 </TouchableOpacity>
 
                 {customIsCompleted && (
@@ -1797,7 +1798,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   {customIsCompleted ? 'Chọn ngày đã tiêm mũi 1' : 'Chọn ngày dự kiến tiêm mũi 1'}
                 </Text>
                 <TouchableOpacity onPress={() => setShowCustomDatePicker(false)}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
               <CalendarPicker
@@ -1846,7 +1847,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   ) : null}
                 </View>
                 <TouchableOpacity onPress={() => setSelectedDoseItem(null)} style={styles.modalCloseBtn}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -1895,7 +1896,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   <Text style={styles.customDateValue}>
                     {formatVNDate(doseModalDate || new Date().toISOString().slice(0, 10))}
                   </Text>
-                  <Text style={styles.customDateIcon}>📅 ›</Text>
+                  <Text style={styles.customDateIcon}><AppIcon name="calendar-month-outline" /> ›</Text>
                 </TouchableOpacity>
 
                 {/* 5. Ghi chú */}
@@ -1962,7 +1963,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <View style={styles.customCalendarHeader}>
                 <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
                 <TouchableOpacity onPress={() => setShowDoseDatePicker(false)}>
-                  <Text style={styles.modalClose}>✕</Text>
+                  <AppIcon name="close" style={styles.modalClose} standalone />
                 </TouchableOpacity>
               </View>
               <CalendarPicker

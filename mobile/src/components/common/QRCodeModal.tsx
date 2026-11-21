@@ -14,6 +14,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { Button } from './Button';
 import { getStandardQRCodeUrl } from '../../utils/qrcode';
 
+import { AppIcon } from './AppIcon';
 interface QRCodeModalProps {
   visible: boolean;
   onClose: () => void;
@@ -63,7 +64,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
         <TouchableWithoutFeedback>
           <View style={[styles.container, shadows.soft]}>
           <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-            <Text style={styles.closeText}>✕</Text>
+            <AppIcon name="close" style={styles.closeText} standalone />
           </TouchableOpacity>
 
           {/* Header matching Figma: ma-moi-thanh-vien */}
@@ -73,7 +74,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           </Text>
 
           <View style={styles.familyBadge}>
-            <Text style={styles.familyBadgeText}>🏠 {familyName}</Text>
+            <Text style={styles.familyBadgeText}><AppIcon name="home-outline" /> {familyName}</Text>
           </View>
 
           {/* Standard International QR Code Container */}
@@ -92,7 +93,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
           </View>
 
           <Text style={styles.scanNoticeText}>
-            ✓ Mã QR chuẩn quốc tế (Quét được qua Camera điện thoại, Zalo, Google Lens)
+            <AppIcon name="check" /> Mã QR chuẩn quốc tế (Quét được qua Camera điện thoại, Zalo, Google Lens)
           </Text>
 
           {/* Code Box with Copy button */}
@@ -102,7 +103,7 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
               <Text style={styles.codeText}>{inviteCode}</Text>
             </View>
             <TouchableOpacity style={styles.copyBtn} onPress={handleCopy} activeOpacity={0.7}>
-              <Text style={styles.copyBtnText}>{copied ? '✓ Đã chép' : 'Sao chép'}</Text>
+              <Text style={styles.copyBtnText}>{copied ? <><AppIcon name="check" />{" Đã chép"}</> : 'Sao chép'}</Text>
             </TouchableOpacity>
           </View>
 

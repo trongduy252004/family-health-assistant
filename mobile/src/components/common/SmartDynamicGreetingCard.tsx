@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon } from './AppIcon';
 interface SmartDynamicGreetingProps {
   userName?: string;
   activeMemberName?: string;
@@ -64,11 +65,11 @@ export const SmartDynamicGreetingCard: React.FC<SmartDynamicGreetingProps> = ({
       <View style={styles.topRow}>
         <View style={styles.textColumn}>
           <View style={styles.badgeRow}>
-            <Text style={styles.icon}>{timeGreeting.icon}</Text>
+            <AppIcon name={timeGreeting.icon} style={styles.icon} standalone />
             <Text style={[styles.badgeText, { color: timeGreeting.badgeColor }]}>{timeGreeting.greeting}</Text>
           </View>
           <Text style={[styles.nameText, { fontSize: scaleFont(18) }]} numberOfLines={1}>
-            {userName} 👋
+            {userName} <AppIcon name="hand-wave-outline" />
           </Text>
         </View>
 
@@ -85,18 +86,18 @@ export const SmartDynamicGreetingCard: React.FC<SmartDynamicGreetingProps> = ({
       {/* Quick 1-tap Actions Bar */}
       <View style={styles.actionsBar}>
         <TouchableOpacity style={styles.actionChip} onPress={onOpenVoiceAI} activeOpacity={0.8}>
-          <Text style={styles.actionIcon}>🎙️</Text>
+          <AppIcon name="microphone-outline" style={styles.actionIcon} standalone />
           <Text style={styles.actionText}>Nói với AI</Text>
         </TouchableOpacity>
 
         <TouchableOpacity style={styles.actionChip} onPress={onOpenQuickVitals} activeOpacity={0.8}>
-          <Text style={styles.actionIcon}>🩸</Text>
+          <AppIcon name="water-outline" style={styles.actionIcon} standalone />
           <Text style={styles.actionText}>Đo sinh hiệu</Text>
         </TouchableOpacity>
 
         {onOpenMedicalID && (
           <TouchableOpacity style={styles.actionChip} onPress={onOpenMedicalID} activeOpacity={0.8}>
-            <Text style={styles.actionIcon}>📋</Text>
+            <AppIcon name="clipboard-text-outline" style={styles.actionIcon} standalone />
             <Text style={styles.actionText}>Thẻ Y Tế</Text>
           </TouchableOpacity>
         )}
@@ -104,7 +105,7 @@ export const SmartDynamicGreetingCard: React.FC<SmartDynamicGreetingProps> = ({
         {activeMemberName && (
           <View style={styles.memberTag}>
             <Text style={styles.memberTagText} numberOfLines={1}>
-              👤 {activeMemberName}
+              <AppIcon name="account-outline" /> {activeMemberName}
             </Text>
           </View>
         )}

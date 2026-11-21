@@ -11,6 +11,7 @@ import {
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { soundManager } from '../../utils/soundHelper';
 
+import { AppIcon, withIcons } from './AppIcon';
 export interface MedicalAlarmData {
   id: string;
   reminderId?: string;
@@ -147,11 +148,11 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
           {/* Top Mute Toggle Bar */}
           <View style={styles.topBar}>
             <View style={[styles.typeBadge, { backgroundColor: badge.color + '20', borderColor: badge.color }]}>
-              <Text style={[styles.typeBadgeText, { color: badge.color }]}>{badge.label}</Text>
+              <Text style={[styles.typeBadgeText, { color: badge.color }]}>{withIcons(badge.label)}</Text>
             </View>
 
             <TouchableOpacity style={styles.muteBtn} onPress={toggleSound}>
-              <Text style={styles.muteIcon}>{isMuted ? '🔇' : '🔔'}</Text>
+              <Text style={styles.muteIcon}>{isMuted ? <AppIcon name="volume-off" /> : <AppIcon name="bell-outline" />}</Text>
               <Text style={styles.muteText}>{isMuted ? 'Đã tắt tiếng' : 'Đang đổ chuông'}</Text>
             </TouchableOpacity>
           </View>
@@ -159,7 +160,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
           {/* Central Pulsing Bell Icon */}
           <View style={styles.bellSection}>
             <Animated.View style={[styles.bellCircle, { transform: [{ scale: pulseAnim }] }]}>
-              <Text style={styles.bellEmoji}>⏰</Text>
+              <AppIcon name="alarm" style={styles.bellEmoji} standalone />
             </Animated.View>
 
             {/* Scheduled Time Large Digits */}
@@ -169,7 +170,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
 
           {/* Reminder Card Details */}
           <View style={styles.detailsCard}>
-            <Text style={styles.reminderTitle}>{data.title}</Text>
+            <Text style={styles.reminderTitle}>{withIcons(data.title)}</Text>
             {data.dosage ? (
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Liều lượng:</Text>
@@ -198,7 +199,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
               activeOpacity={0.8}
               disabled={isProcessing}
             >
-              <Text style={styles.completeBtnIcon}>{isProcessing ? '⏳' : '✓'}</Text>
+              <Text style={styles.completeBtnIcon}>{isProcessing ? <AppIcon name="timer-sand" /> : <AppIcon name="check" />}</Text>
               <Text style={styles.completeBtnText}>
                 {isProcessing
                   ? 'Đang lưu...'
@@ -215,7 +216,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
                 activeOpacity={0.7}
                 disabled={isProcessing}
               >
-                <Text style={styles.skipBtnText}>{isProcessing ? '...' : '✕ Bỏ qua hôm nay'}</Text>
+                <Text style={styles.skipBtnText}>{isProcessing ? '...' : <><AppIcon name="close" />{" Bỏ qua hôm nay"}</>}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -223,7 +224,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
                 onPress={handleSnoozePress}
                 activeOpacity={0.7}
               >
-                <Text style={styles.snoozeBtnText}>⏰ Báo lại sau 10 phút</Text>
+                <Text style={styles.snoozeBtnText}><AppIcon name="alarm" /> Báo lại sau 10 phút</Text>
               </TouchableOpacity>
             </View>
           </View>

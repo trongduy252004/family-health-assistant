@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon } from './AppIcon';
 interface FamilyHealthRingsProps {
   vitalsScore?: number;      // 0 - 100
   adherenceScore?: number;   // 0 - 100
@@ -158,7 +159,7 @@ export const FamilyHealthRingsCard: React.FC<FamilyHealthRingsProps> = ({
       {/* Footer Info */}
       <View style={styles.footerRow}>
         <Text style={styles.footerText}>
-          💡 <Text style={styles.footerBold}>Nhận định AI:</Text>{' '}
+          <AppIcon name="lightbulb-on-outline" /> <Text style={styles.footerBold}>Nhận định AI:</Text>{' '}
           {adherenceScore >= 80
             ? 'Tuân thủ uống thuốc xuất sắc! Các chỉ số sinh hiệu và lịch uống thuốc đang duy trì ở mức tối ưu.'
             : adherenceScore >= 50

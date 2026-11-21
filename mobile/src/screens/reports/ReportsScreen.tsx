@@ -6,6 +6,7 @@ import { LoadingState } from '../../components/common/LoadingState';
 import { useFamily } from '../../context/FamilyContext';
 import { reportsService, FamilySummaryReport } from '../../api/reports.service';
 
+import { AppIcon } from '../../components/common/AppIcon';
 /**
  * Báo cáo - thống kê sức khỏe gia đình: gom chi phí y tế, lượt khám, xét nghiệm bất thường,
  * tuân thủ uống thuốc, sinh hiệu và tiêm chủng của mọi thành viên vào một màn theo kỳ 3/6/12 tháng.
@@ -139,7 +140,7 @@ export const ReportsScreen: React.FC = () => {
                     <View style={{ alignItems: 'flex-end', gap: 4 }}>
                       <Text style={[styles.statusPill, { color: st.color, backgroundColor: st.bg }]}>{st.label}</Text>
                       <Text style={styles.memberSub}>
-                        💊 {m.adherenceRate !== null ? `${m.adherenceRate}%` : '—'} · 💵 {money(m.expenseTotal)}
+                        <AppIcon name="pill" /> {m.adherenceRate !== null ? `${m.adherenceRate}%` : '—'} · <AppIcon name="cash" /> {money(m.expenseTotal)}
                       </Text>
                     </View>
                   </View>

@@ -23,6 +23,7 @@ import {
   extractInviteCodeFromRaw,
 } from '../../utils/cameraHelper';
 
+import { AppIcon } from './AppIcon';
 interface CameraScannerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -186,7 +187,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
     if (!permission.granted) {
       return (
         <View style={styles.permissionBox}>
-          <Text style={{ fontSize: 48, marginBottom: 12 }}>📷</Text>
+          <AppIcon name="camera-outline" style={{ fontSize: 48, marginBottom: 12 }} standalone />
           <Text style={styles.permissionTitle}>Cần quyền truy cập Camera</Text>
           <Text style={styles.permissionText}>
             Cho phép ứng dụng sử dụng Camera để quét mã QR nhóm gia đình tự động như Zalo.
@@ -197,7 +198,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             style={{ marginTop: 16, minWidth: 220 }}
           />
           <TouchableOpacity style={styles.altActionLink} onPress={handlePickFromGallery}>
-            <Text style={styles.altActionLinkText}>🖼️ Hoặc chọn ảnh QR từ thư viện</Text>
+            <Text style={styles.altActionLinkText}><AppIcon name="image-outline" /> Hoặc chọn ảnh QR từ thư viện</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.altActionLink} onPress={() => setActiveTab('manual')}>
             <Text style={styles.altActionLinkText}>⌨️ Nhập mã mời thủ công</Text>
@@ -255,7 +256,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
                   onPress={() => setFlashOn((prev) => !prev)}
                 >
                   <View style={styles.zaloActionCircle}>
-                    <Text style={styles.zaloActionIcon}>{flashOn ? '⚡' : '🔦'}</Text>
+                    <Text style={styles.zaloActionIcon}>{flashOn ? <AppIcon name="lightning-bolt-outline" /> : <AppIcon name="flashlight" />}</Text>
                   </View>
                   <Text style={styles.zaloActionLabel}>{flashOn ? 'Tắt đèn' : 'Đèn pin'}</Text>
                 </TouchableOpacity>
@@ -263,7 +264,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
               <TouchableOpacity style={styles.zaloActionBtn} onPress={handlePickFromGallery}>
                 <View style={styles.zaloActionCircle}>
-                  <Text style={styles.zaloActionIcon}>🖼️</Text>
+                  <AppIcon name="image-outline" style={styles.zaloActionIcon} standalone />
                 </View>
                 <Text style={styles.zaloActionLabel}>Ảnh có sẵn</Text>
               </TouchableOpacity>
@@ -287,7 +288,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
         {/* Header Bar */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-            <Text style={styles.closeText}>✕ Đóng</Text>
+            <Text style={styles.closeText}><AppIcon name="close" /> Đóng</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Quét mã QR nhóm</Text>
           <View style={{ width: 70 }} />
@@ -300,7 +301,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             onPress={() => setActiveTab('camera')}
           >
             <Text style={[styles.tabText, activeTab === 'camera' && styles.tabTextActive]}>
-              📷 Quét QR trực tiếp
+              <AppIcon name="camera-outline" /> Quét QR trực tiếp
             </Text>
           </TouchableOpacity>
           <TouchableOpacity

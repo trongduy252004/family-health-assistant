@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { insightsService, MetricTrend, VitalsTrendResult } from '../../api/insights.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon, withIcons } from '../common/AppIcon';
 interface Props {
   memberId?: string;
   /** Đổi giá trị này để buộc tải lại (VD sau khi thêm số đo mới) */
@@ -78,7 +79,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
     <View style={[styles.card, { borderColor: status.color + '55' }]}>
       <TouchableOpacity style={styles.header} onPress={() => setExpanded((v) => !v)} activeOpacity={0.8}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>📈 Phân tích xu hướng sinh hiệu</Text>
+          <Text style={[styles.title, { fontSize: scaleFont(15) }]}><AppIcon name="trending-up" /> Phân tích xu hướng sinh hiệu</Text>
           {data && (
             <Text style={styles.subtitle}>
               {data.totalMeasurements} lần đo · {data.periodDays} ngày qua
@@ -87,7 +88,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
         </View>
         <View style={[styles.statusPill, { backgroundColor: status.bg }]}>
           <Text style={[styles.statusText, { color: status.color }]}>
-            {status.icon} {status.label}
+            {withIcons(status.icon)} {withIcons(status.label)}
           </Text>
         </View>
       </TouchableOpacity>
@@ -99,19 +100,19 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
         </View>
       ) : error ? (
         <TouchableOpacity onPress={() => load()}>
-          <Text style={styles.errorText}>⚠️ {error} Chạm để thử lại.</Text>
+          <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {error} Chạm để thử lại.</Text>
         </TouchableOpacity>
       ) : !data ? (
         <View style={styles.runRow}>
           <Text style={styles.runHint}>Chạm nút để AI phân tích chỉ số trong khoảng thời gian đã chọn.</Text>
           <TouchableOpacity style={styles.runButton} onPress={() => load()} activeOpacity={0.8}>
-            <Text style={styles.runButtonText}>⚡ Phân tích xu hướng bằng AI</Text>
+            <Text style={styles.runButtonText}><AppIcon name="lightning-bolt-outline" /> Phân tích xu hướng bằng AI</Text>
           </TouchableOpacity>
         </View>
       ) : data ? (
         <>
           <Text style={[styles.summary, { fontSize: scaleFont(13), lineHeight: scaleFont(20) }]}>
-            {data.isAiSummary ? '🤖 ' : ''}
+            {data.isAiSummary ? <AppIcon name="robot-outline" /> : ''}
             {data.summary}
           </Text>
 
@@ -121,10 +122,10 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
               style={[styles.alertBox, a.level === 'danger' ? styles.alertDanger : a.level === 'warning' ? styles.alertWarning : styles.alertInfo]}
             >
               <Text style={styles.alertTitle}>
-                {a.level === 'danger' ? '🔴' : a.level === 'warning' ? '🟠' : 'ℹ️'} {a.title}
+                {a.level === 'danger' ? <AppIcon name="circle" color="#DC2626" /> : a.level === 'warning' ? <AppIcon name="circle" color="#F97316" /> : <AppIcon name="information-outline" />} {withIcons(a.title)}
               </Text>
               <Text style={styles.alertDetail}>{a.detail}</Text>
-              {expanded && <Text style={styles.alertAdvice}>💡 {a.recommendation}</Text>}
+              {expanded && <Text style={styles.alertAdvice}><AppIcon name="lightbulb-on-outline" /> {a.recommendation}</Text>}
             </View>
           ))}
 
@@ -152,7 +153,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
                 return (
                   <View key={m.key} style={styles.metricRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.metricLabel}>{m.label}</Text>
+                      <Text style={styles.metricLabel}>{withIcons(m.label)}</Text>
                       <Text style={styles.metricSub}>
                         TB {m.average} {m.unit} · {m.min}–{m.max} · {m.count} lần
                         {m.outOfRangeCount > 0 ? ` · ${m.outOfRangeCount} lần ngoài ngưỡng` : ''}

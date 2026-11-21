@@ -10,6 +10,7 @@ import {
   ViewStyle,
 } from 'react-native';
 
+import { AppIcon } from './AppIcon';
 const SWIPE_THRESHOLD = 60;
 
 export interface SwipeableItemProps {
@@ -185,7 +186,7 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
       {isCompleteMode ? (
         <View style={styles.completeBackground}>
           <View style={styles.completeContent}>
-            <Text style={styles.completeIcon}>✓</Text>
+            <AppIcon name="check" style={styles.completeIcon} standalone />
             <Text style={styles.completeText}>{completeLabel}</Text>
           </View>
         </View>

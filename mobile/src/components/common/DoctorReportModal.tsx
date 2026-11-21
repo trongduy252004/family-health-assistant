@@ -15,6 +15,7 @@ import { reportService } from '../../api/report.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { formatDateVN } from '../../utils/datetime';
 
+import { AppIcon } from './AppIcon';
 interface DoctorReportModalProps {
   visible: boolean;
   onClose: () => void;
@@ -159,7 +160,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="close" style={styles.closeText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -185,16 +186,16 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
                     Giới tính: {report?.patientInfo?.gender} • BMI: {report?.patientInfo?.bmi}
                   </Text>
                   <Text style={[styles.allergyText, { fontSize: scaleFont(12) }]}>
-                    ⚠️ Dị ứng: {report?.patientInfo?.allergies}
+                    <AppIcon name="alert-outline" color="#D97706" /> Dị ứng: {report?.patientInfo?.allergies}
                   </Text>
                   <Text style={[styles.conditionText, { fontSize: scaleFont(12) }]}>
-                    🏥 Bệnh nền: {report?.patientInfo?.underlyingConditions}
+                    <AppIcon name="hospital-building" /> Bệnh nền: {report?.patientInfo?.underlyingConditions}
                   </Text>
                 </View>
 
                 {/* Tổng kết sinh hiệu 30 ngày */}
                 <Text style={[styles.sectionTitle, { fontSize: scaleFont(14) }]}>
-                  📊 Diễn biến sinh hiệu 30 ngày gần nhất:
+                  <AppIcon name="chart-bar" /> Diễn biến sinh hiệu 30 ngày gần nhất:
                 </Text>
                 <View style={styles.vitalsRow}>
                   <View style={styles.vitalBox}>
@@ -213,7 +214,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
 
                 {/* Đơn thuốc hiện hành */}
                 <Text style={[styles.sectionTitle, { fontSize: scaleFont(14), marginTop: 16 }]}>
-                  💊 Đơn thuốc đang điều trị:
+                  <AppIcon name="pill" /> Đơn thuốc đang điều trị:
                 </Text>
                 {report?.activeMedications?.length > 0 ? (
                   report.activeMedications.map((m: any, i: number) => (
@@ -232,7 +233,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
 
                 {/* Lịch sử khám gần nhất */}
                 <Text style={[styles.sectionTitle, { fontSize: scaleFont(14), marginTop: 16 }]}>
-                  🩺 Lịch sử thăm khám gần nhất:
+                  <AppIcon name="stethoscope" /> Lịch sử thăm khám gần nhất:
                 </Text>
                 {report?.recentExaminations?.length > 0 ? (
                   report.recentExaminations.map((e: any, i: number) => (
@@ -270,7 +271,7 @@ export const DoctorReportModal: React.FC<DoctorReportModalProps> = ({
                 <View style={styles.actionsRow}>
                   <TouchableOpacity onPress={handleShare} style={styles.shareBtn}>
                     <Text style={[styles.shareBtnText, { fontSize: scaleFont(14) }]}>
-                      📤 Xuất & Chia Sẻ Cho Bác Sĩ
+                      <AppIcon name="export-variant" /> Xuất & Chia Sẻ Cho Bác Sĩ
                     </Text>
                   </TouchableOpacity>
                 </View>

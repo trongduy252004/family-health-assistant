@@ -3,7 +3,7 @@ import { pool } from '../config/db';
 import fs from 'fs';
 import path from 'path';
 import { VisionError, runVisionJson, extractJson } from './geminiVision';
-import { findSimilarFaq } from './embedding.service';
+import { findSimilarFaq, rankKnowledgeDocs } from './embedding.service';
 
 export { VisionError };
 
@@ -70,13 +70,14 @@ const ragTokens = (text: string): string[] =>
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !RAG_STOPWORDS.has(w));
 
-const retrieveRAGContext = async (query: string): Promise<string> => {
-  const kb = loadVectorKnowledgeBase();
+// Ngưỡng độ gần nghĩa (cosine) để coi tài liệu là liên quan — hiệu chỉnh trên ai-training/retrieval_eval
+const RAG_SEMANTIC_THRESHOLD = Number(process.env.RAG_SEMANTIC_THRESHOLD || '0.645');
+
+const keywordRank = (query: string, kb: any[]) => {
   const qLower = query.toLowerCase();
   const qTokens = Array.from(new Set(ragTokens(query)));
-  if (qTokens.length === 0) return '';
-
-  const scored = kb
+  if (qTokens.length === 0) return [];
+  return kb
     .map((doc: any) => {
       const title = String(doc.title || '').toLowerCase();
       const content = String(doc.content || '').toLowerCase();
@@ -92,19 +93,33 @@ const retrieveRAGContext = async (query: string): Promise<string> => {
     .filter((x: any) => x.score >= 3)
     .sort((a: any, b: any) => b.score - a.score)
     .slice(0, 2);
+};
 
-  const keywordContext = scored.map(({ doc }: any) => `[Tri thức y tế: ${doc.title}]: ${doc.content}`);
+/**
+ * Truy xuất tri thức RAG:
+ *  1. Tìm theo NGHĨA bằng embedding (Gemini Embedding mặc định, hoặc dịch vụ Hugging Face tự host) trên kho tri thức + FAQ.
+ *  2. Embedding lỗi / chưa cấu hình → chấm điểm trùng TỪ KHOÁ như trước.
+ * Đánh giá 40 câu hỏi: từ khoá đúng 80% (top-1), Gemini Embedding 97,5% — xem ai-training/retrieval_eval.
+ */
+const retrieveRAGContext = async (query: string): Promise<string> => {
+  const kb = loadVectorKnowledgeBase();
+  if (!query.trim()) return '';
 
+  let docs: { doc: any; score?: number }[] = [];
   let faqContext: string[] = [];
   try {
-    const faqMatches = await findSimilarFaq(query);
-    faqContext = faqMatches.map(({ faq, score }) =>
-      `[FAQ tương tự ${Math.round(score * 100)}%: ${faq.question}]: ${faq.answer}`
-    );
+    const [semanticDocs, faqMatches] = await Promise.all([
+      rankKnowledgeDocs(query, kb, 2, RAG_SEMANTIC_THRESHOLD),
+      findSimilarFaq(query).catch(() => []),
+    ]);
+    docs = semanticDocs;
+    faqContext = faqMatches.map(({ faq, score }) => `[FAQ tương tự ${Math.round(score * 100)}%: ${faq.question}]: ${faq.answer}`);
   } catch (error) {
-    console.warn('ViHealthBERT embedding service unavailable, using keyword RAG only:', (error as Error).message);
+    console.warn('Embedding không khả dụng, dùng RAG theo từ khoá:', (error as Error).message);
+    docs = keywordRank(query, kb);
   }
 
+  const keywordContext = docs.map(({ doc }: any) => `[Tri thức y tế: ${doc.title}]: ${doc.content}`);
   return [...faqContext, ...keywordContext].join('\n');
 };
 

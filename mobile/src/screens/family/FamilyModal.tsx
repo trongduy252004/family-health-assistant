@@ -27,6 +27,7 @@ import { FamilyMember, UserRole } from '../../types';
 import { formatDateVN } from '../../utils/datetime';
 import { getStandardQRCodeUrl } from '../../utils/qrcode';
 
+import { AppIcon } from '../../components/common/AppIcon';
 interface FamilyModalProps {
   visible: boolean;
   onClose: () => void;
@@ -976,7 +977,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               {memberDob ? formatDateVN(memberDob) : 'Chọn ngày sinh (Tùy chọn)'}
             </Text>
           </View>
-          <Text style={{ fontSize: 16 }}>📅</Text>
+          <AppIcon name="calendar-month-outline" style={{ fontSize: 16 }} standalone />
         </TouchableOpacity>
       </View>
     </>
@@ -996,7 +997,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             <View style={styles.header}>
               <Text style={styles.headerTitle}>Quản lý Không gian Gia đình</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <Text style={styles.closeText}>✕</Text>
+                <AppIcon name="close" style={styles.closeText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -1005,7 +1006,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               <View style={styles.groupBanner}>
                 <View style={styles.groupBannerRow}>
                   <View style={styles.groupIconCircle}>
-                    <Text style={styles.groupIconText}>🏠</Text>
+                    <AppIcon name="home-outline" style={styles.groupIconText} standalone />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.groupBannerTitle}>
@@ -1025,7 +1026,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
             ) : (
               <View style={styles.unjoinedBanner}>
                 <View style={styles.unjoinedIconCircle}>
-                  <Text style={styles.unjoinedIconText}>👥</Text>
+                  <AppIcon name="account-group-outline" style={styles.unjoinedIconText} standalone />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.unjoinedBannerTitle}>Chưa có nhóm gia đình</Text>
@@ -1049,7 +1050,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   }}
                 >
                   <Text style={[styles.tabTextTwo, tab === 'join' && styles.tabTextActive]}>
-                    📲 Tham gia nhóm
+                    <AppIcon name="cellphone-arrow-down" /> Tham gia nhóm
                   </Text>
                 </TouchableOpacity>
 
@@ -1063,7 +1064,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   }}
                 >
                   <Text style={[styles.tabTextTwo, tab === 'create' && styles.tabTextActive]}>
-                    ➕ Tạo nhóm mới
+                    <AppIcon name="plus" /> Tạo nhóm mới
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -1075,7 +1076,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     onPress={() => setTab('select')}
                   >
                     <Text style={[styles.tabTextThree, tab === 'select' && styles.tabTextActive]}>
-                      👥 Thành viên ({currentFamilyMembers.length})
+                      <AppIcon name="account-group-outline" /> Thành viên ({currentFamilyMembers.length})
                     </Text>
                   </TouchableOpacity>
 
@@ -1084,7 +1085,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     onPress={() => setTab('qr')}
                   >
                     <Text style={[styles.tabTextThree, tab === 'qr' && styles.tabTextActive]}>
-                      📱 Mã QR nhóm
+                      <AppIcon name="cellphone" /> Mã QR nhóm
                     </Text>
                   </TouchableOpacity>
 
@@ -1100,7 +1101,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     }}
                   >
                     <Text style={[styles.tabTextThree, tab === 'dependent' && styles.tabTextActive]}>
-                      👶 Người phụ thuộc
+                      <AppIcon name="baby-face-outline" /> Người phụ thuộc
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -1207,7 +1208,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                               )}
                               {isDependent && myManagedDependents.some((d) => d.member_id === fam.member_id) && (
                                 <View style={styles.badgeYouManage}>
-                                  <Text style={styles.badgeYouManageText}>🛡️ Bạn quản lý</Text>
+                                  <Text style={styles.badgeYouManageText}><AppIcon name="shield-check-outline" /> Bạn quản lý</Text>
                                 </View>
                               )}
                               {!isOwner && !isDeputy && !isDependent && (
@@ -1252,7 +1253,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                                   hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
                                 >
                                   <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>
-                                    🚀 Tạo TK
+                                    <AppIcon name="rocket-launch-outline" /> Tạo TK
                                   </Text>
                                 </TouchableOpacity>
                               )}
@@ -1269,7 +1270,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             </View>
                           ) : (
                             <View style={styles.viewOnlyBadge}>
-                              <Text style={styles.viewOnlyBadgeText}>👁️ Chỉ xem</Text>
+                              <Text style={styles.viewOnlyBadgeText}><AppIcon name="eye-outline" /> Chỉ xem</Text>
                             </View>
                           )}
                         </TouchableOpacity>
@@ -1344,7 +1345,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 <View style={styles.section}>
                   <View style={styles.qrTabCard}>
                     <View style={styles.familyBadge}>
-                      <Text style={styles.familyBadgeText}>🏠 {currentFamilyName}</Text>
+                      <Text style={styles.familyBadgeText}><AppIcon name="home-outline" /> {currentFamilyName}</Text>
                     </View>
 
                     <Text style={styles.qrTabTitle}>Mã QR Tham Gia Nhóm</Text>
@@ -1404,7 +1405,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     activeOpacity={0.8}
                   >
                     <View style={styles.scanQrBigIconCircle}>
-                      <Text style={styles.scanQrBigIcon}>📷</Text>
+                      <AppIcon color="#FFFFFF" name="camera-outline" style={styles.scanQrBigIcon} />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.scanQrBigTitle}>Quét mã QR bằng Camera</Text>
@@ -1563,7 +1564,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                       }}
                     >
                       <Text style={{ fontSize: 14, fontWeight: '800', color: '#1E40AF', marginBottom: 4 }}>
-                        🚀 Tạo tài khoản riêng cho người phụ thuộc hiện có
+                        <AppIcon name="rocket-launch-outline" /> Tạo tài khoản riêng cho người phụ thuộc hiện có
                       </Text>
                       <Text style={{ fontSize: 12, color: '#1E3A8A', marginBottom: 10, lineHeight: 17 }}>
                         Chọn thành viên phụ thuộc bên dưới để cấp tài khoản (Email/SĐT & mật khẩu) đăng nhập độc lập, giữ nguyên 100% lịch sử sức khỏe:
@@ -1611,7 +1612,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                                 }}
                               >
                                 <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
-                                  🚀 Tạo tài khoản
+                                  <AppIcon name="rocket-launch-outline" /> Tạo tài khoản
                                 </Text>
                               </TouchableOpacity>
                             </View>
@@ -1622,7 +1623,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   <Text style={styles.sectionTitle}>Thêm hồ sơ Thành viên phụ thuộc mới</Text>
                   <View style={styles.infoBox}>
-                    <Text style={styles.infoBoxTitle}>ℹ️ Quy định Thành viên phụ thuộc:</Text>
+                    <Text style={styles.infoBoxTitle}><AppIcon name="information-outline" /> Quy định Thành viên phụ thuộc:</Text>
                     <Text style={styles.infoBoxText}>
                       • Thành viên phụ thuộc (Trẻ em, Người cao tuổi) không bắt buộc có tài khoản riêng (hoặc có thể bật tạo kèm tài khoản ngay bên dưới).{'\n'}
                       • Bạn có thể chọn 1 hoặc nhiều thành viên có tài khoản để cùng quản lý và theo dõi sức khỏe cho hồ sơ này.
@@ -1653,7 +1654,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     >
                       <View style={{ flex: 1, marginRight: 8 }}>
                         <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
-                          🔑 Tạo kèm tài khoản đăng nhập riêng (Tùy chọn)
+                          <AppIcon name="key-outline" /> Tạo kèm tài khoản đăng nhập riêng (Tùy chọn)
                         </Text>
                         <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
                           Bật nếu muốn cấp ngay Email/SĐT và mật khẩu để thành viên này tự đăng nhập
@@ -1665,7 +1666,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           createWithAccount && styles.checkboxBoxSelected,
                         ]}
                       >
-                        {createWithAccount && <Text style={styles.checkboxTick}>✓</Text>}
+                        {createWithAccount && <AppIcon color="#FFFFFF" name="check" style={styles.checkboxTick} />}
                       </View>
                     </TouchableOpacity>
 
@@ -1757,7 +1758,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                                   ]}
                                 >
                                   <Text style={styles.managerAvatarSmallText}>
-                                    {mgr.role === 'owner' ? '👑' : mgr.role === 'deputy' ? '⭐' : '👤'}
+                                    {mgr.role === 'owner' ? <AppIcon name="crown-outline" /> : mgr.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
                                   </Text>
                                 </View>
                                 <View style={{ flex: 1 }}>
@@ -1778,7 +1779,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                               </View>
 
                               <View style={[styles.checkboxBox, isSelected && styles.checkboxBoxSelected]}>
-                                {isSelected && <Text style={styles.checkboxTick}>✓</Text>}
+                                {isSelected && <AppIcon color="#FFFFFF" name="check" style={styles.checkboxTick} />}
                               </View>
                             </TouchableOpacity>
                           );
@@ -1843,7 +1844,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 <View style={styles.roleModalHeader}>
                   <Text style={styles.roleModalTitle}>Cài đặt vai trò & Phân quyền</Text>
                   <TouchableOpacity onPress={() => setSelectedMemberForRole(null)}>
-                    <Text style={styles.closeText}>✕</Text>
+                    <AppIcon name="close" style={styles.closeText} standalone />
                   </TouchableOpacity>
                 </View>
 
@@ -1856,7 +1857,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   </Text>
                   {selectedMemberForRole.is_dependent ? (
                     <Text style={styles.roleModalCaregiverText}>
-                      🛡️ Người chăm sóc chính:{' '}
+                      <AppIcon name="shield-check-outline" /> Người chăm sóc chính:{' '}
                       <Text style={{ fontWeight: '800', color: '#92400E' }}>
                         {(() => {
                           const mgrIds: string[] = selectedMemberForRole.manager_ids || [];
@@ -1885,7 +1886,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   {selectedMemberForRole.is_dependent && (
                     <View style={styles.dependentNoticeBox}>
                       <Text style={styles.dependentNoticeText}>
-                        🛡️ Thành viên phụ thuộc không thể chuyển chức vụ Trưởng nhóm hay Phó nhóm.
+                        <AppIcon name="shield-check-outline" /> Thành viên phụ thuộc không thể chuyển chức vụ Trưởng nhóm hay Phó nhóm.
                       </Text>
                     </View>
                   )}
@@ -1903,7 +1904,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         }}
                       >
                         <Text style={styles.roleActionBtnIcon}>
-                          {selectedMemberForRole.role === 'deputy' ? '👤' : '⭐'}
+                          {selectedMemberForRole.role === 'deputy' ? <AppIcon name="account-outline" /> : <AppIcon name="star-outline" />}
                         </Text>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.roleActionBtnTitle}>
@@ -1928,7 +1929,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           handleTransferOwner(targetId, targetName);
                         }}
                       >
-                        <Text style={styles.roleActionBtnIcon}>👑</Text>
+                        <AppIcon name="crown-outline" style={styles.roleActionBtnIcon} standalone />
                         <View style={{ flex: 1 }}>
                           <Text style={styles.roleActionBtnTitle}>Chuyển giao quyền Trưởng nhóm</Text>
                           <Text style={styles.roleActionBtnDesc}>
@@ -1955,7 +1956,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         setTransferDependentTarget(target);
                       }}
                     >
-                      <Text style={styles.roleActionBtnIcon}>🤝</Text>
+                      <AppIcon name="handshake-outline" style={styles.roleActionBtnIcon} standalone />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.roleActionBtnTitle}>Đổi người chăm sóc chính</Text>
                         <Text style={styles.roleActionBtnDesc}>
@@ -1986,7 +1987,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         setSeparateError('');
                       }}
                     >
-                      <Text style={styles.roleActionBtnIcon}>🚀</Text>
+                      <AppIcon name="rocket-launch-outline" style={styles.roleActionBtnIcon} standalone />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.roleActionBtnTitle}>Tách thành tài khoản riêng</Text>
                         <Text style={styles.roleActionBtnDesc}>
@@ -2006,7 +2007,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         startEditMember(target);
                       }}
                     >
-                      <Text style={styles.roleActionBtnIcon}>✏️</Text>
+                      <AppIcon name="pencil-outline" style={styles.roleActionBtnIcon} standalone />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.roleActionBtnTitle}>Chỉnh sửa tên & mối quan hệ</Text>
                         <Text style={styles.roleActionBtnDesc}>
@@ -2032,7 +2033,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         handleRemoveMember(targetId, targetName, targetFamId);
                       }}
                     >
-                      <Text style={styles.roleActionBtnIcon}>🗑️</Text>
+                      <AppIcon name="trash-can-outline" style={styles.roleActionBtnIcon} standalone />
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.roleActionBtnTitle, { color: colors.error }]}>
                           {selectedMemberForRole.is_dependent ? 'Xóa tài khoản phụ thuộc' : 'Xóa khỏi không gian gia đình'}
@@ -2072,7 +2073,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 <View style={styles.roleModalHeader}>
                   <Text style={styles.roleModalTitle}>Chọn người chăm sóc chính mới</Text>
                   <TouchableOpacity onPress={() => setTransferDependentTarget(null)}>
-                    <Text style={styles.closeText}>✕</Text>
+                    <AppIcon name="close" style={styles.closeText} standalone />
                   </TouchableOpacity>
                 </View>
 
@@ -2108,7 +2109,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             );
                           }}
                         >
-                          <Text style={styles.roleActionBtnIcon}>{m.role === 'owner' ? '👑' : m.role === 'deputy' ? '⭐' : '👤'}</Text>
+                          <Text style={styles.roleActionBtnIcon}>{m.role === 'owner' ? <AppIcon name="crown-outline" /> : m.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}</Text>
                           <View style={{ flex: 1 }}>
                             <Text style={styles.roleActionBtnTitle}>
                               {m.display_name} {isCurrentManager ? '(Đang chăm sóc)' : ''}
@@ -2150,7 +2151,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               >
                 <View style={styles.roleModalHeader}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                    <Text style={{ fontSize: 20 }}>🚀</Text>
+                    <AppIcon name="rocket-launch-outline" style={{ fontSize: 20 }} standalone />
                     <Text style={styles.roleModalTitle}>Tách thành tài khoản riêng</Text>
                   </View>
                   <TouchableOpacity
@@ -2159,7 +2160,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     }}
                     disabled={isSeparatingDependent}
                   >
-                    <Text style={styles.closeText}>✕</Text>
+                    <AppIcon name="close" style={styles.closeText} standalone />
                   </TouchableOpacity>
                 </View>
 
@@ -2175,7 +2176,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     }}
                   >
                     <Text style={{ ...typography.bodySmall, color: '#1E40AF', fontWeight: '700', marginBottom: 2 }}>
-                      💡 Tách tài khoản độc lập cho {separateDependentTarget.display_name}
+                      <AppIcon name="lightbulb-on-outline" /> Tách tài khoản độc lập cho {separateDependentTarget.display_name}
                     </Text>
                     <Text style={{ ...typography.caption, color: '#1E3A8A', lineHeight: 18 }}>
                       Sau khi tách, thành viên có thể tự đăng nhập bằng Email/SĐT và mật khẩu riêng. Toàn bộ lịch sử sức khỏe, chỉ số sinh hiệu, tiêm chủng và lịch nhắc nhở được bảo lưu trọn vẹn 100%!
@@ -2236,7 +2237,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                       }}
                     >
                       <Text style={{ ...typography.caption, color: '#DC2626', fontWeight: '600' }}>
-                        ⚠️ {separateError}
+                        <AppIcon name="alert-outline" color="#D97706" /> {separateError}
                       </Text>
                     </View>
                   )}
@@ -2276,7 +2277,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 <View style={styles.roleModalHeader}>
                   <Text style={styles.roleModalTitle}>Chọn Trưởng nhóm mới để rời nhóm</Text>
                   <TouchableOpacity onPress={() => setShowTransferSuccessorModal(false)}>
-                    <Text style={styles.closeText}>✕</Text>
+                    <AppIcon name="close" style={styles.closeText} standalone />
                   </TouchableOpacity>
                 </View>
 
@@ -2329,7 +2330,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     );
                   }}
                 >
-                  <Text style={{ fontSize: 22, marginRight: spacing.sm }}>⚡</Text>
+                  <AppIcon name="lightning-bolt-outline" style={{ fontSize: 22, marginRight: spacing.sm }} standalone />
                   <View style={{ flex: 1 }}>
                     <Text style={{ fontSize: 14, fontWeight: '700', color: colors.primary }}>
                       Tự động phân quyền & Rời nhóm
@@ -2372,7 +2373,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         }}
                       >
                         <Text style={styles.roleActionBtnIcon}>
-                          {m.role === 'deputy' ? '⭐' : '👤'}
+                          {m.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
                         </Text>
                         <View style={{ flex: 1 }}>
                           <Text style={styles.roleActionBtnTitle}>
@@ -2411,7 +2412,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           >
             <TouchableWithoutFeedback>
               <View style={styles.joinDialogContainer}>
-                <Text style={styles.joinDialogTitle}>✍️ Nhập Mã Nhóm Gia Đình</Text>
+                <Text style={styles.joinDialogTitle}><AppIcon name="pencil-outline" /> Nhập Mã Nhóm Gia Đình</Text>
                 <Text style={styles.joinDialogDesc}>
                   Nhập mã nhóm (6 ký tự) được Trưởng nhóm hoặc Phó nhóm cung cấp để gửi yêu cầu gia nhập:
                 </Text>
@@ -2484,14 +2485,14 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               <View style={styles.calendarModalCard}>
                 <View style={styles.calendarModalHeader}>
                   <View>
-                    <Text style={styles.calendarModalTitle}>📅 Chọn ngày sinh</Text>
+                    <Text style={styles.calendarModalTitle}><AppIcon name="calendar-month-outline" /> Chọn ngày sinh</Text>
                     <Text style={styles.calendarModalSub}>Chạm để chọn ngày hoặc chuyển tháng/năm</Text>
                   </View>
                   <TouchableOpacity
                     onPress={() => setShowDobPickerModal(false)}
                     style={styles.calendarCloseBtn}
                   >
-                    <Text style={styles.calendarCloseText}>✕</Text>
+                    <AppIcon name="close" style={styles.calendarCloseText} standalone />
                   </TouchableOpacity>
                 </View>
 

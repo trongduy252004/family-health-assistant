@@ -16,6 +16,7 @@ import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
+import { AppIcon, withIcons } from './AppIcon';
 type DocHint = 'auto' | 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
 const DOC_HINTS: { key: DocHint; label: string; guide: string }[] = [
   { key: 'auto', label: '✨ Tự nhận diện', guide: 'giấy tờ y tế' },
@@ -141,7 +142,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
             onPress={() => setFlashOn(!flashOn)}
             style={[styles.iconBtn, flashOn && styles.iconBtnActive]}
           >
-            <Text style={styles.iconSymbol}>{flashOn ? '⚡' : '💡'}</Text>
+            <Text style={styles.iconSymbol}>{flashOn ? <AppIcon name="lightning-bolt-outline" /> : <AppIcon name="lightbulb-on-outline" />}</Text>
           </TouchableOpacity>
         </View>
 
@@ -153,7 +154,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               style={[styles.docTypeTab, documentType === d.key && styles.docTypeTabActive]}
               onPress={() => setDocumentType(d.key)}
             >
-              <Text style={[styles.docTypeText, documentType === d.key && styles.docTypeTextActive]}>{d.label}</Text>
+              <Text style={[styles.docTypeText, documentType === d.key && styles.docTypeTextActive]}>{withIcons(d.label)}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
@@ -210,7 +211,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
                   onPress={handleGalleryPick}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.galleryIcon}>🖼️</Text>
+                  <AppIcon name="image-outline" style={styles.galleryIcon} standalone />
                   <Text style={styles.galleryLabel}>Thư viện ảnh</Text>
                 </TouchableOpacity>
 
@@ -229,7 +230,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
                   onPress={() => handleSimulatedDemo(documentType)}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.galleryIcon}>✨</Text>
+                  <AppIcon name="star-four-points-outline" style={styles.galleryIcon} standalone />
                   <Text style={styles.galleryLabel}>Dùng mẫu thử</Text>
                 </TouchableOpacity>
               </View>

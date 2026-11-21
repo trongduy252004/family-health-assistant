@@ -21,6 +21,7 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 
+import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
 export const LoginScreen: React.FC<Props> = ({ navigation }) => {
@@ -141,7 +142,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       >
         <View style={styles.headerBox}>
           <View style={styles.logoBadge}>
-            <Text style={styles.logoSymbol}>🏥</Text>
+            <AppIcon name="hospital-building" style={styles.logoSymbol} standalone />
           </View>
           <Text style={styles.appTitle}>Family Health Assistant</Text>
           <Text style={styles.subtitle}>Sổ tay quản lý sức khỏe & Trợ lý y tế gia đình</Text>
@@ -152,7 +153,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
           {errorMsg ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+              <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {errorMsg}</Text>
             </View>
           ) : null}
 
@@ -208,7 +209,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               {restoreStep === 'prompt' ? (
                 <>
                   <View style={styles.restoreIconBadge}>
-                    <Text style={{ fontSize: 32 }}>⚠️</Text>
+                    <AppIcon name="alert-outline" color="#D97706" style={{ fontSize: 32 }} standalone />
                   </View>
                   <Text style={styles.restoreTitle}>Tài khoản này đã bị xoá</Text>
                   <Text style={styles.restoreSubtitle}>
@@ -222,7 +223,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
 
                   <View style={styles.restorePromptQuestionBox}>
                     <Text style={styles.restorePromptQuestionText}>
-                      ❓ <Text style={{ fontWeight: '700' }}>Bạn có muốn khôi phục lại không?</Text>
+                      <AppIcon name="help-circle-outline" /> <Text style={{ fontWeight: '700' }}>Bạn có muốn khôi phục lại không?</Text>
                     </Text>
                     <Text style={styles.restorePromptNotice}>
                       Hệ thống sẽ gửi mã xác nhận OTP về email/SĐT của bạn để bảo mật và xác minh quyền chủ tài khoản.
@@ -246,7 +247,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
               ) : (
                 <>
                   <View style={[styles.restoreIconBadge, { backgroundColor: '#ECFDF5' }]}>
-                    <Text style={{ fontSize: 32 }}>🔐</Text>
+                    <AppIcon name="lock-outline" style={{ fontSize: 32 }} standalone />
                   </View>
                   <Text style={styles.restoreTitle}>Xác nhận mã OTP khôi phục</Text>
                   <Text style={styles.restoreSubtitle}>
@@ -274,7 +275,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                     <Text style={styles.otpNoticeSmall}>Chưa nhận được mã? </Text>
                     <TouchableOpacity onPress={handleResendRestoreOtp} disabled={isResendingOtp}>
                       <Text style={styles.resendOtpLink}>
-                        {isResendingOtp ? 'Đang gửi lại...' : 'Gửi lại mã OTP 🔄'}
+                        {isResendingOtp ? 'Đang gửi lại...' : <>{"Gửi lại mã OTP "}<AppIcon name="refresh" /></>}
                       </Text>
                     </TouchableOpacity>
                   </View>

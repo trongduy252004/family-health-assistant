@@ -4,6 +4,7 @@ import { colors } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon } from './AppIcon';
 interface FamilyHealthScoreCardProps {
   familyId?: string;
   onPressDetails?: () => void;
@@ -138,7 +139,7 @@ export const FamilyHealthScoreCard: React.FC<FamilyHealthScoreCardProps> = ({
       {/* Dòng nhận định AI */}
       {scoreData?.insights && scoreData.insights[0] && (
         <View style={styles.insightBox}>
-          <Text style={styles.sparkleIcon}>✨</Text>
+          <AppIcon name="star-four-points-outline" style={styles.sparkleIcon} standalone />
           <Text style={[styles.insightText, { fontSize: scaleFont(12) }]} numberOfLines={2}>
             {scoreData.insights[0]}
           </Text>

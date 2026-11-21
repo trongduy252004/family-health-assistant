@@ -27,6 +27,7 @@ import {
   normalizeVaccineText,
 } from './vaccineIntervalRules';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 const showAppAlert = (title: string, message: string) => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     window.alert(`${title}\n${message}`);
@@ -685,14 +686,14 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               <View style={{ flex: 1 }}>
                 <Text style={styles.modalBadge}>THÊM MŨI THEO HÃNG & LIỀU LƯỢNG</Text>
                 <Text style={styles.modalTitle} numberOfLines={1}>
-                  ➕ {diseaseName}
+                  <AppIcon name="plus" /> {diseaseName}
                 </Text>
                 <Text style={styles.modalSub}>
                   Áp dụng cho: <Text style={{ fontWeight: '700', color: '#0D9488' }}>{memberName}</Text>
                 </Text>
               </View>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Text style={styles.closeText}>✕</Text>
+                <AppIcon name="close" style={styles.closeText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -701,7 +702,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {matchedBrands.length > 0 && (
                 <View style={styles.sectionWrap}>
                   <View style={styles.sectionTitleRow}>
-                    <Text style={styles.sectionTitle}>🏭 Chọn hãng vắc-xin phổ biến:</Text>
+                    <Text style={styles.sectionTitle}><AppIcon name="factory" /> Chọn hãng vắc-xin phổ biến:</Text>
                     <Text style={styles.sectionTip}>1 chạm để tự điền liều lượng & phác đồ</Text>
                   </View>
 
@@ -717,7 +718,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                         >
                           <View style={styles.brandCardTop}>
                             <Text style={[styles.brandName, isSelected && styles.brandNameActive]}>
-                              {brand.name}
+                              {withIcons(brand.name)}
                             </Text>
                             <View style={[styles.countryBadge, isSelected && styles.countryBadgeActive]}>
                               <Text style={[styles.countryText, isSelected && styles.countryTextActive]}>
@@ -727,11 +728,11 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                           </View>
                           <Text style={styles.brandManufacturer}>{brand.manufacturer}</Text>
                           <View style={styles.brandDoseInfo}>
-                            <Text style={styles.brandDoseText}>💧 {brand.dosage}</Text>
+                            <Text style={styles.brandDoseText}><AppIcon name="water-outline" /> {brand.dosage}</Text>
                           </View>
                           {isSelected && (
                             <View style={styles.brandSelectedCheck}>
-                              <Text style={styles.brandSelectedCheckText}>✓ Đang chọn</Text>
+                              <Text style={styles.brandSelectedCheckText}><AppIcon name="check" /> Đang chọn</Text>
                             </View>
                           )}
                         </TouchableOpacity>
@@ -742,7 +743,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                   {/* THÔNG TIN PHÁC ĐỒ CỦA HÃNG ĐANG CHỌN */}
                   {selectedBrand && (
                     <View style={styles.brandDetailBox}>
-                      <Text style={styles.brandDetailTitle}>💡 Phác đồ khuyến cáo của {selectedBrand.name}:</Text>
+                      <Text style={styles.brandDetailTitle}><AppIcon name="lightbulb-on-outline" /> Phác đồ khuyến cáo của {withIcons(selectedBrand.name)}:</Text>
                       <Text style={styles.brandDetailBody}>{selectedBrand.regimenSummary}</Text>
                     </View>
                   )}
@@ -752,7 +753,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {/* THỜI GIAN BẢO VỆ & GIÃN CÁCH GIỮA CÁC MŨI */}
               <View style={styles.intervalInfoBox}>
                 <Text style={styles.intervalInfoTitle}>
-                  🛡️ Thời gian bảo vệ & giãn cách {intervalRule ? `— ${intervalRule.label}` : ''}
+                  <AppIcon name="shield-check-outline" /> Thời gian bảo vệ & giãn cách {intervalRule ? `— ${intervalRule.label}` : ''}
                 </Text>
                 {intervalRule ? (
                   <>
@@ -772,12 +773,12 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                     <Text style={styles.intervalInfoSub}>Các mũi đã có:</Text>
                     {existingDoses.map((d) => (
                       <Text key={`${d.id}-${d.date}`} style={styles.intervalInfoLine}>
-                        {d.status === 'completed' ? '✅' : '📅'} {d.doseName || `Mũi ${d.doseOrder}`} — {formatVNDate(d.date)}
+                        {d.status === 'completed' ? <AppIcon name="check-circle-outline" color="#16A34A" /> : <AppIcon name="calendar-month-outline" />} {d.doseName || `Mũi ${d.doseOrder}`} — {formatVNDate(d.date)}
                       </Text>
                     ))}
                     {lastDose && earliestNextDate && (
                       <Text style={styles.intervalInfoHighlight}>
-                        ⏱️ Mũi tiếp theo sớm nhất: {formatVNDate(earliestNextDate)} (cách{' '}
+                        <AppIcon name="timer-outline" /> Mũi tiếp theo sớm nhất: {formatVNDate(earliestNextDate)} (cách{' '}
                         {formatIntervalDays(getMinIntervalDays(intervalRule, lastDose.doseOrder))})
                       </Text>
                     )}
@@ -788,7 +789,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {/* TÊN VẮC XIN HOẶC HÃNG KHÁC */}
               <View style={styles.fieldWrap}>
                 <Text style={styles.label}>
-                  💉 Tên vắc-xin / Hãng sản xuất <Text style={styles.required}>*</Text>
+                  <AppIcon name="needle" /> Tên vắc-xin / Hãng sản xuất <Text style={styles.required}>*</Text>
                 </Text>
                 <TextInput
                   style={styles.textInput}
@@ -805,7 +806,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {/* LIỀU LƯỢNG & ĐƯỜNG TIÊM */}
               <View style={styles.fieldWrap}>
                 <Text style={styles.label}>
-                  💧 Liều lượng & Đường dùng (Mỗi hãng có thể khác nhau)
+                  <AppIcon name="water-outline" /> Liều lượng & Đường dùng (Mỗi hãng có thể khác nhau)
                 </Text>
                 <TextInput
                   style={styles.textInput}
@@ -830,7 +831,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {/* CHỌN MŨI TIÊM / THỨ TỰ */}
               <View style={styles.fieldWrap}>
                 <Text style={styles.label}>
-                  🔢 Tên mũi / Thứ tự liều <Text style={styles.required}>*</Text>
+                  <AppIcon name="numeric" /> Tên mũi / Thứ tự liều <Text style={styles.required}>*</Text>
                 </Text>
                 <TextInput
                   style={styles.textInput}
@@ -855,7 +856,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 
               {/* TRẠNG THÁI: ĐÃ TIÊM XONG vs LÊN LỊCH HẸN */}
               <View style={styles.fieldWrap}>
-                <Text style={styles.label}>📋 Trạng thái mũi tiêm</Text>
+                <Text style={styles.label}><AppIcon name="clipboard-text-outline" /> Trạng thái mũi tiêm</Text>
                 <View style={styles.statusToggleRow}>
                   <TouchableOpacity
                     style={[styles.statusToggleBtn, isCompleted && styles.statusToggleBtnDone]}
@@ -863,7 +864,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.statusToggleText, isCompleted && styles.statusToggleTextDone]}>
-                      ✓ Đã tiêm xong
+                      <AppIcon name="check" /> Đã tiêm xong
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -872,7 +873,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                     activeOpacity={0.8}
                   >
                     <Text style={[styles.statusToggleText, !isCompleted && styles.statusToggleTextUpcoming]}>
-                      📅 Ngày khuyến nghị
+                      <AppIcon name="calendar-month-outline" /> Ngày khuyến nghị
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -881,7 +882,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
               {/* CHỌN NGÀY (TÁI SỬ DỤNG CALENDAR PICKER) */}
               <View style={styles.fieldWrap}>
                 <Text style={styles.label}>
-                  {isCompleted ? '📅 Ngày đã tiêm' : '📅 Ngày khuyến nghị tiêm'} <Text style={styles.required}>*</Text>
+                  {isCompleted ? <><AppIcon name="calendar-month-outline" />{" Ngày đã tiêm"}</> : <><AppIcon name="calendar-month-outline" />{" Ngày khuyến nghị tiêm"}</>} <Text style={styles.required}>*</Text>
                 </Text>
                 <TouchableOpacity
                   style={styles.dateSelectorBox}
@@ -891,12 +892,12 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                   <Text style={styles.dateSelectorValue}>
                     {formatVNDate(targetDate)}
                   </Text>
-                  <Text style={styles.dateSelectorIcon}>📆 {showCalendar ? 'Thu gọn' : 'Đổi ngày'}</Text>
+                  <Text style={styles.dateSelectorIcon}><AppIcon name="calendar-month-outline" /> {showCalendar ? 'Thu gọn' : 'Đổi ngày'}</Text>
                 </TouchableOpacity>
 
                 {!intervalCheck.ok && (
                   <View style={styles.intervalWarnBox}>
-                    <Text style={styles.intervalWarnText}>⚠️ {intervalCheck.message}</Text>
+                    <Text style={styles.intervalWarnText}><AppIcon name="alert-outline" color="#D97706" /> {intervalCheck.message}</Text>
                     {intervalCheck.earliestValidDate && (
                       <TouchableOpacity
                         style={styles.intervalFixBtn}
@@ -929,7 +930,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 
               {/* CƠ SỞ TIÊM CHỦNG */}
               <View style={styles.fieldWrap}>
-                <Text style={styles.label}>🏥 Cơ sở tiêm chủng</Text>
+                <Text style={styles.label}><AppIcon name="hospital-building" /> Cơ sở tiêm chủng</Text>
                 <TextInput
                   style={styles.textInput}
                   value={location}
@@ -952,7 +953,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 
               {/* SỐ LÔ VẮC XIN */}
               <View style={styles.fieldWrap}>
-                <Text style={styles.label}>🏷️ Số lô vắc-xin (Lot No - Tùy chọn)</Text>
+                <Text style={styles.label}><AppIcon name="tag-outline" /> Số lô vắc-xin (Lot No - Tùy chọn)</Text>
                 <TextInput
                   style={styles.textInput}
                   value={batchNumber}
@@ -964,7 +965,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 
               {/* GHI CHÚ */}
               <View style={styles.fieldWrap}>
-                <Text style={styles.label}>📝 Ghi chú & Theo dõi phản ứng sau tiêm</Text>
+                <Text style={styles.label}><AppIcon name="note-edit-outline" /> Ghi chú & Theo dõi phản ứng sau tiêm</Text>
                 <TextInput
                   style={[styles.textInput, { height: 60 }]}
                   value={notes}
@@ -1026,7 +1027,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <Text style={styles.btnSubmitText}>
-                    💾 Lưu mũi tiêm ({isCompleted ? 'Đã tiêm' : 'Khuyến nghị'})
+                    <AppIcon name="content-save-outline" /> Lưu mũi tiêm ({isCompleted ? 'Đã tiêm' : 'Khuyến nghị'})
                   </Text>
                 )}
               </TouchableOpacity>

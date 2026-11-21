@@ -19,6 +19,8 @@ import { MedicalAlarmModal } from './src/components/common/MedicalAlarmModal';
 import { ErrorBoundary } from './src/components/common/ErrorBoundary';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
+import { useFonts } from 'expo-font';
+import { APP_ICON_FONT } from './src/components/common/AppIcon';
 
 function GlobalAlarmOverlay() {
   const { activeAlarm, closeAlarm, checkInAlarm, skipAlarm, snoozeAlarm } = useNotifications();
@@ -61,6 +63,9 @@ function AppFrame() {
 }
 
 export default function App() {
+  // Nạp font bộ icon (Material Design Icons) ngay khi mở app
+  useFonts(APP_ICON_FONT);
+
   const appContent = (
     <ErrorBoundary fallbackTitle="Ứng dụng đang tự khôi phục...">
       <View style={styles.outerContainer}>

@@ -3,12 +3,13 @@ import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
 import { useNotifications } from '../../context/NotificationContext';
 import { colors } from '../../theme';
 
+import { AppIcon } from './AppIcon';
 export const NotificationBellButton: React.FC = () => {
   const { unreadCount, openModal } = useNotifications();
 
   return (
     <TouchableOpacity style={styles.bellBtn} onPress={openModal} activeOpacity={0.7}>
-      <Text style={styles.bellIcon}>🔔</Text>
+      <AppIcon name="bell-outline" style={styles.bellIcon} standalone />
       {unreadCount > 0 ? (
         <View style={styles.badgeContainer}>
           <Text style={styles.badgeText}>

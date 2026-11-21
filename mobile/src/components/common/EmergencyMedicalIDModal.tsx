@@ -17,6 +17,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { emergencyService } from '../../api/emergency.service';
 import { formatDateVN } from '../../utils/datetime';
 
+import { AppIcon } from './AppIcon';
 interface EmergencyMedicalIDProps {
   visible: boolean;
   onClose: () => void;
@@ -116,7 +117,7 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
               </View>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="close" style={styles.closeText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -125,14 +126,14 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
             <View style={styles.idHeroCard}>
               <View style={styles.idHeroTop}>
                 <View style={styles.avatarCircle}>
-                  <Text style={styles.avatarText}>👤</Text>
+                  <AppIcon color="#FFFFFF" name="account-outline" style={styles.avatarText} />
                 </View>
                 <View style={styles.nameBlock}>
                   <Text style={styles.patientName}>{memberName}</Text>
                   <Text style={styles.patientSub}>{relationship} • {dateOfBirth}</Text>
                 </View>
                 <View style={styles.bloodTypeBadge}>
-                  <Text style={styles.bloodIcon}>🩸</Text>
+                  <AppIcon color="#FFFFFF" name="water-outline" style={styles.bloodIcon} />
                   <Text style={styles.bloodText}>{bloodType}</Text>
                 </View>
               </View>
@@ -140,17 +141,17 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
 
             {/* Critical Clinical Info */}
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>⚠️ Tiền sử Dị ứng</Text>
+              <Text style={styles.sectionTitle}><AppIcon name="alert-outline" color="#D97706" /> Tiền sử Dị ứng</Text>
               <Text style={styles.sectionValue}>{allergies || 'Không có ghi nhận dị ứng'}</Text>
             </View>
 
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>🩺 Bệnh lý nền & Mãn tính</Text>
+              <Text style={styles.sectionTitle}><AppIcon name="stethoscope" /> Bệnh lý nền & Mãn tính</Text>
               <Text style={styles.sectionValue}>{underlyingConditions || 'Không có bệnh lý mãn tính'}</Text>
             </View>
 
             <View style={styles.sectionCard}>
-              <Text style={styles.sectionTitle}>📞 Liên hệ khẩn cấp (Người bảo hộ)</Text>
+              <Text style={styles.sectionTitle}><AppIcon name="phone-outline" /> Liên hệ khẩn cấp (Người bảo hộ)</Text>
               <View style={styles.contactRow}>
                 <View>
                   <Text style={styles.contactName}>{emergencyContactName}</Text>
@@ -177,7 +178,7 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
               <Text style={styles.qrSubtitle}>Bác sĩ hoặc nhân viên y tế quét mã camera để đọc tóm tắt bệnh án không cần cài app</Text>
               
               <View style={styles.qrBox}>
-                <Text style={styles.qrSimulated}>📱 [QR CODE MEDICAL ID - 4.0 VERIFIED]</Text>
+                <Text style={styles.qrSimulated}><AppIcon name="cellphone" /> [QR CODE MEDICAL ID - 4.0 VERIFIED]</Text>
                 <Text style={styles.qrCodeText}>Mã định danh: MED-VN-{(memberName || '').toUpperCase().slice(0, 3)}-2026</Text>
               </View>
             </View>
@@ -186,7 +187,7 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
           {/* Footer Actions */}
           <View style={styles.footer}>
             <TouchableOpacity style={styles.shareBtn} onPress={handleShareMedicalPassport}>
-              <Text style={styles.shareBtnText}>📤 Chia sẻ Thẻ Y tế</Text>
+              <Text style={styles.shareBtnText}><AppIcon name="export-variant" /> Chia sẻ Thẻ Y tế</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.doneBtn} onPress={onClose}>
               <Text style={styles.doneBtnText}>Đóng</Text>

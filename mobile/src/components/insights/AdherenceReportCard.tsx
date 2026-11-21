@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'rea
 import { AdherenceReport, insightsService } from '../../api/insights.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon, withIcons } from '../common/AppIcon';
 interface Props {
   memberId?: string;
   refreshKey?: number | string;
@@ -53,7 +54,7 @@ export const AdherenceReportCard: React.FC<Props> = ({ memberId, refreshKey, com
           <Text style={[styles.ringText, { color }]}>{data?.overallRate ?? '–'}%</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>💊 Báo cáo tuân thủ uống thuốc</Text>
+          <Text style={[styles.title, { fontSize: scaleFont(15) }]}><AppIcon name="pill" /> Báo cáo tuân thủ uống thuốc</Text>
           {data ? (
             <Text style={[styles.rating, { color }]}>
               {data.ratingLabel} · {data.totals.taken}/{data.totals.expected} lượt đúng lịch ({data.periodDays} ngày)
@@ -69,7 +70,7 @@ export const AdherenceReportCard: React.FC<Props> = ({ memberId, refreshKey, com
         </View>
       ) : error ? (
         <TouchableOpacity onPress={load}>
-          <Text style={styles.errorText}>⚠️ {error} Chạm để thử lại.</Text>
+          <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {error} Chạm để thử lại.</Text>
         </TouchableOpacity>
       ) : data ? (
         <>
@@ -115,7 +116,7 @@ export const AdherenceReportCard: React.FC<Props> = ({ memberId, refreshKey, com
           ))}
           {data.aiAdvice ? (
             <View style={styles.aiBox}>
-              <Text style={[styles.aiText, { fontSize: scaleFont(12.5) }]}>🤖 {data.aiAdvice}</Text>
+              <Text style={[styles.aiText, { fontSize: scaleFont(12.5) }]}><AppIcon name="robot-outline" /> {data.aiAdvice}</Text>
             </View>
           ) : null}
 
@@ -148,11 +149,11 @@ export const AdherenceReportCard: React.FC<Props> = ({ memberId, refreshKey, com
                 <View key={m.reminderId} style={styles.medRow}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.medTitle} numberOfLines={1}>
-                      {m.title}
+                      {withIcons(m.title)}
                     </Text>
                     <Text style={styles.medSub}>
-                      {m.takenDays}/{m.expectedDays} ngày · ⏰ {m.reminderTimes.join(', ') || '—'}
-                      {m.currentStreak >= 2 ? ` · 🔥 ${m.currentStreak} ngày liên tiếp` : ''}
+                      {m.takenDays}/{m.expectedDays} ngày · <AppIcon name="alarm" /> {m.reminderTimes.join(', ') || '—'}
+                      {withIcons(m.currentStreak >= 2 ? ` · 🔥 ${m.currentStreak} ngày liên tiếp` : '')}
                     </Text>
                     {m.missedDates.length > 0 && (
                       <Text style={styles.medMissed}>Lỡ gần đây: {m.missedDates.map(fmtDate).join(', ')}</Text>

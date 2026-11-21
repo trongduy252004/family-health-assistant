@@ -9,7 +9,13 @@ services:
       - "5001:5001"
     environment:
       - PORT=5001
+      # Embedding tự host (chạy offline). Không đặt biến này thì backend dùng Gemini Embedding — chính xác hơn,
+      # xem ai-training/retrieval_eval/README.md
       - EMBEDDING_SERVICE_URL=http://embedding:8001
+      - "EMBEDDING_QUERY_PREFIX=query: "
+      - "EMBEDDING_DOC_PREFIX=passage: "
+      - RAG_SEMANTIC_THRESHOLD=0.82
+      - FAQ_SIMILARITY_THRESHOLD=0.86
       - DB_HOST=postgres
       - DB_PORT=5432
       - DB_USER=postgres
@@ -30,7 +36,9 @@ services:
     ports:
       - "8001:8001"
     environment:
-      - VIHEALTHBERT_MODEL=demdecuong/vihealthbert-base-syllable
+      # multilingual-e5-base: model sentence-embedding cho truy xuất (92,5% top-1 trên bộ đánh giá),
+      # ViHealthBERT mean pooling chỉ đạt 70% — thấp hơn cả tìm theo từ khoá (80%)
+      - VIHEALTHBERT_MODEL=intfloat/multilingual-e5-base
       - VIHEALTHBERT_MAX_LENGTH=256
     restart: always
 

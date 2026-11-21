@@ -17,6 +17,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { UserProfile } from '../../types';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 const BLOOD_TYPES = ['A+', 'B+', 'O+', 'AB+', 'A-', 'B-', 'O-', 'AB-', 'Chưa rõ'];
 
 export const ProfileSetupScreen: React.FC = () => {
@@ -120,7 +121,7 @@ export const ProfileSetupScreen: React.FC = () => {
         {/* Banner giới thiệu hồ sơ y tế */}
         <View style={styles.headerCard}>
           <View style={styles.iconCircle}>
-            <Text style={styles.headerIcon}>🩺</Text>
+            <AppIcon name="stethoscope" style={styles.headerIcon} standalone />
           </View>
           <Text style={styles.headerTitle}>Thiết lập hồ sơ sức khỏe</Text>
           <Text style={styles.headerSubtitle}>
@@ -154,7 +155,7 @@ export const ProfileSetupScreen: React.FC = () => {
             onPress={() => setShowDatePicker(true)}
           >
             <View style={styles.datePickerBtnLeft}>
-              <Text style={styles.dateIcon}>📅</Text>
+              <AppIcon name="calendar-month-outline" style={styles.dateIcon} standalone />
               <Text style={styles.dateText}>{formatDobDisplay(dobObj)}</Text>
             </View>
             <Text style={styles.chevronText}>Thay đổi ›</Text>
@@ -176,7 +177,7 @@ export const ProfileSetupScreen: React.FC = () => {
                   onPress={() => setGender(g.key as any)}
                 >
                   <Text style={[styles.genderChipText, isSelected && styles.genderChipTextActive]}>
-                    {g.label}
+                    {withIcons(g.label)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -225,7 +226,7 @@ export const ProfileSetupScreen: React.FC = () => {
               </View>
               <View style={[styles.bmiBadge, { backgroundColor: bmiCategory.color + '15' }]}>
                 <Text style={[styles.bmiBadgeText, { color: bmiCategory.color }]}>
-                  {bmiCategory.label}
+                  {withIcons(bmiCategory.label)}
                 </Text>
               </View>
             </View>
@@ -301,7 +302,7 @@ export const ProfileSetupScreen: React.FC = () => {
           activeOpacity={0.8}
         >
           <Text style={styles.completeBtnText}>
-            {loading ? 'Đang lưu...' : '✓ Hoàn thành'}
+            {loading ? 'Đang lưu...' : <><AppIcon name="check" />{" Hoàn thành"}</>}
           </Text>
         </TouchableOpacity>
       </View>

@@ -29,6 +29,7 @@ import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { parseDocumentImages } from '../../utils/cameraHelper';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 type FilterKey = 'all' | 'exam' | 'lab_test' | 'inpatient';
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
@@ -292,7 +293,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         >
           <View style={styles.recordHeadRow}>
             <View style={styles.recordIconBubble}>
-              <Text style={styles.recordIcon}>{meta.icon}</Text>
+              <AppIcon name={meta.icon} style={styles.recordIcon} standalone />
             </View>
             <View style={{ flex: 1 }}>
               <View style={styles.recordTitleRow}>
@@ -306,7 +307,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                 {item.department ? ` · ${item.department}` : ''}
               </Text>
               <Text style={styles.recordSub}>
-                {meta.label} · {fmtDate(examDateObj)}
+                {withIcons(meta.label)} · {fmtDate(examDateObj)}
                 {recordType === 'inpatient' && discharge
                   ? ` → ${fmtDate(discharge)} (${Math.max(1, Math.round((discharge.getTime() - (examDateObj?.getTime() || 0)) / 86400000))} ngày)`
                   : ''}
@@ -336,14 +337,14 @@ export const MedicalRecordsScreen: React.FC = () => {
             ) : labs.length > 0 ? (
               <Text style={[styles.summaryChip, styles.summaryChipOk]}>{labs.length} chỉ số bình thường</Text>
             ) : null}
-            {meds.length > 0 ? <Text style={styles.summaryChip}>💊 {meds.length} thuốc</Text> : null}
+            {meds.length > 0 ? <Text style={styles.summaryChip}><AppIcon name="pill" /> {meds.length} thuốc</Text> : null}
             {followUp ? (
               <Text style={[styles.summaryChip, daysUntil(followUp) >= 0 ? styles.summaryChipWarn : null]}>
-                🔔 Hẹn {fmtDate(followUp)}
+                <AppIcon name="bell-outline" /> Hẹn {fmtDate(followUp)}
               </Text>
             ) : null}
-            {totalCost > 0 ? <Text style={styles.summaryChip}>💵 {totalCost.toLocaleString('vi-VN')}đ</Text> : null}
-            {documentImgs.length > 0 ? <Text style={styles.summaryChip}>📎 {documentImgs.length}</Text> : null}
+            {totalCost > 0 ? <Text style={styles.summaryChip}><AppIcon name="cash" /> {totalCost.toLocaleString('vi-VN')}đ</Text> : null}
+            {documentImgs.length > 0 ? <Text style={styles.summaryChip}><AppIcon name="paperclip" /> {documentImgs.length}</Text> : null}
           </View>
           {!expanded && abnormal.length > 0 ? (
             <Text style={styles.abnormalPreview} numberOfLines={1}>
@@ -439,11 +440,11 @@ export const MedicalRecordsScreen: React.FC = () => {
 
               {meds.length > 0 ? (
                 <View style={styles.prescriptionBox}>
-                  <Text style={styles.prescTitle}>💊 Đơn thuốc</Text>
+                  <Text style={styles.prescTitle}><AppIcon name="pill" /> Đơn thuốc</Text>
                   {meds.map((med: any, mIdx: number) => (
                     <View key={mIdx} style={styles.medRow}>
                       <Text style={styles.medName}>
-                        • {med.name}
+                        • {withIcons(med.name)}
                         {med.total_quantity || med.quantity ? ` — SL: ${med.total_quantity || med.quantity}` : med.dosage ? ` (${med.dosage})` : ''}
                       </Text>
                       <Text style={styles.medFreq}>{med.usage_instructions || med.usage || med.frequency}</Text>
@@ -477,7 +478,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                     setShowAddModal(true);
                   }}
                 >
-                  <Text style={styles.editInlineText}>✏️ Sửa bệnh án</Text>
+                  <Text style={styles.editInlineText}><AppIcon name="pencil-outline" /> Sửa bệnh án</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -528,7 +529,7 @@ export const MedicalRecordsScreen: React.FC = () => {
       return (
         <View style={styles.endOfListContainer}>
           <Text style={styles.endOfListText}>
-            ✓ Đã hiển thị đầy đủ {filteredRecords.length} hồ sơ bệnh án
+            <AppIcon name="check" /> Đã hiển thị đầy đủ {filteredRecords.length} hồ sơ bệnh án
           </Text>
         </View>
       );
@@ -541,11 +542,11 @@ export const MedicalRecordsScreen: React.FC = () => {
       {canOperateActiveMember ? (
         <View style={styles.quickActionsRow}>
           <TouchableOpacity style={[styles.quickActionBtn, styles.quickActionPrimary]} onPress={() => setShowCameraModal(true)} activeOpacity={0.85}>
-            <Text style={styles.quickActionIcon}>📷</Text>
+            <AppIcon name="camera-outline" style={styles.quickActionIcon} color="#FFFFFF" />
             <Text style={styles.quickActionTextPrimary}>Quét giấy tờ</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.quickActionBtn} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
-            <Text style={styles.quickActionIcon}>✍️</Text>
+            <AppIcon name="pencil-outline" style={styles.quickActionIcon} color="#334155" />
             <Text style={styles.quickActionText}>Nhập tay</Text>
           </TouchableOpacity>
         </View>
@@ -556,7 +557,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         return (
           <View key={r.id} style={styles.followUpBanner}>
             <Text style={styles.followUpText}>
-              🔔 {normalizeRecordType(r.record_type) === 'vaccination' ? 'Hẹn mũi tiếp' : 'Tái khám'} {r.medical_facility}
+              <AppIcon name="bell-outline" /> {normalizeRecordType(r.record_type) === 'vaccination' ? 'Hẹn mũi tiếp' : 'Tái khám'} {r.medical_facility}
               {r.department ? ` · ${r.department}` : ''}
             </Text>
             <Text style={styles.followUpDate}>
@@ -568,7 +569,7 @@ export const MedicalRecordsScreen: React.FC = () => {
 
       <View style={styles.searchFilterRow}>
         <View style={styles.searchBox}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <AppIcon name="magnify" style={styles.searchIcon} standalone />
           <TextInput
             style={styles.searchInput}
             placeholder="Tìm bệnh viện, chẩn đoán, thuốc, chỉ số..."
@@ -577,7 +578,7 @@ export const MedicalRecordsScreen: React.FC = () => {
           />
           {searchQuery ? (
             <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <Text style={styles.clearIcon}>✕</Text>
+              <AppIcon name="close" style={styles.clearIcon} standalone />
             </TouchableOpacity>
           ) : null}
         </View>
@@ -621,7 +622,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         {!canOperateActiveMember && (
           <View style={styles.readOnlyBanner}>
             <Text style={styles.readOnlyBannerText}>
-              👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem hồ sơ bệnh án của thành viên này.
+              <AppIcon name="eye-outline" /> Chế độ chỉ xem: Bạn chỉ có quyền xem hồ sơ bệnh án của thành viên này.
             </Text>
           </View>
         )}
@@ -726,12 +727,12 @@ export const MedicalRecordsScreen: React.FC = () => {
                     }}
                   >
                     <Text style={styles.filterOptionIcon}>
-                      {filter.key === 'all' ? '📋' : filter.label.split(' ')[0]}
+                      {filter.key === 'all' ? <AppIcon name="clipboard-text-outline" /> : filter.label.split(' ')[0]}
                     </Text>
                     <Text style={[styles.filterOptionText, active && styles.filterOptionTextActive]}>
                       {filter.key === 'all' ? 'Tất cả' : filter.label.replace(/^[^ ]+\s*/, '')}
                     </Text>
-                    {active ? <Text style={styles.checkmarkIcon}>✓</Text> : null}
+                    {active ? <AppIcon name="check" style={styles.checkmarkIcon} standalone /> : null}
                   </TouchableOpacity>
                 );
               })}
@@ -755,7 +756,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                   setShowAddModal(true);
                 }}
               >
-                <Text style={styles.actionModalIcon}>✏️</Text>
+                <AppIcon name="pencil-outline" style={styles.actionModalIcon} standalone />
                 <Text style={styles.actionModalText}>Chỉnh sửa hồ sơ khám</Text>
               </TouchableOpacity>
 
@@ -768,7 +769,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                   setShowDeleteConfirmModal(true);
                 }}
               >
-                <Text style={styles.actionModalIcon}>🗑️</Text>
+                <AppIcon name="trash-can-outline" style={styles.actionModalIcon} standalone />
                 <Text style={[styles.actionModalText, { color: colors.error }]}>Xóa hồ sơ khám</Text>
               </TouchableOpacity>
 
@@ -789,7 +790,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         >
           <TouchableWithoutFeedback>
             <View style={[styles.deleteConfirmCard, shadows.medium]}>
-              <Text style={styles.deleteIcon}>🗑️</Text>
+              <AppIcon name="trash-can-outline" style={styles.deleteIcon} standalone />
               <Text style={styles.deleteTitle}>Xóa hồ sơ khám bệnh</Text>
               <Text style={styles.deleteSub}>
                 Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medical_facility || selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
@@ -825,7 +826,7 @@ export const MedicalRecordsScreen: React.FC = () => {
           onPress={() => setPreviewImageUri(null)}
           hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
         >
-          <Text style={styles.imageViewerCloseText}>✕ Đóng</Text>
+          <Text style={styles.imageViewerCloseText}><AppIcon name="close" /> Đóng</Text>
         </TouchableOpacity>
         {previewImageUri ? (
           <TouchableWithoutFeedback>

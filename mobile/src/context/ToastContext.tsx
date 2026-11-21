@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { colors, typography, spacing, borderRadius, shadows } from '../theme';
 
+import { AppIcon } from '../components/common/AppIcon';
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
 interface ToastOptions {
@@ -149,7 +150,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               onPress={hideToast}
               style={styles.toastInner}
             >
-              <Text style={styles.toastIcon}>{getToastStyle(toast.type).icon}</Text>
+              <AppIcon name={getToastStyle(toast.type).icon} style={styles.toastIcon} standalone />
               <Text
                 style={[
                   styles.toastMessage,
@@ -159,7 +160,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               >
                 {toast.message}
               </Text>
-              <Text style={styles.closeBtn}>✕</Text>
+              <AppIcon name="close" style={styles.closeBtn} standalone />
             </TouchableOpacity>
           </Animated.View>
         </SafeAreaView>

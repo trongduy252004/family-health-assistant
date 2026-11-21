@@ -19,6 +19,7 @@ import Svg, {
 } from 'react-native-svg';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 
+import { AppIcon } from './AppIcon';
 export type TimeRange = '7d' | '1m' | '1y' | '3y' | 'all';
 
 export interface ChartDataPoint {
@@ -285,7 +286,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           <View>
             <Text style={styles.title}>{title}</Text>
             {resolvedTargetRange?.label && (
-              <Text style={styles.targetBadge}>🎯 {resolvedTargetRange.label}</Text>
+              <Text style={styles.targetBadge}><AppIcon name="bullseye-arrow" /> {resolvedTargetRange.label}</Text>
             )}
           </View>
           <View style={styles.headerRightWrap}>{headerRight}</View>
@@ -324,13 +325,13 @@ export const TrendChart: React.FC<TrendChartProps> = ({
               style={[styles.modeBtn, chartMode === 'line' && styles.modeBtnActive]}
               onPress={() => setChartMode('line')}
             >
-              <Text style={[styles.modeText, chartMode === 'line' && styles.modeTextActive]}>📈 Đường</Text>
+              <Text style={[styles.modeText, chartMode === 'line' && styles.modeTextActive]}><AppIcon name="trending-up" /> Đường</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.modeBtn, chartMode === 'bar' && styles.modeBtnActive]}
               onPress={() => setChartMode('bar')}
             >
-              <Text style={[styles.modeText, chartMode === 'bar' && styles.modeTextActive]}>📊 Cột</Text>
+              <Text style={[styles.modeText, chartMode === 'bar' && styles.modeTextActive]}><AppIcon name="chart-bar" /> Cột</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -381,10 +382,10 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         <View style={styles.activeTooltipCard}>
           <View style={styles.tooltipHeader}>
             <Text style={styles.tooltipDate}>
-              📅 {activePoint.dateStr || activePoint.label}
+              <AppIcon name="calendar-month-outline" /> {activePoint.dateStr || activePoint.label}
             </Text>
             <TouchableOpacity onPress={() => setSelectedIndex(null)}>
-              <Text style={styles.tooltipClose}>✕</Text>
+              <AppIcon name="close" style={styles.tooltipClose} standalone />
             </TouchableOpacity>
           </View>
           <View style={styles.tooltipBody}>
@@ -407,10 +408,10 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             <View style={styles.tooltipWarningBadge}>
               <Text style={styles.tooltipWarningText}>
                 {activePoint.warningLevel === 'danger'
-                  ? '🚨 Nguy cơ báo động y tế'
+                  ? <><AppIcon name="alarm-light-outline" color="#DC2626" />{" Nguy cơ báo động y tế"}</>
                   : activePoint.warningLevel === 'warning'
-                  ? '⚠️ Vượt mức khuyến nghị'
-                  : '✅ Trong khoảng an toàn'}
+                  ? <><AppIcon name="alert-outline" color="#D97706" />{" Vượt mức khuyến nghị"}</>
+                  : <><AppIcon name="check-circle-outline" color="#16A34A" />{" Trong khoảng an toàn"}</>}
               </Text>
             </View>
           </View>
@@ -420,7 +421,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       {/* SVG Canvas Area */}
       {data.length === 0 ? (
         <View style={styles.emptyChart}>
-          <Text style={styles.emptyIcon}>📉</Text>
+          <AppIcon name="trending-down" style={styles.emptyIcon} standalone />
           <Text style={styles.emptyText}>Chưa có đủ dữ liệu để vẽ biểu đồ xu hướng</Text>
           <Text style={styles.emptySubText}>Hãy nhập kết quả đo mới để bắt đầu theo dõi</Text>
         </View>

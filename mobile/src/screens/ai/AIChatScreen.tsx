@@ -26,6 +26,7 @@ import { AIChatMessage, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon } from '../../components/common/AppIcon';
 export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
@@ -192,7 +193,7 @@ export const AIChatScreen: React.FC = () => {
       <View style={[styles.messageRow, isUser ? styles.userRow : styles.aiRow]}>
         {!isUser && (
           <View style={styles.aiAvatar}>
-            <Text style={styles.aiAvatarText}>🩺</Text>
+            <AppIcon name="stethoscope" style={styles.aiAvatarText} standalone />
           </View>
         )}
 
@@ -214,7 +215,7 @@ export const AIChatScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.speakBtnText, isSpeaking && styles.speakBtnTextActive]}>
-                  {isSpeaking ? '⏹ Dừng' : '🔊 Đọc'}
+                  {isSpeaking ? <><AppIcon name="stop" />{" Dừng"}</> : <><AppIcon name="volume-high" />{" Đọc"}</>}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -231,7 +232,7 @@ export const AIChatScreen: React.FC = () => {
           {!isUser && item.sources && item.sources.length > 0 && (
             <View style={styles.sourcesWrap}>
               <Text style={styles.sourcesLabel}>
-                📚 Dựa trên{item.memberName ? ` dữ liệu của ${item.memberName}` : ''}:
+                <AppIcon name="bookshelf" /> Dựa trên{item.memberName ? ` dữ liệu của ${item.memberName}` : ''}:
               </Text>
               <View style={styles.sourcesChips}>
                 {item.sources.map((src) => (
@@ -254,12 +255,12 @@ export const AIChatScreen: React.FC = () => {
         {/* Banner lưu ý an toàn y tế (cuộn tự nhiên cùng tin nhắn) */}
         {!dismissGuardrail && (
           <View style={styles.inlineGuardrailBanner}>
-            <Text style={styles.guardrailIcon}>🛡️</Text>
+            <AppIcon name="shield-check-outline" style={styles.guardrailIcon} standalone />
             <Text style={styles.guardrailText}>
               Trợ lý AI chuyên biệt về y tế & sức khỏe gia đình. Dữ liệu đối soát dựa trên tri thức WHO & Bộ Y tế.
             </Text>
             <TouchableOpacity onPress={() => setDismissGuardrail(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Text style={styles.guardrailClose}>✕</Text>
+              <AppIcon name="close" style={styles.guardrailClose} standalone />
             </TouchableOpacity>
           </View>
         )}
@@ -275,7 +276,7 @@ export const AIChatScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={[styles.hubIconBg, { backgroundColor: '#EEF2FF' }]}>
-                <Text style={styles.hubIcon}>🎙️</Text>
+                <AppIcon name="microphone-outline" style={styles.hubIcon} standalone />
               </View>
               <Text style={styles.hubCardTitle}>Nói Sinh Hiệu</Text>
               <Text style={styles.hubCardSub}>Bóc tách tự động</Text>
@@ -288,7 +289,7 @@ export const AIChatScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={[styles.hubIconBg, { backgroundColor: '#FEE2E2' }]}>
-                <Text style={styles.hubIcon}>🩺</Text>
+                <AppIcon name="stethoscope" style={styles.hubIcon} standalone />
               </View>
               <Text style={styles.hubCardTitle}>Khám Triệu Chứng</Text>
               <Text style={styles.hubCardSub}>Sàng lọc 3 mức độ</Text>
@@ -301,7 +302,7 @@ export const AIChatScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={[styles.hubIconBg, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={styles.hubIcon}>📸</Text>
+                <AppIcon name="camera-outline" style={styles.hubIcon} standalone />
               </View>
               <Text style={styles.hubCardTitle}>Quét Đơn Thuốc</Text>
               <Text style={styles.hubCardSub}>OCR máy đo & sổ</Text>
@@ -314,7 +315,7 @@ export const AIChatScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={[styles.hubIconBg, { backgroundColor: '#E0F2FE' }]}>
-                <Text style={styles.hubIcon}>📄</Text>
+                <AppIcon name="file-document-outline" style={styles.hubIcon} standalone />
               </View>
               <Text style={styles.hubCardTitle}>Tóm Tắt Bác Sĩ</Text>
               <Text style={styles.hubCardSub}>Hồ sơ khám bệnh</Text>
@@ -332,7 +333,7 @@ export const AIChatScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={[styles.hubIconBg, { backgroundColor: '#DCFCE7' }]}>
-                <Text style={styles.hubIcon}>💊</Text>
+                <AppIcon name="pill" style={styles.hubIcon} standalone />
               </View>
               <Text style={styles.hubCardTitle}>Đụng Độ Thuốc</Text>
               <Text style={styles.hubCardSub}>Kiểm tra tương tác</Text>
@@ -350,7 +351,7 @@ export const AIChatScreen: React.FC = () => {
                 handleSendPrompt('Huyết áp của tôi sáng nay là 135/85 mmHg, có cao không và cần xử lý thế nào?', 'vitals_trend')
               }
             >
-              <Text style={styles.chipText}>🩸 Huyết áp 135/85</Text>
+              <Text style={styles.chipText}><AppIcon name="water-outline" /> Huyết áp 135/85</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -359,7 +360,7 @@ export const AIChatScreen: React.FC = () => {
                 handleSendPrompt('Chỉ số men gan ALT 55 U/L và AST 48 U/L trong xét nghiệm máu có bình thường không?', 'lab_analysis')
               }
             >
-              <Text style={styles.chipText}>🧪 Xét nghiệm men gan</Text>
+              <Text style={styles.chipText}><AppIcon name="test-tube" /> Xét nghiệm men gan</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -368,7 +369,7 @@ export const AIChatScreen: React.FC = () => {
                 handleSendPrompt('Hãy tóm tắt tiền sử bệnh án và các lần khám gần đây của tôi.', 'record_summary')
               }
             >
-              <Text style={styles.chipText}>📋 Tóm tắt bệnh án</Text>
+              <Text style={styles.chipText}><AppIcon name="clipboard-text-outline" /> Tóm tắt bệnh án</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -377,7 +378,7 @@ export const AIChatScreen: React.FC = () => {
                 handleSendPrompt('Lịch tiêm chủng cho trẻ em từ 2 đến 4 tháng tuổi gồm những mũi nào?', 'general_qa')
               }
             >
-              <Text style={styles.chipText}>💉 Lịch tiêm 2-4 tháng</Text>
+              <Text style={styles.chipText}><AppIcon name="needle" /> Lịch tiêm 2-4 tháng</Text>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -386,7 +387,7 @@ export const AIChatScreen: React.FC = () => {
                 handleSendPrompt('Uống Aspirin chung với thuốc hạ áp Amlodipine có an toàn không?', 'general_qa')
               }
             >
-              <Text style={styles.chipText}>💊 Tương tác Aspirin</Text>
+              <Text style={styles.chipText}><AppIcon name="pill" /> Tương tác Aspirin</Text>
             </TouchableOpacity>
           </ScrollView>
         </View>
@@ -444,7 +445,7 @@ export const AIChatScreen: React.FC = () => {
           onPress={handleVoiceInput}
           activeOpacity={0.7}
         >
-          <Text style={styles.voiceIcon}>{isListening ? '🔴' : '🎙️'}</Text>
+          <Text style={styles.voiceIcon}>{isListening ? <AppIcon name="circle" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
         </TouchableOpacity>
 
         {/* Ô nhập nội dung câu hỏi */}
@@ -477,7 +478,7 @@ export const AIChatScreen: React.FC = () => {
               <View style={styles.toolsMenuHeader}>
                 <Text style={styles.toolsMenuTitle}>Công cụ Trợ lý Y tế AI 4.0</Text>
                 <TouchableOpacity onPress={() => setShowToolsMenuModal(false)}>
-                  <Text style={styles.toolsMenuClose}>✕</Text>
+                  <AppIcon name="close" style={styles.toolsMenuClose} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -490,7 +491,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#FEF3C7' }]}>
-                    <Text style={styles.toolsMenuEmoji}>📸</Text>
+                    <AppIcon name="camera-outline" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Quét đơn thuốc</Text>
                   <Text style={styles.toolsMenuItemSub}>OCR máy đo & sổ</Text>
@@ -504,7 +505,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#EEF2FF' }]}>
-                    <Text style={styles.toolsMenuEmoji}>🎙️</Text>
+                    <AppIcon name="microphone-outline" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Ghi âm sinh hiệu</Text>
                   <Text style={styles.toolsMenuItemSub}>Nói chỉ số tự động</Text>
@@ -518,7 +519,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#FEE2E2' }]}>
-                    <Text style={styles.toolsMenuEmoji}>🩺</Text>
+                    <AppIcon name="stethoscope" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Khám triệu chứng</Text>
                   <Text style={styles.toolsMenuItemSub}>Sàng lọc Ada Triage</Text>
@@ -532,7 +533,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#E0F2FE' }]}>
-                    <Text style={styles.toolsMenuEmoji}>📄</Text>
+                    <AppIcon name="file-document-outline" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Tóm tắt bác sĩ</Text>
                   <Text style={styles.toolsMenuItemSub}>Hồ sơ tái khám</Text>
@@ -546,7 +547,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#DCFCE7' }]}>
-                    <Text style={styles.toolsMenuEmoji}>💊</Text>
+                    <AppIcon name="pill" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Đụng độ thuốc</Text>
                   <Text style={styles.toolsMenuItemSub}>Kiểm tra xung đột</Text>
@@ -560,7 +561,7 @@ export const AIChatScreen: React.FC = () => {
                   }}
                 >
                   <View style={[styles.toolsMenuIconBg, { backgroundColor: '#F0FDFA' }]}>
-                    <Text style={styles.toolsMenuEmoji}>📊</Text>
+                    <AppIcon name="chart-bar" style={styles.toolsMenuEmoji} standalone />
                   </View>
                   <Text style={styles.toolsMenuItemTitle}>Xu hướng sức khỏe</Text>
                   <Text style={styles.toolsMenuItemSub}>Phân tích đồ thị</Text>

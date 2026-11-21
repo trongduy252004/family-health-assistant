@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ActivityIndicator, ViewStyle } from 'react-nati
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
 
+import { AppIcon } from './AppIcon';
 interface EmptyStateProps {
   title: string;
   description?: string;
@@ -21,7 +22,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   return (
     <View style={[styles.emptyContainer, style]}>
       <View style={styles.iconCircle}>
-        <Text style={styles.iconSymbol}>📋</Text>
+        <AppIcon name="clipboard-text-outline" style={styles.iconSymbol} standalone />
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {description ? <Text style={styles.emptyDescription}>{description}</Text> : null}
@@ -60,7 +61,7 @@ interface ErrorBannerProps {
 export const ErrorBanner: React.FC<ErrorBannerProps> = ({ message, onRetry, style }) => {
   return (
     <View style={[styles.errorContainer, style]}>
-      <Text style={styles.errorText}>⚠️ {message}</Text>
+      <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {message}</Text>
       {onRetry ? (
         <Button title="Thử lại" onPress={onRetry} size="sm" variant="outline" style={styles.retryBtn} />
       ) : null}

@@ -43,7 +43,8 @@
         {
           "cameraPermission": "Cho phép FamilyHealth AI sử dụng Camera để quét mã QR gia đình và chụp tài liệu y tế."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "extra": {
       "eas": {

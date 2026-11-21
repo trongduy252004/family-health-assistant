@@ -9,6 +9,7 @@ import {
 import { aiAutomationService, ProactiveBriefingData } from '../../api/aiAutomation.service';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
+import { AppIcon } from '../common/AppIcon';
 interface ProactiveBriefingCardProps {
   memberId?: string;
   memberName?: string;
@@ -65,7 +66,7 @@ export const ProactiveBriefingCard: React.FC<ProactiveBriefingCardProps> = ({
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <View style={styles.aiBadge}>
-            <Text style={styles.aiBadgeIcon}>✨</Text>
+            <AppIcon name="star-four-points-outline" style={styles.aiBadgeIcon} standalone />
             <Text style={styles.aiBadgeText}>AI Sức Khỏe Tự Động</Text>
           </View>
         </View>
@@ -146,7 +147,7 @@ export const ProactiveBriefingCard: React.FC<ProactiveBriefingCardProps> = ({
           {briefing.aiPrognosis.prognosisText ? (
             <View style={styles.prognosisBox}>
               <Text style={styles.prognosisText}>
-                💡 <Text style={styles.prognosisBold}>Dự báo:</Text> {briefing.aiPrognosis.prognosisText}
+                <AppIcon name="lightbulb-on-outline" /> <Text style={styles.prognosisBold}>Dự báo:</Text> {briefing.aiPrognosis.prognosisText}
               </Text>
             </View>
           ) : null}
@@ -160,7 +161,7 @@ export const ProactiveBriefingCard: React.FC<ProactiveBriefingCardProps> = ({
           onPress={onOpenVoiceLogger}
           activeOpacity={0.8}
         >
-          <Text style={styles.voiceActionIcon}>🎙️</Text>
+          <AppIcon name="microphone-outline" style={styles.voiceActionIcon} standalone />
           <Text style={styles.voiceActionText}>Nhập giọng nói/Text</Text>
         </TouchableOpacity>
 
@@ -169,7 +170,7 @@ export const ProactiveBriefingCard: React.FC<ProactiveBriefingCardProps> = ({
           onPress={onOpenDoctorSummary}
           activeOpacity={0.8}
         >
-          <Text style={styles.summaryActionIcon}>📄</Text>
+          <AppIcon name="file-document-outline" style={styles.summaryActionIcon} standalone />
           <Text style={styles.summaryActionText}>Tóm tắt cho Bác sĩ</Text>
         </TouchableOpacity>
       </View>

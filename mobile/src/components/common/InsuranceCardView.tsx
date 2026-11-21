@@ -18,6 +18,7 @@ import { useThemeMode } from '../../context/ThemeContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 
+import { AppIcon } from './AppIcon';
 export interface InsuranceCardViewProps {
   memberId?: string;
   memberName?: string;
@@ -116,7 +117,7 @@ const InsuranceCardViewInner: React.FC<InsuranceCardViewProps> = ({
       <View style={[styles.insuranceCard, dynCard]}>
         <View style={styles.insuranceCardHeader}>
           <View style={styles.insuranceCardTitleGroup}>
-            <Text style={styles.shieldIcon}>🛡️</Text>
+            <AppIcon name="shield-check-outline" style={styles.shieldIcon} standalone />
             <Text
               style={[
                 styles.insuranceCardTitle,
@@ -134,7 +135,7 @@ const InsuranceCardViewInner: React.FC<InsuranceCardViewProps> = ({
             activeOpacity={0.7}
           >
             <Text style={[styles.editInsuranceIcon, { fontSize: scaleFont(12) }]}>
-              ✏️ Cập nhật
+              <AppIcon name="pencil-outline" /> Cập nhật
             </Text>
           </TouchableOpacity>
         </View>
@@ -185,7 +186,7 @@ const InsuranceCardViewInner: React.FC<InsuranceCardViewProps> = ({
             activeOpacity={0.7}
           >
             <Text style={[styles.cardImageLinkText, { fontSize: scaleFont(13) }]}>
-              {insurance?.card_image_url ? '📷 Xem ảnh thẻ BHYT' : '+ Thêm ảnh thẻ BHYT'}
+              {insurance?.card_image_url ? <><AppIcon name="camera-outline" />{" Xem ảnh thẻ BHYT"}</> : '+ Thêm ảnh thẻ BHYT'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -234,7 +235,7 @@ const InsuranceCardViewInner: React.FC<InsuranceCardViewProps> = ({
                     onPress={handleDeletePhoto}
                     activeOpacity={0.8}
                   >
-                    <Text style={styles.deleteBtnText}>🗑️ Xóa ảnh</Text>
+                    <Text style={styles.deleteBtnText}><AppIcon name="trash-can-outline" /> Xóa ảnh</Text>
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity

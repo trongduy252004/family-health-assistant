@@ -20,6 +20,7 @@ import { Reminder, ReminderType, FrequencyType, MyFamilyItem } from '../../types
 import { colors, borderRadius, spacing } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 interface AddReminderModalProps {
   visible: boolean;
   onClose: () => void;
@@ -663,7 +664,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                 </Text>
                 <View style={styles.rowRight}>
                   <Text style={styles.rowValue}>
-                    {selectedTypeOption.icon} {selectedTypeOption.label}
+                    {withIcons(selectedTypeOption.icon)} {withIcons(selectedTypeOption.label)}
                   </Text>
                   <Text style={styles.chevron}>›</Text>
                 </View>
@@ -745,7 +746,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               >
                 <Text style={styles.rowLabel}>Tần suất lặp lại</Text>
                 <View style={styles.rowRight}>
-                  <Text style={styles.rowValueHighlight}>{selectedRepeatOption.label}</Text>
+                  <Text style={styles.rowValueHighlight}>{withIcons(selectedRepeatOption.label)}</Text>
                   <Text style={styles.chevron}>›</Text>
                 </View>
               </TouchableOpacity>
@@ -764,7 +765,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                           onPress={() => toggleCustomDay(item.day)}
                         >
                           <Text style={[styles.dayPillText, isSelected && styles.dayPillTextActive]}>
-                            {item.label}
+                            {withIcons(item.label)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -839,7 +840,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                                 }}
                               >
                                 <Text style={[styles.durationChipText, isSelected && styles.durationChipTextActive]}>
-                                  {preset.label}
+                                  {withIcons(preset.label)}
                                 </Text>
                               </TouchableOpacity>
                             );
@@ -852,7 +853,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
               ) : (
                 <View style={styles.oneTimeNoticeContainer}>
                   <Text style={styles.oneTimeNoticeText}>
-                    ℹ️ Lịch nhắc chỉ diễn ra 1 lần vào ngày {formatDate(startDate)}.
+                    <AppIcon name="information-outline" /> Lịch nhắc chỉ diễn ra 1 lần vào ngày {formatDate(startDate)}.
                   </Text>
                 </View>
               )}
@@ -877,7 +878,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                       style={styles.timePickerButton}
                       onPress={() => openTimePicker(idx)}
                     >
-                      <Text style={styles.clockIcon}>⏰</Text>
+                      <AppIcon name="alarm" style={styles.clockIcon} standalone />
                       <Text style={styles.timeItemText}>{timeStr}</Text>
                     </TouchableOpacity>
 
@@ -887,7 +888,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                         style={styles.deleteTimeBtn}
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       >
-                        <Text style={styles.deleteTimeText}>✕</Text>
+                        <AppIcon name="close" style={styles.deleteTimeText} standalone />
                       </TouchableOpacity>
                     )}
                   </View>
@@ -934,7 +935,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   activeOpacity={0.8}
                   disabled={loading}
                 >
-                  <Text style={styles.endReminderBtnText}>🛑 Kết thúc lịch nhắc nhở này</Text>
+                  <Text style={styles.endReminderBtnText}><AppIcon name="hand-back-right-outline" color="#DC2626" /> Kết thúc lịch nhắc nhở này</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -984,10 +985,10 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                             selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
                           ]}
                         >
-                          👤 {item.display_name} ({item.relationship || item.role})
+                          <AppIcon name="account-outline" /> {item.display_name} ({item.relationship || item.role})
                         </Text>
                         {selectedMember?.memberId === item.member_id && (
-                          <Text style={styles.checkmarkIcon}>✓</Text>
+                          <AppIcon name="check" style={styles.checkmarkIcon} standalone />
                         )}
                       </TouchableOpacity>
                     ))}
@@ -1014,7 +1015,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                               justifyContent: 'center',
                             }}
                           >
-                            <Text style={{ fontSize: 16 }}>{typeObj.icon}</Text>
+                            <AppIcon name={typeObj.icon} style={{ fontSize: 16 }} standalone />
                           </View>
                           <Text
                             style={[
@@ -1022,11 +1023,11 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                               reminderType === typeObj.key && styles.pickerOptionTextActive,
                             ]}
                           >
-                            {typeObj.label}
+                            {withIcons(typeObj.label)}
                           </Text>
                         </View>
                         {reminderType === typeObj.key && (
-                          <Text style={styles.checkmarkIcon}>✓</Text>
+                          <AppIcon name="check" style={styles.checkmarkIcon} standalone />
                         )}
                       </TouchableOpacity>
                     ))}
@@ -1051,10 +1052,10 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                             frequencyType === rep.key && styles.pickerOptionTextActive,
                           ]}
                         >
-                          {rep.label}
+                          {withIcons(rep.label)}
                         </Text>
                         {frequencyType === rep.key && (
-                          <Text style={styles.checkmarkIcon}>✓</Text>
+                          <AppIcon name="check" style={styles.checkmarkIcon} standalone />
                         )}
                       </TouchableOpacity>
                     ))}

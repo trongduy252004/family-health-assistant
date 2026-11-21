@@ -36,6 +36,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
 import { confirmDialog } from '../../utils/confirmDialog';
 
+import { AppIcon } from '../../components/common/AppIcon';
 const normalizeBloodType = (bt?: string | null): string => {
   if (!bt) return 'O+';
   const trimmed = bt.trim().toUpperCase();
@@ -358,7 +359,7 @@ export const ProfileScreen: React.FC = () => {
             style={[styles.yearStepChip, styles.yearStepChipActive]}
           >
             <Text style={styles.yearStepChipTextActive}>
-              {calendarViewMode === 'days' ? '⚡ Chọn năm' : '📅 Chọn ngày'}
+              {calendarViewMode === 'days' ? <><AppIcon name="lightning-bolt-outline" />{" Chọn năm"}</> : <><AppIcon name="calendar-month-outline" />{" Chọn ngày"}</>}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setCalYear((prev) => Math.min(new Date().getFullYear(), prev + 1))} style={styles.yearStepChip}>
@@ -512,7 +513,7 @@ export const ProfileScreen: React.FC = () => {
               {fullName ? fullName.charAt(0).toUpperCase() : 'U'}
             </Text>
             <View style={styles.cameraBadge}>
-              <Text style={styles.cameraIcon}>📷</Text>
+              <AppIcon name="camera-outline" style={styles.cameraIcon} standalone />
             </View>
           </View>
           <Text style={[styles.userName, dynUserName]}>{fullName || 'Người dùng'}</Text>
@@ -568,7 +569,7 @@ export const ProfileScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.genderText, gender === 'male' && styles.genderTextActive]}>
-                  ♂️ Nam
+                  <AppIcon name="gender-male" /> Nam
                 </Text>
               </TouchableOpacity>
 
@@ -578,7 +579,7 @@ export const ProfileScreen: React.FC = () => {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.genderText, gender === 'female' && styles.genderTextActive]}>
-                  ♀️ Nữ
+                  <AppIcon name="gender-female" /> Nữ
                 </Text>
               </TouchableOpacity>
             </View>
@@ -605,7 +606,7 @@ export const ProfileScreen: React.FC = () => {
                   activeOpacity={0.8}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.btnQuickCallText}>📞 Gọi</Text>
+                  <Text style={styles.btnQuickCallText}><AppIcon name="phone-outline" /> Gọi</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -737,7 +738,7 @@ export const ProfileScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               <View style={styles.settingTextContainer}>
-                <Text style={[styles.actionRowText, dynActionText]}>👵 Chế độ người cao tuổi</Text>
+                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="human-cane" /> Chế độ người cao tuổi</Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>Tăng kích thước chữ toàn bộ giao diện dễ đọc hơn</Text>
               </View>
               <Switch
@@ -758,7 +759,7 @@ export const ProfileScreen: React.FC = () => {
             >
               <View style={styles.settingTextContainer}>
                 <Text style={[styles.actionRowText, dynActionText]}>
-                  {isDarkMode ? '🌙 Giao diện tối (Dark Mode)' : '☀️ Giao diện sáng (Light Mode)'}
+                  {isDarkMode ? <><AppIcon name="weather-night" />{" Giao diện tối (Dark Mode)"}</> : <><AppIcon name="white-balance-sunny" />{" Giao diện sáng (Light Mode)"}</>}
                 </Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>
                   {isDarkMode ? 'Đang bật chế độ nền tối dịu mắt' : 'Đang bật chế độ nền sáng tiêu chuẩn'}
@@ -777,7 +778,7 @@ export const ProfileScreen: React.FC = () => {
             {/* Báo cáo & thống kê gia đình */}
             <TouchableOpacity style={styles.actionRow} onPress={() => navigate('Reports')} activeOpacity={0.7}>
               <View style={styles.settingTextContainer}>
-                <Text style={[styles.actionRowText, dynActionText]}>📊 Báo cáo & thống kê</Text>
+                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="chart-bar" /> Báo cáo & thống kê</Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>
                   Chi phí, lượt khám, tuân thủ thuốc, sinh hiệu, tiêm chủng theo 3/6/12 tháng
                 </Text>
@@ -794,7 +795,7 @@ export const ProfileScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <View style={styles.settingTextContainer}>
-                <Text style={[styles.actionRowText, dynActionText]}>📖 Hướng dẫn sử dụng ứng dụng</Text>
+                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="book-open-page-variant-outline" /> Hướng dẫn sử dụng ứng dụng</Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>
                   Cẩm nang toàn bộ chức năng, quy tắc & mẹo dùng Family Health 4.0
                 </Text>
@@ -814,7 +815,7 @@ export const ProfileScreen: React.FC = () => {
               onPress={() => setShowPasswordModal(true)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.actionRowText, dynActionText]}>🔑 Đổi mật khẩu đăng nhập</Text>
+              <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="key-outline" /> Đổi mật khẩu đăng nhập</Text>
               <Text style={styles.actionRowChevron}>›</Text>
             </TouchableOpacity>
 
@@ -825,7 +826,7 @@ export const ProfileScreen: React.FC = () => {
               onPress={handleLogout}
               activeOpacity={0.7}
             >
-              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🚪 Đăng xuất</Text>
+              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}><AppIcon name="door-open" /> Đăng xuất</Text>
               <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
             </TouchableOpacity>
 
@@ -836,7 +837,7 @@ export const ProfileScreen: React.FC = () => {
               onPress={() => setShowDeleteConfirmModal(true)}
               activeOpacity={0.7}
             >
-              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}>🗑️ Xóa tài khoản</Text>
+              <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}><AppIcon name="trash-can-outline" /> Xóa tài khoản</Text>
               <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
             </TouchableOpacity>
           </View>
@@ -924,7 +925,7 @@ export const ProfileScreen: React.FC = () => {
           <TouchableWithoutFeedback>
             <View style={[styles.logoutModalCard, shadows.medium]}>
               <View style={styles.deleteModalIconBadge}>
-                <Text style={{ fontSize: 28 }}>⚠️</Text>
+                <AppIcon name="alert-outline" color="#D97706" style={{ fontSize: 28 }} standalone />
               </View>
               <Text style={[styles.logoutTitle, { color: colors.error }]}>Xóa tài khoản cá nhân</Text>
               <Text style={styles.logoutSub}>
@@ -932,10 +933,10 @@ export const ProfileScreen: React.FC = () => {
               </Text>
               <View style={styles.deleteWarningBox}>
                 <Text style={styles.deleteWarningText}>
-                  🛡️ <Text style={{ fontWeight: '700' }}>Khôi phục an toàn:</Text> Trong vòng 30 ngày này, bạn có thể đăng nhập lại bất kỳ lúc nào để khôi phục tài khoản nguyên vẹn.
+                  <AppIcon name="shield-check-outline" /> <Text style={{ fontWeight: '700' }}>Khôi phục an toàn:</Text> Trong vòng 30 ngày này, bạn có thể đăng nhập lại bất kỳ lúc nào để khôi phục tài khoản nguyên vẹn.
                 </Text>
                 <Text style={[styles.deleteWarningText, { marginTop: 6 }]}>
-                  📩 Hệ thống sẽ gửi một <Text style={{ fontWeight: '700' }}>mã xác thực OTP</Text> đến email/số điện thoại của bạn để xác nhận yêu cầu này.
+                  <AppIcon name="email-outline" /> Hệ thống sẽ gửi một <Text style={{ fontWeight: '700' }}>mã xác thực OTP</Text> đến email/số điện thoại của bạn để xác nhận yêu cầu này.
                 </Text>
               </View>
               <View style={styles.logoutActions}>
@@ -968,7 +969,7 @@ export const ProfileScreen: React.FC = () => {
           <TouchableWithoutFeedback>
             <View style={[styles.logoutModalCard, shadows.medium]}>
               <View style={[styles.deleteModalIconBadge, { backgroundColor: '#FEE2E2' }]}>
-                <Text style={{ fontSize: 28 }}>🔐</Text>
+                <AppIcon name="lock-outline" style={{ fontSize: 28 }} standalone />
               </View>
               <Text style={[styles.logoutTitle, { color: colors.error }]}>Xác nhận OTP xóa tài khoản</Text>
               <Text style={styles.logoutSub}>
@@ -993,7 +994,7 @@ export const ProfileScreen: React.FC = () => {
               />
 
               <Text style={styles.otpNoticeSmall}>
-                ⏳ Sau khi xác nhận, tài khoản sẽ được chuyển sang trạng thái chờ xóa hoàn toàn sau 30 ngày.
+                <AppIcon name="timer-sand" /> Sau khi xác nhận, tài khoản sẽ được chuyển sang trạng thái chờ xóa hoàn toàn sau 30 ngày.
               </Text>
 
               <View style={styles.logoutActions}>

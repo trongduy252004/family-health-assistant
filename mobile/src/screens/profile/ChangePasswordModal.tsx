@@ -13,6 +13,7 @@ import { InputField } from '../../components/common/InputField';
 import { authService } from '../../api/auth.service';
 import { useToast } from '../../context/ToastContext';
 
+import { AppIcon } from '../../components/common/AppIcon';
 interface ChangePasswordModalProps {
   visible: boolean;
   onClose: () => void;
@@ -66,7 +67,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visibl
             <View style={styles.header}>
               <Text style={styles.title}>Đổi mật khẩu</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-                <Text style={styles.closeText}>✕</Text>
+                <AppIcon name="close" style={styles.closeText} standalone />
               </TouchableOpacity>
             </View>
 

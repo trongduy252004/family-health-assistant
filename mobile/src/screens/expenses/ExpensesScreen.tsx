@@ -26,6 +26,7 @@ import { FamilyExpenseStats, HealthInsurance, MedicalExpense } from '../../types
 import { confirmDialog } from '../../utils/confirmDialog';
 import { colors, spacing } from '../../theme';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 const EXPENSE_CATEGORY_FILTER_OPTIONS: { id: string; label: string; icon: string; color: string }[] = [
   { id: 'Tất cả', label: 'Tất cả loại chi phí', icon: '📊', color: '#10B981' },
   { id: 'Khám bệnh', label: 'Khám bệnh', icon: '🩺', color: '#EF4444' },
@@ -395,7 +396,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
               activeOpacity={0.85}
             >
               <View style={styles.aiFinanceBannerLeft}>
-                <Text style={styles.aiFinanceBannerIcon}>🤖</Text>
+                <AppIcon name="robot-outline" style={styles.aiFinanceBannerIcon} standalone />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.aiFinanceBannerTitle}>AI Cố vấn Tối ưu BHYT & Viện phí</Text>
                   <Text style={styles.aiFinanceBannerSub}>
@@ -427,7 +428,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                   onPress={() => setShowTimePickerModal(true)}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.timeSelectorTopRightIcon}>📅</Text>
+                  <AppIcon name="calendar-month-outline" style={styles.timeSelectorTopRightIcon} standalone />
                   <Text style={styles.timeSelectorTopRightText}>
                     {chartTimeMode === 'year' ? `Năm ${chartYear}` : `Th ${chartMonth + 1}/${chartYear}`}
                   </Text>
@@ -456,7 +457,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       chartMemberId === 'all' && styles.chartMemberPillTextActive,
                     ]}
                   >
-                    👨‍👩‍👧‍👦 Toàn gia đình
+                    <AppIcon name="face-man-outline" />‍<AppIcon name="face-woman-outline" />‍<AppIcon name="human-female-girl" />‍<AppIcon name="human-male-boy" /> Toàn gia đình
                   </Text>
                 </TouchableOpacity>
 
@@ -475,7 +476,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                           isSelected && styles.chartMemberPillTextActive,
                         ]}
                       >
-                        👤 {m.display_name}
+                        <AppIcon name="account-outline" /> {m.display_name}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -498,7 +499,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       chartStatType === 'total' && styles.chartViewModeTabTextActive,
                     ]}
                   >
-                    💰 Theo tổng chi phí
+                    <AppIcon name="cash-multiple" /> Theo tổng chi phí
                   </Text>
                 </TouchableOpacity>
 
@@ -516,7 +517,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       chartStatType === 'category' && styles.chartViewModeTabTextActive,
                     ]}
                   >
-                    🏷️ Theo loại chi phí
+                    <AppIcon name="tag-outline" /> Theo loại chi phí
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -541,7 +542,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                         onPress={() => setChartSelectedCategory(cat.id)}
                         activeOpacity={0.7}
                       >
-                        <Text style={styles.categoryPillIcon}>{cat.icon}</Text>
+                        <AppIcon name={cat.icon} style={styles.categoryPillIcon} standalone />
                         <Text
                           style={[
                             styles.categoryPillText,
@@ -574,7 +575,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                         />
                       </View>
                       <Text style={[styles.barMonthText, b.highlighted && styles.barMonthHighlight]}>
-                        {b.label}
+                        {withIcons(b.label)}
                       </Text>
                     </View>
                   ))}
@@ -644,7 +645,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                           <View style={styles.categoryStatTopRow}>
                             <View style={styles.categoryStatTitleGroup}>
                               <View style={[styles.categoryIconBadge, { backgroundColor: `${meta.color}18` }]}>
-                                <Text style={styles.categoryIconEmoji}>{meta.icon}</Text>
+                                <AppIcon name={meta.icon} style={styles.categoryIconEmoji} standalone />
                               </View>
                               <View>
                                 <Text style={styles.categoryTitleText}>{cat.category}</Text>
@@ -672,7 +673,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                             <Text style={styles.categoryPctLabel}>{pct}% tổng chi phí</Text>
                             {Number(cat.insurance_covered || 0) > 0 ? (
                               <Text style={styles.categoryInsuranceLabel}>
-                                🛡️ BHYT: {formatVND(Number(cat.insurance_covered))}
+                                <AppIcon name="shield-check-outline" /> BHYT: {formatVND(Number(cat.insurance_covered))}
                               </Text>
                             ) : null}
                           </View>
@@ -731,14 +732,14 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                         ) : null}
                         {insAmt > 0 ? (
                           <Text style={{ fontSize: scaleFont(11.5), color: '#059669', fontWeight: '600', marginTop: 3 }}>
-                            🛡️ BHYT chi trả: {formatVND(insAmt)}
+                            <AppIcon name="shield-check-outline" /> BHYT chi trả: {formatVND(insAmt)}
                           </Text>
                         ) : null}
                         {item.medical_record_id || (item as any).medicalRecordId ? (
                           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                             <View style={{ backgroundColor: '#EEF2FF', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#C7D2FE' }}>
                               <Text style={{ fontSize: 10.5, color: '#4F46E5', fontWeight: '600' }}>
-                                📋 Đồng bộ với hồ sơ bệnh án
+                                <AppIcon name="clipboard-text-outline" /> Đồng bộ với hồ sơ bệnh án
                               </Text>
                             </View>
                           </View>
@@ -825,11 +826,11 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                         setShowCategoryModal(false);
                       }}
                     >
-                      <Text style={styles.categoryOptionIcon}>{cat.icon}</Text>
+                      <AppIcon name={cat.icon} style={styles.categoryOptionIcon} standalone />
                       <Text style={[styles.categoryOptionText, isSelected && styles.categoryOptionTextActive]}>
-                        {cat.label}
+                        {withIcons(cat.label)}
                       </Text>
-                      {isSelected && <Text style={styles.categoryOptionCheck}>✓</Text>}
+                      {isSelected && <AppIcon name="check" style={styles.categoryOptionCheck} standalone />}
                     </TouchableOpacity>
                   );
                 })}
@@ -856,7 +857,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
               <View style={styles.timeModalHeader}>
                 <Text style={styles.timeModalTitle}>Chọn thời gian thống kê</Text>
                 <TouchableOpacity onPress={() => setShowTimePickerModal(false)} style={styles.timeModalCloseTouch}>
-                  <Text style={styles.timeModalCloseBtn}>✕</Text>
+                  <AppIcon name="close" style={styles.timeModalCloseBtn} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -876,7 +877,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       chartTimeMode === 'year' && styles.timeModeTabTextActive,
                     ]}
                   >
-                    📅 Theo Năm
+                    <AppIcon name="calendar-month-outline" /> Theo Năm
                   </Text>
                 </TouchableOpacity>
 
@@ -894,7 +895,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       chartTimeMode === 'month' && styles.timeModeTabTextActive,
                     ]}
                   >
-                    📆 Theo Tháng
+                    <AppIcon name="calendar-month-outline" /> Theo Tháng
                   </Text>
                 </TouchableOpacity>
               </View>

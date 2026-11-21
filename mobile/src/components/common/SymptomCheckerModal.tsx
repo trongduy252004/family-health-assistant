@@ -13,6 +13,7 @@ import { colors } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
+import { AppIcon, withIcons } from './AppIcon';
 interface SymptomCheckerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -108,7 +109,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <AppIcon name="close" style={styles.closeText} standalone />
             </TouchableOpacity>
           </View>
 
@@ -132,7 +133,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                         selectedPart === part.id && styles.partChipActive,
                       ]}
                     >
-                      <Text style={styles.partIcon}>{part.icon}</Text>
+                      <AppIcon name={part.icon} style={styles.partIcon} standalone />
                       <Text
                         style={[
                           styles.partText,
@@ -140,7 +141,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                           { fontSize: scaleFont(12) },
                         ]}
                       >
-                        {part.name}
+                        {withIcons(part.name)}
                       </Text>
                     </TouchableOpacity>
                   ))}
@@ -148,7 +149,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
 
                 {/* Bước 2: Chọn triệu chứng cụ thể */}
                 <Text style={[styles.sectionTitle, { fontSize: scaleFont(14), marginTop: 16 }]}>
-                  2. Chọn các biểu hiện cụ thể ({activePart.name}):
+                  2. Chọn các biểu hiện cụ thể ({withIcons(activePart.name)}):
                 </Text>
                 <View style={styles.symptomsGrid}>
                   {activePart.symptoms.map((sym) => {
@@ -169,7 +170,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                             { fontSize: scaleFont(13) },
                           ]}
                         >
-                          {isSelected ? '✓ ' : '+ '}
+                          {isSelected ? <AppIcon name="check" /> : '+ '}
                           {sym}
                         </Text>
                       </TouchableOpacity>
@@ -237,7 +238,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <Text style={[styles.submitBtnText, { fontSize: scaleFont(15) }]}>
-                      🔍 Phân Tích Lâm Sàng Cùng AI
+                      <AppIcon name="magnify" /> Phân Tích Lâm Sàng Cùng AI
                     </Text>
                   )}
                 </TouchableOpacity>
@@ -257,21 +258,21 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                   ]}
                 >
                   <Text style={[styles.bannerTitle, { fontSize: scaleFont(15) }]}>
-                    {result.urgencyTitle}
+                    {withIcons(result.urgencyTitle)}
                   </Text>
                   <Text style={[styles.bannerAssessment, { fontSize: scaleFont(13) }]}>
                     {result.primaryAssessment}
                   </Text>
                   <View style={styles.specialtyBadge}>
                     <Text style={[styles.specialtyText, { fontSize: scaleFont(12) }]}>
-                      🏥 Khuyến nghị: {result.suggestedSpecialty}
+                      <AppIcon name="hospital-building" /> Khuyến nghị: {result.suggestedSpecialty}
                     </Text>
                   </View>
                 </View>
 
                 {/* Các bước hành động */}
                 <Text style={[styles.resultSectionTitle, { fontSize: scaleFont(14) }]}>
-                  📋 Các bước xử lý khuyến nghị:
+                  <AppIcon name="clipboard-text-outline" /> Các bước xử lý khuyến nghị:
                 </Text>
                 {result.actionSteps?.map((step: string, idx: number) => (
                   <View key={idx} style={styles.stepRow}>
@@ -284,7 +285,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                 {result.warningSigns && result.warningSigns.length > 0 && (
                   <View style={styles.warningBox}>
                     <Text style={[styles.warningBoxTitle, { fontSize: scaleFont(13) }]}>
-                      ⚠️ Dấu hiệu nguy cấp cần gọi 115 ngay:
+                      <AppIcon name="alert-outline" color="#D97706" /> Dấu hiệu nguy cấp cần gọi 115 ngay:
                     </Text>
                     {result.warningSigns.map((w: string, idx: number) => (
                       <Text key={idx} style={[styles.warningItem, { fontSize: scaleFont(12) }]}>
@@ -298,7 +299,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                 {result.homeCareAdvice && (
                   <View style={styles.homeCareBox}>
                     <Text style={[styles.homeCareTitle, { fontSize: scaleFont(13) }]}>
-                      🍵 Hướng dẫn chăm sóc hỗ trợ:
+                      <AppIcon name="tea-outline" /> Hướng dẫn chăm sóc hỗ trợ:
                     </Text>
                     <Text style={[styles.homeCareText, { fontSize: scaleFont(12) }]}>
                       {result.homeCareAdvice}
@@ -327,7 +328,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                       style={styles.primaryChatBtn}
                     >
                       <Text style={[styles.primaryChatBtnText, { fontSize: scaleFont(13) }]}>
-                        Hỏi Thêm Bác Sĩ AI 💬
+                        Hỏi Thêm Bác Sĩ AI <AppIcon name="message-text-outline" />
                       </Text>
                     </TouchableOpacity>
                   )}

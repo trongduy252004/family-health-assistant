@@ -131,8 +131,9 @@ Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.exam
 | Tên biến | Bắt buộc | Mô tả | Giá trị mẫu |
 | :--- | :---: | :--- | :--- |
 | `PORT` | Có | Cổng khởi chạy Backend API | `5001` |
-| `EMBEDDING_SERVICE_URL` | Không | URL FastAPI ViHealthBERT | `http://localhost:8001` |
-| `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine similarity FAQ | `0.55` |
+| `EMBEDDING_SERVICE_URL` | Không | URL dịch vụ embedding tự host (Hugging Face). Bỏ trống = dùng Gemini Embedding | `http://localhost:8001` |
+| `RAG_SEMANTIC_THRESHOLD` | Không | Ngưỡng cosine để coi tài liệu tri thức là liên quan | `0.645` (Gemini) / `0.82` (e5-base) |
+| `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine similarity FAQ | `0.7` (Gemini) / `0.86` (e5-base) |
 | `NODE_ENV` | Có | Môi trường thực thi | `development` / `production` |
 | `DATABASE_URL` | Tùy chọn | Chuỗi kết nối PostgreSQL (Neon / Supabase) | `postgresql://user:pass@host/db?sslmode=require` |
 | `JWT_SECRET` | Có | Khóa bí mật ký JWT Token | `family_health_secret_key_2026_jwt` |
@@ -164,9 +165,21 @@ npm run dev
 # Kiểm tra trạng thái: http://localhost:5001/api/health
 ```
 
-### Tích hợp ViHealthBERT embedding cho FAQ
+### Tìm tri thức theo nghĩa (embedding) cho Trợ lý AI
 
-Chạy embedding service tại thư mục `ai-training/embedding_service`:
+Mặc định backend dùng **Gemini Embedding** (`gemini-embedding-001`, 768 chiều) qua `GEMINI_API_KEY` sẵn có để tìm
+tài liệu trong `backend/src/data/medical_vector_kb.json` (24 tài liệu) và `faq.json` gần nghĩa với câu hỏi; lỗi thì
+quay về chấm điểm từ khoá. Kết quả đánh giá 40 câu hỏi (chi tiết: `ai-training/retrieval_eval/README.md`):
+
+| Cách tìm | Top-1 | Top-3 |
+| :--- | :---: | :---: |
+| Từ khoá (cũ) | 80% | 87,5% |
+| ViHealthBERT mean pooling | 70% | 87,5% |
+| multilingual-e5-base (Hugging Face, tự host) | 92,5% | 97,5% |
+| **Gemini Embedding (mặc định)** | **97,5%** | **100%** |
+
+Muốn chạy hoàn toàn offline thì dùng dịch vụ tự host tại `ai-training/embedding_service` (docker-compose đã cấu hình
+model `intfloat/multilingual-e5-base`):
 
 ```bash
 cd ai-training/embedding_service
@@ -191,9 +204,9 @@ Chạy cùng toàn bộ stack bằng Docker:
 docker compose up --build
 ```
 
-Backend đọc FAQ tại `backend/src/data/faq.json`, vector hóa câu hỏi bằng
-`demdecuong/vihealthbert-base-syllable`, rồi chọn câu FAQ có cosine similarity cao nhất.
-Nếu embedding service không khả dụng, backend tự động giữ RAG theo từ khóa hiện có.
+Khi đặt `EMBEDDING_SERVICE_URL`, backend gửi câu hỏi/tài liệu (kèm tiền tố `query: ` / `passage: ` cho e5) tới dịch vụ
+này thay cho Gemini. Nếu dịch vụ không khả dụng, backend tự động giữ RAG theo từ khóa. Chạy lại đánh giá:
+`npx tsx scripts/eval_retrieval.ts` (backend) và `python ai-training/retrieval_eval/eval_hf.py vihealthbert e5-base`.
 
 Chạy test:
 

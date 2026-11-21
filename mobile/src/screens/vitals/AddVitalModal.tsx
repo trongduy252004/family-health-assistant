@@ -33,6 +33,7 @@ import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, spacing, borderRadius } from '../../theme';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 export type VitalInputMode = 'manual' | 'voice' | 'camera';
 
 interface AddVitalModalProps {
@@ -671,7 +672,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (s >= 180 || d >= 120) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Tăng huyết áp cấp cứu ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}><AppIcon name="alarm-light-outline" color="#DC2626" /> Tăng huyết áp cấp cứu ({s}/{d} mmHg)</Text>
               <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
                 Chỉ số nguy kịch. Hãy ngồi nghỉ ngơi ngay tại chỗ và liên hệ cơ sở y tế gần nhất!
               </Text>
@@ -681,7 +682,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (s >= 140 || d >= 90) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FFF7ED', borderColor: '#F97316' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}>⚠️ Tăng huyết áp độ 2 ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}><AppIcon name="alert-outline" color="#D97706" /> Tăng huyết áp độ 2 ({s}/{d} mmHg)</Text>
               <Text style={[styles.clinicalDesc, { color: '#9A3412' }]}>
                 Huyết áp ở mức cao. Cần uống thuốc theo chỉ định của bác sĩ và đo lại sau 30 phút.
               </Text>
@@ -691,7 +692,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (s >= 130 || d >= 80) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚡ Tiền tăng huyết áp ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}><AppIcon name="lightning-bolt-outline" /> Tiền tăng huyết áp ({s}/{d} mmHg)</Text>
               <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
                 Hơi cao hơn mức tối ưu. Nên hạn chế muối, tránh căng thẳng và vận động vừa sức.
               </Text>
@@ -701,7 +702,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (s >= 90 && d >= 60) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Huyết áp lý tưởng ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}><AppIcon name="check-circle-outline" color="#16A34A" /> Huyết áp lý tưởng ({s}/{d} mmHg)</Text>
               <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
                 Chỉ số hoàn toàn an toàn và tối ưu cho hệ tim mạch theo chuẩn WHO.
               </Text>
@@ -711,7 +712,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (s < 90 || d < 60) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#F0F9FF', borderColor: '#0284C7' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#0369A1' }]}>ℹ️ Huyết áp thấp ({s}/{d} mmHg)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#0369A1' }]}><AppIcon name="information-outline" /> Huyết áp thấp ({s}/{d} mmHg)</Text>
               <Text style={[styles.clinicalDesc, { color: '#075985' }]}>
                 Nên uống một ly nước ấm/trà gừng và nằm nghỉ ngơi kê cao chân.
               </Text>
@@ -727,7 +728,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (hr > 130 || hr < 48) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Nhịp tim bất thường ({hr} bpm)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}><AppIcon name="alarm-light-outline" color="#DC2626" /> Nhịp tim bất thường ({hr} bpm)</Text>
               <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
                 Tần số nhịp tim quá nhanh hoặc quá chậm lúc nghỉ. Cần chú ý theo dõi kỹ.
               </Text>
@@ -737,7 +738,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (hr > 100 || hr < 60) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚠️ Nhịp tim ngoài khoảng chuẩn ({hr} bpm)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}><AppIcon name="alert-outline" color="#D97706" /> Nhịp tim ngoài khoảng chuẩn ({hr} bpm)</Text>
               <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
                 Khoảng nhịp xoang chuẩn lúc nghỉ là 60 - 100 bpm. Nghỉ ngơi và đo lại sau 5 phút.
               </Text>
@@ -746,7 +747,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         }
         return (
           <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
-            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Nhịp tim bình thường ({hr} bpm)</Text>
+            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}><AppIcon name="check-circle-outline" color="#16A34A" /> Nhịp tim bình thường ({hr} bpm)</Text>
             <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
               Nhịp tim đập đều đặn và khỏe mạnh lúc nghỉ ngơi.
             </Text>
@@ -761,7 +762,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (o2 < 90) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 SpO2 nguy hiểm: {o2}%</Text>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}><AppIcon name="alarm-light-outline" color="#DC2626" /> SpO2 nguy hiểm: {o2}%</Text>
               <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
                 Cảnh báo suy hô hấp nặng. Cần cho bệnh nhân thở oxy và đưa đến cơ sở y tế ngay!
               </Text>
@@ -771,7 +772,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (o2 <= 94) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEFCE8', borderColor: '#EAB308' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}>⚠️ Thiếu oxy nhẹ/vừa: {o2}%</Text>
+              <Text style={[styles.clinicalTitle, { color: '#A16207' }]}><AppIcon name="alert-outline" color="#D97706" /> Thiếu oxy nhẹ/vừa: {o2}%</Text>
               <Text style={[styles.clinicalDesc, { color: '#854D0E' }]}>
                 Ngồi thẳng, hít thở sâu, làm ấm bàn tay và kiểm tra lại vị trí kẹp cảm biến.
               </Text>
@@ -780,7 +781,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         }
         return (
           <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
-            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Nồng độ oxy tối ưu ({o2}%)</Text>
+            <Text style={[styles.clinicalTitle, { color: '#15803D' }]}><AppIcon name="check-circle-outline" color="#16A34A" /> Nồng độ oxy tối ưu ({o2}%)</Text>
             <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
               Hàm lượng oxy hòa tan trong máu rất tốt (chuẩn 95% - 100%).
             </Text>
@@ -795,7 +796,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (t >= 39.0) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FEF2F2', borderColor: '#EF4444' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}>🚨 Sốt cao nguy hiểm ({t}°C)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#B91C1C' }]}><AppIcon name="alarm-light-outline" color="#DC2626" /> Sốt cao nguy hiểm ({t}°C)</Text>
               <Text style={[styles.clinicalDesc, { color: '#991B1B' }]}>
                 Chườm ấm, uống hạ sốt theo đơn và bù đủ nước/oresol.
               </Text>
@@ -805,7 +806,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (t >= 37.5) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#FFF7ED', borderColor: '#F97316' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}>⚠️ Sốt nhẹ / Thân nhiệt tăng ({t}°C)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#C2410C' }]}><AppIcon name="alert-outline" color="#D97706" /> Sốt nhẹ / Thân nhiệt tăng ({t}°C)</Text>
               <Text style={[styles.clinicalDesc, { color: '#9A3412' }]}>
                 Mặc đồ thoáng mát, uống nhiều nước và theo dõi lại sau 30 - 60 phút.
               </Text>
@@ -815,7 +816,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         if (t >= 36.1 && t <= 37.2) {
           return (
             <View style={[styles.clinicalCard, { backgroundColor: '#F0FDF4', borderColor: '#22C55E' }]}>
-              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}>✅ Thân nhiệt bình thường ({t}°C)</Text>
+              <Text style={[styles.clinicalTitle, { color: '#15803D' }]}><AppIcon name="check-circle-outline" color="#16A34A" /> Thân nhiệt bình thường ({t}°C)</Text>
               <Text style={[styles.clinicalDesc, { color: '#166534' }]}>
                 Nhiệt độ cơ thể hoàn toàn khỏe mạnh và ổn định.
               </Text>
@@ -869,7 +870,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               >
                 <View style={styles.memberAvatarCircle}>
                   <Text style={styles.memberAvatarText}>
-                    {selectedMember?.displayName ? selectedMember.displayName.slice(0, 1).toUpperCase() : '👤'}
+                    {selectedMember?.displayName ? selectedMember.displayName.slice(0, 1).toUpperCase() : <AppIcon name="account-outline" />}
                   </Text>
                 </View>
                 <View style={{ flex: 1 }}>
@@ -901,9 +902,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       onPress={() => setVitalType(item.key)}
                       activeOpacity={0.7}
                     >
-                      <Text style={styles.vitalPillIcon}>{item.icon}</Text>
+                      <AppIcon name={item.icon} style={styles.vitalPillIcon} standalone />
                       <Text style={[styles.vitalPillLabel, isActive && styles.vitalPillLabelActive]}>
-                        {item.shortLabel}
+                        {withIcons(item.shortLabel)}
                       </Text>
                       {item.unit ? (
                         <Text style={[styles.vitalPillUnit, isActive && styles.vitalPillUnitActive]}>
@@ -926,9 +927,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]}>
-                  ✏️
-                </Text>
+                <AppIcon name="pencil-outline" style={[styles.modeTabText, inputMode === 'manual' && styles.modeTabTextActive]} standalone />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -936,9 +935,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 onPress={() => setInputMode('voice')}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]}>
-                  🎙️
-                </Text>
+                <AppIcon name="microphone-outline" style={[styles.modeTabText, inputMode === 'voice' && styles.modeTabTextActive]} standalone />
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -950,9 +947,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                 }}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]}>
-                  📷
-                </Text>
+                <AppIcon name="camera-outline" style={[styles.modeTabText, inputMode === 'camera' && styles.modeTabTextActive]} standalone />
               </TouchableOpacity>
             </View>
 
@@ -969,7 +964,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                   activeOpacity={0.85}
                   disabled={aiExtracting}
                 >
-                  <Text style={styles.liveMicEmoji}>{isListeningLive ? '⏹️' : '🎙️'}</Text>
+                  <Text style={styles.liveMicEmoji}>{isListeningLive ? <AppIcon name="stop" /> : <AppIcon name="microphone-outline" />}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.liveMicTitle}>
                       {isListeningLive
@@ -1032,7 +1027,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                         applyExtractedVitalsToForm(localV, undefined, 'voice');
                       }}
                     >
-                      <Text style={styles.sampleVoiceTagText}>🗣️ &quot;{sample}&quot;</Text>
+                      <Text style={styles.sampleVoiceTagText}><AppIcon name="account-voice" /> &quot;{sample}&quot;</Text>
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
@@ -1043,7 +1038,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             {inputMode === 'camera' && (
               <View style={styles.smartModeCard}>
                 <View style={styles.smartModeHeader}>
-                  <Text style={styles.smartModeTitle}>📷 Quét màn hình máy đo</Text>
+                  <Text style={styles.smartModeTitle}><AppIcon name="camera-outline" /> Quét màn hình máy đo</Text>
                   <Text style={styles.voiceResultText}>
                     Chụp trực tiếp màn hình máy đo huyết áp, đường huyết, SpO2 hoặc nhiệt kế.
                   </Text>
@@ -1094,7 +1089,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             {/* KHUNG NHẬP CHỈ SỐ CHÍNH (THEO LOẠI ĐÃ CHỌN) */}
             <View style={styles.card}>
               <Text style={styles.cardHeading}>
-                {VITAL_TYPES.find((v) => v.key === vitalType)?.icon} Nhập kết quả đo ({VITAL_TYPES.find((v) => v.key === vitalType)?.label})
+                {withIcons(VITAL_TYPES.find((v) => v.key === vitalType)?.icon)} Nhập kết quả đo ({withIcons(VITAL_TYPES.find((v) => v.key === vitalType)?.label)})
               </Text>
 
               {/* 1. HUYẾT ÁP */}
@@ -1197,9 +1192,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                           onPress={() => setGlucoseState(g.key)}
                           activeOpacity={0.7}
                         >
-                          <Text style={styles.glucosePillIcon}>{g.icon}</Text>
+                          <AppIcon name={g.icon} style={styles.glucosePillIcon} standalone />
                           <Text style={[styles.glucosePillText, isGActive && styles.glucosePillTextActive]}>
-                            {g.label}
+                            {withIcons(g.label)}
                           </Text>
                         </TouchableOpacity>
                       );
@@ -1400,7 +1395,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                           {item.relationship || item.role}
                         </Text>
                       </View>
-                      {isSelected && <Text style={styles.checkmarkIcon}>✓</Text>}
+                      {isSelected && <AppIcon name="check" style={styles.checkmarkIcon} standalone />}
                     </TouchableOpacity>
                   );
                 })}

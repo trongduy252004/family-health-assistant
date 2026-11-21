@@ -6,6 +6,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { remindersService } from '../../api/reminders.service';
 import { treatmentService } from '../../api/treatment.service';
 
+import { AppIcon } from './AppIcon';
 export interface PillItem {
   id: string;
   name: string;
@@ -209,7 +210,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
           style={[styles.slotTab, activeSlot === 'morning' && styles.slotTabActiveMorning]}
           onPress={() => setActiveSlot('morning')}
         >
-          <Text style={styles.slotIcon}>🌅</Text>
+          <AppIcon name="weather-sunset-up" style={styles.slotIcon} standalone />
           <Text style={[styles.slotLabel, activeSlot === 'morning' && styles.slotLabelActive]}>Sáng</Text>
           <Text style={styles.slotTime}>07:00</Text>
         </TouchableOpacity>
@@ -218,7 +219,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
           style={[styles.slotTab, activeSlot === 'noon' && styles.slotTabActiveNoon]}
           onPress={() => setActiveSlot('noon')}
         >
-          <Text style={styles.slotIcon}>☀️</Text>
+          <AppIcon name="white-balance-sunny" style={styles.slotIcon} standalone />
           <Text style={[styles.slotLabel, activeSlot === 'noon' && styles.slotLabelActive]}>Trưa</Text>
           <Text style={styles.slotTime}>12:00</Text>
         </TouchableOpacity>
@@ -227,7 +228,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
           style={[styles.slotTab, activeSlot === 'afternoon' && styles.slotTabActiveAfternoon]}
           onPress={() => setActiveSlot('afternoon')}
         >
-          <Text style={styles.slotIcon}>🌆</Text>
+          <AppIcon name="weather-sunset-down" style={styles.slotIcon} standalone />
           <Text style={[styles.slotLabel, activeSlot === 'afternoon' && styles.slotLabelActive]}>Chiều</Text>
           <Text style={styles.slotTime}>17:30</Text>
         </TouchableOpacity>
@@ -236,7 +237,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
           style={[styles.slotTab, activeSlot === 'evening' && styles.slotTabActiveEvening]}
           onPress={() => setActiveSlot('evening')}
         >
-          <Text style={styles.slotIcon}>🌙</Text>
+          <AppIcon name="weather-night" style={styles.slotIcon} standalone />
           <Text style={[styles.slotLabel, activeSlot === 'evening' && styles.slotLabelActive]}>Tối</Text>
           <Text style={styles.slotTime}>20:30</Text>
         </TouchableOpacity>
@@ -249,7 +250,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
         </Text>
         {takenCount === totalCount && totalCount > 0 && (
           <View style={styles.doneBadge}>
-            <Text style={styles.doneBadgeText}>✓ Hoàn thành</Text>
+            <Text style={styles.doneBadgeText}><AppIcon name="check" /> Hoàn thành</Text>
           </View>
         )}
       </View>
@@ -260,14 +261,14 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
           <View key={pill.id} style={[styles.pillCard, pill.taken && styles.pillCardTaken]}>
             <View style={styles.pillIconCol}>
               <Text style={styles.pillEmoji}>
-                {pill.type === 'capsule' ? '💊' : pill.type === 'syrup' ? '💧' : '⚪'}
+                {pill.type === 'capsule' ? <AppIcon name="pill" /> : pill.type === 'syrup' ? <AppIcon name="water-outline" /> : <AppIcon name="circle-outline" />}
               </Text>
             </View>
 
             <View style={styles.pillInfoCol}>
               <Text style={[styles.pillName, pill.taken && styles.pillNameTaken]}>{pill.name}</Text>
               <Text style={styles.pillDosage}>{pill.dosage}</Text>
-              <Text style={styles.pillInstruction}>🥄 {pill.instruction}</Text>
+              <Text style={styles.pillInstruction}><AppIcon name="silverware-spoon" /> {pill.instruction}</Text>
             </View>
 
             <TouchableOpacity
@@ -276,7 +277,7 @@ export const VisualPillBoxWidget: React.FC<VisualPillBoxProps> = ({
               activeOpacity={0.8}
             >
               <Text style={[styles.checkBtnText, pill.taken && styles.checkBtnTextTaken]}>
-                {pill.taken ? '✓ Đã uống' : 'Uống ngay'}
+                {pill.taken ? <><AppIcon name="check" />{" Đã uống"}</> : 'Uống ngay'}
               </Text>
             </TouchableOpacity>
           </View>

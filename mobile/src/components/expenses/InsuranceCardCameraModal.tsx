@@ -19,6 +19,7 @@ import {
   CapturedImageResult,
 } from '../../utils/cameraHelper';
 
+import { AppIcon } from '../common/AppIcon';
 interface InsuranceCardCameraModalProps {
   visible: boolean;
   onClose: () => void;
@@ -230,7 +231,7 @@ export const InsuranceCardCameraModal: React.FC<InsuranceCardCameraModalProps> =
         {/* Top Bar */}
         <View style={styles.topBar}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn} activeOpacity={0.7}>
-            <Text style={styles.closeText}>✕ Đóng</Text>
+            <Text style={styles.closeText}><AppIcon name="close" /> Đóng</Text>
           </TouchableOpacity>
           <Text style={styles.topBarTitle}>Khung Chụp Thẻ BHYT</Text>
           <View style={styles.topBarPlaceholder} />
@@ -261,7 +262,7 @@ export const InsuranceCardCameraModal: React.FC<InsuranceCardCameraModalProps> =
                 onPress={handleRetake}
                 activeOpacity={0.8}
               >
-                <Text style={styles.retakeBtnText}>📷 Chụp lại</Text>
+                <Text style={styles.retakeBtnText}><AppIcon name="camera-outline" /> Chụp lại</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -269,7 +270,7 @@ export const InsuranceCardCameraModal: React.FC<InsuranceCardCameraModalProps> =
                 onPress={handleConfirmPhoto}
                 activeOpacity={0.8}
               >
-                <Text style={styles.usePhotoBtnText}>✓ Sử dụng ảnh này</Text>
+                <Text style={styles.usePhotoBtnText}><AppIcon name="check" /> Sử dụng ảnh này</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -327,7 +328,7 @@ export const InsuranceCardCameraModal: React.FC<InsuranceCardCameraModalProps> =
 
                   {/* Watermark mờ hướng dẫn */}
                   <View style={styles.cardWatermark}>
-                    <Text style={styles.cardWatermarkIcon}>💳</Text>
+                    <AppIcon name="credit-card-outline" style={styles.cardWatermarkIcon} standalone />
                     <Text style={styles.cardWatermarkText}>MẶT TRƯỚC THẺ BHYT</Text>
                     <Text style={styles.cardWatermarkDim}>100 × 65 mm</Text>
                   </View>
@@ -356,7 +357,7 @@ export const InsuranceCardCameraModal: React.FC<InsuranceCardCameraModalProps> =
                 onPress={handleGalleryPick}
                 activeOpacity={0.8}
               >
-                <Text style={styles.galleryShortcutIcon}>🖼️</Text>
+                <AppIcon name="image-outline" style={styles.galleryShortcutIcon} standalone />
                 <Text style={styles.galleryShortcutText}>Thư viện</Text>
               </TouchableOpacity>
 

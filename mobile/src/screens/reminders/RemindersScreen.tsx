@@ -40,6 +40,7 @@ import {
   ReminderPeriodMode,
 } from '../../components/reminders/ReminderPeriodControl';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 export type StreamModule = 'daily' | 'treatment';
 
@@ -688,7 +689,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       {!canOperateActiveMember && (
         <View style={styles.readOnlyBanner}>
           <Text style={styles.readOnlyBannerText}>
-            👁️ Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu của thành viên này.
+            <AppIcon name="eye-outline" /> Chế độ chỉ xem: Bạn chỉ có quyền xem dữ liệu của thành viên này.
           </Text>
         </View>
       )}
@@ -905,11 +906,11 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.modalContentCard}>
               <View style={styles.modalCalendarHeader}>
                 <View>
-                  <Text style={styles.modalHeaderTitle}>📅 Ma Trận Lịch Y Tế</Text>
+                  <Text style={styles.modalHeaderTitle}><AppIcon name="calendar-month-outline" /> Ma Trận Lịch Y Tế</Text>
                   <Text style={styles.modalHeaderSub}>Chọn ngày xem chi tiết lịch thuốc & khám bệnh</Text>
                 </View>
                 <TouchableOpacity onPress={() => setShowDatePickerModal(false)} style={styles.modalCloseBtn}>
-                  <Text style={styles.modalCloseBtnText}>✕</Text>
+                  <AppIcon name="close" style={styles.modalCloseBtnText} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -993,13 +994,13 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             <View style={styles.actionMenuHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.actionMenuTitle, { fontSize: scaleFont(16) }]} numberOfLines={2}>
-                  {menuReminderData?.reminder.title}
+                  {withIcons(menuReminderData?.reminder.title)}
                 </Text>
                 <Text style={[styles.actionMenuSubtitle, { fontSize: scaleFont(13) }]}>
-                  ⏰ {formatTimeHHMM(menuReminderData?.reminder.reminder_times?.[0])}
-                  {(menuReminderData?.reminder.reminder_type === 'checkup' || menuReminderData?.reminder.reminder_type === 'appointment')
+                  <AppIcon name="alarm" /> {formatTimeHHMM(menuReminderData?.reminder.reminder_times?.[0])}
+                  {withIcons((menuReminderData?.reminder.reminder_type === 'checkup' || menuReminderData?.reminder.reminder_type === 'appointment')
                     ? ` · 🗓️ ${formatDateVN(menuReminderData.reminder.start_date || getReminderDateRange(menuReminderData.reminder).startDate || menuReminderData.targetDate)}`
-                    : ''}
+                    : '')}
                   {menuReminderData?.reminder.notes
                     ? ` · ${menuReminderData.reminder.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()}`
                     : ''}
@@ -1009,7 +1010,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 onPress={() => setMenuReminderData(null)}
                 style={styles.actionMenuCloseBtn}
               >
-                <Text style={styles.actionMenuCloseText}>✕</Text>
+                <AppIcon name="close" style={styles.actionMenuCloseText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -1018,22 +1019,22 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
               <Text style={[styles.actionMenuStatusLabel, { fontSize: scaleFont(13) }]}>Trạng thái hiện tại:</Text>
               {menuReminderData?.status === 'completed' && (
                 <View style={styles.badgeCompleted}>
-                  <Text style={styles.badgeCompletedText}>✓ Đã hoàn thành</Text>
+                  <Text style={styles.badgeCompletedText}><AppIcon name="check" /> Đã hoàn thành</Text>
                 </View>
               )}
               {menuReminderData?.status === 'cancelled' && (
                 <View style={styles.badgeSkipped}>
-                  <Text style={styles.badgeSkippedText}>✕ Đã bỏ qua</Text>
+                  <Text style={styles.badgeSkippedText}><AppIcon name="close" /> Đã bỏ qua</Text>
                 </View>
               )}
               {menuReminderData?.status === 'upcoming' && (
                 <View style={styles.badgeUpcoming}>
-                  <Text style={styles.badgeUpcomingText}>⏰ Sắp tới</Text>
+                  <Text style={styles.badgeUpcomingText}><AppIcon name="alarm" /> Sắp tới</Text>
                 </View>
               )}
               {menuReminderData?.status === 'late' && (
                 <View style={styles.badgeLate}>
-                  <Text style={styles.badgeLateText}>⚠️ Trễ</Text>
+                  <Text style={styles.badgeLateText}><AppIcon name="alert-outline" color="#D97706" /> Trễ</Text>
                 </View>
               )}
             </View>
@@ -1061,7 +1062,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 }}
               >
                 <View style={[styles.menuActionIconCircle, { backgroundColor: '#DCFCE7' }]}>
-                  <Text style={[styles.menuActionIcon, { color: '#16A34A' }]}>✓</Text>
+                  <AppIcon name="check" style={[styles.menuActionIcon, { color: '#16A34A' }]} standalone />
                 </View>
                 <View style={styles.menuActionTextCol}>
                   <Text style={[styles.menuActionTitle, { color: '#15803D', fontSize: scaleFont(15) }]}>
@@ -1093,7 +1094,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 }}
               >
                 <View style={[styles.menuActionIconCircle, { backgroundColor: '#F1F5F9' }]}>
-                  <Text style={[styles.menuActionIcon, { color: '#64748B' }]}>✕</Text>
+                  <AppIcon name="close" style={[styles.menuActionIcon, { color: '#64748B' }]} standalone />
                 </View>
                 <View style={styles.menuActionTextCol}>
                   <Text style={[styles.menuActionTitle, { color: '#334155', fontSize: scaleFont(15) }]}>
@@ -1128,7 +1129,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   ]}
                 >
                   <Text style={styles.menuActionIcon}>
-                    {menuReminderData?.reminder.is_active !== false ? '🔕' : '🔔'}
+                    {menuReminderData?.reminder.is_active !== false ? <AppIcon name="bell-off-outline" /> : <AppIcon name="bell-outline" />}
                   </Text>
                 </View>
                 <View style={styles.menuActionTextCol}>
@@ -1157,7 +1158,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 }}
               >
                 <View style={[styles.menuActionIconCircle, { backgroundColor: '#E0F2FE' }]}>
-                  <Text style={[styles.menuActionIcon, { color: '#0284C7' }]}>✏️</Text>
+                  <AppIcon name="pencil-outline" style={[styles.menuActionIcon, { color: '#0284C7' }]} standalone />
                 </View>
                 <View style={styles.menuActionTextCol}>
                   <Text style={[styles.menuActionTitle, { color: '#0369A1', fontSize: scaleFont(15) }]}>
@@ -1181,7 +1182,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 }}
               >
                 <View style={[styles.menuActionIconCircle, { backgroundColor: '#FEE2E2' }]}>
-                  <Text style={styles.menuActionIcon}>🛑</Text>
+                  <AppIcon name="hand-back-right-outline" color="#DC2626" style={styles.menuActionIcon} standalone />
                 </View>
                 <View style={styles.menuActionTextCol}>
                   <Text style={[styles.menuActionTitle, { color: '#DC2626', fontSize: scaleFont(15) }]}>
@@ -1196,7 +1197,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             ) : (
               <View style={[styles.actionMenuButtons, { paddingVertical: 18, alignItems: 'center' }]}>
                 <Text style={{ fontSize: 13, color: '#64748B', fontWeight: '500', textAlign: 'center' }}>
-                  👁️ Chế độ chỉ xem: Bạn không có quyền chỉnh sửa lịch nhắc của thành viên này.
+                  <AppIcon name="eye-outline" /> Chế độ chỉ xem: Bạn không có quyền chỉnh sửa lịch nhắc của thành viên này.
                 </Text>
               </View>
             )}

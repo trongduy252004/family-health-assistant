@@ -18,6 +18,7 @@ import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN } from '../../utils/datetime';
 
+import { AppIcon, withIcons } from './AppIcon';
 const cleanDisplayTime = (label?: string): string => {
   if (!label) return '';
   let cleaned = String(label).trim();
@@ -166,7 +167,7 @@ export const NotificationModal: React.FC = () => {
                   </TouchableOpacity>
                 ) : null}
                 <TouchableOpacity onPress={closeModal} style={styles.closeBtn}>
-                  <Text style={styles.closeText}>✕</Text>
+                  <AppIcon name="close" style={styles.closeText} standalone />
                 </TouchableOpacity>
               </View>
             </View>
@@ -224,13 +225,13 @@ export const NotificationModal: React.FC = () => {
                       <View style={styles.notifMainContent}>
                         <View style={styles.notifTopRow}>
                           <Text style={[styles.notifTitle, !item.isRead && styles.notifTitleBold]} numberOfLines={1}>
-                            {item.title}
+                            {withIcons(item.title)}
                           </Text>
                           <Text style={styles.timeLabel}>{cleanDisplayTime(item.timeLabel)}</Text>
                         </View>
 
                         <Text style={styles.notifDesc} numberOfLines={2}>
-                          {cleanDisplayText(item.description)}
+                          {withIcons(cleanDisplayText(item.description))}
                         </Text>
 
                         <View style={styles.notifActionsRow}>
@@ -243,7 +244,7 @@ export const NotificationModal: React.FC = () => {
                                 navigate('VaccineSchedule');
                               }}
                             >
-                              <Text style={styles.completeNotifBtnText}>💉 Xem sổ tiêm chủng</Text>
+                              <Text style={styles.completeNotifBtnText}><AppIcon name="needle" /> Xem sổ tiêm chủng</Text>
                             </TouchableOpacity>
                           ) : null}
 
@@ -256,7 +257,7 @@ export const NotificationModal: React.FC = () => {
                                 navigate('ProfileTab');
                               }}
                             >
-                              <Text style={styles.completeNotifBtnText}>👥 Xem gia đình</Text>
+                              <Text style={styles.completeNotifBtnText}><AppIcon name="account-group-outline" /> Xem gia đình</Text>
                             </TouchableOpacity>
                           ) : null}
 
@@ -269,7 +270,7 @@ export const NotificationModal: React.FC = () => {
                                 navigate('ProfileTab');
                               }}
                             >
-                              <Text style={styles.completeNotifBtnText}>🔍 Xem thẻ BHYT</Text>
+                              <Text style={styles.completeNotifBtnText}><AppIcon name="magnify" /> Xem thẻ BHYT</Text>
                             </TouchableOpacity>
                           ) : null}
 
@@ -280,7 +281,7 @@ export const NotificationModal: React.FC = () => {
                                 completeReminderNotif(item.id, item.data.reminderId, item.data.scheduledTime, 'completed');
                               }}
                             >
-                              <Text style={styles.completeNotifBtnText}>✓ Hoàn thành</Text>
+                              <Text style={styles.completeNotifBtnText}><AppIcon name="check" /> Hoàn thành</Text>
                             </TouchableOpacity>
                           ) : null}
 
@@ -294,7 +295,7 @@ export const NotificationModal: React.FC = () => {
                               dismissNotification(item.id);
                             }}
                           >
-                            <Text style={styles.dismissNotifBtnText}>✕ Bỏ qua</Text>
+                            <Text style={styles.dismissNotifBtnText}><AppIcon name="close" /> Bỏ qua</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -323,7 +324,7 @@ export const NotificationModal: React.FC = () => {
                   {filteredNotifications.length > PAGE_SIZE && visibleCount >= filteredNotifications.length ? (
                     <View style={styles.endOfListContainer}>
                       <Text style={styles.endOfListText}>
-                        ✓ Đã hiển thị tất cả {filteredNotifications.length} thông báo
+                        <AppIcon name="check" /> Đã hiển thị tất cả {filteredNotifications.length} thông báo
                       </Text>
                     </View>
                   ) : null}

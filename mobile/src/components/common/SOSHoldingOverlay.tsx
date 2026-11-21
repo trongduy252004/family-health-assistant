@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Modal, Animated, Easing } from 'react-native';
 
+import { AppIcon } from './AppIcon';
 interface SOSHoldingOverlayProps {
   visible: boolean;
   progress: number; // 0 to 1
@@ -134,7 +135,7 @@ export const SOSHoldingOverlay: React.FC<SOSHoldingOverlayProps> = ({
               { transform: [{ scale: pulseAnim }] },
             ]}
           >
-            <Text style={styles.badgeEmoji}>{isTriggered ? '✅' : '🚨'}</Text>
+            <Text style={styles.badgeEmoji}>{isTriggered ? <AppIcon name="check-circle-outline" color="#16A34A" /> : <AppIcon name="alarm-light-outline" color="#DC2626" />}</Text>
             <Text style={styles.countdownNumber}>
               {isTriggered ? 'SOS' : Math.max(1, countdownSeconds)}
             </Text>
@@ -160,7 +161,7 @@ export const SOSHoldingOverlay: React.FC<SOSHoldingOverlayProps> = ({
 
           {!isTriggered && (
             <View style={styles.cancelHintBox}>
-              <Text style={styles.cancelHintText}>✋ Thả tay ra ngay để hủy</Text>
+              <Text style={styles.cancelHintText}><AppIcon name="hand-back-right-outline" /> Thả tay ra ngay để hủy</Text>
             </View>
           )}
         </View>

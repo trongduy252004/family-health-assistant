@@ -48,6 +48,7 @@ import { isReminderActiveOnDate, formatDateVN } from '../../utils/datetime';
 import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
@@ -460,7 +461,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 activeOpacity={0.8}
               >
                 <Text style={[styles.scoreValue, { color: healthGrade.color }]}>
-                  {overallScore}đ • {healthGrade.label}
+                  {overallScore}đ • {withIcons(healthGrade.label)}
                 </Text>
               </TouchableOpacity>
 
@@ -478,7 +479,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                     Boolean(insurance?.card_image_url) && styles.medicalIdBtnTextHasImage,
                   ]}
                 >
-                  {insurance?.card_image_url ? '🪪 Thẻ BHYT' : '🪪 Thẻ BHYT'}
+                  {insurance?.card_image_url ? <><AppIcon name="card-account-details-outline" />{" Thẻ BHYT"}</> : <><AppIcon name="card-account-details-outline" />{" Thẻ BHYT"}</>}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -534,7 +535,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               activeOpacity={0.85}
             >
               <Text style={styles.alertIcon}>
-                {latestVitalWarning === 'danger' ? '🚨' : '⚠️'}
+                {latestVitalWarning === 'danger' ? <AppIcon name="alarm-light-outline" color="#DC2626" /> : <AppIcon name="alert-outline" color="#D97706" />}
               </Text>
               <View style={{ flex: 1 }}>
                 <Text
@@ -565,7 +566,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#E0F2FE' }]}>
-              <Text style={styles.quickActionEmoji}>📁</Text>
+              <AppIcon name="folder-outline" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Bệnh án
@@ -578,7 +579,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#FEF3C7' }]}>
-              <Text style={styles.quickActionEmoji}>⏰</Text>
+              <AppIcon name="alarm" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Lịch nhắc
@@ -591,7 +592,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#F3E8FF' }]}>
-              <Text style={styles.quickActionEmoji}>💉</Text>
+              <AppIcon name="needle" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Tiêm chủng
@@ -604,7 +605,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#FEE2E2' }]}>
-              <Text style={styles.quickActionEmoji}>🩺</Text>
+              <AppIcon name="stethoscope" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Khám AI
@@ -617,7 +618,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#E0F2FE' }]}>
-              <Text style={styles.quickActionEmoji}>💳</Text>
+              <AppIcon name="credit-card-outline" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Chi phí
@@ -630,7 +631,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             activeOpacity={0.8}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: '#EDE9FE' }]}>
-              <Text style={styles.quickActionEmoji}>📊</Text>
+              <AppIcon name="chart-bar" style={styles.quickActionEmoji} standalone />
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Báo cáo
@@ -654,7 +655,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigation.navigate('RemindersTab', { stream: 'daily' })}
             activeOpacity={0.8}
           >
-            <Text style={styles.emptyReminderIcon}>⏰</Text>
+            <AppIcon name="alarm" style={styles.emptyReminderIcon} standalone />
             <View style={{ flex: 1 }}>
               <Text style={styles.emptyReminderTitle}>Chưa có lịch nhắc nào trong hôm nay</Text>
               <Text style={styles.emptyReminderSub}>Chạm để thêm lịch uống thuốc hoặc tái khám</Text>
@@ -683,13 +684,13 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   }
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.todayReminderEmoji}>{typeIcon}</Text>
+                  <AppIcon name={typeIcon} style={styles.todayReminderEmoji} standalone />
                   <View style={{ flex: 1, marginRight: 8 }}>
                     <Text style={styles.todayReminderTitle} numberOfLines={1}>
-                      {rem.title}
+                      {withIcons(rem.title)}
                     </Text>
                     <Text style={styles.todayReminderTime}>
-                      🕒 {rem.formattedTimes} {rem.notes ? `• ${rem.notes}` : ''}
+                      <AppIcon name="clock-outline" /> {rem.formattedTimes} {rem.notes ? `• ${rem.notes}` : ''}
                     </Text>
                   </View>
                   <View
@@ -706,7 +707,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                         rem.isCompletedToday ? { color: '#15803D' } : { color: '#B45309' },
                       ]}
                     >
-                      {rem.isCompletedToday ? '✓ Đã xong' : 'Đến lịch'}
+                      {rem.isCompletedToday ? <><AppIcon name="check" />{" Đã xong"}</> : 'Đến lịch'}
                     </Text>
                   </View>
                 </TouchableOpacity>
@@ -730,7 +731,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             onPress={() => navigate('VaccineSchedule')}
             activeOpacity={0.85}
           >
-            <Text style={{ fontSize: 20 }}>💉</Text>
+            <AppIcon name="needle" style={{ fontSize: 20 }} standalone />
             <View style={{ flex: 1 }}>
               <Text style={styles.vaccineCompactTitle}>
                 Có {upcomingVaccines.length} mũi tiêm chủng sắp đến lịch
@@ -876,7 +877,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <TouchableWithoutFeedback>
             <View style={styles.bhytPromptCard}>
               <View style={styles.bhytPromptIconWrap}>
-                <Text style={styles.bhytPromptIcon}>🪪</Text>
+                <AppIcon name="card-account-details-outline" style={styles.bhytPromptIcon} standalone />
               </View>
               <Text style={styles.bhytPromptTitle}>Chưa có ảnh thẻ BHYT</Text>
               <Text style={styles.bhytPromptDesc}>
@@ -902,7 +903,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.btnBhytConfirmText}>📷 Chụp ảnh thẻ</Text>
+                  <Text style={styles.btnBhytConfirmText}><AppIcon name="camera-outline" /> Chụp ảnh thẻ</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -935,7 +936,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   onPress={() => setShowInsuranceImageModal(false)}
                   style={styles.bhytCloseBtn}
                 >
-                  <Text style={styles.bhytCloseText}>✕</Text>
+                  <AppIcon name="close" style={styles.bhytCloseText} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -976,7 +977,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   }}
                   activeOpacity={0.8}
                 >
-                  <Text style={styles.btnRetakeBhytText}>📷 Chụp lại / Cập nhật</Text>
+                  <Text style={styles.btnRetakeBhytText}><AppIcon name="camera-outline" /> Chụp lại / Cập nhật</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
@@ -1018,7 +1019,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         onPressOut={handleSOSPressOut}
         style={styles.floatingSosBtn}
       >
-        <Text style={styles.floatingSosIcon}>🚨</Text>
+        <AppIcon color="#FFFFFF" name="alarm-light-outline" style={styles.floatingSosIcon} />
         <Text style={styles.floatingSosText}>SOS</Text>
       </TouchableOpacity>
 

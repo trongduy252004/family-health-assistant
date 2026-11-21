@@ -19,6 +19,7 @@ import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
 import { normalizeVaccineDiseaseName } from './normalizeVaccineDiseaseName';
 
+import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<RootStackParamList, 'VaccineDiseaseDetails'>;
 
 const getDateKey = (date: Date) => {
@@ -446,14 +447,14 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                       </Text>
                       <View style={[styles.statusBadge, isDone ? styles.statusBadgeDone : styles.statusBadgePending]}>
                         <Text style={[styles.doseStatus, isDone && styles.done]}>
-                          {isDone ? '✓ Đã tiêm' : 'Chưa tiêm'}
+                          {isDone ? <><AppIcon name="check" />{" Đã tiêm"}</> : 'Chưa tiêm'}
                         </Text>
                       </View>
                     </View>
                     <Text style={styles.detailLine}>Độ tuổi: {ageLabel(item)}</Text>
                     <Text style={styles.detailLine}>{getDoseScheduleLabel(item)}</Text>
                     {isDone && item.administered_location ? (
-                      <Text style={styles.detailLineSub}>📍 Nơi tiêm: {item.administered_location}</Text>
+                      <Text style={styles.detailLineSub}><AppIcon name="map-marker-outline" /> Nơi tiêm: {item.administered_location}</Text>
                     ) : null}
                   </View>
                   <Text style={styles.chevron}>›</Text>
@@ -576,7 +577,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setSelected(null)}>
-                  <Text style={styles.closeText}>✕</Text>
+                  <AppIcon name="close" style={styles.closeText} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -586,7 +587,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                   <Text style={styles.modalStatusLabel}>Trạng thái hiện tại:</Text>
                   <View style={[styles.statusBadge, selected?.status === 'completed' ? styles.statusBadgeDone : styles.statusBadgePending]}>
                     <Text style={[styles.doseStatus, selected?.status === 'completed' && styles.done]}>
-                      {selected?.status === 'completed' ? '✓ Đã tiêm' : '⏳ Chưa tiêm'}
+                      {selected?.status === 'completed' ? <><AppIcon name="check" />{" Đã tiêm"}</> : <><AppIcon name="timer-sand" />{" Chưa tiêm"}</>}
                     </Text>
                   </View>
                 </View>
@@ -654,7 +655,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                     onPress={handleRevertShot}
                     disabled={saving}
                   >
-                    <Text style={styles.revertButtonText}>🔄 Đổi lại chưa tiêm</Text>
+                    <Text style={styles.revertButtonText}><AppIcon name="refresh" /> Đổi lại chưa tiêm</Text>
                   </TouchableOpacity>
                 )}
 
@@ -683,7 +684,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
               <View style={styles.calendarHeader}>
                 <Text style={styles.calendarTitle}>Chọn ngày tiêm thực tế</Text>
                 <TouchableOpacity onPress={() => setShowCalendar(false)}>
-                  <Text style={styles.closeText}>✕</Text>
+                  <AppIcon name="close" style={styles.closeText} standalone />
                 </TouchableOpacity>
               </View>
               <CalendarPicker
@@ -716,7 +717,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
               <View style={styles.calendarHeader}>
                 <Text style={styles.calendarTitle}>Thêm mũi tiêm mới ({diseaseName})</Text>
                 <TouchableOpacity onPress={() => setShowAddDoseModal(false)}>
-                  <Text style={styles.closeText}>✕</Text>
+                  <AppIcon name="close" style={styles.closeText} standalone />
                 </TouchableOpacity>
               </View>
 
@@ -754,7 +755,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                     onPress={() => setNewDoseIsCompleted(true)}
                   >
                     <Text style={[styles.statusToggleText, newDoseIsCompleted && styles.statusToggleTextActive]}>
-                      ✓ Đã tiêm
+                      <AppIcon name="check" /> Đã tiêm
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -840,7 +841,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                   {newDoseIsCompleted ? 'Chọn ngày đã tiêm' : 'Chọn ngày dự kiến tiêm'}
                 </Text>
                 <TouchableOpacity onPress={() => setShowNewDoseDatePicker(false)}>
-                  <Text style={styles.closeText}>✕</Text>
+                  <AppIcon name="close" style={styles.closeText} standalone />
                 </TouchableOpacity>
               </View>
               <CalendarPicker

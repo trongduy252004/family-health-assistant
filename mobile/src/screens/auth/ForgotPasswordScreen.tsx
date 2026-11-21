@@ -17,6 +17,7 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 
+import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>;
 
 export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
@@ -122,7 +123,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
 
           {errorMsg ? (
             <View style={styles.errorBox}>
-              <Text style={styles.errorText}>⚠️ {errorMsg}</Text>
+              <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {errorMsg}</Text>
             </View>
           ) : null}
 

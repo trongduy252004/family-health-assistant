@@ -31,6 +31,7 @@ import { getReminderDateRange } from '../../utils/datetime';
 import { deriveScheduleFromUsage } from '../../utils/prescriptionUsage';
 import { COMMON_LAB_TESTS, computeLabFlag, labFlagLabel } from '../../utils/labResults';
 
+import { AppIcon, withIcons } from '../../components/common/AppIcon';
 export interface MedicalExpenseInputItem {
   id: string;
   category: string;
@@ -1363,14 +1364,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           >
             {formError ? (
               <View style={styles.formErrorBanner} accessibilityRole="alert">
-                <Text style={styles.formErrorIcon}>⚠️</Text>
+                <AppIcon name="alert-outline" color="#D97706" style={styles.formErrorIcon} standalone />
                 <Text style={styles.formErrorText}>{formError}</Text>
                 <TouchableOpacity
                   onPress={() => setFormError(null)}
                   style={styles.formErrorClose}
                   accessibilityLabel="Đóng thông báo lỗi"
                 >
-                  <Text style={styles.formErrorCloseText}>✕</Text>
+                  <AppIcon name="close" style={styles.formErrorCloseText} standalone />
                 </TouchableOpacity>
               </View>
             ) : null}
@@ -1378,7 +1379,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             {/* Quét nhanh (chỉ khi tạo mới & chưa quét) */}
             {!editingRecord && !initialData && onRequestScan ? (
               <TouchableOpacity style={styles.quickScanBtn} onPress={onRequestScan} activeOpacity={0.85}>
-                <Text style={styles.quickScanIcon}>📷</Text>
+                <AppIcon name="camera-outline" style={styles.quickScanIcon} standalone />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.quickScanTitle}>Quét giấy tờ để tự điền</Text>
                   <Text style={styles.quickScanSub}>Phiếu khám, đơn thuốc, xét nghiệm, giấy ra viện, phiếu tiêm</Text>
@@ -1391,7 +1392,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             {initialData ? (
               <View style={styles.ocrNoticeBanner}>
                 <Text style={styles.ocrNoticeTitle}>
-                  ✨ AI nhận ra: {aiDocLabel || 'Giấy tờ y tế'} · đã điền {aiFilled.size} mục
+                  <AppIcon name="star-four-points-outline" /> AI nhận ra: {aiDocLabel || 'Giấy tờ y tế'} · đã điền {aiFilled.size} mục
                 </Text>
                 <Text style={styles.ocrNoticeSub}>Các ô tô vàng do AI điền. Kiểm tra lại rồi bấm Lưu.</Text>
               </View>
@@ -1407,7 +1408,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   activeOpacity={0.8}
                 >
                   <Text style={[styles.typeChipText, recordType === opt.key && styles.typeChipTextActive]}>
-                    {opt.icon} {opt.label}
+                    {withIcons(opt.icon)} {withIcons(opt.label)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -1576,7 +1577,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       <Text style={styles.addTimeChipText}>+ Dòng mới</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.addTimeChip} onPress={() => setShowLabPresets((v) => !v)}>
-                      <Text style={styles.addTimeChipText}>{showLabPresets ? 'Ẩn danh sách' : '⚡ Chỉ số hay gặp'}</Text>
+                      <Text style={styles.addTimeChipText}>{showLabPresets ? 'Ẩn danh sách' : <><AppIcon name="lightning-bolt-outline" />{" Chỉ số hay gặp"}</>}</Text>
                     </TouchableOpacity>
                   </View>
                   {showLabPresets
@@ -1594,7 +1595,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                                   onPress={() => setLabResults((prev) => [...prev, { ...test, value: '' }])}
                                 >
                                   <Text style={[styles.presetChipText, added && styles.presetChipTextAdded]}>
-                                    {added ? '✓ ' : '+ '}
+                                    {added ? <AppIcon name="check" /> : '+ '}
                                     {test.testName}
                                   </Text>
                                 </TouchableOpacity>
@@ -1717,7 +1718,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             <View style={[styles.cardGroup, { marginTop: 12 }, aiFilled.has('followUp') && styles.aiFilledBox]}>
               <TouchableOpacity style={styles.cardRow} activeOpacity={0.7} onPress={() => setPickerModal('followUpDate')}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}>🔔 {recordType === 'vaccination' ? 'Hẹn mũi tiếp theo' : 'Hẹn tái khám'}</Text>
+                  <Text style={styles.rowLabel}><AppIcon name="bell-outline" /> {recordType === 'vaccination' ? 'Hẹn mũi tiếp theo' : 'Hẹn tái khám'}</Text>
                   <Text style={styles.fieldHintInline}>
                     {followUpDate ? 'Sẽ tự tạo lịch nhắc lúc 07:30 ngày hẹn' : 'Không có hẹn'}
                   </Text>
@@ -1766,7 +1767,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 <View style={styles.aiScanPrescriptionBanner}>
                   <View style={styles.aiScanHeaderRow}>
                     <View style={styles.aiScanIconBadge}>
-                      <Text style={styles.aiScanIconText}>📸</Text>
+                      <AppIcon name="camera-outline" style={styles.aiScanIconText} standalone />
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.aiScanTitle}>Quét đơn thuốc bằng AI</Text>
@@ -1788,7 +1789,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         activeOpacity={0.8}
                         onPress={() => handleScanPrescription('camera')}
                       >
-                        <Text style={styles.aiScanBtnPrimaryText}>📷 Chụp đơn thuốc</Text>
+                        <Text style={styles.aiScanBtnPrimaryText}><AppIcon name="camera-outline" /> Chụp đơn thuốc</Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -1796,7 +1797,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         activeOpacity={0.8}
                         onPress={() => handleScanPrescription('gallery')}
                       >
-                        <Text style={styles.aiScanBtnSecondaryText}>🖼️ Chọn ảnh đơn</Text>
+                        <Text style={styles.aiScanBtnSecondaryText}><AppIcon name="image-outline" /> Chọn ảnh đơn</Text>
                       </TouchableOpacity>
                     </View>
                   )}
@@ -1813,7 +1814,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     ]}
                   >
                     <View style={styles.interactionHeaderRow}>
-                      <Text style={styles.interactionWarningIcon}>⚠️</Text>
+                      <AppIcon name="alert-outline" color="#D97706" style={styles.interactionWarningIcon} standalone />
                       <Text style={styles.interactionWarningTitle}>
                         {prescriptionInteraction.severity === 'critical'
                           ? 'CẢNH BÁO TƯƠNG TÁC THUỐC NGUY HIỂM'
@@ -1826,7 +1827,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         style={styles.closeInteractionBtn}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Text style={styles.closeInteractionText}>✕</Text>
+                        <AppIcon name="close" style={styles.closeInteractionText} standalone />
                       </TouchableOpacity>
                     </View>
                     <Text style={styles.interactionWarningMsg}>
@@ -1834,13 +1835,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     </Text>
                     {prescriptionInteraction.clinicalAdvice ? (
                       <Text style={styles.interactionAdviceMsg}>
-                        💡 Lời khuyên lâm sàng: {prescriptionInteraction.clinicalAdvice}
+                        <AppIcon name="lightbulb-on-outline" /> Lời khuyên lâm sàng: {prescriptionInteraction.clinicalAdvice}
                       </Text>
                     ) : null}
                     {(prescriptionInteraction.interactions || []).length > 1 &&
                       (prescriptionInteraction.interactions || []).map((it, idx) => (
                         <Text key={idx} style={styles.interactionAdviceMsg}>
-                          {it.severity === 'critical' ? '🔴' : it.severity === 'severe' ? '🟠' : '🟡'} {it.drugs.join(' + ')}: {it.warning}
+                          {it.severity === 'critical' ? <AppIcon name="circle" color="#DC2626" /> : it.severity === 'severe' ? <AppIcon name="circle" color="#F97316" /> : <AppIcon name="circle" color="#EAB308" />} {it.drugs.join(' + ')}: {it.warning}
                         </Text>
                       ))}
                   </View>
@@ -1858,7 +1859,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 {medications.map((med, index) => (
                   <View key={index} style={styles.medCard}>
                     <View style={styles.medNameColumn}>
-                      <Text style={styles.medTitle}>{med.name}</Text>
+                      <Text style={styles.medTitle}>{withIcons(med.name)}</Text>
                     </View>
                     <View style={styles.medDosageColumn}>
                       {med.quantity ? <Text style={styles.medSub}>SL: {med.quantity}</Text> : null}
@@ -1985,7 +1986,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                               style={styles.timePickerButton}
                               onPress={() => openMedTimePicker(idx)}
                             >
-                              <Text style={styles.clockIcon}>⏰</Text>
+                              <AppIcon name="alarm" style={styles.clockIcon} standalone />
                               <Text style={styles.timeItemText}>{timeStr}</Text>
                             </TouchableOpacity>
 
@@ -1995,7 +1996,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                                 style={styles.deleteTimeBtn}
                                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                               >
-                                <Text style={styles.deleteTimeText}>✕</Text>
+                                <AppIcon name="close" style={styles.deleteTimeText} standalone />
                               </TouchableOpacity>
                             )}
                           </View>
@@ -2031,7 +2032,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                                   onPress={() => toggleMedCustomDay(item.day)}
                                 >
                                   <Text style={[styles.dayPillText, isSelected && styles.dayPillTextActive]}>
-                                    {item.label}
+                                    {withIcons(item.label)}
                                   </Text>
                                 </TouchableOpacity>
                               );
@@ -2196,7 +2197,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     <View style={[styles.vitalsGrid, aiFilled.has('vitals') && styles.aiFilledBox]}>
                       {VITAL_FIELDS.map((f) => (
                         <View key={f.key} style={styles.vitalCell}>
-                          <Text style={styles.vitalLabel}>{f.label}</Text>
+                          <Text style={styles.vitalLabel}>{withIcons(f.label)}</Text>
                           <View style={styles.vitalInputRow}>
                             <TextInput
                               style={styles.vitalInput}
@@ -2223,11 +2224,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               <View style={styles.attachmentCardBody}>
                 <View style={styles.attachmentActionsRow}>
                   <TouchableOpacity style={styles.attachBtn} onPress={handlePickImages}>
-                    <Text style={styles.attachBtnIcon}>🖼️</Text>
+                    <AppIcon name="image-outline" style={styles.attachBtnIcon} standalone />
                     <Text style={styles.attachBtnText}>Thư viện</Text>
                   </TouchableOpacity>
                   <TouchableOpacity style={[styles.attachBtn, styles.attachCameraBtn]} onPress={handleTakePhoto}>
-                    <Text style={styles.attachBtnIcon}>📷</Text>
+                    <AppIcon name="camera-outline" style={styles.attachBtnIcon} standalone />
                     <Text style={styles.attachBtnText}>Chụp ảnh</Text>
                   </TouchableOpacity>
                 </View>
@@ -2241,7 +2242,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           onPress={() => handleRemoveAttachment(idx)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Text style={styles.removeThumbText}>✕</Text>
+                          <AppIcon name="close" style={styles.removeThumbText} standalone />
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -2290,7 +2291,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           style={styles.expenseActionColumn}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         >
-                          <Text style={styles.removeExpenseChipText}>✕</Text>
+                          <AppIcon name="close" style={styles.removeExpenseChipText} standalone />
                         </TouchableOpacity>
                       </View>
                     ))}
@@ -2362,7 +2363,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       {expReceiptUrl ? (
                         <Image source={{ uri: expReceiptUrl }} style={styles.defaultAttachThumbImage} />
                       ) : (
-                        <Text style={styles.defaultAttachBtnIcon}>📷</Text>
+                        <AppIcon name="camera-outline" style={styles.defaultAttachBtnIcon} standalone />
                       )}
                       <Text
                         style={[
@@ -2371,7 +2372,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         ]}
                         numberOfLines={1}
                       >
-                        {expReceiptUrl ? '✓ Đã kèm ảnh hóa đơn (Bấm để đổi)' : 'Chọn hoặc chụp ảnh hóa đơn'}
+                        {expReceiptUrl ? <><AppIcon name="check" />{" Đã kèm ảnh hóa đơn (Bấm để đổi)"}</> : 'Chọn hoặc chụp ảnh hóa đơn'}
                       </Text>
                     </TouchableOpacity>
                   </View>
@@ -2459,9 +2460,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                               medFrequencyType === item.key && styles.pickerOptionTextActive,
                             ]}
                           >
-                            {item.label}
+                            {withIcons(item.label)}
                           </Text>
-                          {medFrequencyType === item.key && <Text style={styles.checkmark}>✓</Text>}
+                          {medFrequencyType === item.key && <AppIcon name="check" style={styles.checkmark} standalone />}
                         </TouchableOpacity>
                       ))}
                   {/* Expense Category Picker */}
@@ -2484,9 +2485,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                             expCategory === item.key && styles.pickerOptionTextActive,
                           ]}
                         >
-                          {item.label}
+                          {withIcons(item.label)}
                         </Text>
-                        {expCategory === item.key && <Text style={styles.checkmark}>✓</Text>}
+                        {expCategory === item.key && <AppIcon name="check" style={styles.checkmark} standalone />}
                       </TouchableOpacity>
                     ))}
                   {/* Member Picker */}
@@ -2506,10 +2507,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                             selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
                           ]}
                         >
-                          👤 {item.display_name} ({item.relationship || item.role})
+                          <AppIcon name="account-outline" /> {item.display_name} ({item.relationship || item.role})
                         </Text>
                         {selectedMember?.memberId === item.member_id && (
-                          <Text style={styles.checkmark}>✓</Text>
+                          <AppIcon name="check" style={styles.checkmark} standalone />
                         )}
                       </TouchableOpacity>
                     ))}
@@ -2534,9 +2535,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                             recordType === item.key && styles.pickerOptionTextActive,
                           ]}
                         >
-                          {item.icon} {item.label}
+                          {withIcons(item.icon)} {withIcons(item.label)}
                         </Text>
-                        {recordType === item.key && <Text style={styles.checkmark}>✓</Text>}
+                        {recordType === item.key && <AppIcon name="check" style={styles.checkmark} standalone />}
                       </TouchableOpacity>
                     ))}
 

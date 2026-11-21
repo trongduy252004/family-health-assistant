@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
+import { AppIcon } from '../../components/common/AppIcon';
 interface BirthDateInputModalProps {
     visible: boolean;
     memberName: string;
@@ -137,7 +138,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
             {/* Header */}
             <View style={styles.headerRow}>
               <View style={styles.titleWrap}>
-                <Text style={styles.icon}>🎂</Text>
+                <AppIcon name="cake-variant-outline" style={styles.icon} standalone />
                 <View>
                   <Text style={styles.title}>
                     {isCreatingProfile
@@ -150,7 +151,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
                 </View>
               </View>
               <TouchableOpacity onPress={onCancel} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-                <Text style={styles.closeBtnText}>✕</Text>
+                <AppIcon name="close" style={styles.closeBtnText} standalone />
               </TouchableOpacity>
             </View>
 
@@ -165,7 +166,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
               {initialBirthDate ? (
                 <View style={styles.existingDateBox}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-                    <Text style={{ fontSize: 16 }}>📋</Text>
+                    <AppIcon name="clipboard-text-outline" style={{ fontSize: 16 }} standalone />
                     <Text style={styles.existingDateTitle}>Ngày sinh trong hồ sơ:</Text>
                     <Text style={styles.existingDateHighlight}>{formatVNDate(initialBirthDate)}</Text>
                   </View>
@@ -175,7 +176,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
                 </View>
               ) : (
                 <View style={styles.noDateGuideBox}>
-                  <Text style={{ fontSize: 16 }}>📅</Text>
+                  <AppIcon name="calendar-month-outline" style={{ fontSize: 16 }} standalone />
                   <Text style={styles.noDateGuideText}>
                     Chưa có ngày sinh trong hồ sơ. Vui lòng chọn ngày sinh bên dưới để tạo lộ trình tiêm phòng chuẩn.
                   </Text>
@@ -205,7 +206,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
 
               <View style={styles.syncNote}>
                 <Text style={styles.syncNoteText}>
-                  💡 <Text style={{ fontWeight: '700' }}>Tự động đồng bộ 2 chiều:</Text> Ngày sinh cập nhật tại đây sẽ tự động đồng bộ với trang cá nhân và ngược lại. Bạn có thể cập nhật lại bất kỳ lúc nào.
+                  <AppIcon name="lightbulb-on-outline" /> <Text style={{ fontWeight: '700' }}>Tự động đồng bộ 2 chiều:</Text> Ngày sinh cập nhật tại đây sẽ tự động đồng bộ với trang cá nhân và ngược lại. Bạn có thể cập nhật lại bất kỳ lúc nào.
                 </Text>
               </View>
             </ScrollView>
@@ -226,8 +227,8 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
                 ) : (
                   <Text style={styles.btnConfirmText}>
                     {isCreatingProfile
-                      ? (initialBirthDate ? 'Xác nhận & Tạo hồ sơ 💉' : 'Lưu & Tạo hồ sơ 💉')
-                      : 'Lưu & Cập nhật 💉'}
+                      ? (initialBirthDate ? <>{"Xác nhận & Tạo hồ sơ "}<AppIcon name="needle" /></> : <>{"Lưu & Tạo hồ sơ "}<AppIcon name="needle" /></>)
+                      : <>{"Lưu & Cập nhật "}<AppIcon name="needle" /></>}
                   </Text>
                 )}
               </TouchableOpacity>
