@@ -61,21 +61,25 @@ function AppFrame() {
 }
 
 export default function App() {
-  return (
-    <SafeAreaProvider>
-      <ErrorBoundary fallbackTitle="Ứng dụng đang tự khôi phục...">
-        <View style={styles.outerContainer}>
-          <ToastProvider>
-            <ThemeProvider>
-              <SeniorModeProvider>
-                <AppFrame />
-              </SeniorModeProvider>
-            </ThemeProvider>
-          </ToastProvider>
-        </View>
-      </ErrorBoundary>
-    </SafeAreaProvider>
+  const appContent = (
+    <ErrorBoundary fallbackTitle="Ứng dụng đang tự khôi phục...">
+      <View style={styles.outerContainer}>
+        <ToastProvider>
+          <ThemeProvider>
+            <SeniorModeProvider>
+              <AppFrame />
+            </SeniorModeProvider>
+          </ThemeProvider>
+        </ToastProvider>
+      </View>
+    </ErrorBoundary>
   );
+
+  if (Platform.OS === 'web') {
+    return appContent;
+  }
+
+  return <SafeAreaProvider>{appContent}</SafeAreaProvider>;
 }
 
 const styles = StyleSheet.create({

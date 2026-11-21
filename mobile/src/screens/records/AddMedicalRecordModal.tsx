@@ -77,7 +77,6 @@ const RECORD_TYPE_OPTIONS: RecordTypeOption[] = [
   { key: 'periodic_exam', label: 'Định kỳ', icon: '📅' },
   { key: 'lab_test', label: 'Xét nghiệm', icon: '🧪' },
   { key: 'inpatient', label: 'Nằm viện', icon: '🏥' },
-  { key: 'vaccination', label: 'Tiêm chủng', icon: '💉' },
 ];
 
 type VitalKey = 'pulse' | 'systolicBp' | 'diastolicBp' | 'temperature' | 'weight' | 'spo2';

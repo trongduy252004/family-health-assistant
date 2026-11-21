@@ -48,7 +48,6 @@ export const UserGuideScreen: React.FC = () => {
     <View style={[styles.container, { backgroundColor: isDarkMode ? themeColors.background : '#F8FAFC' }]}>
       <Header
         title="Hướng dẫn sử dụng"
-        subtitle="Cẩm nang toàn bộ tính năng ứng dụng"
         showBack
         onBackPress={() => navigation.goBack()}
         showMemberSelector={false}

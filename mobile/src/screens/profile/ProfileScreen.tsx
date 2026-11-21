@@ -500,7 +500,6 @@ export const ProfileScreen: React.FC = () => {
       {/* Header bar đồng bộ có nút ? hướng dẫn sử dụng */}
       <Header
         title="Hồ sơ Cá nhân & Cài đặt"
-        subtitle="Quản lý thông tin sức khỏe của bạn"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />

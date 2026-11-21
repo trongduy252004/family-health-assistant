@@ -16,7 +16,7 @@ const STATUS_META: Record<VitalsTrendResult['overallStatus'], { label: string; c
   good: { label: 'Ổn định', color: '#047857', bg: '#ECFDF5', icon: '✅' },
   watch: { label: 'Cần theo dõi', color: '#B45309', bg: '#FFFBEB', icon: '👀' },
   concern: { label: 'Cần chú ý ngay', color: '#B91C1C', bg: '#FEF2F2', icon: '🚨' },
-  no_data: { label: 'Chưa có dữ liệu', color: '#475569', bg: '#F8FAFC', icon: '📭' },
+  no_data: { label: 'Chưa phân tích', color: '#475569', bg: '#F8FAFC', icon: '📭' },
 };
 
 const ASSESS_META: Record<MetricTrend['assessment'], { label: string; color: string }> = {
@@ -53,12 +53,12 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(!compact);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (period = days) => {
     if (!memberId) return;
     setLoading(true);
     setError(null);
     try {
-      setData(await insightsService.getVitalsTrend(memberId, days));
+      setData(await insightsService.getVitalsTrend(memberId, period));
     } catch (e: any) {
       setError(e?.response?.data?.message || 'Không tải được phân tích xu hướng.');
     } finally {
@@ -67,8 +67,9 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
   }, [memberId, days]);
 
   useEffect(() => {
-    load();
-  }, [load, refreshKey]);
+    setData(null);
+    setError(null);
+  }, [memberId, refreshKey]);
 
   if (!memberId) return null;
   const status = data ? STATUS_META[data.overallStatus] : STATUS_META.no_data;
@@ -77,7 +78,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
     <View style={[styles.card, { borderColor: status.color + '55' }]}>
       <TouchableOpacity style={styles.header} onPress={() => setExpanded((v) => !v)} activeOpacity={0.8}>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>📈 AI phân tích xu hướng sinh hiệu</Text>
+          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>📈 Phân tích xu hướng sinh hiệu</Text>
           {data && (
             <Text style={styles.subtitle}>
               {data.totalMeasurements} lần đo · {data.periodDays} ngày qua
@@ -97,9 +98,16 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
           <Text style={styles.muted}>AI đang phân tích chuỗi số đo...</Text>
         </View>
       ) : error ? (
-        <TouchableOpacity onPress={load}>
+        <TouchableOpacity onPress={() => load()}>
           <Text style={styles.errorText}>⚠️ {error} Chạm để thử lại.</Text>
         </TouchableOpacity>
+      ) : !data ? (
+        <View style={styles.runRow}>
+          <Text style={styles.runHint}>Chạm nút để AI phân tích chỉ số trong khoảng thời gian đã chọn.</Text>
+          <TouchableOpacity style={styles.runButton} onPress={() => load()} activeOpacity={0.8}>
+            <Text style={styles.runButtonText}>⚡ Phân tích xu hướng bằng AI</Text>
+          </TouchableOpacity>
+        </View>
       ) : data ? (
         <>
           <Text style={[styles.summary, { fontSize: scaleFont(13), lineHeight: scaleFont(20) }]}>
@@ -127,7 +135,10 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
                   <TouchableOpacity
                     key={p}
                     style={[styles.periodChip, days === p && styles.periodChipActive]}
-                    onPress={() => setDays(p)}
+                    onPress={() => {
+                      setDays(p);
+                      load(p);
+                    }}
                   >
                     <Text style={[styles.periodText, days === p && styles.periodTextActive]}>{p} ngày</Text>
                   </TouchableOpacity>
@@ -183,6 +194,10 @@ const styles = StyleSheet.create({
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8 },
   muted: { color: '#64748B', fontSize: 13 },
   errorText: { color: '#B91C1C', fontSize: 13 },
+  runRow: { paddingTop: 4 },
+  runHint: { color: '#64748B', fontSize: 12, lineHeight: 18, marginBottom: 8 },
+  runButton: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#129477', borderRadius: 10, paddingVertical: 10 },
+  runButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
   summary: { color: '#334155', marginBottom: 8 },
   alertBox: { borderRadius: 10, padding: 10, marginBottom: 8, borderWidth: 1 },
   alertDanger: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' },

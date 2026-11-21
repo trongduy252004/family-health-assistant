@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "seed": "node scripts/seed_master_all_cases.js",
     "seed:bulk": "node scripts/seed_bulk_demo_data.js",
-    "test": "node scripts/test_comprehensive.js"
+    "test": "node scripts/test_comprehensive.js",
+    "test:embedding": "tsx scripts/test_embedding_retrieval.ts"
   },
   "keywords": [],
   "author": "",

@@ -38,8 +38,8 @@ export interface ReminderTypeOption {
 const REMINDER_TYPES: ReminderTypeOption[] = [
   { key: 'medication', label: 'Uống thuốc', icon: '💊', color: '#10B981', bg: '#ECFDF5' },
   { key: 'checkup', label: 'Khám bệnh', icon: '🩺', color: '#F59E0B', bg: '#FEF3C7' },
-  { key: 'vital_check', label: 'Đo chỉ số', icon: '📊', color: '#EF4444', bg: '#FEE2E2' },
-  { key: 'other', label: 'Khác', icon: '📌', color: '#8B5CF6', bg: '#F3E8FF' },
+  { key: 'vital_check', label: 'Đo chỉ số', icon: '📊', color: '#8B5CF6', bg: '#F3E8FF' },
+  { key: 'other', label: 'Khác', icon: '📌', color: '#6B7280', bg: '#F3F4F6' },
 ];
 
 const REPEAT_OPTIONS: { key: FrequencyType; label: string }[] = [

@@ -3,6 +3,7 @@ import { pool } from '../config/db';
 import fs from 'fs';
 import path from 'path';
 import { VisionError, runVisionJson, extractJson } from './geminiVision';
+import { findSimilarFaq } from './embedding.service';
 
 export { VisionError };
 
@@ -69,9 +70,8 @@ const ragTokens = (text: string): string[] =>
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !RAG_STOPWORDS.has(w));
 
-const retrieveRAGContext = (query: string): string => {
+const retrieveRAGContext = async (query: string): Promise<string> => {
   const kb = loadVectorKnowledgeBase();
-  if (!kb || kb.length === 0) return '';
   const qLower = query.toLowerCase();
   const qTokens = Array.from(new Set(ragTokens(query)));
   if (qTokens.length === 0) return '';
@@ -93,7 +93,19 @@ const retrieveRAGContext = (query: string): string => {
     .sort((a: any, b: any) => b.score - a.score)
     .slice(0, 2);
 
-  return scored.map(({ doc }: any) => `[Tri thức y tế: ${doc.title}]: ${doc.content}`).join('\n');
+  const keywordContext = scored.map(({ doc }: any) => `[Tri thức y tế: ${doc.title}]: ${doc.content}`);
+
+  let faqContext: string[] = [];
+  try {
+    const faqMatches = await findSimilarFaq(query);
+    faqContext = faqMatches.map(({ faq, score }) =>
+      `[FAQ tương tự ${Math.round(score * 100)}%: ${faq.question}]: ${faq.answer}`
+    );
+  } catch (error) {
+    console.warn('ViHealthBERT embedding service unavailable, using keyword RAG only:', (error as Error).message);
+  }
+
+  return [...faqContext, ...keywordContext].join('\n');
 };
 
 export interface AskAssistantParams {
@@ -191,10 +203,12 @@ export const generateHealthAdvice = async ({
   }
 
   // 3. Tri thức y khoa RAG
-  const ragTriThuc = retrieveRAGContext(question);
+  const ragTriThuc = await retrieveRAGContext(question);
   if (ragTriThuc) {
     const titles = Array.from(ragTriThuc.matchAll(/\[Tri thức y tế: ([^\]]+)\]/g)).map((m) => m[1]);
     sources.push(...titles.map((t) => `Tri thức: ${t}`));
+    const faqs = Array.from(ragTriThuc.matchAll(/\[FAQ tương tự [^\]]+: ([^\]]+)\]/g)).map((m) => m[1]);
+    sources.push(...faqs.map((q) => `FAQ: ${q}`));
   }
 
   // 4. Lịch sử hội thoại gần nhất (giúp hỏi tiếp "còn thuốc đó thì sao?")

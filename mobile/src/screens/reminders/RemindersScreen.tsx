@@ -29,16 +29,19 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
-import { VaccineScheduleView } from '../vaccine/VaccineScheduleView';
 import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { AllRemindersView } from './AllRemindersView';
 import { MonthCalendarView } from './MonthCalendarView';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
+import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
+import {
+  ReminderPeriodControl,
+  ReminderPeriodMode,
+} from '../../components/reminders/ReminderPeriodControl';
 
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
-export type StreamModule = 'daily' | 'treatment' | 'vaccine';
+export type StreamModule = 'daily' | 'treatment';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'RemindersTab'>;
 
@@ -111,22 +114,27 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   const hasMed = allReminders.some(
     (r) => r.reminder_type === 'medication' && isReminderActiveOnDate(r, date)
   );
-  if (hasMed) dots.push('#10B981'); // Xanh lá: Uống thuốc
+  if (hasMed) dots.push(REMINDER_COLORS.medication);
 
   const hasAppt = allReminders.some(
     (r) => (r.reminder_type === 'appointment' || r.reminder_type === 'checkup') && isReminderActiveOnDate(r, date)
   );
-  if (hasAppt) dots.push('#F59E0B'); // Vàng: Khám bệnh
+  if (hasAppt) dots.push(REMINDER_COLORS.appointment);
 
   const hasVital = allReminders.some(
     (r) => (r.reminder_type === 'vital_check' || (r.title && r.title.toLowerCase().includes('xét nghiệm'))) && isReminderActiveOnDate(r, date)
   );
-  if (hasVital) dots.push('#EF4444'); // Đỏ: Đo chỉ số
+  if (hasVital) dots.push(REMINDER_COLORS.vital);
 
   const hasOther = allReminders.some(
-    (r) => (r.reminder_type === 'other' || r.reminder_type === 'buy_medicine' || r.reminder_type === 'vaccination') && isReminderActiveOnDate(r, date)
+    (r) => (r.reminder_type === 'other' || r.reminder_type === 'buy_medicine') && isReminderActiveOnDate(r, date)
   );
-  if (hasOther) dots.push('#8B5CF6'); // Tím: Khác
+  if (hasOther) dots.push(REMINDER_COLORS.other);
+
+  const hasVaccine = allReminders.some(
+    (r) => r.reminder_type === 'vaccination' && isReminderActiveOnDate(r, date)
+  );
+  if (hasVaccine) dots.push(REMINDER_COLORS.vaccine);
 
   return dots;
 };
@@ -150,7 +158,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   });
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   // Chế độ xem: theo ngày đang chọn hoặc toàn bộ lịch nhắc
-  const [dailyViewMode, setDailyViewMode] = useState<'by_date' | 'month' | 'all'>('by_date');
+  const [dailyViewMode, setDailyViewMode] = useState<ReminderPeriodMode>('by_date');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
   const [menuReminderData, setMenuReminderData] = useState<{
@@ -173,7 +181,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   // Lắng nghe và đồng bộ ngay khi route params thay đổi từ ngoài chuyển vào
   useEffect(() => {
     if (routeStream) {
-      setActiveStream(routeStream);
+      setActiveStream(routeStream === 'treatment' ? 'treatment' : 'daily');
     }
   }, [routeStream]);
 
@@ -268,7 +276,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   useFocusEffect(
     useCallback(() => {
       if (route.params?.stream) {
-        setActiveStream(route.params.stream);
+        setActiveStream(route.params.stream === 'treatment' ? 'treatment' : 'daily');
       }
       if (route.params?.selectedDate) {
         const parsed = new Date(route.params.selectedDate);
@@ -596,6 +604,18 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const formattedTodayDate = `${selectedDate.getDate()} Tháng ${selectedDate.getMonth() + 1}, ${selectedDate.getFullYear()}`;
   const dayOfWeekName = DAY_NAMES[selectedDate.getDay()];
   const formattedDayMonth = `${String(selectedDate.getDate()).padStart(2, '0')}/${String(selectedDate.getMonth() + 1).padStart(2, '0')}`;
+  const getWeekStart = (date: Date) => {
+    const start = new Date(date);
+    const mondayOffset = (start.getDay() + 6) % 7;
+    start.setDate(start.getDate() - mondayOffset);
+    start.setHours(12, 0, 0, 0);
+    return start;
+  };
+  const weekStart = getWeekStart(selectedDate);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const formattedWeekLabel = `${weekStart.getDate()}–${weekEnd.getDate()} Tháng ${weekEnd.getMonth() + 1}, ${weekEnd.getFullYear()}`;
+  const formattedMonthLabel = `Tháng ${selectedDate.getMonth() + 1}/${selectedDate.getFullYear()}`;
 
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày
   const renderTimelineCard = (item: Reminder) => {
@@ -643,7 +663,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     <View style={styles.container}>
       <Header
         title="Lịch nhắc"
-        subtitle={activeMember ? `${activeMember.displayName} · ${formattedTodayDate}` : formattedTodayDate}
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -663,7 +682,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       />
 
       {/* Member selector bar giống các trang khác */}
-      <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginBottom: spacing.xs }} />
+      <MemberSelectorBar style={{ marginHorizontal: 0, marginBottom: spacing.xs }} />
 
       {/* Thông báo chế độ chỉ xem khi không có quyền thao tác */}
       {!canOperateActiveMember && (
@@ -674,62 +693,10 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         </View>
       )}
 
-      {/* 2 PHÂN HỆ Y TẾ RÕ RÀNG: LỊCH NHẮC Y TẾ & SỔ TIÊM CHỦNG */}
-      <View style={styles.streamTabBar}>
-        <TouchableOpacity
-          style={[styles.streamTabBtn, activeStream === 'daily' && styles.streamTabBtnActive]}
-          onPress={() => setActiveStream('daily')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.streamTabContent}>
-            <Text style={[styles.streamTabText, activeStream === 'daily' && styles.streamTabTextActive]}>
-              📅 Lịch Nhắc Y Tế
-            </Text>
-            {uncompletedDailyCount > 0 && (
-              <View style={styles.streamBadge}>
-                <Text style={styles.streamBadgeText}>
-                  {uncompletedDailyCount > 99 ? '99+' : uncompletedDailyCount}
-                </Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.streamTabBtn, activeStream === 'vaccine' && styles.streamTabBtnActive]}
-          onPress={() => setActiveStream('vaccine')}
-          activeOpacity={0.8}
-        >
-          <View style={styles.streamTabContent}>
-            <Text style={[styles.streamTabText, activeStream === 'vaccine' && styles.streamTabTextActive]}>
-              💉 Sổ Tiêm Chủng
-            </Text>
-            {uncompletedVaccineCount > 0 && (
-              <View style={styles.streamBadge}>
-                <Text style={styles.streamBadgeText}>
-                  {uncompletedVaccineCount > 99 ? '99+' : uncompletedVaccineCount}
-                </Text>
-              </View>
-            )}
-          </View>
-        </TouchableOpacity>
-      </View>
-
       {/* STREAM 1: LỘ TRÌNH ĐƠN THUỐC THEO ĐỢT (PRESCRIPTION ROADMAP) */}
       {activeStream === 'treatment' && (
         <View style={styles.streamContentWrapper}>
           <TreatmentRoadmapView
-            memberId={activeMember?.memberId || ''}
-            memberName={activeMember?.displayName || 'Thành viên'}
-            canEdit={canOperateActiveMember}
-          />
-        </View>
-      )}
-
-      {/* STREAM 2: TIÊM CHỦNG CHUẨN Y TẾ THEO ĐỘ TUỔI (STANDARD VACCINE SCHEDULE) */}
-      {activeStream === 'vaccine' && (
-        <View style={styles.streamContentWrapper}>
-          <VaccineScheduleView
             memberId={activeMember?.memberId || ''}
             memberName={activeMember?.displayName || 'Thành viên'}
             canEdit={canOperateActiveMember}
@@ -745,91 +712,69 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#129477']} />
           }
         >
-          {/* Chuyển chế độ xem: Theo ngày / Toàn bộ lịch nhắc */}
-          <View style={styles.viewModeRow}>
-            <TouchableOpacity
-              style={[styles.viewModeBtn, dailyViewMode === 'by_date' && styles.viewModeBtnActive]}
-              onPress={() => setDailyViewMode('by_date')}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.viewModeText, dailyViewMode === 'by_date' && styles.viewModeTextActive]}>🗓 Ngày</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.viewModeBtn, dailyViewMode === 'month' && styles.viewModeBtnActive]}
-              onPress={() => setDailyViewMode('month')}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.viewModeText, dailyViewMode === 'month' && styles.viewModeTextActive]}>📆 Tháng</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.viewModeBtn, dailyViewMode === 'all' && styles.viewModeBtnActive]}
-              onPress={() => setDailyViewMode('all')}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.viewModeText, dailyViewMode === 'all' && styles.viewModeTextActive]}>
-                📋 Tất cả ({reminders.length})
-              </Text>
-            </TouchableOpacity>
-          </View>
+          <ReminderPeriodControl
+            selectedDate={selectedDate}
+            mode={dailyViewMode}
+            onOpenDatePicker={openDatePicker}
+            onModeChange={setDailyViewMode}
+          />
 
           {loading && !refreshing ? (
             <LoadingState message="Đang tải lịch y tế..." />
           ) : dailyViewMode === 'month' ? (
-            <View style={styles.sectionContainer}>
+            <>
+              <View style={styles.sectionContainer}>
               <MonthCalendarView
                 memberId={activeMember?.memberId}
                 reminders={reminders}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
-                onOpenDay={(d) => {
-                  setSelectedDate(d);
-                  setDailyViewMode('by_date');
-                }}
+                hideHeader
+                onOpenDay={(d) => setSelectedDate(d)}
               />
-            </View>
-          ) : dailyViewMode === 'all' ? (
-            <View style={styles.sectionContainer}>
-              <DrugInteractionBanner medicationNames={activeMedicationNames} />
-              <AdherenceReportCard
-                memberId={activeMember?.memberId}
-                refreshKey={Object.keys(localStatuses).length + reminders.length}
-              />
-              <AllRemindersView
-                memberId={activeMember?.memberId}
-                memberName={activeMember?.displayName}
-                reminders={reminders}
-                canEdit={canOperateActiveMember}
-                onViewDetails={handleViewReminderDetails}
-                onEdit={handleEditReminder}
-                onDelete={handleDeleteReminder}
-              />
-            </View>
+              </View>
+              <View style={styles.sectionContainer}>
+                {dailyReminders.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
+                  </View>
+                ) : (
+                  dailyReminders.map(renderTimelineCard)
+                )}
+              </View>
+              <View style={styles.sectionContainer}>
+                <View style={styles.sectionTitleRow}>
+                  <Text style={styles.sectionTitle}>Lịch khám bệnh</Text>
+                  <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
+                </View>
+                {appointmentReminders.length > 0 ? (
+                  appointmentReminders.map(renderVaccinationCard)
+                ) : (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
+                  </View>
+                )}
+              </View>
+            </>
           ) : (
             <>
               {/* Lịch dùng thuốc hàng ngày (Daily Schedule) */}
               <View style={styles.sectionContainer}>
-                <View style={styles.dateHeaderRow}>
-                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(-7)}>
-                    <Text style={styles.dateNavBtnText}>‹</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity style={styles.dateCenterBtn} onPress={openDatePicker}>
-                    <Text style={styles.dateHeaderTitle}>
-                      {dayOfWeekName} · {formattedDayMonth}
-                    </Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity style={styles.dateNavBtn} onPress={() => changeDateByDays(7)}>
-                    <Text style={styles.dateNavBtnText}>›</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* DẢI LỊCH TUẦN TRỰC QUAN KÈM CHẤM MÀU SỰ KIỆN (COLOR-CODED AGENDA STRIP) */}
+                <View style={styles.schedulePanel}>
+                {dailyViewMode === 'week' && (
                 <View style={styles.weekStripRow}>
-                  {[-3, -2, -1, 0, 1, 2, 3].map((offset) => {
-                    const d = new Date(selectedDate);
+                  <TouchableOpacity
+                    style={styles.weekArrowBtn}
+                    onPress={() => changeDateByDays(-7)}
+                    activeOpacity={0.7}
+                    accessibilityLabel="Tuần trước"
+                  >
+                    <Text style={styles.weekArrowText}>‹</Text>
+                  </TouchableOpacity>
+                  {[0, 1, 2, 3, 4, 5, 6].map((offset) => {
+                    const d = new Date(weekStart);
                     d.setDate(d.getDate() + offset);
-                    const isSelected = offset === 0;
+                    const isSelected = getDateKey(d) === getDateKey(selectedDate);
                     const isToday = getDateKey(d) === getDateKey(new Date());
                     const dayLabel = DAY_SHORT_NAMES[d.getDay()];
                     const dayDots = getEventDotsForDate(d, reminders);
@@ -867,26 +812,42 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                       </TouchableOpacity>
                     );
                   })}
+                  <TouchableOpacity
+                    style={styles.weekArrowBtn}
+                    onPress={() => changeDateByDays(7)}
+                    activeOpacity={0.7}
+                    accessibilityLabel="Tuần sau"
+                  >
+                    <Text style={styles.weekArrowText}>›</Text>
+                  </TouchableOpacity>
                 </View>
+                )}
 
-                {/* Chú giải chấm màu theo 4 loại sự kiện y tế */}
-                <View style={styles.legendContainer}>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#10B981' }]} />
-                    <Text style={styles.legendText}>Thuốc</Text>
+                {(dailyViewMode === 'week' || dailyViewMode === 'by_date') && (
+                  <View style={styles.legendContainer}>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: REMINDER_COLORS.medication }]} />
+                      <Text style={styles.legendText}>Thuốc</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: REMINDER_COLORS.appointment }]} />
+                      <Text style={styles.legendText}>Khám bệnh</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: REMINDER_COLORS.vital }]} />
+                      <Text style={styles.legendText}>Đo chỉ số</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: REMINDER_COLORS.vaccine }]} />
+                      <Text style={styles.legendText}>Tiêm chủng</Text>
+                    </View>
+                    <View style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: REMINDER_COLORS.other }]} />
+                      <Text style={styles.legendText}>Khác</Text>
+                    </View>
                   </View>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#F59E0B' }]} />
-                    <Text style={styles.legendText}>Khám bệnh</Text>
-                  </View>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#EF4444' }]} />
-                    <Text style={styles.legendText}>Đo chỉ số</Text>
-                  </View>
-                  <View style={styles.legendItem}>
-                    <View style={[styles.legendDot, { backgroundColor: '#8B5CF6' }]} />
-                    <Text style={styles.legendText}>Khác</Text>
-                  </View>
+                )}
+
                 </View>
 
                 {/* BIG UPDATE: Cảnh báo Tương tác Thuốc Tự động (Medisafe Engine) */}
@@ -920,6 +881,15 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 
               {/* Chân trang (Footer) */}
             </>
+          )}
+
+          {activeMember?.memberId && (
+            <View style={styles.adherenceFooter}>
+              <AdherenceReportCard
+                memberId={activeMember.memberId}
+                refreshKey={Object.keys(localStatuses).length + reminders.length + selectedDate.getTime()}
+              />
+            </View>
           )}
         </ScrollView>
       )}
@@ -1247,8 +1217,47 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 };
 
 const styles = StyleSheet.create({
+  adherenceFooter: {
+    marginTop: 4,
+    marginBottom: spacing.md,
+  },
+  viewToolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 12,
+  },
+  periodPicker: {
+    flex: 1,
+    minWidth: 150,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  periodPickerIcon: {
+    fontSize: 13,
+    marginRight: 5,
+  },
+  periodPickerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  periodPickerChevron: {
+    fontSize: 13,
+    color: '#64748B',
+    marginLeft: 4,
+  },
   viewModeRow: {
     flexDirection: 'row',
+    width: 210,
     backgroundColor: '#F1F5F9',
     borderRadius: 12,
     padding: 4,
@@ -1292,7 +1301,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     backgroundColor: '#F8FAFC',
     padding: 6,
-    marginHorizontal: spacing.md,
+    marginHorizontal: 0,
     marginTop: 8,
     marginBottom: 4,
     borderRadius: 12,
@@ -1361,15 +1370,18 @@ const styles = StyleSheet.create({
   // BODY & SCROLL
   scrollBody: {
     flex: 1,
-    backgroundColor: '#FAFAFA',
+    backgroundColor: '#F3F4F6',
   },
   scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: 0,
+    paddingTop: 0,
     paddingBottom: 40,
   },
   sectionContainer: {
     marginBottom: 24,
+  },
+  schedulePanel: {
+    backgroundColor: 'transparent',
   },
   // DATE HEADER WITH NAV ARROWS
   dateHeaderRow: {
@@ -1516,13 +1528,26 @@ const styles = StyleSheet.create({
   weekStripRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 6,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#F1F5F9',
+    marginBottom: 10,
+    borderWidth: 0,
+    paddingHorizontal: 0,
+  },
+  weekArrowBtn: {
+    width: 24,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekArrowText: {
+    fontSize: 24,
+    lineHeight: 26,
+    color: '#64748B',
+    fontWeight: '500',
   },
   weekStripDay: {
     flex: 1,
@@ -1587,15 +1612,16 @@ const styles = StyleSheet.create({
   },
   legendContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    backgroundColor: 'transparent',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#E2E8F0',
+    paddingVertical: 8,
+    paddingHorizontal: 0,
+    marginBottom: 0,
+    gap: 10,
   },
   legendItem: {
     flexDirection: 'row',
@@ -1794,7 +1820,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    marginHorizontal: spacing.md,
+    marginHorizontal: 0,
     marginBottom: spacing.xs,
   },
   readOnlyBannerText: {

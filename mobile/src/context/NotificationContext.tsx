@@ -109,7 +109,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         }
       }
       if (data?.kind === 'vaccine-reminder' || data?.vaccineId) {
-        navigate('RemindersTab', { stream: 'vaccine' });
+        navigate('VaccineSchedule');
       }
       if (data?.reminderId) {
         const found = memberReminders.find((r) => r.id === data.reminderId);

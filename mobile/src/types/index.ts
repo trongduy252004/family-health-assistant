@@ -477,6 +477,7 @@ export type RootStackParamList = {
   };
   UserGuide: undefined;
   Reports: undefined;
+  VaccineSchedule: undefined;
 };
 
 export type AuthStackParamList = {
@@ -489,7 +490,7 @@ export type MainTabParamList = {
   HomeTab: undefined;
   VitalsTab: undefined;
   RecordsTab: undefined;
-  RemindersTab: { stream?: 'daily' | 'treatment' | 'vaccine'; selectedDate?: string } | undefined;
+  RemindersTab: { stream?: 'daily' | 'treatment'; selectedDate?: string } | undefined;
   ExpensesTab: undefined;
   AITab: undefined;
   ProfileTab: undefined;

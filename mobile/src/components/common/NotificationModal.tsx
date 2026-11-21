@@ -106,7 +106,7 @@ export const NotificationModal: React.FC = () => {
     }
 
     if (item.type === 'vaccine_schedule') {
-      navigate('RemindersTab', { stream: 'vaccine' });
+      navigate('VaccineSchedule');
     } else if (item.type === 'vitals_warning') {
       navigate('VitalsTab');
     } else if (item.type === 'insurance_expiry') {
@@ -240,7 +240,7 @@ export const NotificationModal: React.FC = () => {
                               onPress={() => {
                                 markAsRead(item.id);
                                 closeModal();
-                                navigate('RemindersTab', { stream: 'vaccine' });
+                                navigate('VaccineSchedule');
                               }}
                             >
                               <Text style={styles.completeNotifBtnText}>💉 Xem sổ tiêm chủng</Text>

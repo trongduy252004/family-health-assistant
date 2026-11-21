@@ -417,7 +417,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     <View style={styles.container}>
       <Header
         title="Family Health"
-        subtitle="Chăm sóc sức khỏe gia đình"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />
@@ -556,6 +555,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         </View>
 
         {/* 3. Lối tắt Thao tác nhanh */}
+        <View style={styles.quickActionsHeader}>
+          <Text style={[styles.sectionTitle, { fontSize: scaleFont(15) }]}>Chức năng nhanh</Text>
+        </View>
         <View style={styles.quickActionsRow}>
           <TouchableOpacity
             style={styles.quickActionBtn}
@@ -580,6 +582,19 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             </View>
             <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
               Lịch nhắc
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.quickActionBtn}
+            onPress={() => navigate('VaccineSchedule')}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.quickActionIcon, { backgroundColor: '#F3E8FF' }]}>
+              <Text style={styles.quickActionEmoji}>💉</Text>
+            </View>
+            <Text style={[styles.quickActionLabel, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              Tiêm chủng
             </Text>
           </TouchableOpacity>
 
@@ -662,9 +677,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   key={rem.id}
                   style={styles.todayReminderItem}
                   onPress={() =>
-                    navigation.navigate('RemindersTab', {
-                      stream: rem.reminder_type === 'vaccination' ? 'vaccine' : 'daily',
-                    })
+                    rem.reminder_type === 'vaccination'
+                      ? navigate('VaccineSchedule')
+                      : navigation.navigate('RemindersTab', { stream: 'daily' })
                   }
                   activeOpacity={0.8}
                 >
@@ -702,7 +717,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
         {/* 4b. AI chủ động: xu hướng sinh hiệu & tuân thủ uống thuốc của thành viên đang chọn */}
         {activeMember?.memberId && (
-          <View style={{ marginHorizontal: spacing.md }}>
+          <View style={{ marginHorizontal: 0 }}>
             <VitalsTrendInsightCard memberId={activeMember.memberId} refreshKey={vitals[0]?.id || vitals.length} compact />
             <AdherenceReportCard memberId={activeMember.memberId} compact />
           </View>
@@ -712,7 +727,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         {upcomingVaccines.length > 0 && (
           <TouchableOpacity
             style={styles.vaccineCompactCard}
-            onPress={() => navigation.navigate('RemindersTab', { stream: 'vaccine' })}
+            onPress={() => navigate('VaccineSchedule')}
             activeOpacity={0.85}
           >
             <Text style={{ fontSize: 20 }}>💉</Text>
@@ -1024,7 +1039,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   scrollContent: {
-    padding: spacing.md,
+    paddingHorizontal: 0,
+    paddingTop: spacing.sm,
     paddingBottom: 90,
   },
   overviewCard: {
@@ -1170,12 +1186,16 @@ const styles = StyleSheet.create({
   },
   quickActionsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
     marginBottom: spacing.md,
-    gap: 6,
+    gap: 8,
+  },
+  quickActionsHeader: {
+    marginBottom: spacing.xs,
   },
   quickActionBtn: {
-    flex: 1,
+    width: '31%',
     backgroundColor: colors.surface,
     borderRadius: 12,
     paddingVertical: 12,

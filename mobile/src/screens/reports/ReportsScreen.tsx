@@ -81,7 +81,7 @@ export const ReportsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <Header title="Báo cáo & thống kê" subtitle={activeMember?.familyName || 'Gia đình'} showBack onBackPress={() => navigation.goBack()} />
+      <Header title="Báo cáo & thống kê" showBack onBackPress={() => navigation.goBack()} />
 
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
         <View style={styles.periodRow}>

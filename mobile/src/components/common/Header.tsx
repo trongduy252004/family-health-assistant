@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { NotificationBellButton } from './NotificationBellButton';
-import { navigate } from '../../navigation/navigationRef';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, shadows } from '../../theme';
 
 interface HeaderProps {
   title: string;
@@ -31,7 +30,6 @@ export const Header: React.FC<HeaderProps> = ({
   const { user } = useAuth();
   const { families, activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
-  const [showGuideModal, setShowGuideModal] = useState(false);
 
   const hasFamily = Boolean(
     activeMember?.familyId &&
@@ -68,47 +66,19 @@ export const Header: React.FC<HeaderProps> = ({
 
         <View style={styles.rightControlsRow}>
           {rightAction ? <View style={styles.rightContainer}>{rightAction}</View> : null}
-          <TouchableOpacity
-            style={styles.helpBtn}
-            onPress={() => navigate('UserGuide')}
-            activeOpacity={0.75}
-            accessibilityLabel="Hướng dẫn sử dụng"
-          >
-            <Text style={styles.helpBtnText}>?</Text>
-          </TouchableOpacity>
+          {showMemberSelector ? (
+            <TouchableOpacity
+              style={styles.familyBtn}
+              onPress={onMemberSelectorPress}
+              activeOpacity={0.75}
+              accessibilityLabel="Quản lý nhóm gia đình"
+            >
+              <Text style={styles.familyBtnText}>{hasFamily ? '🏠' : '👥'}</Text>
+            </TouchableOpacity>
+          ) : null}
           <NotificationBellButton />
         </View>
       </View>
-
-      {showMemberSelector ? (
-        <View style={styles.memberRow}>
-          <TouchableOpacity
-            style={styles.memberPill}
-            onPress={onMemberSelectorPress}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.avatarCircle, !hasFamily && styles.avatarCircleUnjoined]}>
-              <Text style={[styles.avatarText, { fontSize: scaleFont(12) }]}>
-                {hasFamily ? '🏠' : '👥'}
-              </Text>
-            </View>
-            <View style={styles.memberInfo}>
-              <Text style={[styles.memberLabel, { fontSize: scaleFont(11) }]}>Nhóm gia đình:</Text>
-              <Text
-                style={[
-                  styles.memberName,
-                  { fontSize: scaleFont(13) },
-                  !hasFamily && styles.memberNameUnjoined,
-                ]}
-                numberOfLines={1}
-              >
-                {hasFamily ? (activeMember?.familyName || 'Gia đình') : 'Chưa có'}
-              </Text>
-            </View>
-            <Text style={[styles.chevronText, { fontSize: scaleFont(14) }]}>▾</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
     </View>
   );
 };
@@ -182,7 +152,7 @@ const styles = StyleSheet.create({
   rightContainer: {
     marginLeft: spacing.xs,
   },
-  helpBtn: {
+  familyBtn: {
     width: 36,
     height: 36,
     borderRadius: 18,
@@ -193,63 +163,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 8,
   },
-  helpBtnText: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.primary,
-  },
-  memberRow: {
-    marginTop: spacing.sm,
-  },
-  memberPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.primaryLight,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: spacing.xs + 2,
-    borderRadius: borderRadius.full,
-    borderWidth: 1,
-    borderColor: colors.primary + '30',
-  },
-  avatarCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.xs + 2,
-  },
-  avatarCircleUnjoined: {
-    backgroundColor: '#F59E0B',
-  },
-  avatarText: {
-    color: colors.textInverted,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  memberInfo: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  memberLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginRight: spacing.xs,
-  },
-  memberName: {
-    ...typography.bodyBold,
-    color: colors.primaryDark,
-    fontSize: 13,
-  },
-  memberNameUnjoined: {
-    color: '#D97706',
-    fontWeight: '700',
-  },
-  chevronText: {
-    fontSize: 14,
-    color: colors.primary,
-    marginLeft: spacing.xs,
+  familyBtnText: {
+    fontSize: 17,
   },
 });

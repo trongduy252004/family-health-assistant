@@ -130,7 +130,9 @@ Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.exam
 
 | Tên biến | Bắt buộc | Mô tả | Giá trị mẫu |
 | :--- | :---: | :--- | :--- |
-| `PORT` | Có | Cổng khởi chạy Backend API | `5000` |
+| `PORT` | Có | Cổng khởi chạy Backend API | `5001` |
+| `EMBEDDING_SERVICE_URL` | Không | URL FastAPI ViHealthBERT | `http://localhost:8001` |
+| `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine similarity FAQ | `0.55` |
 | `NODE_ENV` | Có | Môi trường thực thi | `development` / `production` |
 | `DATABASE_URL` | Tùy chọn | Chuỗi kết nối PostgreSQL (Neon / Supabase) | `postgresql://user:pass@host/db?sslmode=require` |
 | `JWT_SECRET` | Có | Khóa bí mật ký JWT Token | `family_health_secret_key_2026_jwt` |
@@ -160,6 +162,48 @@ npm install
 npm run dev
 # Server lắng nghe tại: http://localhost:5001/api
 # Kiểm tra trạng thái: http://localhost:5001/api/health
+```
+
+### Tích hợp ViHealthBERT embedding cho FAQ
+
+Chạy embedding service tại thư mục `ai-training/embedding_service`:
+
+```bash
+cd ai-training/embedding_service
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app:app --host 0.0.0.0 --port 8001
+```
+
+Kiểm tra service:
+
+```bash
+curl http://localhost:8001/health
+curl -X POST http://localhost:8001/embedding \
+  -H "Content-Type: application/json" \
+  -d '{"text":"Huyết áp cao thì nên làm gì"}'
+```
+
+Chạy cùng toàn bộ stack bằng Docker:
+
+```bash
+docker compose up --build
+```
+
+Backend đọc FAQ tại `backend/src/data/faq.json`, vector hóa câu hỏi bằng
+`demdecuong/vihealthbert-base-syllable`, rồi chọn câu FAQ có cosine similarity cao nhất.
+Nếu embedding service không khả dụng, backend tự động giữ RAG theo từ khóa hiện có.
+
+Chạy test:
+
+```bash
+cd ai-training/embedding_service
+pytest -q tests/test_embedding.py
+
+cd ../../backend
+npm run test:embedding
+npm run build
 ```
 
 ### 2. Khởi chạy Ứng dụng Di động (Mobile App)

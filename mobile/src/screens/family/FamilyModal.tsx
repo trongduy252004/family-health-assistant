@@ -1008,7 +1008,6 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     <Text style={styles.groupIconText}>🏠</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.groupBannerLabel}>Nhóm gia đình hiện tại:</Text>
                     <Text style={styles.groupBannerTitle}>
                       {currentFamilyName || 'Gia đình của tôi'}
                     </Text>

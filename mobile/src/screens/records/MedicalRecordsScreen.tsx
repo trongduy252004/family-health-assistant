@@ -29,13 +29,12 @@ import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { parseDocumentImages } from '../../utils/cameraHelper';
 
-type FilterKey = 'all' | 'exam' | 'lab_test' | 'inpatient' | 'vaccination';
+type FilterKey = 'all' | 'exam' | 'lab_test' | 'inpatient';
 const FILTERS: { key: FilterKey; label: string }[] = [
   { key: 'all', label: 'Tất cả' },
   { key: 'exam', label: '🩺 Khám' },
   { key: 'lab_test', label: '🧪 Xét nghiệm' },
   { key: 'inpatient', label: '🏥 Nằm viện' },
-  { key: 'vaccination', label: '💉 Tiêm chủng' },
 ];
 const TYPE_META: Record<RecordType, { icon: string; label: string }> = {
   new_exam: { icon: '🩺', label: 'Khám bệnh' },
@@ -87,6 +86,7 @@ export const MedicalRecordsScreen: React.FC = () => {
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedRecordType, setSelectedRecordType] = useState<FilterKey>('all');
+  const [showTypeFilterModal, setShowTypeFilterModal] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Phân trang danh sách bệnh án: hiển thị 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
@@ -581,18 +581,20 @@ export const MedicalRecordsScreen: React.FC = () => {
             </TouchableOpacity>
           ) : null}
         </View>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.filterChipRow}>
-        {FILTERS.map((f) => (
-          <TouchableOpacity
-            key={f.key}
-            style={[styles.filterChip, selectedRecordType === f.key && styles.filterChipActive]}
-            onPress={() => setSelectedRecordType(f.key)}
+        <TouchableOpacity
+          style={[styles.filterBtn, selectedRecordType !== 'all' && styles.filterBtnActive]}
+          onPress={() => setShowTypeFilterModal(true)}
+          activeOpacity={0.7}
+        >
+          <Text style={styles.filterBtnIcon}>≡</Text>
+          <Text
+            style={[styles.filterBtnText, selectedRecordType !== 'all' && styles.filterBtnTextActive]}
+            numberOfLines={1}
           >
-            <Text style={[styles.filterChipText, selectedRecordType === f.key && styles.filterChipTextActive]}>{f.label}</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+            {FILTERS.find((f) => f.key === selectedRecordType)?.label || 'Tất cả'}
+          </Text>
+        </TouchableOpacity>
+      </View>
     </>
   );
 
@@ -600,7 +602,6 @@ export const MedicalRecordsScreen: React.FC = () => {
     <View style={styles.container}>
       <Header
         title="Hồ sơ Bệnh án"
-        subtitle="Khám bệnh, xét nghiệm, nằm viện, tiêm chủng"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -698,6 +699,46 @@ export const MedicalRecordsScreen: React.FC = () => {
         }}
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
+
+      <Modal
+        visible={showTypeFilterModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTypeFilterModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowTypeFilterModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.filterModalCard}>
+              <Text style={styles.filterModalTitle}>Loại bệnh án</Text>
+              {FILTERS.map((filter) => {
+                const active = selectedRecordType === filter.key;
+                return (
+                  <TouchableOpacity
+                    key={filter.key}
+                    style={[styles.filterOptionRow, active && styles.filterOptionRowActive]}
+                    onPress={() => {
+                      setSelectedRecordType(filter.key);
+                      setShowTypeFilterModal(false);
+                    }}
+                  >
+                    <Text style={styles.filterOptionIcon}>
+                      {filter.key === 'all' ? '📋' : filter.label.split(' ')[0]}
+                    </Text>
+                    <Text style={[styles.filterOptionText, active && styles.filterOptionTextActive]}>
+                      {filter.key === 'all' ? 'Tất cả' : filter.label.replace(/^[^ ]+\s*/, '')}
+                    </Text>
+                    {active ? <Text style={styles.checkmarkIcon}>✓</Text> : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Action Menu Modal (3 dots options: Sửa / Xóa) */}
       <Modal visible={showActionModal} transparent animationType="fade" onRequestClose={() => setShowActionModal(false)}>
@@ -916,7 +957,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 0,
   },
   addIconBtn: {
     width: 36,

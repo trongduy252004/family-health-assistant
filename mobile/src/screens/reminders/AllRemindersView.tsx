@@ -32,12 +32,12 @@ interface Props {
 
 const TYPE_META: Record<string, { icon: string; label: string; color: string }> = {
   medication: { icon: '💊', label: 'Uống thuốc', color: '#10B981' },
-  buy_medicine: { icon: '🛒', label: 'Mua thuốc', color: '#8B5CF6' },
+  buy_medicine: { icon: '🛒', label: 'Mua thuốc', color: '#6B7280' },
   appointment: { icon: '🏥', label: 'Khám bệnh', color: '#F59E0B' },
   checkup: { icon: '🩺', label: 'Tái khám', color: '#F59E0B' },
-  vital_check: { icon: '❤️', label: 'Đo chỉ số', color: '#EF4444' },
+  vital_check: { icon: '❤️', label: 'Đo chỉ số', color: '#8B5CF6' },
   vaccination: { icon: '💉', label: 'Tiêm chủng', color: '#0284C7' },
-  other: { icon: '🔔', label: 'Khác', color: '#8B5CF6' },
+  other: { icon: '🔔', label: 'Khác', color: '#6B7280' },
 };
 
 const TYPE_FILTERS: { key: TypeFilter; label: string }[] = [

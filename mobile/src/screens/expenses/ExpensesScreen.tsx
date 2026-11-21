@@ -336,7 +336,6 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
     <View style={styles.container}>
       <Header
         title="Chi phí & bảo hiểm"
-        subtitle={activeMember?.displayName ? `${activeMember.displayName} · 2026` : 'Toàn gia đình · 2026'}
         showBack={!!onClose}
         onBackPress={onClose}
         showMemberSelector
@@ -352,7 +351,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
         }
       />
 
-      <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs }} />
+      <MemberSelectorBar style={{ marginHorizontal: 0, marginTop: spacing.xs, marginBottom: spacing.xs }} />
 
       <ScrollView
         style={styles.body}

@@ -17,8 +17,6 @@ import { WarningBadge } from '../../components/common/WarningBadge';
 import { TrendChart, ChartDataPoint, TimeRange } from '../../components/common/TrendChart';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
-import { AIAssistantBubble } from '../../components/common/AIAssistantBubble';
-import { AIVitalsModal } from '../../components/common/AIVitalsModal';
 import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { VitalHistoryCard } from '../../components/vitals/VitalHistoryCard';
 import { AddVitalModal } from './AddVitalModal';
@@ -64,7 +62,6 @@ export const VitalsScreen: React.FC = () => {
   const [timeframe, setTimeframe] = useState<TimeRange>('7d');
   const [selectedVitalType, setSelectedVitalType] = useState<VitalTypeKey>('blood_pressure');
   const [showVitalTypeModal, setShowVitalTypeModal] = useState(false);
-  const [showAIVitalsModal, setShowAIVitalsModal] = useState(false);
 
   // Chức năng lọc lịch sử theo ngày (Chọn trực tiếp qua lịch)
   const [historyFilterMode, setHistoryFilterMode] = useState<HistoryFilterMode>('all');
@@ -469,7 +466,6 @@ export const VitalsScreen: React.FC = () => {
     <View style={styles.container}>
       <Header
         title="Nhật ký Sinh hiệu"
-        subtitle="Theo dõi & Biểu đồ xu hướng chỉ số"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
@@ -483,7 +479,7 @@ export const VitalsScreen: React.FC = () => {
 
       <View style={styles.body}>
         {/* Thanh chọn nhanh thành viên gia đình */}
-        <MemberSelectorBar style={{ marginHorizontal: spacing.md, marginTop: spacing.xs, marginBottom: spacing.xs }} />
+        <MemberSelectorBar style={{ marginHorizontal: 0, marginTop: spacing.xs, marginBottom: spacing.xs }} />
 
         {/* Thông báo chế độ chỉ xem khi không có quyền thao tác */}
         {!canOperateActiveMember && (
@@ -515,37 +511,8 @@ export const VitalsScreen: React.FC = () => {
             ListFooterComponent={renderListFooter}
             ListHeaderComponent={
               <View style={styles.chartSection}>
-                {/* Trợ lý AI Cảnh báo Sức khỏe Chủ động */}
-                <AIAssistantBubble
-                  memberName={activeMember?.displayName || 'Thành viên'}
-                  latestVital={
-                    // Ưu tiên lần đo gần nhất có huyết áp (lần đo mới nhất có thể chỉ là đường huyết / cân nặng)
-                    vitals.find((v: any) => (v.systolic_bp ?? v.systolicBp) && (v.diastolic_bp ?? v.diastolicBp)) ||
-                    (vitals.length > 0 ? vitals[0] : null)
-                  }
-                  onRecordVital={canOperateActiveMember ? () => setShowAddModal(true) : undefined}
-                />
-
                 {/* AI phân tích xu hướng sinh hiệu 7/30/90 ngày & cảnh báo sớm */}
                 <VitalsTrendInsightCard memberId={activeMember?.memberId} refreshKey={vitals[0]?.id || vitals.length} />
-
-                {/* Banner Đánh giá Sinh hiệu chuẩn WHO từ AI */}
-                <TouchableOpacity
-                  style={styles.aiEvalBanner}
-                  onPress={() => setShowAIVitalsModal(true)}
-                  activeOpacity={0.85}
-                >
-                  <View style={styles.aiEvalBannerLeft}>
-                    <Text style={styles.aiEvalBannerIcon}>🤖</Text>
-                    <View>
-                      <Text style={styles.aiEvalBannerTitle}>AI Đánh giá chuẩn WHO</Text>
-                      <Text style={styles.aiEvalBannerSub}>
-                        Phân tích tự động nguy cơ tim mạch, chuyển hóa & BMI
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.aiEvalBannerArrow}>Xem ›</Text>
-                </TouchableOpacity>
 
                 {selectedVitalType === 'other' ? (
                   <View style={styles.otherChartCard}>
@@ -792,12 +759,6 @@ export const VitalsScreen: React.FC = () => {
         </TouchableOpacity>
       </Modal>
 
-      <AIVitalsModal
-        visible={showAIVitalsModal}
-        onClose={() => setShowAIVitalsModal(false)}
-        activeMember={activeMember}
-        latestVitals={vitals.length > 0 ? vitals[0] : null}
-      />
       <AddVitalModal
         visible={showAddModal}
         initialData={editingVital}
@@ -823,7 +784,7 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: 0,
   },
   addIconBtn: {
     width: 36,
@@ -844,44 +805,6 @@ const styles = StyleSheet.create({
   },
   chartSection: {
     marginBottom: spacing.md,
-  },
-  aiEvalBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#EEF2FF',
-    borderRadius: 14,
-    padding: 12,
-    marginTop: 10,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#C7D2FE',
-    ...shadows.small,
-  },
-  aiEvalBannerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  aiEvalBannerIcon: {
-    fontSize: 24,
-    marginRight: 10,
-  },
-  aiEvalBannerTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#3730A3',
-  },
-  aiEvalBannerSub: {
-    fontSize: 11,
-    color: '#4F46E5',
-    marginTop: 2,
-  },
-  aiEvalBannerArrow: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#4F46E5',
-    marginLeft: 8,
   },
   vitalTypeDropdownBtn: {
     flexDirection: 'row',

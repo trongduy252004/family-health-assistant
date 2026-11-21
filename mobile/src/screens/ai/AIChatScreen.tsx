@@ -403,7 +403,6 @@ export const AIChatScreen: React.FC = () => {
       {/* HEADER CHUẨN ĐỒNG BỘ TOÀN HỆ THỐNG */}
       <Header
         title="Trợ lý Bác sĩ AI"
-        subtitle="Hỏi đáp y tế chuẩn WHO & Khám đa phương thức"
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />

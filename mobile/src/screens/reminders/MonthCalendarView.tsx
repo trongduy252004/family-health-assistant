@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Reminder } from '../../types';
 import { isReminderActiveOnDate } from '../../utils/datetime';
 import { vaccineService } from '../../api/vaccine.service';
+import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
 
 /**
  * Lịch tháng trực quan: mỗi ngày hiện chấm màu theo loại lịch (uống thuốc, tái khám/khám, xét nghiệm/đo chỉ số,
@@ -12,11 +13,11 @@ import { vaccineService } from '../../api/vaccine.service';
 type Category = 'medication' | 'appointment' | 'lab' | 'vaccine' | 'other';
 
 const CATEGORY_META: Record<Category, { color: string; label: string }> = {
-  medication: { color: '#10B981', label: 'Uống thuốc' },
-  appointment: { color: '#F59E0B', label: 'Khám / tái khám' },
-  lab: { color: '#EF4444', label: 'Xét nghiệm' },
-  vaccine: { color: '#8B5CF6', label: 'Tiêm chủng' },
-  other: { color: '#94A3B8', label: 'Đo chỉ số / khác' },
+  medication: { color: REMINDER_COLORS.medication, label: 'Uống thuốc' },
+  appointment: { color: REMINDER_COLORS.appointment, label: 'Khám bệnh' },
+  lab: { color: REMINDER_COLORS.vital, label: 'Đo chỉ số' },
+  vaccine: { color: REMINDER_COLORS.vaccine, label: 'Tiêm chủng' },
+  other: { color: REMINDER_COLORS.other, label: 'Khác' },
 };
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -24,11 +25,11 @@ const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const SORT_PRIORITY: Record<Category, number> = { appointment: 0, lab: 1, vaccine: 2, other: 3, medication: 4 };
 
 const categoryOf = (r: Reminder): Category => {
-  const t = r.reminder_type as string;
-  if (t === 'medication') return 'medication';
-  if (t === 'appointment' || t === 'checkup') return 'appointment';
-  if (t === 'lab_test' || (t !== 'vital_check' && (r.title || '').toLowerCase().includes('xét nghiệm'))) return 'lab';
-  if (t === 'vaccination') return 'vaccine';
+  const category = getReminderColorCategory(r);
+  if (category === 'vital') return 'lab';
+  if (category === 'vaccine') return 'vaccine';
+  if (category === 'appointment') return 'appointment';
+  if (category === 'medication') return 'medication';
   return 'other';
 };
 
@@ -39,6 +40,7 @@ interface DayEvent {
   category: Category;
   title: string;
   time?: string;
+  notes?: string;
 }
 
 interface Props {
@@ -47,11 +49,24 @@ interface Props {
   selectedDate: Date;
   onSelectDate: (d: Date) => void;
   onOpenDay: (d: Date) => void;
+  hideHeader?: boolean;
 }
 
-export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, selectedDate, onSelectDate, onOpenDay }) => {
+export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, selectedDate, onSelectDate, onOpenDay, hideHeader = false }) => {
   const [cursor, setCursor] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const [vaccineDoses, setVaccineDoses] = useState<{ id: string; date: string; title: string }[]>([]);
+
+  useEffect(() => {
+    setCursor((current) => {
+      if (
+        current.getFullYear() === selectedDate.getFullYear() &&
+        current.getMonth() === selectedDate.getMonth()
+      ) {
+        return current;
+      }
+      return new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
+    });
+  }, [selectedDate]);
 
   // Mũi tiêm đã hẹn / sắp tới trong Sổ tiêm chủng
   useEffect(() => {
@@ -101,6 +116,7 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
           category: categoryOf(r),
           title: r.title,
           time: (r.reminder_times || []).map((t) => String(t).slice(0, 5)).join(', '),
+          notes: (r.notes || '').replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim(),
         });
       });
       vaccineDoses.filter((v) => v.date === k).forEach((v) => evs.push({ id: `vac-${v.id}`, category: 'vaccine', title: `Tiêm ${v.title}` }));
@@ -123,7 +139,7 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.headerRow}>
+      {!hideHeader && <View style={styles.headerRow}>
         <TouchableOpacity style={styles.navBtn} onPress={() => shiftMonth(-1)}>
           <Text style={styles.navText}>‹</Text>
         </TouchableOpacity>
@@ -141,7 +157,7 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
         <TouchableOpacity style={styles.navBtn} onPress={() => shiftMonth(1)}>
           <Text style={styles.navText}>›</Text>
         </TouchableOpacity>
-      </View>
+      </View>}
 
       <View style={styles.weekRow}>
         {WEEKDAYS.map((w) => (
@@ -188,36 +204,6 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
         ))}
       </View>
 
-      <View style={styles.agenda}>
-        <View style={styles.agendaHeader}>
-          <Text style={styles.agendaTitle}>
-            {selectedKey === todayKey ? 'Hôm nay' : `Ngày ${selectedDate.getDate()}/${selectedDate.getMonth() + 1}`} · {selectedEvents.length} lịch
-          </Text>
-          <TouchableOpacity onPress={() => onOpenDay(selectedDate)}>
-            <Text style={styles.agendaLink}>Xem theo ngày ›</Text>
-          </TouchableOpacity>
-        </View>
-        {selectedEvents.length === 0 ? (
-          <Text style={styles.emptyText}>Không có lịch nào trong ngày này.</Text>
-        ) : (
-          [...selectedEvents]
-            .sort((a, b) => SORT_PRIORITY[a.category] - SORT_PRIORITY[b.category] || (a.time || '').localeCompare(b.time || ''))
-            .map((e) => (
-              <View key={e.id} style={styles.agendaItem}>
-                <View style={[styles.agendaBar, { backgroundColor: CATEGORY_META[e.category].color }]} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.agendaItemTitle} numberOfLines={2}>
-                    {e.title}
-                  </Text>
-                  <Text style={styles.agendaItemSub}>
-                    {CATEGORY_META[e.category].label}
-                    {e.time ? ` · ${e.time}` : ''}
-                  </Text>
-                </View>
-              </View>
-            ))
-        )}
-      </View>
     </View>
   );
 };
@@ -225,15 +211,15 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
 const styles = StyleSheet.create({
   wrap: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', padding: 12 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  navBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-  navText: { fontSize: 22, color: '#334155', marginTop: -2 },
+  navBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0FDFA', alignItems: 'center', justifyContent: 'center' },
+  navText: { fontSize: 22, color: '#129477', marginTop: -2 },
   monthTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
   weekRow: { flexDirection: 'row', marginBottom: 4 },
   weekText: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: '#64748B' },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4, minHeight: 48 },
   dayBubble: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  dayBubbleImportant: { backgroundColor: '#FFF7E6' },
+  dayBubbleImportant: { backgroundColor: '#ECFDF5' },
   dayBubbleToday: { borderWidth: 1.5, borderColor: '#129477' },
   dayBubbleSelected: { backgroundColor: '#129477' },
   dayNum: { fontSize: 14, color: '#0F172A', fontWeight: '600' },
@@ -249,8 +235,74 @@ const styles = StyleSheet.create({
   agendaTitle: { fontSize: 14, fontWeight: '700', color: '#0F172A' },
   agendaLink: { fontSize: 13, fontWeight: '600', color: '#129477' },
   emptyText: { fontSize: 13, color: '#94A3B8', paddingVertical: 8 },
-  agendaItem: { flexDirection: 'row', gap: 10, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#F1F5F9' },
-  agendaBar: { width: 4, borderRadius: 2 },
-  agendaItemTitle: { fontSize: 14, color: '#0F172A', fontWeight: '600' },
-  agendaItemSub: { fontSize: 12, color: '#64748B', marginTop: 2 },
+  agendaItem: {
+    flexDirection: 'row',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  agendaAccent: {
+    width: 4,
+    borderRadius: 2,
+    marginLeft: -16,
+    marginRight: 12,
+  },
+  agendaItemHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  agendaTypePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  agendaTypeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginRight: 5,
+  },
+  agendaTypeText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  agendaTime: {
+    fontSize: 14,
+    color: '#111827',
+    fontWeight: '700',
+  },
+  agendaItemTitle: {
+    marginTop: 10,
+    marginBottom: 8,
+    fontSize: 15,
+    color: '#1F2937',
+    fontWeight: '700',
+  },
+  agendaNoteRow: {
+    flexDirection: 'row',
+  },
+  agendaNoteLabel: {
+    width: '30%',
+    color: '#6B7280',
+    fontSize: 13,
+  },
+  agendaNoteText: {
+    width: '70%',
+    color: '#111827',
+    fontSize: 13,
+    fontWeight: '500',
+  },
 });
