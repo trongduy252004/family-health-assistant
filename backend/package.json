@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-data.js",
     "start": "node dist/server.js",
     "seed": "node scripts/seed_master_all_cases.js",
     "seed:bulk": "node scripts/seed_bulk_demo_data.js",
