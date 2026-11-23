@@ -371,6 +371,15 @@ const initDbSchema = async () => {
       ALTER TABLE vital_signs ADD COLUMN IF NOT EXISTS custom_vital_value VARCHAR(100);
       ALTER TABLE family_members ALTER COLUMN role TYPE VARCHAR(50);
       ALTER TABLE family_members ALTER COLUMN relationship TYPE VARCHAR(50);
+      -- Chuẩn hóa tên vai trò hiển thị; giữ role kỹ thuật owner/deputy/member không đổi.
+      UPDATE family_members
+      SET relationship = regexp_replace(
+        regexp_replace(relationship, 'Chủ hộ', 'Trưởng nhóm', 'gi'),
+        'Phó chủ hộ|Phó chủ', 'Phó nhóm', 'gi'
+      )
+      WHERE relationship ILIKE '%Chủ hộ%'
+         OR relationship ILIKE '%Phó chủ hộ%'
+         OR relationship ILIKE '%Phó chủ%';
 
       -- Cho phép family_id = NULL khi người dùng chưa tham gia nhóm hoặc rời nhóm để bảo toàn 100% dữ liệu cá nhân
       ALTER TABLE family_members ALTER COLUMN family_id DROP NOT NULL;

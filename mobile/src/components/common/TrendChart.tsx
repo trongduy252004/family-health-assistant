@@ -187,6 +187,29 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   };
 
   const getXCoord = (index: number) => {
+    const timedRange = selectedRange === '1y' || selectedRange === '3y' || selectedRange === 'all';
+    const timestamp = timedRange && data[index]?.measuredAt
+      ? new Date(data[index].measuredAt as string).getTime()
+      : NaN;
+
+    if (timedRange && Number.isFinite(timestamp)) {
+      const timestamps = data
+        .map((point) => point.measuredAt ? new Date(point.measuredAt).getTime() : NaN)
+        .filter((value) => Number.isFinite(value));
+
+      if (timestamps.length > 0) {
+        const domainStart = Math.min(...timestamps);
+        const domainEnd = Math.max(
+          new Date().getTime(),
+          domainStart,
+          ...timestamps
+        );
+        const span = Math.max(domainEnd - domainStart, 1);
+        const ratio = Math.max(0, Math.min(1, (timestamp - domainStart) / span));
+        return paddingLeft + ratio * plotWidth;
+      }
+    }
+
     if (data.length <= 1) return paddingLeft + plotWidth / 2;
     return paddingLeft + (index / (data.length - 1)) * plotWidth;
   };

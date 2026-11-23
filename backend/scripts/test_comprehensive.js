@@ -41,7 +41,7 @@ async function runComprehensiveTests() {
     const noTokenRes = await fetch(`${API_BASE}/family/my-families`);
     record('Auth & RBAC', 'Chặn truy cập dữ liệu khi thiếu JWT Token (401)', noTokenRes.status === 401, `Status: ${noTokenRes.status}`);
 
-    // Test 1.3: Đăng nhập Chủ hộ hợp lệ (Expected 200)
+    // Test 1.3: Đăng nhập Trưởng nhóm hợp lệ (Expected 200)
     const dadLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -49,9 +49,9 @@ async function runComprehensiveTests() {
     });
     const dadData = await dadLoginRes.json();
     const dadToken = dadData.token;
-    record('Auth & RBAC', 'Chủ hộ (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.full_name}`);
+    record('Auth & RBAC', 'Trưởng nhóm (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.full_name}`);
 
-    // Test 1.4: Đăng nhập Phó chủ hộ hợp lệ (Expected 200)
+    // Test 1.4: Đăng nhập Phó nhóm hợp lệ (Expected 200)
     const momLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -59,7 +59,7 @@ async function runComprehensiveTests() {
     });
     const momData = await momLoginRes.json();
     const momToken = momData.token;
-    record('Auth & RBAC', 'Phó chủ hộ (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.full_name}`);
+    record('Auth & RBAC', 'Phó nhóm (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.full_name}`);
 
     // Test 1.5: Đăng nhập Thành viên con trai hợp lệ (Expected 200)
     const sonLoginRes = await fetch(`${API_BASE}/auth/login`, {

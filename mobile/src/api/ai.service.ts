@@ -62,9 +62,18 @@ export const aiService = {
     return response.data.data;
   },
 
-  async getChatHistory(): Promise<AIChatMessage[]> {
-    const response = await apiClient.get<{ history: AIChatMessage[] }>('/ai/history');
-    return response.data.history;
+  async getChatHistory(limit = 20, offset = 0): Promise<{
+    history: AIChatMessage[];
+    hasMore: boolean;
+  }> {
+    const response = await apiClient.get<{
+      history: AIChatMessage[];
+      hasMore: boolean;
+    }>('/ai/history', { params: { limit, offset } });
+    return {
+      history: response.data.history,
+      hasMore: response.data.hasMore,
+    };
   },
 
   async symptomTriage(payload: {

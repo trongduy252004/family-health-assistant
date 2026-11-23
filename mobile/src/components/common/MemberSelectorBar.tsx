@@ -61,8 +61,6 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
             : (m.relationship && m.relationship !== 'Thành viên'
               ? m.relationship
               : (m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'));
-          if (roleOrRel === 'Chủ hộ') roleOrRel = 'Trưởng nhóm';
-          if (roleOrRel === 'Phó chủ' || roleOrRel === 'Phó chủ hộ') roleOrRel = 'Phó nhóm';
 
           return (
             <TouchableOpacity

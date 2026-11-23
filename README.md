@@ -24,7 +24,7 @@
 | Phân hệ / Vai trò | Email đăng nhập | Mật khẩu | Họ và tên | Chức năng kiểm thử chính |
 | :--- | :--- | :---: | :--- | :--- |
 | **Trưởng nhóm (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền, cấp cứu SOS |
-| **Phó chủ (Deputy)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Tạo đơn thuốc, ghi nhận sinh hiệu, theo dõi tuân thủ |
+| **Phó nhóm (Deputy)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Tạo đơn thuốc, ghi nhận sinh hiệu, theo dõi tuân thủ |
 | **Thành viên (Member)**| `trongduysv7@gmail.com` | `Password123!` | Đào Trọng Duy (Con) | Hồ sơ cá nhân, đo sinh hiệu, tư vấn Bác sĩ AI |
 
 ---

@@ -46,6 +46,11 @@ export const AIChatScreen: React.FC = () => {
   const [showToolsMenuModal, setShowToolsMenuModal] = useState(false);
   const [dismissGuardrail, setDismissGuardrail] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const loadedHistoryCountRef = useRef(0);
+  const didInitialScrollRef = useRef(false);
+  const loadingOlderRef = useRef(false);
 
   const flatListRef = useRef<FlatList>(null);
 
@@ -76,9 +81,12 @@ export const AIChatScreen: React.FC = () => {
 
   const fetchHistory = useCallback(async () => {
     try {
-      const history = await aiService.getChatHistory();
+      const { history, hasMore } = await aiService.getChatHistory(20, 0);
+      loadedHistoryCountRef.current = history.length;
+      setHistoryHasMore(hasMore);
+      didInitialScrollRef.current = false;
       if (history.length > 0) {
-        const formatted: AIChatMessage[] = history.reverse().map((h) => ({
+        const formatted: AIChatMessage[] = history.map((h) => ({
           id: h.id,
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
           content: h.content,
@@ -105,6 +113,33 @@ export const AIChatScreen: React.FC = () => {
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  const loadOlderHistory = useCallback(async () => {
+    if (loadingOlderRef.current || !historyHasMore) return;
+    loadingOlderRef.current = true;
+    setLoadingOlder(true);
+    try {
+      const offset = loadedHistoryCountRef.current;
+      const { history, hasMore } = await aiService.getChatHistory(20, offset);
+      if (history.length > 0) {
+        const formatted: AIChatMessage[] = history.map((h) => ({
+          id: h.id,
+          role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
+          content: h.content,
+          intent: h.intent,
+          created_at: h.created_at,
+        }));
+        setMessages((prev) => [...formatted, ...prev]);
+        loadedHistoryCountRef.current += formatted.length;
+      }
+      setHistoryHasMore(hasMore);
+    } catch (e) {
+      console.warn('Lỗi tải thêm lịch sử chat AI:', e);
+    } finally {
+      loadingOlderRef.current = false;
+      setLoadingOlder(false);
+    }
+  }, [historyHasMore, loadingOlder]);
 
   const handleSendPrompt = async (
     questionText: string,
@@ -252,6 +287,12 @@ export const AIChatScreen: React.FC = () => {
   const renderListHeader = () => {
     return (
       <View style={styles.listHeaderContainer}>
+        {loadingOlder && (
+          <View style={styles.oldMessagesLoading}>
+            <ActivityIndicator size="small" color="#0D9488" />
+            <Text style={styles.oldMessagesLoadingText}>Đang tải tin nhắn trước...</Text>
+          </View>
+        )}
         {/* Banner lưu ý an toàn y tế (cuộn tự nhiên cùng tin nhắn) */}
         {!dismissGuardrail && (
           <View style={styles.inlineGuardrailBanner}>
@@ -417,7 +458,19 @@ export const AIChatScreen: React.FC = () => {
           renderItem={renderMessageBubble}
           ListHeaderComponent={renderListHeader}
           contentContainerStyle={styles.chatContent}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
+          maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 10 }}
+          onContentSizeChange={() => {
+            if (!didInitialScrollRef.current) {
+              didInitialScrollRef.current = true;
+              setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
+            }
+          }}
+          onScroll={({ nativeEvent }) => {
+            if (nativeEvent.contentOffset.y <= 20 && didInitialScrollRef.current) {
+              loadOlderHistory();
+            }
+          }}
+          scrollEventThrottle={200}
         />
 
         {loading && (
@@ -644,6 +697,17 @@ const styles = StyleSheet.create({
   // List Header (Cuộn tự nhiên cùng tin nhắn)
   listHeaderContainer: {
     marginBottom: 10,
+  },
+  oldMessagesLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 8,
+  },
+  oldMessagesLoadingText: {
+    color: '#64748B',
+    fontSize: 12,
   },
   inlineGuardrailBanner: {
     flexDirection: 'row',

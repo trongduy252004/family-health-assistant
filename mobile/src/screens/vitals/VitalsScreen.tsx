@@ -190,11 +190,15 @@ export const VitalsScreen: React.FC = () => {
       return da - db;
     });
 
-    if (timeframe === 'all') {
+    if (timeframe === 'all' || timeframe === '1y' || timeframe === '3y') {
       return sorted.map((v) => {
         const dateStr = v.measured_at || v.measuredAt || '';
         const d = new Date(dateStr);
-        const label = isNaN(d.getTime()) ? '' : `${d.getDate()}/${d.getMonth() + 1}`;
+        const label = isNaN(d.getTime())
+          ? ''
+          : timeframe === 'all'
+            ? `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
+            : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
         const detailedDateStr = isNaN(d.getTime())
           ? ''
           : `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;

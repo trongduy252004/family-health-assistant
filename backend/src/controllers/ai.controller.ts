@@ -71,18 +71,31 @@ export const prescriptionScanHandler = async (req: AuthRequest, res: Response): 
 
 export const getConversationHistory = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
-
   try {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
+    const offset = Math.max(0, Number(req.query.offset) || 0);
     const result = await pool.query(
-      `SELECT id, role, content, intent, created_at 
-       FROM ai_conversations 
-       WHERE user_id = $1 
-       ORDER BY created_at DESC 
-       LIMIT 30`,
-      [userId]
+      `WITH page AS (
+         SELECT id, role, content, intent, created_at
+         FROM ai_conversations
+         WHERE user_id = $1
+         ORDER BY created_at DESC
+         LIMIT $2 OFFSET $3
+       )
+       SELECT id, role, content, intent, created_at
+       FROM page
+       ORDER BY created_at ASC`,
+      [userId, limit + 1, offset]
     );
 
-    res.status(200).json({ history: result.rows });
+    const hasMore = result.rows.length > limit;
+    const history = hasMore ? result.rows.slice(-limit) : result.rows;
+    res.status(200).json({
+      history,
+      hasMore,
+      limit,
+      offset,
+    });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy lịch sử tư vấn AI.', error: (error as Error).message });
   }

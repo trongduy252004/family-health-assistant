@@ -1124,8 +1124,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   ) : (
                     currentFamilyMembers.map((fam) => {
                       const isSelected = activeMember?.memberId === fam.member_id;
-                      const isOwner = fam.role === 'owner' || (fam.relationship || '').includes('Trưởng nhóm') || (fam.relationship || '').includes('Chủ hộ');
-                      const isDeputy = !isOwner && (fam.role === 'deputy' || fam.role === 'caregiver' || (fam.relationship || '').includes('Phó nhóm') || (fam.relationship || '').includes('Phó chủ'));
+                      const isOwner = fam.role === 'owner' || (fam.relationship || '').includes('Trưởng nhóm');
+                      const isDeputy = !isOwner && (fam.role === 'deputy' || fam.role === 'caregiver' || (fam.relationship || '').includes('Phó nhóm'));
                       const isDependent = Boolean(fam.is_dependent);
 
                       // Tên hiển thị sạch sẽ theo đúng yêu cầu

@@ -1,7 +1,7 @@
 /**
  * MASTER SEED SCRIPT: BỘ DỮ LIỆU THỬ NGHIỆM THẬT & LỚN (12 THÁNG - 3 THẾ HỆ - 6 THÀNH VIÊN)
  * Dự án: Family Health Assistant with AI 4.0
- * Chỉ sử dụng đúng 3 Actor người dùng thực tế (Chủ hộ, Phó chủ hộ, Thành viên) + 3 Hồ sơ phụ thuộc.
+ * Chỉ sử dụng đúng 3 Actor người dùng thực tế (Trưởng nhóm, Phó nhóm, Thành viên) + 3 Hồ sơ phụ thuộc.
  * Không có tài khoản Admin thừa.
  */
 
@@ -132,8 +132,8 @@ async function seedMaster() {
     const members = [
       { name: 'Hoàng Văn Tuân', role: 'member', isDep: true, rel: 'Ông (ngoại)', dob: '1954-08-15', userId: null, managedBy: dadId },
       { name: 'Nguyễn Thị Len', role: 'member', isDep: true, rel: 'Bà (ngoại)', dob: '1957-03-20', userId: null, managedBy: dadId },
-      { name: 'Đào Trọng Khương', role: 'owner', isDep: false, rel: 'Ba (Chủ hộ)', dob: '1980-05-12', userId: dadId, managedBy: null },
-      { name: 'Hoàng Thanh Tâm', role: 'deputy', isDep: false, rel: 'Mẹ (Phó chủ)', dob: '1983-11-28', userId: momId, managedBy: null },
+      { name: 'Đào Trọng Khương', role: 'owner', isDep: false, rel: 'Ba (Trưởng nhóm)', dob: '1980-05-12', userId: dadId, managedBy: null },
+      { name: 'Hoàng Thanh Tâm', role: 'deputy', isDep: false, rel: 'Mẹ (Phó nhóm)', dob: '1983-11-28', userId: momId, managedBy: null },
       { name: 'Đào Trọng Duy', role: 'member', isDep: false, rel: 'Con trai', dob: '2004-02-25', userId: sonId, managedBy: null },
       { name: 'Đào Quỳnh Anh', role: 'member', isDep: true, rel: 'Con gái', dob: '2010-09-18', userId: null, managedBy: dadId },
     ];
@@ -249,7 +249,7 @@ async function seedMaster() {
       { mem: grandmaId, rec: dadId, sys: 125, dia: 78, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.8, h: 155, lvl: 'normal', note: 'Kiểm tra sức khỏe 9 tháng trước', daysAgo: 270 },
       { mem: grandmaId, rec: dadId, sys: 129, dia: 80, hr: 74, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 56.0, h: 155, lvl: 'warning', note: 'Khám định kỳ đầu năm', daysAgo: 350 },
 
-      // --- 4.3. Ba Đào Trọng Khương (46 tuổi - Chủ hộ - Rối loạn mỡ máu & Gout - 20 mốc đo) ---
+      // --- 4.3. Ba Đào Trọng Khương (46 tuổi - Trưởng nhóm - Rối loạn mỡ máu & Gout - 20 mốc đo) ---
       { mem: dadMemId, rec: dadId, sys: 122, dia: 78, hr: 70, glu: 5.2, gState: 'fasting', temp: 36.6, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Đo sau chạy bộ buổi sáng 5km, duy trì ăn giảm đạm purin', daysAgo: 0 },
       { mem: dadMemId, rec: dadId, sys: 124, dia: 79, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.7, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Chỉ số buổi sáng trước khi đi làm', daysAgo: 1 },
       { mem: dadMemId, rec: dadId, sys: 126, dia: 80, hr: 74, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 74.1, h: 172, lvl: 'warning', note: 'Hơi căng thẳng công việc cuối tuần', daysAgo: 3 },
@@ -263,7 +263,7 @@ async function seedMaster() {
       { mem: dadMemId, rec: dadId, sys: 134, dia: 87, hr: 81, glu: 6.0, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.2, h: 172, lvl: 'warning', note: 'Kiểm tra 9 tháng trước', daysAgo: 270 },
       { mem: dadMemId, rec: dadId, sys: 135, dia: 88, hr: 82, glu: 6.1, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.5, h: 172, lvl: 'warning', note: 'Đợt khám phát hiện rối loạn lipid máu 1 năm trước', daysAgo: 360 },
 
-      // --- 4.4. Mẹ Hoàng Thanh Tâm (43 tuổi - Phó chủ hộ - Viêm dạ dày & Thiếu máu nhẹ - 18 mốc đo) ---
+      // --- 4.4. Mẹ Hoàng Thanh Tâm (43 tuổi - Phó nhóm - Viêm dạ dày & Thiếu máu nhẹ - 18 mốc đo) ---
       { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 70, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Sinh hiệu bình thường, dạ dày êm sau đợt uống thuốc', daysAgo: 0 },
       { mem: momMemId, rec: momId, sys: 110, dia: 70, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Đo sau bữa sáng, bổ sung viên sắt Fumafer', daysAgo: 2 },
       { mem: momMemId, rec: momId, sys: 114, dia: 73, hr: 71, glu: 5.1, gState: 'fasting', temp: 36.5, spo2: 99, w: 53.1, h: 161, lvl: 'normal', note: 'Sức khỏe tốt, tập Yoga 45 phút', daysAgo: 4 },
