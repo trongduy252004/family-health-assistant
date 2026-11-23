@@ -62,14 +62,15 @@ export const aiService = {
     return response.data.data;
   },
 
-  async getChatHistory(limit = 20, offset = 0): Promise<{
+  /** Lịch sử chat theo trang: before = created_at của tin cũ nhất đang hiển thị (bỏ trống = trang mới nhất) */
+  async getChatHistory(limit = 20, before?: string): Promise<{
     history: AIChatMessage[];
     hasMore: boolean;
   }> {
     const response = await apiClient.get<{
       history: AIChatMessage[];
       hasMore: boolean;
-    }>('/ai/history', { params: { limit, offset } });
+    }>('/ai/history', { params: before ? { limit, before } : { limit } });
     return {
       history: response.data.history,
       hasMore: response.data.hasMore,

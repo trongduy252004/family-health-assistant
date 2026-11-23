@@ -197,6 +197,13 @@ const initDbSchema = async () => {
         intent VARCHAR(50),
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
+      CREATE INDEX IF NOT EXISTS idx_ai_conversations_user_time ON ai_conversations(user_id, created_at DESC);
+      -- Dữ liệu cũ: câu hỏi & trả lời từng ghi cùng thời điểm → dời câu trả lời thêm 1 ms để sắp xếp đúng thứ tự
+      UPDATE ai_conversations a SET created_at = a.created_at + INTERVAL '1 millisecond'
+      WHERE a.role <> 'user' AND EXISTS (
+        SELECT 1 FROM ai_conversations u
+        WHERE u.user_id = a.user_id AND u.role = 'user' AND u.created_at = a.created_at
+      );
 
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS category VARCHAR(100) DEFAULT 'Khám bệnh';
       ALTER TABLE medical_expenses ADD COLUMN IF NOT EXISTS notes TEXT;

@@ -294,15 +294,17 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
 
   try {
     await pool.query(
-      `INSERT INTO ai_conversations (user_id, role, content, intent)
-       VALUES ($1, 'user', $2, $3), ($1, 'assistant', $4, $3)`,
+      // Câu trả lời ghi muộn hơn câu hỏi 1 ms để thứ tự hiển thị và phân trang luôn đúng
+      `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
+       VALUES ($1, 'user', $2, $3, clock_timestamp()),
+              ($1, 'assistant', $4, $3, clock_timestamp() + INTERVAL '1 millisecond')`,
       [userId, question.slice(0, 2000), intent, replyText.slice(0, 2000)]
     );
-    // Retention Policy: Giữ tối đa 30 tin nhắn gần nhất mỗi user để tối ưu dung lượng DB
+    // Giữ tối đa 300 tin gần nhất mỗi người (màn chat tải dần 20 tin/lần khi kéo lên)
     await pool.query(
       `DELETE FROM ai_conversations
        WHERE user_id = $1 AND id NOT IN (
-         SELECT id FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 30
+         SELECT id FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 300
        )`,
       [userId]
     );

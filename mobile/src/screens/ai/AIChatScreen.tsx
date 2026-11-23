@@ -48,9 +48,13 @@ export const AIChatScreen: React.FC = () => {
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [historyHasMore, setHistoryHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const loadedHistoryCountRef = useRef(0);
+  const oldestLoadedAtRef = useRef<string | undefined>(undefined);
   const didInitialScrollRef = useRef(false);
   const loadingOlderRef = useRef(false);
+  // Giữ nguyên vị trí đang đọc khi chèn tin cũ lên đầu (web không hỗ trợ maintainVisibleContentPosition)
+  const contentHeightRef = useRef(0);
+  const scrollOffsetRef = useRef(0);
+  const pendingPrependRef = useRef<{ prevHeight: number; prevOffset: number } | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
 
@@ -81,8 +85,8 @@ export const AIChatScreen: React.FC = () => {
 
   const fetchHistory = useCallback(async () => {
     try {
-      const { history, hasMore } = await aiService.getChatHistory(20, 0);
-      loadedHistoryCountRef.current = history.length;
+      const { history, hasMore } = await aiService.getChatHistory(20);
+      oldestLoadedAtRef.current = history[0]?.created_at;
       setHistoryHasMore(hasMore);
       didInitialScrollRef.current = false;
       if (history.length > 0) {
@@ -119,9 +123,12 @@ export const AIChatScreen: React.FC = () => {
     loadingOlderRef.current = true;
     setLoadingOlder(true);
     try {
-      const offset = loadedHistoryCountRef.current;
-      const { history, hasMore } = await aiService.getChatHistory(20, offset);
+      const { history, hasMore } = await aiService.getChatHistory(20, oldestLoadedAtRef.current);
       if (history.length > 0) {
+        oldestLoadedAtRef.current = history[0]?.created_at;
+        if (Platform.OS === 'web') {
+          pendingPrependRef.current = { prevHeight: contentHeightRef.current, prevOffset: scrollOffsetRef.current };
+        }
         const formatted: AIChatMessage[] = history.map((h) => ({
           id: h.id,
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
@@ -129,8 +136,10 @@ export const AIChatScreen: React.FC = () => {
           intent: h.intent,
           created_at: h.created_at,
         }));
-        setMessages((prev) => [...formatted, ...prev]);
-        loadedHistoryCountRef.current += formatted.length;
+        setMessages((prev) => {
+          const seen = new Set(prev.map((m) => m.id));
+          return [...formatted.filter((m) => !seen.has(m.id)), ...prev];
+        });
       }
       setHistoryHasMore(hasMore);
     } catch (e) {
@@ -139,7 +148,7 @@ export const AIChatScreen: React.FC = () => {
       loadingOlderRef.current = false;
       setLoadingOlder(false);
     }
-  }, [historyHasMore, loadingOlder]);
+  }, [historyHasMore]);
 
   const handleSendPrompt = async (
     questionText: string,
@@ -459,14 +468,24 @@ export const AIChatScreen: React.FC = () => {
           ListHeaderComponent={renderListHeader}
           contentContainerStyle={styles.chatContent}
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 10 }}
-          onContentSizeChange={() => {
+          onContentSizeChange={(_w, h) => {
+            const pending = pendingPrependRef.current;
+            contentHeightRef.current = h;
+            if (pending && h > pending.prevHeight) {
+              // Tin cũ vừa chèn lên đầu: dời xuống đúng phần chiều cao tăng thêm để không nhảy vị trí
+              pendingPrependRef.current = null;
+              flatListRef.current?.scrollToOffset({ offset: pending.prevOffset + (h - pending.prevHeight), animated: false });
+              return;
+            }
             if (!didInitialScrollRef.current) {
               didInitialScrollRef.current = true;
               setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
             }
           }}
           onScroll={({ nativeEvent }) => {
-            if (nativeEvent.contentOffset.y <= 20 && didInitialScrollRef.current) {
+            scrollOffsetRef.current = nativeEvent.contentOffset.y;
+            // Chỉ tải thêm khi người dùng chủ động kéo lên gần đầu danh sách
+            if (nativeEvent.contentOffset.y <= 40 && didInitialScrollRef.current && !pendingPrependRef.current) {
               loadOlderHistory();
             }
           }}

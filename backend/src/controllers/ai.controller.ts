@@ -69,23 +69,33 @@ export const prescriptionScanHandler = async (req: AuthRequest, res: Response): 
   }
 };
 
+/**
+ * Lịch sử chat AI theo trang (mới nhất trước, trả về theo thứ tự thời gian tăng dần để hiển thị).
+ *  - Lần đầu: GET /ai/history?limit=20
+ *  - Kéo lên tải thêm: GET /ai/history?limit=20&before=<created_at của tin cũ nhất đang hiển thị>
+ * Dùng mốc thời gian (before) thay vì offset để không bị lặp/sót tin khi người dùng vừa gửi tin mới.
+ * Vẫn nhận ?offset= cho client cũ.
+ */
 export const getConversationHistory = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   try {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const offset = Math.max(0, Number(req.query.offset) || 0);
+    const beforeRaw = typeof req.query.before === 'string' ? req.query.before : '';
+    const before = beforeRaw && !isNaN(new Date(beforeRaw).getTime()) ? new Date(beforeRaw).toISOString() : null;
+
     const result = await pool.query(
       `WITH page AS (
          SELECT id, role, content, intent, created_at
          FROM ai_conversations
-         WHERE user_id = $1
+         WHERE user_id = $1 AND ($4::timestamptz IS NULL OR created_at < $4::timestamptz)
          ORDER BY created_at DESC
          LIMIT $2 OFFSET $3
        )
        SELECT id, role, content, intent, created_at
        FROM page
-       ORDER BY created_at ASC`,
-      [userId, limit + 1, offset]
+       ORDER BY created_at ASC, (role = 'user') DESC`,
+      [userId, limit + 1, before ? 0 : offset, before]
     );
 
     const hasMore = result.rows.length > limit;
@@ -95,6 +105,7 @@ export const getConversationHistory = async (req: AuthRequest, res: Response): P
       hasMore,
       limit,
       offset,
+      nextBefore: history.length ? history[0].created_at : null,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy lịch sử tư vấn AI.', error: (error as Error).message });
