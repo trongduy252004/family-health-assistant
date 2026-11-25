@@ -49,15 +49,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   // Roster state
   const [familyMembersRoster, setFamilyMembersRoster] = useState<FamilyMember[]>([]);
   const [loadingRoster, setLoadingRoster] = useState(false);
+  const [showDependentForm, setShowDependentForm] = useState(false);
 
   // Edit member state
   const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [showDobPickerModal, setShowDobPickerModal] = useState(false);
   const [selectedManagerIds, setSelectedManagerIds] = useState<string[]>([]);
-  const [createWithAccount, setCreateWithAccount] = useState(false);
-  const [newDependentAccount, setNewDependentAccount] = useState('');
-  const [newDependentPassword, setNewDependentPassword] = useState('');
-  const [newDependentConfirmPassword, setNewDependentConfirmPassword] = useState('');
 
   const showAlert = (title: string, message?: string, buttons?: any[]) => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -334,33 +331,6 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           ? [fallbackMgrId]
           : [];
 
-    if (createWithAccount) {
-      const acc = newDependentAccount.trim();
-      if (!acc) {
-        showAlert('Lỗi', 'Vui lòng nhập Email, Số điện thoại hoặc Tên đăng nhập cho tài khoản.');
-        return;
-      }
-      const normPhone = acc.replace(/[\s.-]/g, '');
-      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(acc);
-      const isPhone = /^\+?[0-9]{8,15}$/.test(normPhone);
-      const isUsername = /^[a-zA-Z0-9._-]{3,50}$/.test(acc);
-      if (!isEmail && !isPhone && !isUsername) {
-        showAlert(
-          'Lỗi',
-          'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).'
-        );
-        return;
-      }
-      if (!newDependentPassword || newDependentPassword.length < 6) {
-        showAlert('Lỗi', 'Mật khẩu phải có độ dài ít nhất 6 ký tự.');
-        return;
-      }
-      if (newDependentPassword !== newDependentConfirmPassword) {
-        showAlert('Lỗi', 'Mật khẩu xác nhận không khớp. Vui lòng kiểm tra lại.');
-        return;
-      }
-    }
-
     setLoading(true);
     try {
       await familyService.createDependent({
@@ -369,24 +339,16 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         relationship: relationship.trim() || 'Người phụ thuộc',
         dateOfBirth: memberDob.trim() || undefined,
         managerIds: effectiveManagerIds,
-        account: createWithAccount ? newDependentAccount.trim() : undefined,
-        password: createWithAccount ? newDependentPassword : undefined,
       });
       showAlert(
         'Thành công 🎉',
-        createWithAccount
-          ? `Đã tạo thành viên "${displayName.trim()}" kèm tài khoản đăng nhập (${newDependentAccount.trim()}) thành công!`
-          : 'Thêm hồ sơ thành viên phụ thuộc thành công! Các thành viên được chọn sẽ chịu trách nhiệm quản lý hồ sơ này.'
+        'Thêm hồ sơ thành viên phụ thuộc thành công! Các thành viên được chọn sẽ chịu trách nhiệm quản lý hồ sơ này.'
       );
       await refreshFamilies();
       await fetchRoster();
       setDisplayName('');
       setRelationship('');
       setMemberDob('');
-      setCreateWithAccount(false);
-      setNewDependentAccount('');
-      setNewDependentPassword('');
-      setNewDependentConfirmPassword('');
       const myId = user?.id || selfMember?.user_id;
       setSelectedManagerIds(myId ? [myId] : []);
       setTab('select');
@@ -1095,6 +1057,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                       setDisplayName('');
                       setRelationship('');
                       setMemberDob('');
+                      setShowDependentForm(false);
                       const myId = user?.id || selfMember?.user_id;
                       setSelectedManagerIds(myId ? [myId] : []);
                       setTab('dependent');
@@ -1621,174 +1584,127 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     </View>
                   )}
 
-                  <Text style={styles.sectionTitle}>Thêm hồ sơ Thành viên phụ thuộc mới</Text>
-                  <View style={styles.infoBox}>
-                    <Text style={styles.infoBoxTitle}><AppIcon name="information-outline" /> Quy định Thành viên phụ thuộc:</Text>
-                    <Text style={styles.infoBoxText}>
-                      • Thành viên phụ thuộc (Trẻ em, Người cao tuổi) không bắt buộc có tài khoản riêng (hoặc có thể bật tạo kèm tài khoản ngay bên dưới).{'\n'}
-                      • Bạn có thể chọn 1 hoặc nhiều thành viên có tài khoản để cùng quản lý và theo dõi sức khỏe cho hồ sơ này.
-                    </Text>
-                  </View>
-
-                  {renderMemberFormFields(
-                    'Tên thành viên phụ thuộc *',
-                    'VD: Bé Bông / Ông Nội',
-                    'VD: Con trai, Mẹ ruột (để trống mặc định: Người phụ thuộc)'
-                  )}
-
-                  {/* TÙY CHỌN: TẠO KÈM TÀI KHOẢN ĐĂNG NHẬP NGAY KHI THÊM */}
-                  <View
-                    style={{
-                      backgroundColor: createWithAccount ? '#F0FDF4' : '#F8FAFC',
-                      borderColor: createWithAccount ? '#86EFAC' : '#E2E8F0',
-                      borderWidth: 1,
-                      borderRadius: borderRadius.md,
-                      padding: spacing.sm + 2,
-                      marginBottom: spacing.md,
-                    }}
+                  <TouchableOpacity
+                    style={styles.addDependentToggle}
+                    activeOpacity={0.8}
+                    onPress={() => setShowDependentForm((isVisible) => !isVisible)}
                   >
-                    <TouchableOpacity
-                      style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
-                      activeOpacity={0.7}
-                      onPress={() => setCreateWithAccount(!createWithAccount)}
-                    >
-                      <View style={{ flex: 1, marginRight: 8 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '700', color: '#0F172A' }}>
-                          <AppIcon name="key-outline" /> Tạo kèm tài khoản đăng nhập riêng (Tùy chọn)
-                        </Text>
-                        <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                          Bật nếu muốn cấp ngay Email/SĐT và mật khẩu để thành viên này tự đăng nhập
-                        </Text>
-                      </View>
-                      <View
-                        style={[
-                          styles.checkboxBox,
-                          createWithAccount && styles.checkboxBoxSelected,
-                        ]}
-                      >
-                        {createWithAccount && <AppIcon color="#FFFFFF" name="check" style={styles.checkboxTick} />}
-                      </View>
-                    </TouchableOpacity>
-
-                    {createWithAccount && (
-                      <View style={{ marginTop: 12 }}>
-                        <InputField
-                          label="Tên đăng nhập (Email / SĐT / Username) *"
-                          placeholder="VD: quynhanh@gmail.com hoặc 0912345678"
-                          value={newDependentAccount}
-                          onChangeText={setNewDependentAccount}
-                          autoCapitalize="none"
-                        />
-                        <InputField
-                          label="Mật khẩu đăng nhập *"
-                          placeholder="Tối thiểu 6 ký tự"
-                          value={newDependentPassword}
-                          onChangeText={setNewDependentPassword}
-                          secureTextEntry
-                        />
-                        <InputField
-                          label="Xác nhận mật khẩu *"
-                          placeholder="Nhập lại mật khẩu"
-                          value={newDependentConfirmPassword}
-                          onChangeText={setNewDependentConfirmPassword}
-                          secureTextEntry
-                        />
-                      </View>
-                    )}
-                  </View>
-
-                  {/* CHỌN NGƯỜI QUẢN LÝ (CHỌN 1 HOẶC NHIỀU THÀNH VIÊN CÓ TÀI KHOẢN) */}
-                  <View style={styles.managerSelectionSection}>
-                    <View style={styles.managerSelectionHeader}>
-                      <Text style={styles.managerSelectionTitle}>
-                        Người quản lý & chăm sóc *
-                      </Text>
-                      <Text style={styles.managerSelectionCount}>
-                        Đã chọn: {selectedManagerIds.length}
-                      </Text>
-                    </View>
-                    <Text style={styles.managerSelectionSub}>
-                      Chọn 1 hoặc nhiều thành viên có tài khoản để phân quyền quản lý sinh hiệu, lịch khám và nhắc nhở thuốc cho hồ sơ này:
+                    <Text style={styles.addDependentToggleText}>
+                      {showDependentForm ? 'Đóng biểu mẫu' : 'Thêm hồ sơ thành viên phụ thuộc'}
                     </Text>
+                  </TouchableOpacity>
 
-                    <View style={styles.managerListWrapper}>
-                      {eligibleManagers.length === 0 ? (
-                        <View style={styles.managerEmptyBox}>
-                          <Text style={styles.managerEmptyText}>
-                            Chưa tìm thấy thành viên có tài khoản. Bạn sẽ là người quản lý mặc định.
+                  {showDependentForm && (
+                    <View>
+                      <Text style={styles.sectionTitle}>Thêm hồ sơ Thành viên phụ thuộc mới</Text>
+                      <View style={styles.infoBox}>
+                        <Text style={styles.infoBoxTitle}><AppIcon name="information-outline" /> Quy định Thành viên phụ thuộc:</Text>
+                        <Text style={styles.infoBoxText}>
+                          • Thành viên phụ thuộc (Trẻ em, Người cao tuổi) không cần tài khoản đăng nhập riêng.{'\n'}
+                          • Bạn có thể chọn 1 hoặc nhiều thành viên có tài khoản để cùng quản lý và theo dõi sức khỏe cho hồ sơ này.
+                        </Text>
+                      </View>
+
+                      {renderMemberFormFields(
+                        'Tên thành viên phụ thuộc *',
+                        'VD: Bé Bông / Ông Nội',
+                        'VD: Con trai, Mẹ ruột (để trống mặc định: Người phụ thuộc)'
+                      )}
+
+                      {/* CHỌN NGƯỜI QUẢN LÝ (CHỌN 1 HOẶC NHIỀU THÀNH VIÊN CÓ TÀI KHOẢN) */}
+                      <View style={styles.managerSelectionSection}>
+                        <View style={styles.managerSelectionHeader}>
+                          <Text style={styles.managerSelectionTitle}>
+                            Người quản lý & chăm sóc *
+                          </Text>
+                          <Text style={styles.managerSelectionCount}>
+                            Đã chọn: {selectedManagerIds.length}
                           </Text>
                         </View>
-                      ) : (
-                        eligibleManagers.map((mgr) => {
-                          const mgrId = mgr.user_id || mgr.member_id;
-                          const isSelected = selectedManagerIds.includes(mgrId);
-                          const isSelf = mgr.user_id === user?.id || mgr.member_id === selfMember?.member_id;
-                          const roleTitle =
-                            mgr.role === 'owner' ? 'Trưởng nhóm' : mgr.role === 'deputy' ? 'Phó nhóm' : 'Thành viên';
-                          const roleBadgeColor =
-                            mgr.role === 'owner' ? '#FEF3C7' : mgr.role === 'deputy' ? '#E0F2FE' : '#F1F5F9';
-                          const roleTextColor =
-                            mgr.role === 'owner' ? '#92400E' : mgr.role === 'deputy' ? '#075985' : '#475569';
+                        <Text style={styles.managerSelectionSub}>
+                          Chọn 1 hoặc nhiều thành viên có tài khoản để phân quyền quản lý sinh hiệu, lịch khám và nhắc nhở thuốc cho hồ sơ này:
+                        </Text>
 
-                          return (
-                            <TouchableOpacity
-                              key={mgr.member_id}
-                              style={[styles.managerItemCard, isSelected && styles.managerItemCardSelected]}
-                              activeOpacity={0.7}
-                              onPress={() => {
-                                if (isSelected) {
-                                  if (selectedManagerIds.length === 1) {
-                                    Alert.alert(
-                                      'Lưu ý',
-                                      'Cần có ít nhất 1 thành viên có tài khoản chịu trách nhiệm quản lý hồ sơ này.'
-                                    );
-                                    return;
-                                  }
-                                  setSelectedManagerIds(selectedManagerIds.filter((id) => id !== mgrId));
-                                } else {
-                                  setSelectedManagerIds([...selectedManagerIds, mgrId]);
-                                }
-                              }}
-                            >
-                              <View style={styles.managerItemLeft}>
-                                <View
-                                  style={[
-                                    styles.managerAvatarSmall,
-                                    isSelected && styles.managerAvatarSmallSelected,
-                                  ]}
+                        <View style={styles.managerListWrapper}>
+                          {eligibleManagers.length === 0 ? (
+                            <View style={styles.managerEmptyBox}>
+                              <Text style={styles.managerEmptyText}>
+                                Chưa tìm thấy thành viên có tài khoản. Bạn sẽ là người quản lý mặc định.
+                              </Text>
+                            </View>
+                          ) : (
+                            eligibleManagers.map((mgr) => {
+                              const mgrId = mgr.user_id || mgr.member_id;
+                              const isSelected = selectedManagerIds.includes(mgrId);
+                              const isSelf = mgr.user_id === user?.id || mgr.member_id === selfMember?.member_id;
+                              const roleTitle =
+                                mgr.role === 'owner' ? 'Trưởng nhóm' : mgr.role === 'deputy' ? 'Phó nhóm' : 'Thành viên';
+                              const roleBadgeColor =
+                                mgr.role === 'owner' ? '#FEF3C7' : mgr.role === 'deputy' ? '#E0F2FE' : '#F1F5F9';
+                              const roleTextColor =
+                                mgr.role === 'owner' ? '#92400E' : mgr.role === 'deputy' ? '#075985' : '#475569';
+
+                              return (
+                                <TouchableOpacity
+                                  key={mgr.member_id}
+                                  style={[styles.managerItemCard, isSelected && styles.managerItemCardSelected]}
+                                  activeOpacity={0.7}
+                                  onPress={() => {
+                                    if (isSelected) {
+                                      if (selectedManagerIds.length === 1) {
+                                        Alert.alert(
+                                          'Lưu ý',
+                                          'Cần có ít nhất 1 thành viên có tài khoản chịu trách nhiệm quản lý hồ sơ này.'
+                                        );
+                                        return;
+                                      }
+                                      setSelectedManagerIds(selectedManagerIds.filter((id) => id !== mgrId));
+                                    } else {
+                                      setSelectedManagerIds([...selectedManagerIds, mgrId]);
+                                    }
+                                  }}
                                 >
-                                  <Text style={styles.managerAvatarSmallText}>
-                                    {mgr.role === 'owner' ? <AppIcon name="crown-outline" /> : mgr.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
-                                  </Text>
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                  <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                                    <Text style={styles.managerItemName} numberOfLines={1}>
-                                      {mgr.display_name} {isSelf ? '(Bạn)' : ''}
-                                    </Text>
-                                    <View style={[styles.managerRoleBadge, { backgroundColor: roleBadgeColor }]}>
-                                      <Text style={[styles.managerRoleBadgeText, { color: roleTextColor }]}>
-                                        {roleTitle}
+                                  <View style={styles.managerItemLeft}>
+                                    <View
+                                      style={[
+                                        styles.managerAvatarSmall,
+                                        isSelected && styles.managerAvatarSmallSelected,
+                                      ]}
+                                    >
+                                      <Text style={styles.managerAvatarSmallText}>
+                                        {mgr.role === 'owner' ? <AppIcon name="crown-outline" /> : mgr.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
                                       </Text>
                                     </View>
+                                    <View style={{ flex: 1 }}>
+                                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                                        <Text style={styles.managerItemName} numberOfLines={1}>
+                                          {mgr.display_name} {isSelf ? '(Bạn)' : ''}
+                                        </Text>
+                                        <View style={[styles.managerRoleBadge, { backgroundColor: roleBadgeColor }]}>
+                                          <Text style={[styles.managerRoleBadgeText, { color: roleTextColor }]}>
+                                            {roleTitle}
+                                          </Text>
+                                        </View>
+                                      </View>
+                                      {mgr.relationship ? (
+                                        <Text style={styles.managerItemSub}>Mối quan hệ: {mgr.relationship}</Text>
+                                      ) : null}
+                                    </View>
                                   </View>
-                                  {mgr.relationship ? (
-                                    <Text style={styles.managerItemSub}>Mối quan hệ: {mgr.relationship}</Text>
-                                  ) : null}
-                                </View>
-                              </View>
 
-                              <View style={[styles.checkboxBox, isSelected && styles.checkboxBoxSelected]}>
-                                {isSelected && <AppIcon color="#FFFFFF" name="check" style={styles.checkboxTick} />}
-                              </View>
-                            </TouchableOpacity>
-                          );
-                        })
-                      )}
+                                  <View style={[styles.checkboxBox, isSelected && styles.checkboxBoxSelected]}>
+                                    {isSelected && <AppIcon color="#FFFFFF" name="check" style={styles.checkboxTick} />}
+                                  </View>
+                                </TouchableOpacity>
+                              );
+                            })
+                          )}
+                        </View>
+                      </View>
+
+                      <Button title="Tạo hồ sơ phụ thuộc" onPress={handleCreateDependent} loading={loading} />
                     </View>
-                  </View>
-
-                  <Button title="Tạo hồ sơ phụ thuộc" onPress={handleCreateDependent} loading={loading} />
+                  )}
                 </View>
               )}
 
@@ -2786,6 +2702,20 @@ const styles = StyleSheet.create({
   sectionTitle: {
     ...typography.h3,
     color: colors.textPrimary,
+  },
+  addDependentToggle: {
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight + '30',
+    borderColor: colors.primary,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    marginBottom: spacing.md,
+    paddingVertical: spacing.sm + 2,
+  },
+  addDependentToggleText: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '700',
   },
   helperText: {
     ...typography.caption,

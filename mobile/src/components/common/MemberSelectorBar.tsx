@@ -68,13 +68,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
               activeOpacity={0.8}
               style={[
                 styles.memberChip,
-                isDependent
-                  ? isSelected
-                    ? styles.memberChipDependentSelected
-                    : styles.memberChipDependent
-                  : isSelected
-                    ? styles.memberChipSelected
-                    : styles.memberChipDefault,
+                isSelected ? styles.memberChipSelected : styles.memberChipDefault,
                 shadows.soft,
               ]}
               onPress={() => {
@@ -96,13 +90,8 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
               <View
                 style={[
                   styles.avatarWrapper,
-                  isDependent
-                    ? isSelected
-                      ? styles.avatarWrapperDependentSelected
-                      : styles.avatarWrapperDependent
-                    : isSelected
-                      ? styles.avatarWrapperSelected
-                      : styles.avatarWrapperDefault,
+                  isSelected ? styles.avatarWrapperSelected : styles.avatarWrapperDefault,
+                  isDependent && styles.avatarWrapperDependent,
                 ]}
               >
                 {avatarUri ? (
@@ -111,20 +100,14 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                   <Text
                     style={[
                       styles.avatarInitial,
-                      isDependent
-                        ? isSelected
-                          ? styles.avatarInitialDependentSelected
-                          : styles.avatarInitialDependent
-                        : isSelected
-                          ? styles.avatarInitialSelected
-                          : styles.avatarInitialDefault,
+                      isSelected ? styles.avatarInitialSelected : styles.avatarInitialDefault,
                     ]}
                   >
                     {initialLetter}
                   </Text>
                 )}
                 {isSelected ? (
-                  <View style={[styles.checkBadge, isDependent && styles.checkBadgeDependent]}>
+                  <View style={styles.checkBadge}>
                     <AppIcon color="#FFFFFF" name="check" style={styles.checkText} />
                   </View>
                 ) : null}
@@ -135,23 +118,13 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                   <Text
                     style={[
                       styles.displayName,
-                      isDependent
-                        ? isSelected
-                          ? styles.displayNameDependentSelected
-                          : styles.displayNameDependent
-                        : isSelected
-                          ? styles.displayNameSelected
-                          : styles.displayNameDefault,
+                      isSelected ? styles.displayNameSelected : styles.displayNameDefault,
                     ]}
                     numberOfLines={1}
                   >
                     {displayNameText}
                   </Text>
-                  {isDependent ? (
-                    <View style={styles.dependentTag}>
-                      <Text style={styles.dependentTagText}>Phụ thuộc</Text>
-                    </View>
-                  ) : isReadOnly ? (
+                  {isReadOnly ? (
                     <View style={styles.readOnlyTag}>
                       <Text style={styles.readOnlyTagText}>Chỉ xem</Text>
                     </View>
@@ -166,7 +139,9 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                     ]}
                     numberOfLines={1}
                   >
-                    {roleOrRel}{ageInfo ? ` • ${ageInfo.ageText}` : ''}
+                    {roleOrRel}
+                    {isDependent ? ' (Phụ thuộc)' : ''}
+                    {ageInfo ? ` • ${ageInfo.ageText}` : ''}
                   </Text>
                 </View>
               </View>
@@ -219,17 +194,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryLight,
     borderColor: colors.primary,
   },
-  // Visual nổi bật đặc biệt cho Thành viên phụ thuộc
-  memberChipDependent: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#F59E0B',
-    borderWidth: 1.8,
-  },
-  memberChipDependentSelected: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#D97706',
-    borderWidth: 2,
-  },
   avatarWrapper: {
     width: 32,
     height: 32,
@@ -246,14 +210,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   avatarWrapperDependent: {
-    backgroundColor: '#FEF3C7',
     borderWidth: 1.5,
     borderColor: '#F59E0B',
-  },
-  avatarWrapperDependentSelected: {
-    backgroundColor: '#F59E0B',
-    borderWidth: 1.5,
-    borderColor: '#D97706',
   },
   avatarInitial: {
     fontSize: 13,
@@ -264,12 +222,6 @@ const styles = StyleSheet.create({
     color: '#3730A3',
   },
   avatarInitialSelected: {
-    color: '#FFFFFF',
-  },
-  avatarInitialDependent: {
-    color: '#92400E',
-  },
-  avatarInitialDependentSelected: {
     color: '#FFFFFF',
   },
   avatarImage: {
@@ -287,9 +239,6 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  checkBadgeDependent: {
-    backgroundColor: '#D97706',
   },
   checkText: {
     color: '#FFF',
@@ -318,30 +267,11 @@ const styles = StyleSheet.create({
     color: colors.primaryDark,
     fontWeight: '700',
   },
-  displayNameDependent: {
-    color: '#92400E',
-    fontWeight: '700',
-  },
-  displayNameDependentSelected: {
-    color: '#78350F',
-    fontWeight: '800',
-  },
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
     marginTop: 1,
-  },
-  dependentTag: {
-    backgroundColor: '#FDE68A',
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-    borderRadius: 4,
-  },
-  dependentTagText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#92400E',
   },
   readOnlyTag: {
     backgroundColor: '#F3F4F6',

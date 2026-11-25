@@ -1414,7 +1414,18 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               ))}
             </ScrollView>
 
-            {/* THÔNG TIN CHUNG */}
+            {/* CHI TIẾT THEO LOẠI */}
+            <View style={styles.groupHeaderContainer}>
+              <Text style={styles.groupHeaderText}>
+                {recordType === 'lab_test'
+                  ? 'XÉT NGHIỆM & HẸN TÁI KHÁM'
+                  : recordType === 'inpatient'
+                    ? 'NẰM VIỆN & HẸN TÁI KHÁM'
+                    : recordType === 'vaccination'
+                      ? 'MŨI TIÊM & HẸN MŨI TIẾP'
+                      : 'NỘI DUNG KHÁM & LỊCH HẸN'}
+              </Text>
+            </View>
             <View style={styles.cardGroup}>
               <View style={styles.twoColRow}>
                 <TouchableOpacity style={styles.halfCol} activeOpacity={0.7} onPress={() => setPickerModal('member')}>
@@ -1436,6 +1447,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 </TouchableOpacity>
               </View>
               <View style={styles.divider} />
+
               <View style={styles.inputGroupRow}>
                 <Text style={styles.rowLabel}>
                   {recordType === 'vaccination' ? 'Nơi tiêm' : recordType === 'lab_test' ? 'Nơi xét nghiệm' : 'Cơ sở y tế / Bệnh viện'} <Text style={styles.asterisk}>*</Text>
@@ -1448,21 +1460,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   onChangeText={setMedicalFacility}
                 />
               </View>
-            </View>
+              <View style={styles.divider} />
 
-            {/* CHI TIẾT THEO LOẠI */}
-            <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>
-                {recordType === 'lab_test'
-                  ? 'KẾT QUẢ XÉT NGHIỆM'
-                  : recordType === 'inpatient'
-                    ? 'THÔNG TIN NẰM VIỆN'
-                    : recordType === 'vaccination'
-                      ? 'THÔNG TIN MŨI TIÊM'
-                      : 'NỘI DUNG KHÁM'}
-              </Text>
-            </View>
-            <View style={styles.cardGroup}>
               {recordType === 'vaccination' ? (
                 <>
                   <View style={styles.inputGroupRow}>
@@ -1712,40 +1711,71 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   onChangeText={setDoctorConclusion}
                 />
               </View>
-            </View>
+              <View style={styles.divider} />
 
-            {/* HẸN TÁI KHÁM / MŨI TIẾP → tự tạo lịch nhắc */}
-            <View style={[styles.cardGroup, { marginTop: 12 }, aiFilled.has('followUp') && styles.aiFilledBox]}>
-              <TouchableOpacity style={styles.cardRow} activeOpacity={0.7} onPress={() => setPickerModal('followUpDate')}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}><AppIcon name="bell-outline" /> {recordType === 'vaccination' ? 'Hẹn mũi tiếp theo' : 'Hẹn tái khám'}</Text>
-                  <Text style={styles.fieldHintInline}>
-                    {followUpDate ? 'Sẽ tự tạo lịch nhắc lúc 07:30 ngày hẹn' : 'Không có hẹn'}
-                  </Text>
-                </View>
-                <View style={styles.rowRight}>
-                  <Text style={styles.rowValueHighlight}>{followUpDate ? formatDateDisplay(followUpDate) : 'Chọn ngày'}</Text>
-                  {followUpDate ? (
-                    <TouchableOpacity onPress={() => setFollowUpDate(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                      <Text style={styles.removeText}> ×</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <Text style={styles.chevron}>›</Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-              <View style={styles.presetWrapPadded}>
-                {(recordType === 'vaccination' ? [30, 60, 180, 365] : [7, 14, 30, 90]).map((days) => (
-                  <TouchableOpacity
-                    key={days}
-                    style={styles.presetChip}
-                    onPress={() => setFollowUpDate(new Date(examDateObj.getFullYear(), examDateObj.getMonth(), examDateObj.getDate() + days))}
-                  >
-                    <Text style={styles.presetChipText}>
-                      +{days >= 365 ? '1 năm' : days >= 30 && days % 30 === 0 ? `${days / 30} tháng` : `${days} ngày`}
+              {/* HẸN TÁI KHÁM / MŨI TIẾP → tự tạo lịch nhắc */}
+              <View style={aiFilled.has('followUp') && styles.aiFilledBox}>
+                <TouchableOpacity style={styles.cardRow} activeOpacity={0.7} onPress={() => setPickerModal('followUpDate')}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowLabel}><AppIcon name="bell-outline" /> {recordType === 'vaccination' ? 'Hẹn mũi tiếp theo' : 'Hẹn tái khám'}</Text>
+                    <Text style={styles.fieldHintInline}>
+                      {followUpDate ? 'Sẽ tự tạo lịch nhắc lúc 07:30 ngày hẹn' : 'Không có hẹn'}
                     </Text>
+                  </View>
+                  <View style={styles.rowRight}>
+                    <Text style={styles.rowValueHighlight}>{followUpDate ? formatDateDisplay(followUpDate) : 'Chọn ngày'}</Text>
+                    {followUpDate ? (
+                      <TouchableOpacity onPress={() => setFollowUpDate(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                        <Text style={styles.removeText}> ×</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Text style={styles.chevron}>›</Text>
+                    )}
+                  </View>
+                </TouchableOpacity>
+                <View style={styles.presetWrapPadded}>
+                  {(recordType === 'vaccination' ? [30, 60, 180, 365] : [7, 14, 30, 90]).map((days) => (
+                    <TouchableOpacity
+                      key={days}
+                      style={styles.presetChip}
+                      onPress={() => setFollowUpDate(new Date(examDateObj.getFullYear(), examDateObj.getMonth(), examDateObj.getDate() + days))}
+                    >
+                      <Text style={styles.presetChipText}>
+                        +{days >= 365 ? '1 năm' : days >= 30 && days % 30 === 0 ? `${days / 30} tháng` : `${days} ngày`}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+              <View style={styles.divider} />
+              <View style={styles.attachmentCardBody}>
+                <Text style={styles.rowLabel}>Ảnh giấy tờ ({attachments.length})</Text>
+                <View style={styles.attachmentActionsRow}>
+                  <TouchableOpacity style={styles.attachBtn} onPress={handlePickImages}>
+                    <AppIcon name="image-outline" style={styles.attachBtnIcon} standalone />
+                    <Text style={styles.attachBtnText}>Thư viện</Text>
                   </TouchableOpacity>
-                ))}
+                  <TouchableOpacity style={[styles.attachBtn, styles.attachCameraBtn]} onPress={handleTakePhoto}>
+                    <AppIcon name="camera-outline" style={styles.attachBtnIcon} standalone />
+                    <Text style={styles.attachBtnText}>Chụp ảnh</Text>
+                  </TouchableOpacity>
+                </View>
+                {attachments.length > 0 ? (
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.previewListScroll}>
+                    {attachments.map((uri, idx) => (
+                      <View key={idx} style={styles.previewThumbContainer}>
+                        <Image source={{ uri }} style={styles.previewThumbImage} />
+                        <TouchableOpacity
+                          style={styles.removeThumbBtn}
+                          onPress={() => handleRemoveAttachment(idx)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        >
+                          <AppIcon name="close" style={styles.removeThumbText} standalone />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </ScrollView>
+                ) : null}
               </View>
             </View>
 
@@ -2134,7 +2164,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 {showMoreDetails ? '▾' : '▸'} Thêm chi tiết
               </Text>
               <Text style={styles.moreToggleSub} numberOfLines={1}>
-                Khoa, bác sĩ{isExamType(recordType) ? ', sinh hiệu' : ''}, ảnh ({attachments.length}), chi phí ({expensesList.length})
+                Khoa, bác sĩ{isExamType(recordType) ? ', sinh hiệu' : ''}, chi phí ({expensesList.length})
               </Text>
             </TouchableOpacity>
 
@@ -2215,40 +2245,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   </View>
                 </>
               ) : null}
-            </View>
-
-            <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>ẢNH GIẤY TỜ ({attachments.length})</Text>
-            </View>
-            <View style={styles.cardGroup}>
-              <View style={styles.attachmentCardBody}>
-                <View style={styles.attachmentActionsRow}>
-                  <TouchableOpacity style={styles.attachBtn} onPress={handlePickImages}>
-                    <AppIcon name="image-outline" style={styles.attachBtnIcon} standalone />
-                    <Text style={styles.attachBtnText}>Thư viện</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={[styles.attachBtn, styles.attachCameraBtn]} onPress={handleTakePhoto}>
-                    <AppIcon name="camera-outline" style={styles.attachBtnIcon} standalone />
-                    <Text style={styles.attachBtnText}>Chụp ảnh</Text>
-                  </TouchableOpacity>
-                </View>
-                {attachments.length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.previewListScroll}>
-                    {attachments.map((uri, idx) => (
-                      <View key={idx} style={styles.previewThumbContainer}>
-                        <Image source={{ uri }} style={styles.previewThumbImage} />
-                        <TouchableOpacity
-                          style={styles.removeThumbBtn}
-                          onPress={() => handleRemoveAttachment(idx)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <AppIcon name="close" style={styles.removeThumbText} standalone />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </ScrollView>
-                ) : null}
-              </View>
             </View>
 
             {/* GROUP 5: CHI PHÍ Y TẾ & KHÁM BỆNH (CHO PHÉP NHẬP NHIỀU KHOẢN) */}

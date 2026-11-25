@@ -64,6 +64,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
   const [chartYear, setChartYear] = useState<number>(new Date().getFullYear());
   const [chartMonth, setChartMonth] = useState<number>(new Date().getMonth());
   const [showTimePickerModal, setShowTimePickerModal] = useState<boolean>(false);
+  const [selectedChartBarIndex, setSelectedChartBarIndex] = useState<number | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!activeMember?.familyId) return;
@@ -145,6 +146,10 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
     );
   }, [familyExpensesList, chartMemberId]);
 
+  useEffect(() => {
+    setSelectedChartBarIndex(null);
+  }, [chartFilteredExpenses, chartStatType, chartSelectedCategory, chartTimeMode, chartYear, chartMonth]);
+
   // Lọc chi phí trong khoảng thời gian đã chọn (năm / tháng)
   const chartExpensesInPeriod = useMemo(() => {
     return chartFilteredExpenses.filter((exp) => {
@@ -159,7 +164,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
   }, [chartFilteredExpenses, chartYear, chartMonth, chartTimeMode]);
 
   // Tổng hợp dữ liệu biểu đồ 12 tháng (khi chartTimeMode === 'year')
-  const monthLabels = ['Th 1', 'Th 2', 'Th 3', 'Th 4', 'Th 5', 'Th 6', 'Th 7', 'Th 8', 'Th 9', 'Th 10', 'Th 11', 'Th 12'];
+  const monthLabels = Array.from({ length: 12 }, (_, idx) => idx === 0 ? 'Th1' : String(idx + 1));
   const yearChartData = useMemo(() => {
     const monthlySums = Array(12).fill(0);
     const categoryTotals: Record<number, Record<string, number>> = {};
@@ -559,9 +564,19 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
 
               {/* 3. Khung hiển thị Biểu đồ cột */}
               <View style={styles.barChartContainer}>
+                {selectedChartBarIndex !== null && activeChartBars[selectedChartBarIndex] ? (
+                  <Text style={styles.selectedBarAmount}>
+                    {activeChartBars[selectedChartBarIndex].label}: {formatVND(activeChartBars[selectedChartBarIndex].amount)}
+                  </Text>
+                ) : null}
                 <View style={styles.barsRow}>
                   {activeChartBars.map((b, idx) => (
-                    <View key={idx} style={styles.barColumnGroup}>
+                    <TouchableOpacity
+                      key={idx}
+                      style={styles.barColumnGroup}
+                      activeOpacity={0.75}
+                      onPress={() => setSelectedChartBarIndex(idx)}
+                    >
                       <View style={styles.barTrack}>
                         <View
                           style={[
@@ -577,7 +592,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose }) => {
                       <Text style={[styles.barMonthText, b.highlighted && styles.barMonthHighlight]}>
                         {withIcons(b.label)}
                       </Text>
-                    </View>
+                    </TouchableOpacity>
                   ))}
                 </View>
 
@@ -1642,6 +1657,13 @@ const styles = StyleSheet.create({
   },
   barChartContainer: {
     paddingTop: 8,
+  },
+  selectedBarAmount: {
+    color: '#047857',
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 6,
+    textAlign: 'center',
   },
   barsRow: {
     flexDirection: 'row',
