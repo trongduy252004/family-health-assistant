@@ -3,6 +3,8 @@ import { TreatmentRoadmap, TreatmentMedication } from '../types';
 
 export interface CreateRoadmapPayload {
   familyMemberId: string;
+  /** Thành viên khác cùng áp dụng phác đồ (chỉ trưởng nhóm, phó nhóm). */
+  extraMemberIds?: string[];
   title: string;
   diagnosis?: string;
   startDate: string;

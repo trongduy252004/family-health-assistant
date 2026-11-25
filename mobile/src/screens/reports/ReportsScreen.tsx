@@ -74,7 +74,7 @@ export const ReportsScreen: React.FC = () => {
     load();
   }, [load]);
 
-  const expenseMonths = report ? fillMonths(report.expenses.monthly, months, (m) => ({ month: m, total: 0, insurance: 0 })) : [];
+  const expenseMonths = report ? fillMonths(report.expenses.monthly, months, (m) => ({ month: m, total: 0 })) : [];
   const visitMonths = report ? fillMonths(report.visits.monthly, months, (m) => ({ month: m, count: 0 })) : [];
   const maxExpense = Math.max(1, ...expenseMonths.map((m) => m.total));
   const maxVisits = Math.max(1, ...visitMonths.map((m) => m.count));
@@ -101,9 +101,9 @@ export const ReportsScreen: React.FC = () => {
             {/* Tổng quan */}
             <View style={styles.kpiGrid}>
               <View style={styles.kpi}>
-                <Text style={styles.kpiLabel}>Tự chi trả</Text>
+                <Text style={styles.kpiLabel}>Chi phí y tế</Text>
                 <Text style={styles.kpiValue}>{money(report.overview.totalExpense)}</Text>
-                <Text style={styles.kpiSub}>BHYT đã trả thêm {money(report.overview.totalInsurance)}</Text>
+                <Text style={styles.kpiSub}>Trong {months} tháng gần nhất</Text>
               </View>
               <View style={styles.kpi}>
                 <Text style={styles.kpiLabel}>Lượt khám</Text>
@@ -289,7 +289,6 @@ const styles = StyleSheet.create({
   barValue: { fontSize: 10, color: '#475569', height: 14 },
   barTrack: { flex: 1, width: '70%', justifyContent: 'flex-end' },
   bar: { width: '100%', backgroundColor: '#129477', borderTopLeftRadius: 4, borderTopRightRadius: 4, justifyContent: 'flex-end', overflow: 'hidden', minHeight: 2 },
-  barInsurance: { width: '100%', backgroundColor: '#7DD3B8' },
   barVisits: { backgroundColor: '#3B82F6' },
   barLabel: { fontSize: 11, color: '#64748B', marginTop: 4 },
   legendRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },

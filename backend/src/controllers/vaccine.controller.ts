@@ -78,6 +78,9 @@ async function loadVaccineScheduleTemplates() {
 /**
  * Kiểm tra user có quyền truy cập thành viên trong gia đình không
  */
+/** Chuẩn hóa tên bệnh để so khớp danh sách bệnh người dùng không theo dõi. */
+const normDisease = (v?: string | null): string => String(v || '').trim().toLowerCase();
+
 async function checkMemberAccess(memberId: string, userId: string): Promise<boolean> {
   const res = await pool.query(
     `SELECT fm.id FROM family_members fm
@@ -118,6 +121,7 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
          fm.display_name,
          fm.relationship,
          fm.is_dependent,
+         fm.vaccine_hidden_diseases,
          COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth
        FROM family_members fm
        LEFT JOIN users u ON fm.user_id = u.id
@@ -145,16 +149,28 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
       [memberId]
     );
 
-    // 1. Nếu thành viên đã có lịch tiêm trong DB -> Trả về ngay lập tức (siêu tốc, không query lặp)
-    if (existing.rows.length > 0) {
-      const items = existing.rows.map((row) => {
-        if (row.status !== 'completed' && row.status !== 'skipped') {
-          row.status = computeDynamicStatus(row.scheduled_date);
-        }
-        return row;
-      });
+    const hiddenDiseases: string[] = (member.vaccine_hidden_diseases || []).map(normDisease);
+    const hiddenSet = new Set(hiddenDiseases);
 
-      res.status(200).json({ vaccines: items, hasProfile: true, needsBirthDate: false, birthDate, memberName: member.display_name });
+    // 1. Nếu thành viên đã có lịch tiêm trong DB -> trả về các mũi thuộc bệnh đang theo dõi
+    if (existing.rows.length > 0) {
+      const items = existing.rows
+        .filter((row) => !hiddenSet.has(normDisease(row.disease_prevented || row.vaccine_name)))
+        .map((row) => {
+          if (row.status !== 'completed' && row.status !== 'skipped') {
+            row.status = computeDynamicStatus(row.scheduled_date);
+          }
+          return row;
+        });
+
+      res.status(200).json({
+        vaccines: items,
+        hiddenDiseases,
+        hasProfile: true,
+        needsBirthDate: false,
+        birthDate,
+        memberName: member.display_name,
+      });
       return;
     }
 
@@ -418,6 +434,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
     notes,
     status,
     applyToAll,
+    memberIds,
     checkInterval,
   } = req.body;
   const userId = req.user?.userId;
@@ -442,7 +459,30 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
 
     // Xác định danh sách thành viên cần thêm: nếu applyToAll === true thì chỉ những thành viên mà user có quyền thao tác
     let targetMembers = [{ id: familyMemberId }];
-    if (applyToAll === true && familyId) {
+    const extraIds: string[] = Array.isArray(memberIds)
+      ? Array.from(new Set(memberIds.map((x: unknown) => String(x)).filter((x: string) => x && x !== familyMemberId)))
+      : [];
+    if (extraIds.length > 0 && familyId) {
+      // Chọn nhiều thành viên cùng áp dụng: chỉ trưởng nhóm và phó nhóm
+      const roleRes = await pool.query(
+        'SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2 LIMIT 1',
+        [familyId, userId]
+      );
+      const role = roleRes.rows[0]?.role;
+      if (role !== 'owner' && role !== 'deputy') {
+        res.status(403).json({ message: 'Chỉ trưởng nhóm và phó nhóm được áp dụng cho nhiều thành viên.' });
+        return;
+      }
+      const sameFamily = await pool.query(
+        'SELECT id FROM family_members WHERE family_id = $1 AND id = ANY($2::uuid[])',
+        [familyId, extraIds]
+      );
+      if (sameFamily.rows.length !== extraIds.length) {
+        res.status(400).json({ message: 'Có thành viên được chọn không thuộc nhóm gia đình này.' });
+        return;
+      }
+      targetMembers = [{ id: familyMemberId }, ...sameFamily.rows.map((r: any) => ({ id: r.id }))];
+    } else if (applyToAll === true && familyId) {
       const allMembersRes = await pool.query(`SELECT id FROM family_members WHERE family_id = $1`, [familyId]);
       if (allMembersRes.rows.length > 0) {
         const allowedMembers: { id: string }[] = [];
@@ -548,10 +588,16 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
       if (isTargetMember) {
         primaryResult = resInsert.rows[0];
       }
+      await pool.query(
+        `UPDATE family_members
+         SET vaccine_hidden_diseases = ARRAY(SELECT d FROM unnest(vaccine_hidden_diseases) d WHERE lower(trim(d)) <> $2)
+         WHERE id = $1`,
+        [member.id, normDisease(targetDisease)]
+      );
     }
 
-    const successMsg = applyToAll && targetMembers.length > 1
-      ? `Đã thêm mũi tiêm thành công cho tất cả ${targetMembers.length} thành viên trong gia đình!`
+    const successMsg = targetMembers.length > 1
+      ? `Đã thêm mũi tiêm thành công cho ${targetMembers.length} thành viên!`
       : `Đã thêm mũi tiêm ${targetDoseName} (${vaccineName.trim()}) thành công!`;
 
     res.status(201).json({
@@ -645,6 +691,9 @@ export const getUpcomingVaccinesForFamily = async (req: AuthRequest, res: Respon
        FROM vaccine_schedules vs
        JOIN family_members fm ON vs.family_member_id = fm.id
        WHERE fm.family_id = $1
+         AND NOT (lower(trim(COALESCE(vs.disease_prevented, vs.vaccine_name))) = ANY (
+           SELECT lower(trim(d)) FROM unnest(fm.vaccine_hidden_diseases) d
+         ))
          AND vs.status IN ('upcoming', 'overdue', 'scheduled')
          AND vs.scheduled_date <= CURRENT_DATE + INTERVAL '30 days'
        ORDER BY vs.scheduled_date ASC
@@ -661,6 +710,32 @@ export const getUpcomingVaccinesForFamily = async (req: AuthRequest, res: Respon
     res.status(200).json({ upcoming: items });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi lấy danh sách mũi tiêm sắp đến.', error: (error as Error).message });
+  }
+};
+
+/**
+ * 7. Lưu danh sách bệnh người dùng KHÔNG muốn theo dõi trong sổ tiêm chủng.
+ * Dữ liệu mũi tiêm vẫn được giữ nguyên; chỉ ẩn khỏi danh sách và lịch nhắc.
+ */
+export const updateVaccineTracking = async (req: AuthRequest, res: Response): Promise<void> => {
+  const memberId = String(req.params.memberId);
+  const userId = req.user?.userId;
+  const raw = req.body?.hiddenDiseases;
+  if (!Array.isArray(raw)) {
+    res.status(400).json({ message: 'Danh sách bệnh không hợp lệ.' });
+    return;
+  }
+  const hidden = Array.from(new Set(raw.map((d: unknown) => normDisease(String(d))).filter(Boolean))).slice(0, 200);
+  try {
+    const perm = await checkMemberOperationPermission(userId!, memberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sổ tiêm chủng của thành viên này.' });
+      return;
+    }
+    await pool.query('UPDATE family_members SET vaccine_hidden_diseases = $1 WHERE id = $2', [hidden, memberId]);
+    res.status(200).json({ message: 'Đã lưu danh sách mũi tiêm theo dõi.', hiddenDiseases: hidden });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi lưu danh sách mũi tiêm theo dõi.', error: (error as Error).message });
   }
 };
 

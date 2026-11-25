@@ -1,6 +1,8 @@
+import { formatVNDate } from '../utils/vnDate';
 import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
+import { checkMemberOperationPermission } from './family.controller';
 
 /**
  * 1. Lấy danh sách lộ trình đợt điều trị thuốc theo thành viên
@@ -46,7 +48,7 @@ export const getMemberRoadmaps = async (req: AuthRequest, res: Response): Promis
 
       if (now < start) {
         cycleStatus.phase = 'not_started';
-        cycleStatus.message = `Lộ trình sẽ bắt đầu vào ngày ${start.toLocaleDateString('vi-VN')}`;
+        cycleStatus.message = `Lộ trình sẽ bắt đầu vào ngày ${formatVNDate(start)}`;
         cycleStatus.isTodayActiveDosing = false;
       } else if (now > end) {
         cycleStatus.phase = 'completed';
@@ -83,12 +85,14 @@ export const getMemberRoadmaps = async (req: AuthRequest, res: Response): Promis
 };
 
 /**
- * 2. Tạo lộ trình điều trị thuốc mới kèm danh mục thuốc
+ * 2. Tạo lộ trình điều trị thuốc mới kèm danh mục thuốc.
+ * Trưởng nhóm và phó nhóm có thể áp dụng cùng một phác đồ cho nhiều thành viên (extraMemberIds).
  */
 export const createTreatmentRoadmap = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
   const {
     familyMemberId,
+    extraMemberIds,
     title,
     diagnosis,
     startDate,
@@ -105,32 +109,66 @@ export const createTreatmentRoadmap = async (req: AuthRequest, res: Response): P
   }
 
   try {
-    const rmRes = await pool.query(
-      `INSERT INTO treatment_roadmaps (
-        family_member_id, created_by, title, diagnosis, start_date, end_date,
-        cycle_days_on, cycle_days_off, status, notes
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9)
-      RETURNING *`,
-      [
-        familyMemberId,
-        userId,
-        title.trim(),
-        diagnosis ? diagnosis.trim() : null,
-        startDate,
-        endDate,
-        cycleDaysOn ? parseInt(cycleDaysOn, 10) : 0,
-        cycleDaysOff ? parseInt(cycleDaysOff, 10) : 0,
-        notes ? notes.trim() : null,
-      ]
-    );
+    const primaryPerm = await checkMemberOperationPermission(userId!, familyMemberId);
+    if (!primaryPerm.allowed) {
+      res.status(403).json({ message: primaryPerm.reason || 'Bạn không có quyền tạo phác đồ cho thành viên này.' });
+      return;
+    }
 
-    const roadmap = rmRes.rows[0];
+    // Danh sách thành viên áp dụng: thành viên đang xem + các thành viên được chọn thêm
+    const extras: string[] = Array.isArray(extraMemberIds)
+      ? Array.from(new Set(extraMemberIds.map((x: unknown) => String(x)).filter((x: string) => x && x !== familyMemberId)))
+      : [];
+    const targetIds = [familyMemberId, ...extras];
 
-    // Thêm danh mục thuốc
-    const insertedMeds = [];
-    if (Array.isArray(medications) && medications.length > 0) {
-      for (const m of medications) {
-        if (!m.name) continue;
+    if (extras.length > 0) {
+      const famRes = await pool.query('SELECT family_id FROM family_members WHERE id = $1', [familyMemberId]);
+      const familyId = famRes.rows[0]?.family_id;
+      const roleRes = await pool.query(
+        'SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2 LIMIT 1',
+        [familyId, userId]
+      );
+      const role = roleRes.rows[0]?.role;
+      if (role !== 'owner' && role !== 'deputy') {
+        res.status(403).json({ message: 'Chỉ trưởng nhóm và phó nhóm được áp dụng phác đồ cho nhiều thành viên.' });
+        return;
+      }
+      const sameFamily = await pool.query(
+        'SELECT id FROM family_members WHERE family_id = $1 AND id = ANY($2::uuid[])',
+        [familyId, extras]
+      );
+      if (sameFamily.rows.length !== extras.length) {
+        res.status(400).json({ message: 'Có thành viên được chọn không thuộc nhóm gia đình này.' });
+        return;
+      }
+    }
+
+    const validMeds = Array.isArray(medications) ? medications.filter((m: any) => m && m.name) : [];
+    const created: any[] = [];
+
+    for (const memberId of targetIds) {
+      const rmRes = await pool.query(
+        `INSERT INTO treatment_roadmaps (
+          family_member_id, created_by, title, diagnosis, start_date, end_date,
+          cycle_days_on, cycle_days_off, status, notes
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9)
+        RETURNING *`,
+        [
+          memberId,
+          userId,
+          title.trim(),
+          diagnosis ? diagnosis.trim() : null,
+          startDate,
+          endDate,
+          cycleDaysOn ? parseInt(cycleDaysOn, 10) : 0,
+          cycleDaysOff ? parseInt(cycleDaysOff, 10) : 0,
+          notes ? notes.trim() : null,
+        ]
+      );
+      const roadmap = rmRes.rows[0];
+
+      const insertedMeds = [];
+      for (const m of validMeds) {
         const timingObj = typeof m.timing === 'object' && m.timing !== null ? m.timing : { morning: '08:00', evening: '18:00' };
         const medRes = await pool.query(
           `INSERT INTO treatment_medications (
@@ -148,13 +186,17 @@ export const createTreatmentRoadmap = async (req: AuthRequest, res: Response): P
         );
         insertedMeds.push(medRes.rows[0]);
       }
+      roadmap.medications = insertedMeds;
+      created.push(roadmap);
     }
 
-    roadmap.medications = insertedMeds;
-
     res.status(201).json({
-      message: 'Khởi tạo lộ trình điều trị thành công!',
-      roadmap,
+      message:
+        created.length > 1
+          ? `Đã áp dụng lộ trình điều trị cho ${created.length} thành viên.`
+          : 'Khởi tạo lộ trình điều trị thành công!',
+      roadmap: created[0],
+      totalCreated: created.length,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khởi tạo lộ trình điều trị.', error: (error as Error).message });

@@ -9,6 +9,7 @@ import {
   getUpcomingVaccinesForFamily,
   getVaccineDiseaseInfo,
   getVaccineScheduleCatalog,
+  updateVaccineTracking,
 } from '../controllers/vaccine.controller';
 
 const router = Router();
@@ -19,6 +20,7 @@ router.get('/schedule/:memberId', getMemberVaccineSchedule);
 router.get('/diseases', getVaccineDiseaseInfo);
 router.get('/catalog', getVaccineScheduleCatalog);
 router.post('/generate/:memberId', generateVaccineSchedule);
+router.put('/tracking/:memberId', updateVaccineTracking);
 router.put('/record/:id', recordVaccineShot);
 router.post('/custom', addCustomVaccine);
 router.delete('/:id', deleteVaccine);

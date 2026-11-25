@@ -55,6 +55,12 @@ export const authService = {
     return response.data.user;
   },
 
+  /** Lưu ảnh đại diện (data URI đã thu nhỏ) hoặc truyền null để dùng ảnh mặc định. */
+  async updateAvatar(avatarUrl: string | null): Promise<{ message: string; avatarUrl: string | null }> {
+    const response = await apiClient.put<{ message: string; avatarUrl: string | null }>('/auth/avatar', { avatarUrl });
+    return response.data;
+  },
+
   async changePassword(currentPassword: string, newPassword: string): Promise<{ message: string }> {
     const response = await apiClient.put<{ message: string }>('/auth/change-password', {
       currentPassword,

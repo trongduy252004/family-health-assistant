@@ -1525,8 +1525,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 </>
               ) : null}
 
-              {recordType === 'lab_test' ? (
+              {recordType === 'lab_test' || recordType === 'periodic_exam' ? (
                 <View style={styles.inputGroupRow}>
+                  {recordType === 'periodic_exam' ? (
+                    <>
+                      <Text style={styles.rowLabel}>Kết quả xét nghiệm của lần khám định kỳ</Text>
+                      <Text style={styles.fieldHint}>
+                        Nhập đủ các chỉ số (đường huyết, mỡ máu, men gan...) để ứng dụng đối chiếu với các lần khám trước.
+                      </Text>
+                    </>
+                  ) : null}
                   {labResults.length > 0 ? (
                     <View style={styles.labHeaderRow}>
                       <Text style={[styles.labHeaderText, { flex: 1.5 }]}>Chỉ số</Text>

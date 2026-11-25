@@ -13,7 +13,6 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
-  Switch,
 } from 'react-native';
 
 // Helper tính ngày dự kiến từ ngày mốc
@@ -50,6 +49,8 @@ import { familyService } from '../../api/family.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
 import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
+import { VaccineTrackingModal, TrackingDisease } from './VaccineTrackingModal';
+import { useFamily } from '../../context/FamilyContext';
 import {
   addDaysIso,
   findVaccineIntervalRule,
@@ -281,6 +282,9 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [showBirthDateModal, setShowBirthDateModal] = useState<boolean>(false);
   const [needsBirthDate, setNeedsBirthDate] = useState<boolean>(false);
   const [suggestedBirthDate, setSuggestedBirthDate] = useState<string | undefined>();
+  const [hiddenDiseases, setHiddenDiseases] = useState<string[]>([]);
+  const [showTrackingModal, setShowTrackingModal] = useState(false);
+  const [trackingFirstSetup, setTrackingFirstSetup] = useState(false);
   const [diseaseInfoMap, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
 
   // Filter & Accordion states
@@ -301,7 +305,18 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [customLocation, setCustomLocation] = useState('');
   const [customBatch, setCustomBatch] = useState('');
   const [customNotes, setCustomNotes] = useState('');
-  const [customApplyToAll, setCustomApplyToAll] = useState(false);
+  // Thành viên khác cùng áp dụng phác đồ mới (chỉ trưởng nhóm, phó nhóm)
+  const { families, currentUserRole } = useFamily();
+  const canApplyToMany = currentUserRole === 'owner' || currentUserRole === 'deputy';
+  const memberFamilyId = useMemo(() => families.find((f) => f.member_id === memberId)?.family_id, [families, memberId]);
+  const otherMembers = useMemo(
+    () => families.filter((f) => f.family_id === memberFamilyId && f.member_id !== memberId),
+    [families, memberFamilyId, memberId]
+  );
+  const [customExtraMemberIds, setCustomExtraMemberIds] = useState<string[]>([]);
+  const toggleCustomMember = (id: string) =>
+    setCustomExtraMemberIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const customApplyToAll = otherMembers.length > 0 && customExtraMemberIds.length === otherMembers.length;
   const [savingCustom, setSavingCustom] = useState(false);
   // Khoảng cách giữa các mũi của phác đồ mới (null = tự động theo khuyến cáo của loại vắc-xin)
   const [customIntervalDays, setCustomIntervalDays] = useState<number | null>(null);
@@ -436,7 +451,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   }, []);
 
   // Toàn bộ danh mục mũi tiêm trọn đời đồng nhất từ database catalog cho mọi thành viên
-  const lifetimeVaccines = useMemo(() => {
+  const allLifetimeVaccines = useMemo(() => {
     // Nếu thành viên chưa tạo hồ sơ tiêm chủng, không hiển thị danh sách các mũi tiêm mẫu
     if (!hasProfile) {
       return [];
@@ -545,6 +560,56 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     return [...mappedCatalogItems, ...customItems];
   }, [catalogTemplates, schedules, suggestedBirthDate, memberId, hasProfile]);
 
+  // Khóa bệnh (tên bệnh riêng lẻ viết thường) người dùng đã bỏ theo dõi
+  const hiddenSet = useMemo(() => new Set(hiddenDiseases.map((d) => d.toLocaleLowerCase('vi').trim())), [hiddenDiseases]);
+  const isHiddenName = useCallback((name: string) => hiddenSet.has(name.toLocaleLowerCase('vi').trim()), [hiddenSet]);
+
+  // Chỉ giữ mũi tiêm còn ít nhất một bệnh đang theo dõi (vắc-xin phối hợp phòng nhiều bệnh)
+  const lifetimeVaccines = useMemo(
+    () =>
+      hiddenSet.size === 0
+        ? allLifetimeVaccines
+        : allLifetimeVaccines.filter((item) =>
+            getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).some((n) => !isHiddenName(n))
+          ),
+    [allLifetimeVaccines, hiddenSet, isHiddenName]
+  );
+
+  // Danh sách bệnh có thể tích chọn theo dõi: cùng cách gộp với các thẻ bệnh trên màn hình
+  const trackingDiseases = useMemo<TrackingDisease[]>(() => {
+    const map = new Map<string, { label: string; doses: number; ages: Set<string> }>();
+    allLifetimeVaccines.forEach((item) => {
+      getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).forEach((name) => {
+        const key = name.toLocaleLowerCase('vi').trim();
+        if (!key) return;
+        const cur = map.get(key) || { label: name, doses: 0, ages: new Set<string>() };
+        cur.doses += 1;
+        const age = getAgeOnlyLabel(item.target_age_group, item.target_age_months, name);
+        if (age) cur.ages.add(age);
+        map.set(key, cur);
+      });
+    });
+    return Array.from(map.entries())
+      .map(([key, v]) => ({
+        key,
+        label: v.label,
+        hint: [`${v.doses} mũi`, Array.from(v.ages).slice(0, 3).join(', ')].filter(Boolean).join(' · '),
+      }))
+      .sort((x, y) => x.label.localeCompare(y.label, 'vi'));
+  }, [allLifetimeVaccines]);
+
+  const handleSaveTracking = async (hidden: string[]) => {
+    try {
+      const saved = await vaccineService.setTracking(memberId, hidden);
+      setHiddenDiseases(saved);
+      setShowTrackingModal(false);
+      setTrackingFirstSetup(false);
+      await fetchVaccines(false);
+    } catch (e: any) {
+      showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể lưu danh sách mũi tiêm theo dõi.');
+    }
+  };
+
   // Phân tích các mũi tiêm trong năm dựa vào tuổi hiện tại từ danh mục trọn đời
   const upcomingYearAnalysis = useMemo(() => {
     if (!memberAgeInfo) {
@@ -636,6 +701,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     const groups = new Map<string, { name: string; items: VaccineScheduleItem[] }>();
     lifetimeVaccines.forEach((item) => {
       getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).forEach((name) => {
+        if (isHiddenName(name)) return;
         const key = name.toLocaleLowerCase('vi');
         if (!groups.has(key)) groups.set(key, { name, items: [] });
         groups.get(key)!.items.push(item);
@@ -679,7 +745,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       // 3. Mũi theo độ tuổi chưa từng ghi nhận từ lâu
       return a.name.localeCompare(b.name, 'vi');
     });
-  }, [lifetimeVaccines, deduplicateDiseaseDoses]);
+  }, [lifetimeVaccines, deduplicateDiseaseDoses, isHiddenName]);
 
   const currentFilterOption = useMemo(() => {
     return AGE_FILTER_OPTIONS.find((o) => o.id === selectedFilter) || AGE_FILTER_OPTIONS[0];
@@ -760,6 +826,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       setCatalogTemplates(catalogRes || []);
       const memberVaccines = memberRes?.vaccines || [];
       setSchedules(memberVaccines);
+      setHiddenDiseases(memberRes?.hiddenDiseases || []);
       const isProfileCreated = Boolean(memberRes?.hasProfile ?? (memberVaccines.length > 0));
       setHasProfile(isProfileCreated);
       setNeedsBirthDate(Boolean(memberRes?.needsBirthDate));
@@ -786,7 +853,13 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       setNeedsBirthDate(false);
       setShowBirthDateModal(false);
       await fetchVaccines(false);
-      showAppAlert('Thành công', `Đã tạo hồ sơ tiêm chủng cho ${memberName}! 🎉`);
+      // Vừa tạo hồ sơ: mời người dùng chọn ngay các mũi tiêm muốn theo dõi
+      if (!hasProfile) {
+        setTrackingFirstSetup(true);
+        setShowTrackingModal(true);
+      } else {
+        showAppAlert('Thành công', `Đã cập nhật hồ sơ tiêm chủng cho ${memberName}.`);
+      }
     } catch (e: any) {
       const msg = e?.response?.data?.message || e?.message || 'Không thể tạo lịch tiêm chủng.';
       showAppAlert('Lỗi', msg);
@@ -1149,7 +1222,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
           batchNumber: isDoseDone ? (customBatch.trim() || undefined) : undefined,
           notes: customNotes.trim() || undefined,
           status: isDoseDone ? 'completed' : 'scheduled',
-          applyToAll: customApplyToAll,
+          memberIds: canApplyToMany ? customExtraMemberIds : [],
           // Mũi 1 được kiểm tra giãn cách với các mũi cùng bệnh đã có trong sổ
           checkInterval: i === 1,
         });
@@ -1159,8 +1232,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       const protectionText = customRule ? `\n🛡️ Thời gian bảo vệ: ${customRule.protection}` : '';
       Alert.alert(
         'Thành công',
-        (customApplyToAll
-          ? `Đã thêm phác đồ "${trimmed}" (${count} mũi) cho cả gia đình thành công!`
+        (canApplyToMany && customExtraMemberIds.length > 0
+          ? `Đã thêm phác đồ "${trimmed}" (${count} mũi) cho ${customExtraMemberIds.length + 1} thành viên thành công!`
           : `Đã thêm phác đồ "${trimmed}" (${count} mũi) thành công!`) + planText + protectionText
       );
       setCustomIntervalDays(null);
@@ -1174,7 +1247,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       setCustomLocation('');
       setCustomBatch('');
       setCustomNotes('');
-      setCustomApplyToAll(false);
+      setCustomExtraMemberIds([]);
       fetchVaccines();
     } catch (e: any) {
       Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể thêm phác đồ mới.');
@@ -1215,6 +1288,19 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   return (
     <View style={styles.container}>
+      <VaccineTrackingModal
+        visible={showTrackingModal}
+        memberName={memberName}
+        diseases={trackingDiseases}
+        hiddenDiseases={hiddenDiseases}
+        isFirstSetup={trackingFirstSetup}
+        onClose={() => {
+          setShowTrackingModal(false);
+          setTrackingFirstSetup(false);
+        }}
+        onSave={handleSaveTracking}
+      />
+
       {/* Modal xác nhận/chọn ngày sinh tạo hồ sơ tiêm chủng */}
       <BirthDateInputModal
         visible={showBirthDateModal}
@@ -1328,11 +1414,22 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
         )}
 
         {/* TIÊU ĐỀ DANH MỤC MŨI TIÊM & COMBOBOX */}
-        {totalCount > 0 && (
+        {hasProfile && (totalCount > 0 || hiddenDiseases.length > 0) && (
           <View style={styles.headerFilterRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.pageMainHeading}>Danh mục mũi tiêm</Text>
             </View>
+            <TouchableOpacity
+              style={styles.comboboxTrigger}
+              onPress={() => {
+                setTrackingFirstSetup(false);
+                setShowTrackingModal(true);
+              }}
+              activeOpacity={0.7}
+            >
+              <AppIcon name="tune" size={14} color="#0F766E" standalone />
+              <Text style={styles.comboboxLabel}>Tùy chỉnh</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.comboboxTrigger}
               onPress={() => setShowFilterPicker(true)}
@@ -1469,7 +1566,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   setCustomLocation('');
                   setCustomBatch('');
                   setCustomNotes('');
-                  setCustomApplyToAll(false);
+                  setCustomExtraMemberIds([]);
                   setCustomIntervalDays(null);
                   setCustomIntervalInput('');
                   setShowAddCustomModal(true);
@@ -1747,20 +1844,43 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   multiline
                 />
 
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingVertical: 8 }}>
-                  <View style={{ flex: 1, paddingRight: 10 }}>
-                    <Text style={{ fontSize: 13, fontWeight: '700', color: '#1E293B' }}>Áp dụng cho cả gia đình</Text>
-                    <Text style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>
-                      Tự động đồng bộ phác đồ này vào sổ theo dõi của các thành viên khác
+                {canApplyToMany && otherMembers.length > 0 ? (
+                  <View style={styles.applyBox}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <Text style={styles.applyTitle}>Thành viên cùng áp dụng</Text>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setCustomExtraMemberIds(customApplyToAll ? [] : otherMembers.map((m) => m.member_id))
+                        }
+                      >
+                        <Text style={styles.applyAll}>{customApplyToAll ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={styles.applyHint}>
+                      Phác đồ luôn thêm cho {memberName}. Chọn thêm một hoặc nhiều thành viên dùng chung phác đồ này.
                     </Text>
+                    <View style={styles.applyChips}>
+                      <View style={[styles.applyChip, styles.applyChipOn]}>
+                        <AppIcon name="check" size={14} color="#FFFFFF" standalone />
+                        <Text style={[styles.applyChipText, styles.applyChipTextOn]}>{memberName}</Text>
+                      </View>
+                      {otherMembers.map((m) => {
+                        const on = customExtraMemberIds.includes(m.member_id);
+                        return (
+                          <TouchableOpacity
+                            key={m.member_id}
+                            style={[styles.applyChip, on && styles.applyChipOn]}
+                            onPress={() => toggleCustomMember(m.member_id)}
+                            activeOpacity={0.7}
+                          >
+                            {on && <AppIcon name="check" size={14} color="#FFFFFF" standalone />}
+                            <Text style={[styles.applyChipText, on && styles.applyChipTextOn]}>{m.display_name}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   </View>
-                  <Switch
-                    value={customApplyToAll}
-                    onValueChange={setCustomApplyToAll}
-                    trackColor={{ false: '#CBD5E1', true: '#99F6E4' }}
-                    thumbColor={customApplyToAll ? '#0D9488' : '#F1F5F9'}
-                  />
-                </View>
+                ) : null}
               </ScrollView>
 
               <View style={styles.modalFooter}>
@@ -2003,6 +2123,32 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 };
 
 const styles = StyleSheet.create({
+  applyBox: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 10,
+    padding: 12,
+    marginTop: 14,
+  },
+  applyTitle: { fontSize: 13, fontWeight: '700', color: '#1E293B' },
+  applyHint: { fontSize: 11.5, color: '#64748B', marginTop: 4, marginBottom: 8 },
+  applyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  applyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  applyChipOn: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  applyChipText: { fontSize: 13, color: '#334155', fontWeight: '600' },
+  applyChipTextOn: { color: '#FFFFFF' },
+  applyAll: { fontSize: 12.5, fontWeight: '700', color: '#0F766E' },
   diseaseNextDue: { fontSize: 12, fontWeight: '700', color: '#0D9488', marginTop: 3 },
   diseaseNextDueOverdue: { color: '#DC2626' },
   diseaseLastDone: { fontSize: 12, color: '#64748B', marginTop: 3 },

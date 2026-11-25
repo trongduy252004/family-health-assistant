@@ -5,7 +5,6 @@ export interface FamilySummaryReport {
   generatedAt: string;
   overview: {
     totalExpense: number;
-    totalInsurance: number;
     visits: number;
     abnormalLabs: number;
     totalLabs: number;
@@ -13,7 +12,7 @@ export interface FamilySummaryReport {
     membersNeedAttention: number;
   };
   expenses: {
-    monthly: { month: string; total: number; insurance: number }[];
+    monthly: { month: string; total: number }[];
     byCategory: { category: string; count: number; total: number }[];
   };
   visits: {

@@ -22,13 +22,11 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useThemeMode } from '../../context/ThemeContext';
 import { authService } from '../../api/auth.service';
 import { familyService } from '../../api/family.service';
-import { insuranceService } from '../../api/insurance.service';
-import { HealthInsurance } from '../../types';
 import { Button } from '../../components/common/Button';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
 import { ChangePasswordModal } from './ChangePasswordModal';
-import { InsuranceCardView } from '../../components/common/InsuranceCardView';
+import { UserAvatar, pickAvatarImage } from '../../components/common/UserAvatar';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { BMIGaugeChart } from '../../components/profile/BMIGaugeChart';
 import { navigate } from '../../navigation/navigationRef';
@@ -44,6 +42,26 @@ const normalizeBloodType = (bt?: string | null): string => {
   return trimmed;
 };
 
+/** Tiêu đề một mục thu gọn: chạm để mở hoặc đóng nội dung. */
+const SectionToggle: React.FC<{ title: string; subtitle?: string; icon: string; expanded: boolean; onPress: () => void }> = ({
+  title,
+  subtitle,
+  icon,
+  expanded,
+  onPress,
+}) => (
+  <TouchableOpacity style={[styles.sectionToggle, expanded && styles.sectionToggleOpen]} onPress={onPress} activeOpacity={0.8}>
+    <View style={styles.sectionToggleIcon}>
+      <AppIcon name={icon} size={20} color={colors.primary} />
+    </View>
+    <View style={{ flex: 1 }}>
+      <Text style={styles.sectionToggleTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.sectionToggleSub}>{subtitle}</Text> : null}
+    </View>
+    <AppIcon name={expanded ? 'chevron-up' : 'chevron-down'} size={22} color="#64748B" />
+  </TouchableOpacity>
+);
+
 export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
   const { activeMember, selfMember } = useFamily();
@@ -55,7 +73,11 @@ export const ProfileScreen: React.FC = () => {
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showDatePickerModal, setShowDatePickerModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
-  const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
+  const [avatarUri, setAvatarUri] = useState<string | null>(user?.avatarUrl || null);
+  const [avatarSaving, setAvatarSaving] = useState(false);
+  const [openSections, setOpenSections] = useState({ info: false, history: false, settings: false, account: false });
+  const toggleSection = (key: keyof typeof openSections) =>
+    setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
   // Trạng thái xóa tài khoản
   const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
@@ -129,25 +151,41 @@ export const ProfileScreen: React.FC = () => {
       setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
       setEmergencyPhone(user.emergencyPhone || user.emergency_phone || '');
       setEmergencyContactName(user.emergencyContactName || user.emergency_contact_name || '');
+      setAvatarUri(user.avatarUrl || null);
     }
   }, [user]);
 
   const targetSelfMemberId = selfMember?.member_id || activeMember?.memberId;
 
-  const fetchInsurance = React.useCallback(async () => {
-    if (targetSelfMemberId) {
-      try {
-        const insData = await insuranceService.getMemberInsurance(targetSelfMemberId);
-        setInsurance(insData);
-      } catch (e) {
-        console.warn('Lỗi tải BHYT trong ProfileScreen:', e);
-      }
+  const handleChangeAvatar = async () => {
+    try {
+      const dataUri = await pickAvatarImage();
+      if (!dataUri) return;
+      setAvatarSaving(true);
+      await authService.updateAvatar(dataUri);
+      setAvatarUri(dataUri);
+      showSuccess('Đã cập nhật ảnh đại diện.');
+      await refreshProfile();
+    } catch (e: any) {
+      showError(e?.response?.data?.message || e?.message || 'Không thể cập nhật ảnh đại diện.');
+    } finally {
+      setAvatarSaving(false);
     }
-  }, [targetSelfMemberId]);
+  };
 
-  useEffect(() => {
-    fetchInsurance();
-  }, [fetchInsurance]);
+  const handleRemoveAvatar = async () => {
+    setAvatarSaving(true);
+    try {
+      await authService.updateAvatar(null);
+      setAvatarUri(null);
+      showSuccess('Đã chuyển về ảnh đại diện mặc định.');
+      await refreshProfile();
+    } catch (e: any) {
+      showError(e?.response?.data?.message || 'Không thể gỡ ảnh đại diện.');
+    } finally {
+      setAvatarSaving(false);
+    }
+  };
 
   // Format date display (DD/MM/YYYY)
   const formatDateDisplay = (dateStrOrObj: Date | string) => {
@@ -492,9 +530,6 @@ export const ProfileScreen: React.FC = () => {
   const dynTextInput = { fontSize: Math.round(14 * fontScale) };
   const dynActionText = { fontSize: Math.round(14 * fontScale) };
   const dynSettingSubText = { fontSize: Math.round(12 * fontScale) };
-  const dynInsuranceTitle = { fontSize: Math.round(15 * fontScale) };
-  const dynInsuranceDetailText = { fontSize: Math.round(14 * fontScale) };
-  const dynInsuranceDetailBold = { fontSize: Math.round(14 * fontScale) };
 
   return (
     <View style={styles.container}>
@@ -506,123 +541,99 @@ export const ProfileScreen: React.FC = () => {
       />
 
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        {/* Avatar & User Summary */}
+        {/* Ảnh đại diện & tóm tắt người dùng */}
         <View style={styles.avatarSection}>
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarText}>
-              {fullName ? fullName.charAt(0).toUpperCase() : 'U'}
-            </Text>
-            <View style={styles.cameraBadge}>
-              <AppIcon name="camera-outline" style={styles.cameraIcon} standalone />
+          <TouchableOpacity onPress={handleChangeAvatar} activeOpacity={0.8} disabled={avatarSaving}>
+            <View style={styles.avatarWrap}>
+              <UserAvatar uri={avatarUri} size={88} />
+              <View style={styles.cameraBadge}>
+                {avatarSaving ? (
+                  <ActivityIndicator size="small" color={colors.primary} />
+                ) : (
+                  <AppIcon name="camera-outline" style={styles.cameraIcon} standalone />
+                )}
+              </View>
             </View>
-          </View>
+          </TouchableOpacity>
+          {Boolean(avatarUri) && (
+            <TouchableOpacity onPress={handleRemoveAvatar} disabled={avatarSaving} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+              <Text style={styles.removeAvatarText}>Dùng ảnh mặc định</Text>
+            </TouchableOpacity>
+          )}
           <Text style={[styles.userName, dynUserName]}>{fullName || 'Người dùng'}</Text>
           <Text style={[styles.userEmail, dynUserEmail]}>{user?.email || user?.phone || 'Chưa cập nhật tài khoản'}</Text>
 
-          {/* Biểu đồ nửa hình tròn kim chỉ chuyển màu đỏ->cam->vàng->xanh với chỉ số BMI ở dưới */}
+          {/* Biểu đồ nửa hình tròn chỉ số BMI */}
           <BMIGaugeChart bmi={calculatedBmi} height={height} weight={weight} />
         </View>
 
-        {/* SECTION 1: THÔNG TIN CÁ NHÂN */}
-        <View style={styles.sectionHeaderContainer}>
-          <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>THÔNG TIN CÁ NHÂN</Text>
-        </View>
-
-        <View style={styles.infoCard}>
-          {/* Họ và tên - Label & Input Nằm trên cùng 1 hàng */}
-          <View style={styles.inlineRowContainer}>
-            <Text style={[styles.infoLabel, dynLabel]}>
-              Họ và tên <Text style={styles.requiredStar}>*</Text>
-            </Text>
-            <TextInput
-              style={[styles.inlineTextInput, dynTextInput]}
-              placeholder="Nhập họ và tên..."
-              placeholderTextColor={themeColors.textMuted}
-              value={fullName}
-              onChangeText={setFullName}
-              textAlign="right"
-            />
-          </View>
-
-          <View style={styles.hairlineDivider} />
-
-          {/* Ngày sinh - Chọn từ Lịch trực quan */}
-          <TouchableOpacity style={styles.infoRow} onPress={openDatePickerModal} activeOpacity={0.7}>
-            <Text style={styles.infoLabel}>Ngày sinh</Text>
-            <View style={styles.infoValueContainer}>
-              <Text style={styles.infoValueHighlight}>
-                {dateOfBirth ? formatDateDisplay(dateOfBirth) : 'Chọn ngày sinh'}
-              </Text>
-              <Text style={styles.dropdownChevron}>›</Text>
-            </View>
-          </TouchableOpacity>
-
-          <View style={styles.hairlineDivider} />
-
-          {/* Giới tính: Nam hoặc Nữ */}
-          <View style={styles.inputRow}>
-            <Text style={styles.inputSubLabel}>Giới tính *</Text>
-            <View style={styles.genderRow}>
-              <TouchableOpacity
-                style={[styles.genderPill, gender === 'male' && styles.genderPillActive]}
-                onPress={() => setGender('male')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.genderText, gender === 'male' && styles.genderTextActive]}>
-                  <AppIcon name="gender-male" /> Nam
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[styles.genderPill, gender === 'female' && styles.genderPillActive]}
-                onPress={() => setGender('female')}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.genderText, gender === 'female' && styles.genderTextActive]}>
-                  <AppIcon name="gender-female" /> Nữ
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.hairlineDivider} />
-
-          {/* SĐT KHẨN CẤP - GỌI NGAY KHI CẦN THIẾT (1 DÒNG DUY NHẤT) */}
-          <View style={styles.inlineRowContainer}>
-            <Text style={[styles.infoLabel, dynLabel]}>SĐT khẩn cấp</Text>
-            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
-              <TextInput
-                style={[styles.inlineTextInput, dynTextInput, { textAlign: 'right', marginRight: 4 }]}
-                placeholder="Nhập SĐT người thân..."
-                placeholderTextColor={themeColors.textMuted}
-                keyboardType="phone-pad"
-                value={emergencyPhone}
-                onChangeText={setEmergencyPhone}
-              />
-              {Boolean(emergencyPhone.trim()) && (
-                <TouchableOpacity
-                  style={styles.btnQuickCall}
-                  onPress={handleCallEmergencyContact}
-                  activeOpacity={0.8}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <Text style={styles.btnQuickCallText}><AppIcon name="phone-outline" /> Gọi</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          </View>
-        </View>
-
-          {/* SECTION 2: CHỈ SỐ THỂ TRẠNG & NHÓM MÁU */}
-          <View style={styles.sectionHeaderContainer}>
-            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CHỈ SỐ THỂ TRẠNG & NHÓM MÁU</Text>
-          </View>
-
+        {/* MỤC 1: THÔNG TIN CÁ NHÂN (gồm chỉ số thể trạng và nhóm máu) */}
+        <SectionToggle
+          title="Thông tin cá nhân"
+          icon="account-outline"
+          subtitle="Họ tên, ngày sinh, giới tính, chiều cao, cân nặng, nhóm máu"
+          expanded={openSections.info}
+          onPress={() => toggleSection('info')}
+        />
+        {openSections.info && (
           <View style={styles.infoCard}>
-            {/* Chiều cao & Cân nặng nhỏ gọn không tràn màn hình */}
+            <View style={styles.inlineRowContainer}>
+              <Text style={[styles.infoLabel, dynLabel]}>
+                Họ và tên <Text style={styles.requiredStar}>*</Text>
+              </Text>
+              <TextInput
+                style={[styles.inlineTextInput, dynTextInput]}
+                placeholder="Nhập họ và tên..."
+                placeholderTextColor={themeColors.textMuted}
+                value={fullName}
+                onChangeText={setFullName}
+                textAlign="right"
+              />
+            </View>
+
+            <View style={styles.hairlineDivider} />
+
+            <TouchableOpacity style={styles.infoRow} onPress={openDatePickerModal} activeOpacity={0.7}>
+              <Text style={styles.infoLabel}>Ngày sinh</Text>
+              <View style={styles.infoValueContainer}>
+                <Text style={styles.infoValueHighlight}>
+                  {dateOfBirth ? formatDateDisplay(dateOfBirth) : 'Chọn ngày sinh'}
+                </Text>
+                <Text style={styles.dropdownChevron}>›</Text>
+              </View>
+            </TouchableOpacity>
+
+            <View style={styles.hairlineDivider} />
+
+            <View style={styles.inputRow}>
+              <Text style={styles.inputSubLabel}>Giới tính *</Text>
+              <View style={styles.genderRow}>
+                <TouchableOpacity
+                  style={[styles.genderPill, gender === 'male' && styles.genderPillActive]}
+                  onPress={() => setGender('male')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.genderText, gender === 'male' && styles.genderTextActive]}>
+                    <AppIcon name="gender-male" /> Nam
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.genderPill, gender === 'female' && styles.genderPillActive]}
+                  onPress={() => setGender('female')}
+                  activeOpacity={0.8}
+                >
+                  <Text style={[styles.genderText, gender === 'female' && styles.genderTextActive]}>
+                    <AppIcon name="gender-female" /> Nữ
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <View style={styles.hairlineDivider} />
+
             <View style={styles.compactDualRow}>
               <View style={styles.compactInputCol}>
-                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Chiều cao(cm)</Text>
+                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Chiều cao (cm)</Text>
                 <View style={styles.compactUnderlineBox}>
                   <TextInput
                     style={[styles.compactInput, dynTextInput]}
@@ -634,11 +645,9 @@ export const ProfileScreen: React.FC = () => {
                   />
                 </View>
               </View>
-
               <View style={styles.compactVerticalDivider} />
-
               <View style={styles.compactInputCol}>
-                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Cân nặng(kg)</Text>
+                <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Cân nặng (kg)</Text>
                 <View style={styles.compactUnderlineBox}>
                   <TextInput
                     style={[styles.compactInput, dynTextInput]}
@@ -654,9 +663,8 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={styles.hairlineDivider} />
 
-            {/* Nhóm máu */}
             <View style={styles.inputRow}>
-              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu (Hệ ABO & Rh)</Text>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Nhóm máu</Text>
               <View style={[styles.bloodRow, { flexWrap: 'wrap', gap: 6 }]}>
                 {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((b) => (
                   <TouchableOpacity
@@ -665,23 +673,52 @@ export const ProfileScreen: React.FC = () => {
                     onPress={() => setBloodType(b)}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>
-                      {b}
-                    </Text>
+                    <Text style={[styles.bloodText, bloodType === b && styles.bloodTextActive]}>{b}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             </View>
-          </View>
 
-          {/* SECTION 3: TIỀN SỬ BỆNH & DỊ ỨNG */}
-          <View style={styles.sectionHeaderContainer}>
-            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TIỀN SỬ BỆNH & DỊ ỨNG</Text>
-          </View>
+            <View style={styles.hairlineDivider} />
 
+            <View style={styles.inlineRowContainer}>
+              <Text style={[styles.infoLabel, dynLabel]}>Số điện thoại khẩn cấp</Text>
+              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+                <TextInput
+                  style={[styles.inlineTextInput, dynTextInput, { textAlign: 'right', marginRight: 4 }]}
+                  placeholder="Số người thân..."
+                  placeholderTextColor={themeColors.textMuted}
+                  keyboardType="phone-pad"
+                  value={emergencyPhone}
+                  onChangeText={setEmergencyPhone}
+                />
+                {Boolean(emergencyPhone.trim()) && (
+                  <TouchableOpacity
+                    style={styles.btnQuickCall}
+                    onPress={handleCallEmergencyContact}
+                    activeOpacity={0.8}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  >
+                    <Text style={styles.btnQuickCallText}><AppIcon name="phone-outline" /> Gọi</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* MỤC 2: TIỀN SỬ BỆNH & DỊ ỨNG */}
+        <SectionToggle
+          title="Tiền sử bệnh và dị ứng"
+          icon="clipboard-pulse-outline"
+          subtitle="Bệnh nền, dị ứng thuốc và thực phẩm"
+          expanded={openSections.history}
+          onPress={() => toggleSection('history')}
+        />
+        {openSections.history && (
           <View style={styles.infoCard}>
             <View style={styles.inputRow}>
-              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Bệnh nền / Tiền sử bệnh án</Text>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Bệnh nền, tiền sử bệnh</Text>
               <View style={styles.underlineInputContainer}>
                 <TextInput
                   style={[styles.underlineInput, dynTextInput]}
@@ -692,11 +729,9 @@ export const ProfileScreen: React.FC = () => {
                 />
               </View>
             </View>
-
             <View style={styles.hairlineDivider} />
-
             <View style={styles.inputRow}>
-              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Dị ứng thuốc & Thực phẩm</Text>
+              <Text style={[styles.inputSubLabel, dynInputSubLabel]}>Dị ứng thuốc và thực phẩm</Text>
               <View style={styles.underlineInputContainer}>
                 <TextInput
                   style={[styles.underlineInput, dynTextInput]}
@@ -708,35 +743,23 @@ export const ProfileScreen: React.FC = () => {
               </View>
             </View>
           </View>
+        )}
 
-          {/* SECTION BHYT: THÔNG TIN BẢO HIỂM Y TẾ */}
-          <InsuranceCardView
-            memberId={targetSelfMemberId}
-            memberName={user?.fullName || user?.full_name || selfMember?.display_name || activeMember?.displayName}
-            insurance={insurance}
-            onRefresh={fetchInsurance}
-            sectionTitle="THÔNG TIN BẢO HIỂM Y TẾ (BHYT)"
-          />
+        {(openSections.info || openSections.history) && (
+          <Button title="Lưu thay đổi hồ sơ" onPress={handleUpdateProfile} loading={loading} style={styles.saveBtn} />
+        )}
 
-          <Button
-            title="Lưu thay đổi hồ sơ"
-            onPress={handleUpdateProfile}
-            loading={loading}
-            style={styles.saveBtn}
-          />
-
-          {/* SECTION 4: CÀI ĐẶT HỆ THỐNG */}
-          <View style={styles.sectionHeaderContainer}>
-            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>CÀI ĐẶT HỆ THỐNG</Text>
-          </View>
-
+        {/* MỤC 3: CÀI ĐẶT */}
+        <SectionToggle
+          title="Cài đặt"
+          icon="cog-outline"
+          subtitle="Chế độ người cao tuổi, giao diện tối, báo cáo, hướng dẫn"
+          expanded={openSections.settings}
+          onPress={() => toggleSection('settings')}
+        />
+        {openSections.settings && (
           <View style={styles.infoCard}>
-            {/* Chế độ người cao tuổi (tăng kích thước chữ) */}
-            <TouchableOpacity
-              style={styles.settingActionRow}
-              onPress={toggleSeniorMode}
-              activeOpacity={0.8}
-            >
+            <TouchableOpacity style={styles.settingActionRow} onPress={toggleSeniorMode} activeOpacity={0.8}>
               <View style={styles.settingTextContainer}>
                 <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="human-cane" /> Chế độ người cao tuổi</Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>Tăng kích thước chữ toàn bộ giao diện dễ đọc hơn</Text>
@@ -751,15 +774,11 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={styles.hairlineDivider} />
 
-            {/* Giao diện sáng / tối */}
-            <TouchableOpacity
-              style={styles.settingActionRow}
-              onPress={toggleDarkMode}
-              activeOpacity={0.8}
-            >
+            <TouchableOpacity style={styles.settingActionRow} onPress={toggleDarkMode} activeOpacity={0.8}>
               <View style={styles.settingTextContainer}>
                 <Text style={[styles.actionRowText, dynActionText]}>
-                  {isDarkMode ? <><AppIcon name="weather-night" />{" Giao diện tối (Dark Mode)"}</> : <><AppIcon name="white-balance-sunny" />{" Giao diện sáng (Light Mode)"}</>}
+                  <AppIcon name={isDarkMode ? 'weather-night' : 'white-balance-sunny'} />
+                  {isDarkMode ? ' Giao diện tối' : ' Giao diện sáng'}
                 </Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>
                   {isDarkMode ? 'Đang bật chế độ nền tối dịu mắt' : 'Đang bật chế độ nền sáng tiêu chuẩn'}
@@ -775,12 +794,11 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={styles.hairlineDivider} />
 
-            {/* Báo cáo & thống kê gia đình */}
             <TouchableOpacity style={styles.actionRow} onPress={() => navigate('Reports')} activeOpacity={0.7}>
               <View style={styles.settingTextContainer}>
-                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="chart-bar" /> Báo cáo & thống kê</Text>
+                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="chart-bar" /> Báo cáo và thống kê</Text>
                 <Text style={[styles.settingSubLabel, dynSettingSubText]}>
-                  Chi phí, lượt khám, tuân thủ thuốc, sinh hiệu, tiêm chủng theo 3/6/12 tháng
+                  Chi phí, lượt khám, tuân thủ thuốc, sinh hiệu, tiêm chủng theo 3, 6, 12 tháng
                 </Text>
               </View>
               <Text style={styles.actionRowChevron}>›</Text>
@@ -788,59 +806,42 @@ export const ProfileScreen: React.FC = () => {
 
             <View style={styles.hairlineDivider} />
 
-            {/* Hướng dẫn sử dụng ứng dụng */}
-            <TouchableOpacity
-              style={styles.actionRow}
-              onPress={() => navigate('UserGuide')}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionRow} onPress={() => navigate('UserGuide')} activeOpacity={0.7}>
               <View style={styles.settingTextContainer}>
-                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="book-open-page-variant-outline" /> Hướng dẫn sử dụng ứng dụng</Text>
-                <Text style={[styles.settingSubLabel, dynSettingSubText]}>
-                  Cẩm nang toàn bộ chức năng, quy tắc & mẹo dùng Family Health 4.0
-                </Text>
+                <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="book-open-page-variant-outline" /> Hướng dẫn sử dụng</Text>
+                <Text style={[styles.settingSubLabel, dynSettingSubText]}>Cẩm nang toàn bộ chức năng và mẹo sử dụng</Text>
               </View>
               <Text style={styles.actionRowChevron}>›</Text>
             </TouchableOpacity>
           </View>
+        )}
 
-          {/* SECTION 5: TÀI KHOẢN & BẢO MẬT */}
-          <View style={styles.sectionHeaderContainer}>
-            <Text style={[styles.sectionHeaderLabel, dynSectionLabel]}>TÀI KHOẢN & BẢO MẬT</Text>
-          </View>
-
+        {/* MỤC 4: TÀI KHOẢN & BẢO MẬT */}
+        <SectionToggle
+          title="Tài khoản và bảo mật"
+          icon="shield-account-outline"
+          subtitle="Đổi mật khẩu, đăng xuất, xóa tài khoản"
+          expanded={openSections.account}
+          onPress={() => toggleSection('account')}
+        />
+        {openSections.account && (
           <View style={styles.infoCard}>
-            <TouchableOpacity
-              style={styles.actionRow}
-              onPress={() => setShowPasswordModal(true)}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionRow} onPress={() => setShowPasswordModal(true)} activeOpacity={0.7}>
               <Text style={[styles.actionRowText, dynActionText]}><AppIcon name="key-outline" /> Đổi mật khẩu đăng nhập</Text>
               <Text style={styles.actionRowChevron}>›</Text>
             </TouchableOpacity>
-
             <View style={styles.hairlineDivider} />
-
-            <TouchableOpacity
-              style={styles.actionRow}
-              onPress={handleLogout}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionRow} onPress={handleLogout} activeOpacity={0.7}>
               <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}><AppIcon name="door-open" /> Đăng xuất</Text>
               <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
             </TouchableOpacity>
-
             <View style={styles.hairlineDivider} />
-
-            <TouchableOpacity
-              style={styles.actionRow}
-              onPress={() => setShowDeleteConfirmModal(true)}
-              activeOpacity={0.7}
-            >
+            <TouchableOpacity style={styles.actionRow} onPress={() => setShowDeleteConfirmModal(true)} activeOpacity={0.7}>
               <Text style={[styles.actionRowText, dynActionText, { color: colors.error }]}><AppIcon name="trash-can-outline" /> Xóa tài khoản</Text>
               <Text style={[styles.actionRowChevron, { color: colors.error }]}>›</Text>
             </TouchableOpacity>
           </View>
+        )}
       </ScrollView>
 
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
@@ -1021,47 +1022,6 @@ export const ProfileScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
-  insuranceCard: {
-    backgroundColor: '#ECFDF5',
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-  },
-  insuranceCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  insuranceCardTitleGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  insuranceCardTitle: {
-    ...typography.bodyBold,
-    color: '#065F46',
-    fontSize: 15,
-  },
-  editInsuranceIcon: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#059669',
-  },
-  insuranceBodyContent: {
-    paddingLeft: 26,
-  },
-  insuranceDetailText: {
-    ...typography.bodyRegular,
-    color: '#047857',
-    marginBottom: 4,
-    fontSize: 14,
-  },
-  insuranceDetailBold: {
-    fontWeight: '700',
-    color: '#064E3B',
-  },
   cardImageLinkContainer: {
     marginTop: 6,
   },
@@ -1139,6 +1099,51 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.md,
     paddingBottom: spacing.xl * 2,
+  },
+  avatarWrap: {
+    position: 'relative',
+  },
+  removeAvatarText: {
+    marginTop: 6,
+    fontSize: 12,
+    color: colors.primary,
+    fontWeight: '600',
+  },
+  sectionToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.lg,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    marginTop: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sectionToggleOpen: {
+    borderColor: colors.primary,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    marginBottom: 0,
+  },
+  sectionToggleIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionToggleTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.textPrimary,
+  },
+  sectionToggleSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   avatarSection: {
     alignItems: 'center',

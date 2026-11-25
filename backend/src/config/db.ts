@@ -65,6 +65,8 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(100);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+      ALTER TABLE family_members ADD COLUMN IF NOT EXISTS vaccine_hidden_diseases TEXT[] NOT NULL DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -2191,7 +2193,8 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
           total_lab_tests,
           total_medicine,
           total_insurance_saved,
-          total_out_of_pocket
+          total_out_of_pocket,
+          total_amount: total_out_of_pocket
         }],
         rowCount: 1
       };
@@ -2215,7 +2218,8 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
         total_lab_tests,
         total_medicine,
         total_insurance_covered,
-        total_out_of_pocket
+        total_out_of_pocket,
+        total_amount: total_out_of_pocket
       }],
       rowCount: 1
     };

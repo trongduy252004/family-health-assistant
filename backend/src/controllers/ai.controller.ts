@@ -1,4 +1,5 @@
 import { Response } from 'express';
+import { vnDatesInText } from '../utils/vnDate';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage } from '../services/ai.service';
 import { VisionError } from '../services/geminiVision';
@@ -99,7 +100,9 @@ export const getConversationHistory = async (req: AuthRequest, res: Response): P
     );
 
     const hasMore = result.rows.length > limit;
-    const history = hasMore ? result.rows.slice(-limit) : result.rows;
+    const history = (hasMore ? result.rows.slice(-limit) : result.rows).map((m: any) =>
+      m.role === 'assistant' ? { ...m, content: vnDatesInText(m.content) } : m
+    );
     res.status(200).json({
       history,
       hasMore,
@@ -217,5 +220,39 @@ export const doctorVisitSummaryHandler = async (req: AuthRequest, res: Response)
     res.status(200).json({ success: true, data: summary });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi tạo tóm tắt bệnh án cho bác sĩ.', error: (error as Error).message });
+  }
+};
+/** Đối chiếu kết quả khám định kỳ và xét nghiệm qua các lần, AI nhận xét cải thiện hay nguy cơ. */
+export const periodicReviewHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const memberId = String(req.params.memberId || '');
+  const userId = req.user?.userId;
+  if (!memberId) {
+    res.status(400).json({ message: 'Thiếu mã thành viên (memberId).' });
+    return;
+  }
+  try {
+    const access = await pool.query(
+      `SELECT 1 FROM family_members target
+       JOIN family_members me ON me.family_id = target.family_id
+       WHERE target.id = $1 AND me.user_id = $2 LIMIT 1`,
+      [memberId, userId]
+    );
+    if (access.rows.length === 0) {
+      res.status(403).json({ message: 'Bạn không có quyền xem hồ sơ của thành viên này.' });
+      return;
+    }
+    const { reviewPeriodicExams } = await import('../services/healthInsights.service');
+    const result = await reviewPeriodicExams(memberId);
+    if (result.visits === 0) {
+      res.status(200).json({ success: true, data: { ...result, summary: null }, message: 'Chưa có lần khám định kỳ hoặc xét nghiệm nào để đối chiếu.' });
+      return;
+    }
+    if (!result.summary) {
+      res.status(503).json({ message: 'AI đang bận, vui lòng thử lại sau ít phút.' });
+      return;
+    }
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi đối chiếu kết quả khám định kỳ.', error: (error as Error).message });
   }
 };

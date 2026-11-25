@@ -110,8 +110,6 @@ export const NotificationModal: React.FC = () => {
       navigate('VaccineSchedule');
     } else if (item.type === 'vitals_warning') {
       navigate('VitalsTab');
-    } else if (item.type === 'insurance_expiry') {
-      navigate('ProfileTab');
     } else if (item.type === 'new_member' || item.type === 'group_info') {
       navigate('ProfileTab');
     } else if (item.type === 'treatment_roadmap') {
@@ -258,19 +256,6 @@ export const NotificationModal: React.FC = () => {
                               }}
                             >
                               <Text style={styles.completeNotifBtnText}><AppIcon name="account-group-outline" /> Xem gia đình</Text>
-                            </TouchableOpacity>
-                          ) : null}
-
-                          {item.type === 'insurance_expiry' ? (
-                            <TouchableOpacity
-                              style={styles.completeNotifBtn}
-                              onPress={() => {
-                                markAsRead(item.id);
-                                closeModal();
-                                navigate('ProfileTab');
-                              }}
-                            >
-                              <Text style={styles.completeNotifBtnText}><AppIcon name="magnify" /> Xem thẻ BHYT</Text>
                             </TouchableOpacity>
                           ) : null}
 

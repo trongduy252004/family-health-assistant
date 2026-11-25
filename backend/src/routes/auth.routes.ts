@@ -8,6 +8,7 @@ import {
   login,
   getProfile,
   updateProfile,
+  updateAvatar,
   changePassword,
   requestDeleteAccount,
   confirmDeleteAccount,
@@ -28,6 +29,7 @@ router.post('/send-restore-otp', sendRestoreOtp);
 router.post('/restore-account', restoreAccount);
 router.get('/me', authenticateToken, getProfile);
 router.put('/profile', authenticateToken, updateProfile);
+router.put('/avatar', authenticateToken, updateAvatar);
 router.put('/change-password', authenticateToken, changePassword);
 router.post('/request-delete-account', authenticateToken, requestDeleteAccount);
 router.post('/confirm-delete-account', authenticateToken, confirmDeleteAccount);

@@ -55,6 +55,7 @@ export interface UserProfile {
   emergency_phone?: string;
   emergencyContactName?: string;
   emergency_contact_name?: string;
+  avatarUrl?: string | null;
   created_at?: string;
 }
 
@@ -191,8 +192,6 @@ export interface MedicalRecordExpense {
   labTestFee?: number;
   medicine_fee?: number;
   medicineFee?: number;
-  insurance_covered?: number;
-  insuranceCovered?: number;
   total_amount?: number;
   totalAmount?: number;
   notes?: string;
@@ -337,6 +336,8 @@ export interface VaccineScheduleResponse {
   vaccines: VaccineScheduleItem[];
   hasProfile?: boolean;
   needsBirthDate: boolean;
+  /** Các bệnh (tên viết thường) người dùng đã bỏ theo dõi. */
+  hiddenDiseases?: string[];
   memberName?: string;
   /** Ngày sinh từ hồ sơ tài khoản hoặc hồ sơ phụ thuộc, để người dùng xác nhận. */
   birthDate?: string;
@@ -356,52 +357,46 @@ export interface UpcomingVaccineItem {
   is_dependent: boolean;
 }
 
-export interface HealthInsurance {
-  id: string;
-  family_member_id: string;
-  card_number: string;
-  registered_hospital?: string;
-  expiry_date?: string;
-  card_image_url?: string;
-}
-
 export interface MedicalExpense {
   id: string;
   family_member_id: string;
-  medical_record_id?: string;
+  medical_record_id?: string | null;
   category?: string;
   amount?: number;
   consultation_fee: number;
   lab_test_fee: number;
   medicine_fee: number;
-  insurance_covered: number;
   total_amount: number;
   expense_date: string;
   notes?: string;
   receipt_url?: string;
+  /** Tên thành viên (khi lấy theo cả gia đình). */
+  member_name?: string;
+  /** Thông tin lần khám nếu khoản chi lấy từ bệnh án. */
+  record_facility?: string | null;
+  record_type?: string | null;
+  record_reason?: string | null;
+  record_diagnosis?: string | null;
+  record_date?: string | null;
 }
 
 export interface ExpenseSummary {
   total_consultation: number;
   total_lab_tests: number;
   total_medicine: number;
-  total_insurance_saved: number;
-  total_out_of_pocket: number;
+  total_amount: number;
 }
 
 export interface MemberExpenseCategoryItem {
   category: string;
   total: number;
   count: number;
-  insurance_covered?: number;
 }
 
 export interface MemberExpenseBreakdownItem {
   member_id: string;
   display_name: string;
   member_total: number;
-  member_insurance?: number;
-  categories?: MemberExpenseCategoryItem[];
 }
 
 export interface FamilyExpenseStats {
@@ -409,8 +404,7 @@ export interface FamilyExpenseStats {
     total_consultation: number;
     total_lab_tests: number;
     total_medicine: number;
-    total_insurance_covered: number;
-    total_out_of_pocket: number;
+    total_amount: number;
   };
   memberBreakdown: MemberExpenseBreakdownItem[];
   categoryBreakdown?: MemberExpenseCategoryItem[];
@@ -489,7 +483,7 @@ export type AuthStackParamList = {
 export type MainTabParamList = {
   HomeTab: undefined;
   VitalsTab: undefined;
-  RecordsTab: undefined;
+  RecordsTab: { focusRecordId?: string } | undefined;
   RemindersTab: { stream?: 'daily' | 'treatment'; selectedDate?: string } | undefined;
   ExpensesTab: undefined;
   AITab: undefined;

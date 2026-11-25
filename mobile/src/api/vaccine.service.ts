@@ -74,6 +74,7 @@ export const vaccineService = {
       vaccines: res.data.vaccines || [],
       hasProfile: res.data.hasProfile ?? ((res.data.vaccines || []).length > 0),
       needsBirthDate: res.data.needsBirthDate ?? false,
+      hiddenDiseases: res.data.hiddenDiseases || [],
       memberName: res.data.memberName,
       birthDate: res.data.birthDate,
       message: res.data.message,
@@ -87,6 +88,13 @@ export const vaccineService = {
    * Bắt buộc phải truyền birthDate (YYYY-MM-DD).
    * Bảo toàn các mũi đã completed.
    */
+  /** Lưu danh sách bệnh không theo dõi trong sổ tiêm chủng của thành viên. */
+  async setTracking(memberId: string, hiddenDiseases: string[]): Promise<string[]> {
+    memberScheduleCache.delete(memberId);
+    const res = await apiClient.put<{ hiddenDiseases: string[] }>(`/vaccine/tracking/${memberId}`, { hiddenDiseases });
+    return res.data.hiddenDiseases || [];
+  },
+
   async generateSchedule(memberId: string, birthDate: string): Promise<VaccineScheduleItem[]> {
     memberScheduleCache.delete(memberId);
     const res = await apiClient.post<{ message: string; vaccines: VaccineScheduleItem[]; preservedCount: number }>(
@@ -133,6 +141,8 @@ export const vaccineService = {
     notes?: string;
     status?: 'completed' | 'upcoming' | 'scheduled' | 'skipped';
     applyToAll?: boolean;
+    /** Thành viên khác cùng áp dụng (chỉ trưởng nhóm, phó nhóm). */
+    memberIds?: string[];
     /** Bật kiểm tra thời gian giãn cách tối thiểu với các mũi đã có (server trả 409 nếu quá gần) */
     checkInterval?: boolean;
   }): Promise<VaccineScheduleItem> {

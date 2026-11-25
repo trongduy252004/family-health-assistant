@@ -20,7 +20,6 @@ export interface CreateMedicalRecordPayload {
     amount: number;
     notes?: string;
     receiptUrl?: string;
-    insuranceCovered?: number;
   }>;
   // Trường theo giấy tờ y tế VN
   department?: string | null;

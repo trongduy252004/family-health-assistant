@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { pool } from '../config/db';
+import { VN_DATE_RULE, vnDatesInText } from '../utils/vnDate';
 import fs from 'fs';
 import path from 'path';
 import { VisionError, runVisionJson, extractJson } from './geminiVision';
@@ -254,6 +255,7 @@ QUY TẮC BẮT BUỘC:
 4. Không kê đơn hay tự ý đổi liều; luôn nhắc tham khảo bác sĩ khi cần.
 5. Trình bày tiếng Việt rõ ràng, ngắn gọn (tối đa ~180 từ), dùng gạch đầu dòng "•", không dùng tiêu đề markdown (#) hay bảng. Xưng "tôi", gọi người dùng là "bạn"; khi nói về thành viên trong hồ sơ thì gọi bằng họ tên, không tự đoán vai vế (chú/bác/anh/chị).
 6. Kết thúc bằng: "⚠️ Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ."
+7. ${VN_DATE_RULE}
 Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTENT_GUIDE.general_qa}
 `;
 
@@ -298,7 +300,7 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
       `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
        VALUES ($1, 'user', $2, $3, clock_timestamp()),
               ($1, 'assistant', $4, $3, clock_timestamp() + INTERVAL '1 millisecond')`,
-      [userId, question.slice(0, 2000), intent, replyText.slice(0, 2000)]
+      [userId, question.slice(0, 2000), intent, vnDatesInText(replyText).slice(0, 2000)]
     );
     // Giữ tối đa 300 tin gần nhất mỗi người (màn chat tải dần 20 tin/lần khi kéo lên)
     await pool.query(
@@ -310,7 +312,7 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
     );
   } catch (e) {}
 
-  return { answer: replyText, intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
+  return { answer: vnDatesInText(replyText), intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
 };
 
 // OCR Vision Multimodal: nhận diện LOẠI giấy tờ y tế rồi chỉ bóc tách nhóm trường của loại đó

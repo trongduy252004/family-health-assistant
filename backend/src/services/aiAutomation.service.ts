@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { formatVNDate } from '../utils/vnDate';
 import { pool } from '../config/db';
 import { runVisionJson, VisionError } from './geminiVision';
 
@@ -577,7 +578,7 @@ export const generateDoctorVisitClinicalSummary = async (
   );
 
   const recentRecords = recRes.rows.map((r: any) => ({
-    date: r.examination_date ? new Date(r.examination_date).toISOString().split('T')[0] : '',
+    date: r.examination_date ? formatVNDate(r.examination_date) : '',
     facility: r.medical_facility,
     diagnosis: r.preliminary_diagnosis || 'Khám nội định kỳ',
     doctorConclusion: r.doctor_conclusion || 'Theo dõi tiếp tục',
@@ -587,7 +588,7 @@ export const generateDoctorVisitClinicalSummary = async (
     patientInfo: {
       name: m.display_name,
       relationship: m.relationship || 'Thành viên',
-      dob: m.date_of_birth ? new Date(m.date_of_birth).toISOString().split('T')[0] : undefined,
+      dob: m.date_of_birth ? formatVNDate(m.date_of_birth) : undefined,
       age,
       gender: m.gender === 'male' ? 'Nam' : m.gender === 'female' ? 'Nữ' : 'Khác',
       bloodType: m.blood_type || 'O+',

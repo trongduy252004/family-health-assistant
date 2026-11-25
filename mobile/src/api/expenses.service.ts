@@ -13,8 +13,6 @@ export interface AddExpensePayload {
   lab_test_fee?: number;
   medicineFee?: number;
   medicine_fee?: number;
-  insuranceCovered?: number;
-  insurance_covered?: number;
   expenseDate?: string;
   expense_date?: string;
   notes?: string;
@@ -32,7 +30,6 @@ export const expensesService = {
       consultationFee: payload.consultationFee ?? payload.consultation_fee,
       labTestFee: payload.labTestFee ?? payload.lab_test_fee,
       medicineFee: payload.medicineFee ?? payload.medicine_fee,
-      insuranceCovered: payload.insuranceCovered ?? payload.insurance_covered,
       expenseDate: payload.expenseDate || payload.expense_date,
       notes: payload.notes,
       receiptUrl: payload.receiptUrl || payload.receipt_url,

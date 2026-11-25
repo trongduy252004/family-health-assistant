@@ -5,7 +5,7 @@ import { analyzeVitalsTrend, computeMedicationAdherence } from '../services/heal
 
 /**
  * Báo cáo - thống kê tổng hợp sức khỏe gia đình theo kỳ (mặc định 6 tháng gần nhất):
- * chi phí y tế (theo tháng, loại, thành viên, BHYT), lượt khám theo loại, chẩn đoán hay gặp,
+ * chi phí y tế (theo tháng, loại, thành viên), lượt khám theo loại, chẩn đoán hay gặp,
  * xét nghiệm bất thường, tuân thủ thuốc & tình trạng sinh hiệu từng người, tiêm chủng, lịch hẹn sắp tới.
  */
 /** Chuẩn hoá loại bệnh án (dữ liệu cũ có thể lưu chuỗi tự do như "Khám chuyên khoa Tim Mạch") về 6 loại */
@@ -41,7 +41,7 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
       await Promise.all([
         pool.query(
           `SELECT to_char(date_trunc('month', expense_date), 'YYYY-MM') AS month,
-                  COALESCE(SUM(total_amount), 0)::float AS total, COALESCE(SUM(insurance_covered), 0)::float AS insurance
+                  COALESCE(SUM(total_amount), 0)::float AS total
            FROM medical_expenses WHERE family_member_id = ANY($1::uuid[]) AND expense_date >= ${since}
            GROUP BY 1 ORDER BY 1`,
           [memberIds]
@@ -53,8 +53,7 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
           [memberIds]
         ),
         pool.query(
-          `SELECT family_member_id AS member_id, COALESCE(SUM(total_amount), 0)::float AS total,
-                  COALESCE(SUM(insurance_covered), 0)::float AS insurance
+          `SELECT family_member_id AS member_id, COALESCE(SUM(total_amount), 0)::float AS total
            FROM medical_expenses WHERE family_member_id = ANY($1::uuid[]) AND expense_date >= ${since}
            GROUP BY 1`,
           [memberIds]
@@ -128,7 +127,6 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
     );
 
     const totalExpense = expMonthly.rows.reduce((s: number, r: any) => s + Number(r.total), 0);
-    const totalInsurance = expMonthly.rows.reduce((s: number, r: any) => s + Number(r.insurance), 0);
     const adherenceRates = memberStatus.map((m) => m.adherenceRate).filter((x): x is number => typeof x === 'number');
 
     res.status(200).json({
@@ -137,7 +135,6 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
         generatedAt: new Date().toISOString(),
         overview: {
           totalExpense,
-          totalInsurance,
           visits: visitsByType.rows.reduce((s: number, r: any) => s + r.count, 0),
           abnormalLabs: Number(labStats.rows[0]?.abnormal || 0),
           totalLabs: Number(labStats.rows[0]?.total || 0),
@@ -147,7 +144,7 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
           membersNeedAttention: memberStatus.filter((m) => m.vitalsStatus === 'concern' || m.vitalsStatus === 'watch').length,
         },
         expenses: {
-          monthly: expMonthly.rows.map((r: any) => ({ month: r.month, total: Number(r.total), insurance: Number(r.insurance) })),
+          monthly: expMonthly.rows.map((r: any) => ({ month: r.month, total: Number(r.total) })),
           byCategory: expCategory.rows.map((r: any) => ({ category: r.category, count: r.count, total: Number(r.total) })),
         },
         visits: {

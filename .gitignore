@@ -36,3 +36,7 @@ Thumbs.db
 # Tài liệu báo cáo khóa luận (giữ ở máy, không đưa lên Git)
 /N22_*.docx
 /N22_*.pdf
+
+# Python
+__pycache__/
+*.pyc

@@ -38,12 +38,9 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
 import { EmergencyMedicalIDModal } from '../../components/common/EmergencyMedicalIDModal';
-import { AddInsuranceModal } from '../expenses/AddInsuranceModal';
-import { insuranceService } from '../../api/insurance.service';
-import { HealthInsurance } from '../../types';
 import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
-import { isReminderActiveOnDate, formatDateVN } from '../../utils/datetime';
+import { isReminderActiveOnDate } from '../../utils/datetime';
 import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
@@ -52,7 +49,7 @@ type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
-  const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember } = useFamily();
+  const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember, setActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { addAppNotification } = useNotifications();
@@ -150,39 +147,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, 1800);
   };
 
-  // Thẻ Bảo hiểm Y tế (BHYT) đã lưu
-  const [insurance, setInsurance] = useState<HealthInsurance | null>(null);
-  const [showInsuranceImageModal, setShowInsuranceImageModal] = useState(false);
-  const [showAddInsuranceModal, setShowAddInsuranceModal] = useState(false);
-  const [autoOpenInsuranceCamera, setAutoOpenInsuranceCamera] = useState(false);
-  const [showConfirmUpdateModal, setShowConfirmUpdateModal] = useState(false);
-
   const [upcomingVaccines, setUpcomingVaccines] = useState<UpcomingVaccineItem[]>([]);
   const [memberReminders, setMemberReminders] = useState<Reminder[]>([]);
-
-  const targetInsuranceMemberId = activeMember?.memberId || selfMember?.member_id;
-
-  const fetchInsurance = useCallback(async () => {
-    if (!targetInsuranceMemberId) {
-      setInsurance(null);
-      return;
-    }
-    try {
-      const data = await insuranceService.getMemberInsurance(targetInsuranceMemberId);
-      setInsurance(data);
-    } catch (e) {
-      console.warn('Lỗi lấy BHYT trên HomeScreen:', e);
-      setInsurance(null);
-    }
-  }, [targetInsuranceMemberId]);
-
-  const handlePressMedicalCard = () => {
-    if (insurance?.card_image_url) {
-      setShowInsuranceImageModal(true);
-    } else {
-      setShowConfirmUpdateModal(true);
-    }
-  };
 
   const fetchLatestVitals = useCallback(async () => {
     if (!activeMember?.memberId) return;
@@ -215,8 +181,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     useCallback(() => {
       fetchLatestVitals();
       fetchMemberReminders();
-      fetchInsurance();
-    }, [fetchLatestVitals, fetchMemberReminders, fetchInsurance])
+    }, [fetchLatestVitals, fetchMemberReminders])
   );
 
   useEffect(() => {
@@ -238,7 +203,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       refreshFamilies(),
       fetchLatestVitals(),
       fetchMemberReminders(),
-      fetchInsurance(),
     ]);
     setRefreshing(false);
   };
@@ -463,23 +427,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[
-                  styles.medicalIdBtn,
-                  Boolean(insurance?.card_image_url) && styles.medicalIdBtnHasImage,
-                ]}
-                onPress={handlePressMedicalCard}
-                activeOpacity={0.8}
-              >
-                <Text
-                  style={[
-                    styles.medicalIdBtnText,
-                    Boolean(insurance?.card_image_url) && styles.medicalIdBtnTextHasImage,
-                  ]}
-                >
-                  {insurance?.card_image_url ? <><AppIcon name="card-account-details-outline" />{" Thẻ BHYT"}</> : <><AppIcon name="card-account-details-outline" />{" Thẻ BHYT"}</>}
-                </Text>
-              </TouchableOpacity>
             </View>
           </View>
 
@@ -807,7 +754,30 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         presentationStyle="fullScreen"
         onRequestClose={() => setShowExpensesModal(false)}
       >
-        <ExpensesScreen onClose={() => setShowExpensesModal(false)} />
+        <ExpensesScreen
+          onClose={() => setShowExpensesModal(false)}
+          onOpenRecord={(recordId, memberId) => {
+            setShowExpensesModal(false);
+            // Chuyển sang đúng thành viên sở hữu bệnh án trước khi mở
+            const m = families.find((f) => f.member_id === memberId);
+            if (m && m.member_id !== activeMember?.memberId) {
+              setActiveMember({
+                memberId: m.member_id,
+                displayName: m.display_name,
+                familyId: m.family_id,
+                familyName: m.family_name,
+                role: m.role,
+                relationship: m.relationship,
+                userId: m.user_id,
+                dateOfBirth: m.date_of_birth,
+                isDependent: m.is_dependent,
+                managedBy: m.managed_by,
+                managerIds: m.manager_ids || m.managerIds,
+              });
+            }
+            navigation.navigate('RecordsTab', { focusRecordId: recordId });
+          }}
+        />
       </Modal>
 
       <SymptomCheckerModal
@@ -851,156 +821,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         underlyingConditions={user?.underlying_conditions || 'Theo dõi sức khỏe định kỳ'}
         emergencyContactName="Trung tâm Cấp cứu 115"
         emergencyContactPhone="115"
-      />
-
-      {/* MODAL XÁC NHẬN CẬP NHẬT ẢNH THẺ BHYT KHI CHƯA CÓ */}
-      <Modal
-        visible={showConfirmUpdateModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowConfirmUpdateModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.bhytPromptOverlay}
-          activeOpacity={1}
-          onPress={() => setShowConfirmUpdateModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.bhytPromptCard}>
-              <View style={styles.bhytPromptIconWrap}>
-                <AppIcon name="card-account-details-outline" style={styles.bhytPromptIcon} standalone />
-              </View>
-              <Text style={styles.bhytPromptTitle}>Chưa có ảnh thẻ BHYT</Text>
-              <Text style={styles.bhytPromptDesc}>
-                Hồ sơ của <Text style={{ fontWeight: '700' }}>{activeMember?.displayName || user?.full_name || 'bạn'}</Text> chưa được cập nhật ảnh thẻ Bảo hiểm Y tế (BHYT).
-                {'\n\n'}Bạn có muốn chuyển sang giao diện chụp ảnh thẻ BHYT để lưu lại ngay bây giờ không?
-              </Text>
-
-              <View style={styles.bhytPromptActionRow}>
-                <TouchableOpacity
-                  style={styles.btnBhytCancel}
-                  onPress={() => setShowConfirmUpdateModal(false)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.btnBhytCancelText}>Để sau</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.btnBhytConfirm}
-                  onPress={() => {
-                    setShowConfirmUpdateModal(false);
-                    setAutoOpenInsuranceCamera(true);
-                    setShowAddInsuranceModal(true);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.btnBhytConfirmText}><AppIcon name="camera-outline" /> Chụp ảnh thẻ</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* MODAL XEM ẢNH THẺ BHYT ĐÃ LƯU */}
-      <Modal
-        visible={showInsuranceImageModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowInsuranceImageModal(false)}
-      >
-        <TouchableOpacity
-          style={styles.bhytImageOverlay}
-          activeOpacity={1}
-          onPress={() => setShowInsuranceImageModal(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.bhytImageCard}>
-              <View style={styles.bhytImageHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.bhytImageTitle}>Ảnh thẻ Bảo hiểm Y tế (BHYT)</Text>
-                  <Text style={styles.bhytImageSub}>
-                    {activeMember?.displayName || user?.full_name || 'Thành viên'}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setShowInsuranceImageModal(false)}
-                  style={styles.bhytCloseBtn}
-                >
-                  <AppIcon name="close" style={styles.bhytCloseText} standalone />
-                </TouchableOpacity>
-              </View>
-
-              {insurance?.card_image_url ? (
-                <View style={styles.bhytPhotoWrap}>
-                  <Image
-                    source={{ uri: insurance.card_image_url }}
-                    style={styles.bhytFullImage}
-                    resizeMode="contain"
-                  />
-                </View>
-              ) : null}
-
-              {/* Thông tin thẻ */}
-              <View style={styles.bhytMetaBox}>
-                <Text style={styles.bhytMetaLine}>
-                  Mã thẻ BHYT: <Text style={styles.bhytMetaBold}>{insurance?.card_number || 'Chưa cập nhật'}</Text>
-                </Text>
-                {Boolean(insurance?.registered_hospital) && (
-                  <Text style={styles.bhytMetaLine}>
-                    Nơi KCB: <Text style={styles.bhytMetaBold}>{insurance?.registered_hospital}</Text>
-                  </Text>
-                )}
-                {Boolean(insurance?.expiry_date) && (
-                  <Text style={styles.bhytMetaLine}>
-                    Hạn sử dụng: <Text style={styles.bhytMetaBold}>{formatDateVN(insurance?.expiry_date)}</Text>
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.bhytImageFooter}>
-                <TouchableOpacity
-                  style={styles.btnRetakeBhyt}
-                  onPress={() => {
-                    setShowInsuranceImageModal(false);
-                    setAutoOpenInsuranceCamera(true);
-                    setShowAddInsuranceModal(true);
-                  }}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.btnRetakeBhytText}><AppIcon name="camera-outline" /> Chụp lại / Cập nhật</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  style={styles.btnCloseBhyt}
-                  onPress={() => setShowInsuranceImageModal(false)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={styles.btnCloseBhytText}>Đóng</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* MODAL THÊM / CHỤP ẢNH THẺ BHYT */}
-      <AddInsuranceModal
-        visible={showAddInsuranceModal}
-        onClose={() => {
-          setShowAddInsuranceModal(false);
-          setAutoOpenInsuranceCamera(false);
-        }}
-        onSuccess={async () => {
-          setShowAddInsuranceModal(false);
-          setAutoOpenInsuranceCamera(false);
-          showSuccess('Đã cập nhật ảnh thẻ BHYT thành công!');
-          await fetchInsurance();
-        }}
-        memberId={targetInsuranceMemberId}
-        memberName={activeMember?.displayName || user?.full_name}
-        initialInsurance={insurance}
-        autoOpenCamera={autoOpenInsuranceCamera}
       />
 
       {/* Nút SOS Khẩn cấp (Hỗ trợ nhấn giữ 2-3s kích hoạt tức thì hoặc chạm nhanh để mở modal) */}
@@ -1091,26 +911,6 @@ const styles = StyleSheet.create({
   scoreValue: {
     fontSize: 12,
     fontWeight: '800',
-  },
-  medicalIdBtn: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-  },
-  medicalIdBtnHasImage: {
-    backgroundColor: '#ECFDF5',
-    borderColor: '#A7F3D0',
-  },
-  medicalIdBtnText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  medicalIdBtnTextHasImage: {
-    color: '#065F46',
   },
   metricsRow: {
     flexDirection: 'row',
@@ -1340,199 +1140,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.8,
     marginTop: -2,
   },
-  // BHYT Prompt Modal Styles
-  bhytPromptOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 24,
-  },
-  bhytPromptCard: {
-    width: '100%',
-    maxWidth: 340,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 22,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    elevation: 6,
-  },
-  bhytPromptIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#E0F2FE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  bhytPromptIcon: {
-    fontSize: 26,
-  },
-  bhytPromptTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  bhytPromptDesc: {
-    fontSize: 13,
-    color: '#475569',
-    textAlign: 'center',
-    lineHeight: 19,
-    marginBottom: 20,
-  },
-  bhytPromptActionRow: {
-    flexDirection: 'row',
-    gap: 12,
-    width: '100%',
-  },
-  btnBhytCancel: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnBhytCancelText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  btnBhytConfirm: {
-    flex: 1.5,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: '#0D9488',
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: '#0D9488',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  btnBhytConfirmText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-  },
 
-  // BHYT Image Viewer Modal Styles
-  bhytImageOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 16,
-  },
-  bhytImageCard: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 16,
-    maxHeight: '90%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.2,
-    shadowRadius: 12,
-    elevation: 8,
-  },
-  bhytImageHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F1F5F9',
-  },
-  bhytImageTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  bhytImageSub: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  bhytCloseBtn: {
-    padding: 4,
-  },
-  bhytCloseText: {
-    fontSize: 18,
-    color: '#94A3B8',
-    fontWeight: '700',
-  },
-  bhytPhotoWrap: {
-    width: '100%',
-    height: 220,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    marginBottom: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bhytFullImage: {
-    width: '100%',
-    height: '100%',
-  },
-  bhytMetaBox: {
-    backgroundColor: '#F0FDFA',
-    borderWidth: 1,
-    borderColor: '#CCFBF1',
-    borderRadius: 10,
-    padding: 10,
-    marginBottom: 14,
-    gap: 4,
-  },
-  bhytMetaLine: {
-    fontSize: 12,
-    color: '#115E59',
-  },
-  bhytMetaBold: {
-    fontWeight: '700',
-    color: '#0F766E',
-  },
-  bhytImageFooter: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  btnRetakeBhyt: {
-    flex: 1.4,
-    backgroundColor: '#0D9488',
-    paddingVertical: 11,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnRetakeBhytText: {
-    color: '#FFFFFF',
-    fontSize: 12.5,
-    fontWeight: '700',
-  },
-  btnCloseBhyt: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-    paddingVertical: 11,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnCloseBhytText: {
-    color: '#64748B',
-    fontSize: 12.5,
-    fontWeight: '600',
-  },
 });

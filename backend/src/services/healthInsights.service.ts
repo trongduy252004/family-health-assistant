@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { pool } from '../config/db';
+import { formatVNDate, VN_DATE_RULE, vnDatesInText } from '../utils/vnDate';
 
 /**
  * PHÂN TÍCH SỨC KHỎE CHỦ ĐỘNG (HEALTH INSIGHTS)
@@ -33,10 +34,10 @@ const generateShortText = async (prompt: string, timeoutMs = 12000): Promise<str
   for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
     try {
       const res: any = await Promise.race([
-        client.models.generateContent({ model, contents: prompt, config: { temperature: 0.3 } }),
+        client.models.generateContent({ model, contents: prompt, config: { temperature: 0.3, systemInstruction: VN_DATE_RULE } }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs)),
       ]);
-      const text = String(res?.text || '').trim();
+      const text = vnDatesInText(String(res?.text || '').trim());
       if (text) return text;
     } catch (e) {
       console.warn(`[Insights] ${model} lỗi:`, (e as Error).message?.slice(0, 150));
@@ -754,7 +755,7 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
   if (recRes.rows.length) {
     lines.push(
       `Bệnh án gần đây: ${recRes.rows
-        .map((r: any) => `${dateOnly(r.examination_date) || ''} tại ${r.medical_facility || '?'}: ${r.preliminary_diagnosis || r.doctor_conclusion || 'không ghi chẩn đoán'}`)
+        .map((r: any) => `${formatVNDate(r.examination_date)} tại ${r.medical_facility || '?'}: ${r.preliminary_diagnosis || r.doctor_conclusion || 'không ghi chẩn đoán'}`)
         .join('; ')}.`
     );
     sources.push('Bệnh án');
@@ -780,7 +781,7 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
     const flagText = (f: string) => (f === 'high' ? ' (CAO)' : f === 'low' ? ' (THẤP)' : '');
     lines.push(
       `Kết quả xét nghiệm gần đây: ${labRes.rows
-        .map((r: any) => `${dateOnly(r.examination_date) || ''} ${r.test_name} ${r.result_value}${r.unit ? ' ' + r.unit : ''}${r.reference_range ? ` [tham chiếu ${r.reference_range}]` : ''}${flagText(r.flag)}`)
+        .map((r: any) => `${formatVNDate(r.examination_date)} ${r.test_name} ${r.result_value}${r.unit ? ' ' + r.unit : ''}${r.reference_range ? ` [tham chiếu ${r.reference_range}]` : ''}${flagText(r.flag)}`)
         .join('; ')}.`
     );
     sources.push('Kết quả xét nghiệm');
@@ -788,7 +789,7 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
   if (followRes.rows.length) {
     lines.push(
       `Lịch hẹn tái khám: ${followRes.rows
-        .map((r: any) => `${dateOnly(r.follow_up_date)} tại ${r.medical_facility}${r.department ? ` (${r.department})` : ''}`)
+        .map((r: any) => `${formatVNDate(r.follow_up_date)} tại ${r.medical_facility}${r.department ? ` (${r.department})` : ''}`)
         .join('; ')}.`
     );
   }
@@ -796,7 +797,7 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
   if (vacRes.rows.length) {
     const due = vacRes.rows.filter((v: any) => v.status !== 'completed');
     const done = vacRes.rows.filter((v: any) => v.status === 'completed');
-    if (due.length) lines.push(`Mũi tiêm sắp tới/quá hạn: ${due.map((v: any) => `${v.disease_prevented} ${v.dose_name} (${dateOnly(v.scheduled_date)})`).join('; ')}.`);
+    if (due.length) lines.push(`Mũi tiêm sắp tới/quá hạn: ${due.map((v: any) => `${v.disease_prevented} ${v.dose_name} (${formatVNDate(v.scheduled_date)})`).join('; ')}.`);
     if (done.length) lines.push(`Đã tiêm trong 12 tháng: ${done.map((v: any) => `${v.disease_prevented} ${v.dose_name}`).join('; ')}.`);
     sources.push('Sổ tiêm chủng');
   }
@@ -823,4 +824,91 @@ export const buildMemberHealthContext = async (memberId: string): Promise<{ text
   } catch {}
 
   return { text: lines.join('\n'), memberName: m.display_name, sources };
+};
+
+// ==============================================================================
+// ĐỐI CHIẾU KẾT QUẢ KHÁM ĐỊNH KỲ VÀ XÉT NGHIỆM QUA CÁC LẦN
+// ==============================================================================
+
+export interface PeriodicReviewResult {
+  visits: number;
+  summary: string | null;
+}
+
+/**
+ * Gom các lần khám định kỳ và xét nghiệm của thành viên (tối đa 6 lần gần nhất),
+ * nhờ AI so sánh để cho biết chỉ số nào cải thiện, chỉ số nào đang có nguy cơ.
+ */
+export const reviewPeriodicExams = async (memberId: string): Promise<PeriodicReviewResult> => {
+  const memberRes = await pool.query(
+    `SELECT fm.display_name, COALESCE(fm.date_of_birth, u.date_of_birth) AS dob, u.gender
+     FROM family_members fm LEFT JOIN users u ON u.id = fm.user_id WHERE fm.id = $1`,
+    [memberId]
+  );
+  const member = memberRes.rows[0];
+  const recRes = await pool.query(
+    `SELECT id, record_type, examination_date, medical_facility, reason_for_visit,
+            preliminary_diagnosis, doctor_conclusion, details
+     FROM medical_records
+     WHERE family_member_id = $1
+       AND (record_type IN ('periodic_exam', 'lab_test')
+            OR record_type ILIKE '%định kỳ%' OR record_type ILIKE '%tổng quát%' OR record_type ILIKE '%xét nghiệm%')
+     ORDER BY examination_date DESC
+     LIMIT 6`,
+    [memberId]
+  );
+  const records = recRes.rows.reverse();
+  if (records.length === 0) return { visits: 0, summary: null };
+
+  const labRes = await pool.query(
+    `SELECT medical_record_id, test_name, result_value, unit, reference_range, flag
+     FROM lab_results WHERE medical_record_id = ANY($1::uuid[]) ORDER BY sort_order, test_name`,
+    [records.map((r: any) => r.id)]
+  );
+
+  const blocks = records.map((r: any, i: number) => {
+    const labs = labRes.rows.filter((l: any) => l.medical_record_id === r.id);
+    const v = r.details?.visitVitals || {};
+    const vitals = [
+      v.systolicBp && v.diastolicBp ? `huyết áp ${v.systolicBp}/${v.diastolicBp} mmHg` : '',
+      v.pulse ? `mạch ${v.pulse} lần/phút` : '',
+      v.weight ? `cân nặng ${v.weight} kg` : '',
+      v.temperature ? `nhiệt độ ${v.temperature} độ C` : '',
+      v.spo2 ? `SpO2 ${v.spo2}%` : '',
+    ].filter(Boolean);
+    const labLines = labs.map(
+      (l: any) =>
+        `  - ${l.test_name}: ${l.result_value}${l.unit ? ' ' + l.unit : ''}${l.reference_range ? ` (tham chiếu ${l.reference_range})` : ''}${
+          l.flag === 'high' ? ' [cao]' : l.flag === 'low' ? ' [thấp]' : ''
+        }`
+    );
+    return [
+      `Lần ${i + 1} - ngày ${formatVNDate(r.examination_date)} tại ${r.medical_facility || 'không rõ'} (${
+        r.record_type === 'lab_test' || /xét nghiệm/i.test(r.record_type) ? 'xét nghiệm' : 'khám định kỳ'
+      })`,
+      vitals.length ? `  Sinh hiệu: ${vitals.join(', ')}` : '',
+      r.preliminary_diagnosis ? `  Chẩn đoán: ${r.preliminary_diagnosis}` : '',
+      r.doctor_conclusion ? `  Kết luận bác sĩ: ${r.doctor_conclusion}` : '',
+      labLines.length ? `  Xét nghiệm:\n${labLines.join('\n')}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+
+  const age = member?.dob ? Math.floor((Date.now() - new Date(member.dob).getTime()) / (365.25 * 86400000)) : null;
+  const prompt = `Bạn là bác sĩ nội khoa đọc kết quả khám sức khỏe định kỳ cho gia đình người Việt.
+Người khám: ${member?.display_name || 'thành viên'}${age !== null ? `, ${age} tuổi` : ''}${member?.gender ? `, giới tính ${member.gender === 'male' ? 'nam' : member.gender === 'female' ? 'nữ' : member.gender}` : ''}.
+Dưới đây là kết quả ${records.length} lần khám định kỳ và xét nghiệm, xếp từ cũ đến mới:
+
+${blocks.join('\n\n')}
+
+Hãy đối chiếu các lần với nhau và trả lời bằng tiếng Việt dễ hiểu, gọn, theo đúng 4 mục với tiêu đề in đậm:
+**Tổng quan**: 1 đến 2 câu nhận xét chung sức khỏe đang cải thiện, ổn định hay xấu đi.
+**Chỉ số cải thiện**: liệt kê từng chỉ số tốt lên, nêu giá trị lần trước và lần gần nhất.
+**Chỉ số cần chú ý**: chỉ số vượt ngưỡng tham chiếu hoặc đang xấu dần, nêu nguy cơ có thể gặp (ví dụ tiểu đường, gan nhiễm mỡ, rối loạn mỡ máu).
+**Lời khuyên**: 2 đến 4 việc nên làm, có nói rõ khi nào nên đi khám lại.
+Chỉ dựa vào số liệu được cung cấp, không bịa thêm chỉ số. Nếu chỉ có 1 lần khám thì nói rõ chưa đủ dữ liệu để so sánh xu hướng và chỉ nhận xét lần đó. Không thay thế chẩn đoán của bác sĩ.`;
+
+  const summary = await generateShortText(prompt, 30000);
+  return { visits: records.length, summary };
 };

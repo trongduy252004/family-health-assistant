@@ -1,4 +1,4 @@
-cd const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 
 // 1. Patch react-native-web prefixStyles

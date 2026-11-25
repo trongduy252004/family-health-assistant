@@ -49,17 +49,17 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     icon: '🏠',
     badge: 'Tab 1',
     title: '2. Trang chủ Tinh gọn & Thao tác Nhanh Hợp nhất',
-    summary: 'Tổng quan sức khỏe thành viên, thẻ BHYT nhanh, đo sinh hiệu 3 trong 1 và lịch nhắc hôm nay.',
+    summary: 'Tổng quan sức khỏe thành viên, đo sinh hiệu 3 trong 1 và lịch nhắc hôm nay.',
     color: '#059669',
     bgColor: '#D1FAE5',
     steps: [
       {
-        title: 'Thẻ Tổng quan Sức khỏe & Nút Thẻ BHYT',
-        desc: 'Hiển thị Điểm sức khỏe (thang 100), nút "🪪 Thẻ BHYT" (chạm để mở xem ngay ảnh thẻ BHYT hoặc cập nhật nhanh nếu chưa có), cùng 3 ô chỉ số: Huyết áp, Nhịp tim/Đường huyết gần nhất và tiến độ Lịch hôm nay. Chạm vào Điểm sức khỏe để xem Tóm tắt lâm sàng cho Bác sĩ.',
+        title: 'Thẻ Tổng quan Sức khỏe',
+        desc: 'Hiển thị Điểm sức khỏe (thang 100) cùng 3 ô chỉ số: Huyết áp, Nhịp tim/Đường huyết gần nhất và tiến độ Lịch hôm nay. Chạm vào Điểm sức khỏe để xem Tóm tắt lâm sàng cho Bác sĩ.',
       },
       {
         title: '3 Thao tác nhanh hợp nhất trên Trang chủ',
-        desc: 'Được tinh gọn thành 3 lối tắt chính: (1) 📁 Bệnh án (quản lý hồ sơ khám và giấy tờ y tế), (2) 🩺 Khám bệnh AI (sàng lọc triệu chứng nhanh), và (3) 💳 Chi phí & BHYT (quản lý viện phí và thẻ BHYT).',
+        desc: 'Được tinh gọn thành 3 lối tắt chính: (1) 📁 Bệnh án (quản lý hồ sơ khám và giấy tờ y tế), (2) 🩺 Khám bệnh AI (sàng lọc triệu chứng nhanh), và (3) 💳 Chi phí y tế (theo dõi chi tiêu theo lần khám, theo tháng và năm).',
       },
       {
         title: 'Lịch nhắc hôm nay & Thông báo mũi tiêm sắp tới',
@@ -119,11 +119,11 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'Tìm kiếm, Lọc loại hồ sơ & Đính kèm ảnh gốc',
-        desc: 'Tra cứu nhanh theo tên bệnh viện, triệu chứng, chẩn đoán hoặc lọc theo loại hồ sơ (Khám mới, Tái khám, Xét nghiệm, Tiêm chủng) và xem lại hình ảnh tài liệu gốc.',
+        desc: 'Tra cứu nhanh theo tên bệnh viện, triệu chứng, chẩn đoán hoặc lọc theo loại hồ sơ (Khám bệnh, Tái khám, Khám định kỳ, Xét nghiệm, Nằm viện, Tiêm chủng), đối chiếu kết quả khám định kỳ giữa các lần và xem lại hình ảnh tài liệu gốc.',
       },
       {
-        title: 'Quản lý Chi phí Y tế & Thẻ BHYT',
-        desc: 'Mở mục "💳 Chi phí & BHYT" từ Trang chủ để lưu mã số, nơi đăng ký KCB ban đầu, hạn thẻ, ảnh chụp Thẻ BHYT và thống kê chi phí khám chữa bệnh.',
+        title: 'Quản lý Chi phí Y tế',
+        desc: 'Mở mục "💳 Chi phí" từ Trang chủ để xem tổng chi trong tháng, trong năm, chi phí theo từng lần khám và các khoản chi bất thường cần kiểm tra. Chạm vào khoản chi lấy từ bệnh án để mở bệnh án đó.',
       },
     ],
   },

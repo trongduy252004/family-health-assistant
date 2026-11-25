@@ -9,6 +9,7 @@ import {
   voiceHealthParseHandler,
   meterImageParseHandler,
   doctorVisitSummaryHandler,
+  periodicReviewHandler,
 } from '../controllers/ai.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -32,5 +33,6 @@ router.post('/drug-interaction', drugInteractionHandler);
 router.post('/voice-health-parse', voiceHealthParseHandler);
 router.post('/meter-image-parse', meterImageParseHandler);
 router.get('/doctor-visit-summary/:memberId', doctorVisitSummaryHandler);
+router.post('/periodic-review/:memberId', periodicReviewHandler);
 
 export default router;

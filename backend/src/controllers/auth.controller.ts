@@ -352,7 +352,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
   try {
     const userId = req.user?.userId;
     const result = await pool.query(
-      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, emergency_phone, emergency_contact_name, is_admin, created_at
+      `SELECT id, full_name, email, phone, date_of_birth, gender, blood_type, height, weight, allergies, underlying_conditions, emergency_phone, emergency_contact_name, avatar_url, created_at
        FROM users WHERE id = $1`,
       [userId]
     );
@@ -391,6 +391,7 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
       underlyingConditions: u.underlying_conditions,
       emergencyPhone: u.emergency_phone,
       emergencyContactName: u.emergency_contact_name,
+      avatarUrl: u.avatar_url || null,
     };
 
     res.status(200).json({ user: formattedUser });
@@ -400,6 +401,29 @@ export const getProfile = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
     res.status(500).json({ message: 'Lỗi máy chủ khi lấy dữ liệu hồ sơ.', error: (error as Error).message });
+  }
+};
+
+// 7b. Cập nhật / gỡ ảnh đại diện (ảnh đã được thu nhỏ ở ứng dụng, lưu dạng data URI)
+const MAX_AVATAR_CHARS = 600_000;
+export const updateAvatar = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const avatarUrl = req.body.avatarUrl ?? null;
+  if (avatarUrl !== null) {
+    if (typeof avatarUrl !== 'string' || !/^data:image\/(png|jpe?g|webp);base64,/.test(avatarUrl)) {
+      res.status(400).json({ message: 'Ảnh đại diện không hợp lệ.' });
+      return;
+    }
+    if (avatarUrl.length > MAX_AVATAR_CHARS) {
+      res.status(413).json({ message: 'Ảnh đại diện quá lớn, vui lòng chọn ảnh khác.' });
+      return;
+    }
+  }
+  try {
+    await pool.query('UPDATE users SET avatar_url = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2', [avatarUrl, userId]);
+    res.status(200).json({ message: avatarUrl ? 'Đã cập nhật ảnh đại diện.' : 'Đã gỡ ảnh đại diện.', avatarUrl });
+  } catch (error) {
+    res.status(500).json({ message: 'Không thể lưu ảnh đại diện.', error: (error as Error).message });
   }
 };
 

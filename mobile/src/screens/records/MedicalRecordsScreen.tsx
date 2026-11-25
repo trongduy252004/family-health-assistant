@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import {
   View,
   Text,
@@ -28,14 +29,20 @@ import { recordsService } from '../../api/records.service';
 import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { parseDocumentImages } from '../../utils/cameraHelper';
+import { PeriodicCompareModal } from './PeriodicCompareModal';
+import { MainTabParamList } from '../../types';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
-type FilterKey = 'all' | 'exam' | 'lab_test' | 'inpatient';
-const FILTERS: { key: FilterKey; label: string }[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'exam', label: '🩺 Khám' },
-  { key: 'lab_test', label: '🧪 Xét nghiệm' },
-  { key: 'inpatient', label: '🏥 Nằm viện' },
+type FilterKey = 'all' | RecordType;
+/** Trùng với các loại bệnh án ở màn thêm bệnh án (kèm Tiêm chủng do sổ tiêm chủng tạo ra). */
+const FILTERS: { key: FilterKey; label: string; icon: string }[] = [
+  { key: 'all', label: 'Tất cả', icon: 'clipboard-text-outline' },
+  { key: 'new_exam', label: 'Khám bệnh', icon: '🩺' },
+  { key: 're_exam', label: 'Tái khám', icon: '🔄' },
+  { key: 'periodic_exam', label: 'Khám định kỳ', icon: '📅' },
+  { key: 'lab_test', label: 'Xét nghiệm', icon: '🧪' },
+  { key: 'inpatient', label: 'Nằm viện', icon: '🏥' },
+  { key: 'vaccination', label: 'Tiêm chủng', icon: '💉' },
 ];
 const TYPE_META: Record<RecordType, { icon: string; label: string }> = {
   new_exam: { icon: '🩺', label: 'Khám bệnh' },
@@ -89,6 +96,11 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [selectedRecordType, setSelectedRecordType] = useState<FilterKey>('all');
   const [showTypeFilterModal, setShowTypeFilterModal] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showCompare, setShowCompare] = useState(false);
+  const listRef = useRef<FlatList<MedicalRecord>>(null);
+  const route = useRoute<RouteProp<MainTabParamList, 'RecordsTab'>>();
+  const navigation = useNavigation<any>();
+  const focusRecordId = route.params?.focusRecordId;
 
   // Phân trang danh sách bệnh án: hiển thị 10 cái đầu tiên, vuốt xuống tải tiếp 10 cái
   const PAGE_SIZE = 10;
@@ -178,10 +190,7 @@ export const MedicalRecordsScreen: React.FC = () => {
       r.reason_for_visit || r.reasonForVisit,
       r.preliminary_diagnosis || r.preliminaryDiagnosis
     );
-    if (selectedRecordType !== 'all') {
-      const group = rType === 'new_exam' || rType === 're_exam' || rType === 'periodic_exam' ? 'exam' : rType;
-      if (group !== selectedRecordType) return false;
-    }
+    if (selectedRecordType !== 'all' && rType !== selectedRecordType) return false;
 
     // 2. Keyword search
     if (!searchQuery.trim()) return true;
@@ -192,6 +201,36 @@ export const MedicalRecordsScreen: React.FC = () => {
     const extra = `${r.icd_code || ''} ${r.department || ''} ${r.doctor_name || ''} ${(r.lab_results || []).map((l) => l.test_name).join(' ')} ${(r.prescriptions?.[0]?.medications || []).map((m: any) => m.name).join(' ')}`.toLowerCase();
     return facility.includes(q) || reason.includes(q) || diagnosis.includes(q) || extra.includes(q);
   });
+
+  // Các lần khám định kỳ / xét nghiệm có số liệu (chỉ số xét nghiệm hoặc sinh hiệu) để đối chiếu
+  const periodicRecords = useMemo(
+    () =>
+      records.filter((r) => {
+        const t = normalizeRecordType(r.record_type || r.recordType, r.reason_for_visit, r.preliminary_diagnosis);
+        if (t !== 'periodic_exam' && t !== 'lab_test') return false;
+        return (r.lab_results || []).length > 0 || Boolean(r.details?.visitVitals);
+      }),
+    [records]
+  );
+  const periodicCount = periodicRecords.length;
+
+  useEffect(() => {
+    if (!focusRecordId || loading || records.length === 0) return;
+    const idx = records.findIndex((r) => r.id === focusRecordId);
+    if (idx < 0) return;
+    setSearchQuery('');
+    setSelectedRecordType('all');
+    setVisibleCount((c) => Math.max(c, idx + 1));
+    setExpandedId(focusRecordId);
+    navigation.setParams({ focusRecordId: undefined });
+    setTimeout(() => {
+      try {
+        listRef.current?.scrollToIndex({ index: idx, animated: true, viewPosition: 0.1 });
+      } catch {
+        // danh sách chưa dựng xong hàng cần cuộn tới
+      }
+    }, 350);
+  }, [focusRecordId, loading, records, navigation]);
 
   const formatExamDateTime = (examDateStr?: string, createdAtStr?: string) => {
     const str = examDateStr || createdAtStr || '';
@@ -277,7 +316,6 @@ export const MedicalRecordsScreen: React.FC = () => {
     );
     const expList = item.expenses && item.expenses.length > 0 ? item.expenses : item.expense ? [item.expense] : [];
     const totalCost = expList.reduce((sum: number, e: any) => sum + Number(e.total_amount ?? e.amount ?? 0), 0);
-    const insurance = expList.reduce((sum: number, e: any) => sum + Number(e.insurance_covered ?? 0), 0);
 
     return (
       <View>
@@ -456,7 +494,7 @@ export const MedicalRecordsScreen: React.FC = () => {
               {totalCost > 0 ? (
                 <Text style={styles.detailLine}>
                   <Text style={styles.detailLabel}>Chi phí: </Text>
-                  {totalCost.toLocaleString('vi-VN')}đ{insurance > 0 ? ` (BHYT chi trả ${insurance.toLocaleString('vi-VN')}đ)` : ''}
+                  {totalCost.toLocaleString('vi-VN')}đ
                 </Text>
               ) : null}
 
@@ -567,35 +605,6 @@ export const MedicalRecordsScreen: React.FC = () => {
         );
       })}
 
-      <View style={styles.searchFilterRow}>
-        <View style={styles.searchBox}>
-          <AppIcon name="magnify" style={styles.searchIcon} standalone />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Tìm bệnh viện, chẩn đoán, thuốc, chỉ số..."
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery ? (
-            <TouchableOpacity onPress={() => setSearchQuery('')}>
-              <AppIcon name="close" style={styles.clearIcon} standalone />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-        <TouchableOpacity
-          style={[styles.filterBtn, selectedRecordType !== 'all' && styles.filterBtnActive]}
-          onPress={() => setShowTypeFilterModal(true)}
-          activeOpacity={0.7}
-        >
-          <Text style={styles.filterBtnIcon}>≡</Text>
-          <Text
-            style={[styles.filterBtnText, selectedRecordType !== 'all' && styles.filterBtnTextActive]}
-            numberOfLines={1}
-          >
-            {FILTERS.find((f) => f.key === selectedRecordType)?.label || 'Tất cả'}
-          </Text>
-        </TouchableOpacity>
-      </View>
     </>
   );
 
@@ -626,6 +635,50 @@ export const MedicalRecordsScreen: React.FC = () => {
             </Text>
           </View>
         )}
+
+        {/* Thanh tìm kiếm và bộ lọc luôn cố định, không nằm trong danh sách */}
+        <View style={styles.searchFilterRow}>
+          <View style={styles.searchBox}>
+            <AppIcon name="magnify" style={styles.searchIcon} standalone />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Tìm bệnh viện, chẩn đoán, thuốc, chỉ số..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery ? (
+              <TouchableOpacity onPress={() => setSearchQuery('')}>
+                <AppIcon name="close" style={styles.clearIcon} standalone />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <TouchableOpacity
+            style={[styles.filterBtn, selectedRecordType !== 'all' && styles.filterBtnActive]}
+            onPress={() => setShowTypeFilterModal(true)}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.filterBtnIcon}>≡</Text>
+            <Text
+              style={[styles.filterBtnText, selectedRecordType !== 'all' && styles.filterBtnTextActive]}
+              numberOfLines={1}
+            >
+              {FILTERS.find((f) => f.key === selectedRecordType)?.label || 'Tất cả'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {periodicCount > 0 ? (
+          <TouchableOpacity style={styles.compareBanner} onPress={() => setShowCompare(true)} activeOpacity={0.85}>
+            <AppIcon name="chart-line" size={20} color="#0F766E" standalone />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.compareTitle}>Đối chiếu kết quả khám định kỳ</Text>
+              <Text style={styles.compareSub}>
+                So sánh chỉ số qua {periodicCount} lần khám, xét nghiệm và nhờ AI nhận xét xu hướng
+              </Text>
+            </View>
+            <AppIcon name="chevron-right" size={20} color="#0F766E" standalone />
+          </TouchableOpacity>
+        ) : null}
 
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />
@@ -660,10 +713,14 @@ export const MedicalRecordsScreen: React.FC = () => {
           </>
         ) : (
           <FlatList
+            ref={listRef}
+            onScrollToIndexFailed={(info) => {
+              listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+            }}
             data={displayedRecords}
             keyExtractor={(item) => item.id}
             renderItem={renderTimelineItem}
-            ListHeaderComponent={renderSearchAndFilter}
+            ListHeaderComponent={renderSearchAndFilter()}
             contentContainerStyle={styles.listContent}
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.primary]} />}
             onEndReached={handleLoadMore}
@@ -701,6 +758,14 @@ export const MedicalRecordsScreen: React.FC = () => {
       />
       <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
 
+      <PeriodicCompareModal
+        visible={showCompare}
+        onClose={() => setShowCompare(false)}
+        memberId={activeMember?.memberId || ''}
+        memberName={activeMember?.displayName || ''}
+        records={periodicRecords}
+      />
+
       <Modal
         visible={showTypeFilterModal}
         transparent
@@ -727,10 +792,10 @@ export const MedicalRecordsScreen: React.FC = () => {
                     }}
                   >
                     <Text style={styles.filterOptionIcon}>
-                      {filter.key === 'all' ? <AppIcon name="clipboard-text-outline" /> : filter.label.split(' ')[0]}
+                      <AppIcon name={filter.icon} />
                     </Text>
                     <Text style={[styles.filterOptionText, active && styles.filterOptionTextActive]}>
-                      {filter.key === 'all' ? 'Tất cả' : filter.label.replace(/^[^ ]+\s*/, '')}
+                      {filter.label}
                     </Text>
                     {active ? <AppIcon name="check" style={styles.checkmarkIcon} standalone /> : null}
                   </TouchableOpacity>
@@ -844,6 +909,19 @@ export const MedicalRecordsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  compareBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 10,
+  },
+  compareTitle: { fontSize: 14, fontWeight: '800', color: '#0F766E' },
+  compareSub: { fontSize: 12, color: '#475569', marginTop: 2 },
   quickActionsRow: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   quickActionBtn: {
     flex: 1,
@@ -1410,12 +1488,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.textSecondary,
     lineHeight: 18,
-  },
-  expenseInsuranceText: {
-    fontSize: 12,
-    color: '#2563EB',
-    fontWeight: '600',
-    marginTop: 2,
   },
   expenseNotesText: {
     fontSize: 12,

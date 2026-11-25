@@ -17,6 +17,7 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { useFamily } from '../../context/FamilyContext';
 // Helper format date sang chuẩn Việt Nam DD/MM/YYYY
 const formatVNDate = (dateStr?: string): string => {
   if (!dateStr) return '';
@@ -39,6 +40,19 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
   memberName,
   canEdit = true,
 }) => {
+  const { families, activeMember, currentUserRole } = useFamily();
+  const canApplyToMany = currentUserRole === 'owner' || currentUserRole === 'deputy';
+  // Các thành viên khác trong cùng nhóm để cùng áp dụng phác đồ
+  const otherMembers = React.useMemo(
+    () =>
+      families.filter(
+        (f) => f.family_id === activeMember?.familyId && f.member_id && f.member_id !== memberId
+      ),
+    [families, activeMember?.familyId, memberId]
+  );
+  const [extraMemberIds, setExtraMemberIds] = useState<string[]>([]);
+  const toggleExtraMember = (id: string) =>
+    setExtraMemberIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [roadmaps, setRoadmaps] = useState<TreatmentRoadmap[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [showAddModal, setShowAddModal] = useState<boolean>(false);
@@ -127,6 +141,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
     try {
       await treatmentService.createRoadmap({
         familyMemberId: memberId,
+        extraMemberIds: canApplyToMany ? extraMemberIds : [],
         title: title.trim(),
         diagnosis: diagnosis.trim(),
         startDate,
@@ -137,7 +152,13 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
         medications: validMeds,
       });
 
-      Alert.alert('Thành công', 'Đã khởi tạo lộ trình điều trị thuốc thành công!');
+      const total = 1 + (canApplyToMany ? extraMemberIds.length : 0);
+      Alert.alert(
+        'Thành công',
+        total > 1
+          ? `Đã áp dụng lộ trình điều trị cho ${total} thành viên.`
+          : 'Đã khởi tạo lộ trình điều trị thuốc thành công!'
+      );
       setShowAddModal(false);
       resetForm();
       fetchRoadmaps();
@@ -147,6 +168,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
   };
 
   const resetForm = () => {
+    setExtraMemberIds([]);
     setTitle('');
     setDiagnosis('');
     setNotes('');
@@ -416,6 +438,46 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
               </View>
 
             <ScrollView style={styles.modalScroll}>
+              {canApplyToMany && otherMembers.length > 0 && (
+                <View style={styles.applyBox}>
+                  <Text style={styles.fieldLabel}>Thành viên áp dụng</Text>
+                  <Text style={styles.applyHint}>
+                    Phác đồ luôn áp dụng cho {memberName}. Chọn thêm thành viên khác dùng chung phác đồ này.
+                  </Text>
+                  <View style={styles.applyChips}>
+                    <View style={[styles.applyChip, styles.applyChipOn]}>
+                      <AppIcon name="check" size={14} color="#FFFFFF" standalone />
+                      <Text style={[styles.applyChipText, styles.applyChipTextOn]}>{memberName}</Text>
+                    </View>
+                    {otherMembers.map((m) => {
+                      const on = extraMemberIds.includes(m.member_id);
+                      return (
+                        <TouchableOpacity
+                          key={m.member_id}
+                          style={[styles.applyChip, on && styles.applyChipOn]}
+                          onPress={() => toggleExtraMember(m.member_id)}
+                          activeOpacity={0.7}
+                        >
+                          {on && <AppIcon name="check" size={14} color="#FFFFFF" standalone />}
+                          <Text style={[styles.applyChipText, on && styles.applyChipTextOn]}>{m.display_name}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                  <TouchableOpacity
+                    onPress={() =>
+                      setExtraMemberIds(
+                        extraMemberIds.length === otherMembers.length ? [] : otherMembers.map((m) => m.member_id)
+                      )
+                    }
+                  >
+                    <Text style={styles.applyAll}>
+                      {extraMemberIds.length === otherMembers.length ? 'Bỏ chọn tất cả' : 'Chọn tất cả thành viên'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
               <Text style={styles.fieldLabel}>Tên lộ trình điều trị / Bệnh lý (*)</Text>
               <TextInput
                 style={styles.input}
@@ -669,6 +731,31 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
 };
 
 const styles = StyleSheet.create({
+  applyBox: {
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 10,
+    padding: 12,
+    marginBottom: 6,
+  },
+  applyHint: { fontSize: 12, color: '#475569', marginBottom: 8 },
+  applyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  applyChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+  },
+  applyChipOn: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  applyChipText: { fontSize: 13, color: '#334155', fontWeight: '600' },
+  applyChipTextOn: { color: '#FFFFFF' },
+  applyAll: { marginTop: 10, fontSize: 13, fontWeight: '700', color: '#0F766E' },
   container: {
     flex: 1,
   },
