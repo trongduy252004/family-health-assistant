@@ -1,7 +1,7 @@
 # Đánh giá: dùng model Hugging Face có giúp Trợ lý AI trả lời tốt hơn không?
 
 ## Câu hỏi
-Bản trước thêm dịch vụ `ai-training/embedding_service` chạy **ViHealthBERT** (`demdecuong/vihealthbert-base-syllable`)
+Dịch vụ `ai/embedding_service` ban đầu chạy chạy **ViHealthBERT** (`demdecuong/vihealthbert-base-syllable`)
 để vector hoá câu hỏi và tìm FAQ gần nghĩa. Liệu dùng model Hugging Face như vậy có giúp AI trả lời tốt hơn?
 
 ## Hiểu đúng vai trò của embedding trong app
@@ -21,8 +21,8 @@ Vì vậy chất lượng câu trả lời phụ thuộc vào:
 
 Chạy lại:
 ```bash
-cd backend && npx tsx scripts/eval_retrieval.ts                 # từ khoá + Gemini Embedding
-cd ai-training/retrieval_eval && python eval_hf.py vihealthbert e5-small e5-base   # model Hugging Face (CPU)
+cd backend && npm run eval:retrieval                            # từ khoá + Gemini Embedding
+cd ai/retrieval_eval && python eval_hf.py vihealthbert e5-small e5-base   # model Hugging Face (CPU)
 ```
 
 ## Kết quả (CPU laptop, 21/11/2026)
@@ -43,7 +43,7 @@ Hiệu chỉnh ngưỡng "liên quan" (8 câu lạc đề như "nấu phở bò"
 1. **ViHealthBERT dùng làm embedding KHÔNG giúp, còn kém hơn tìm từ khoá** (70% so với 80%). Lý do: ViHealthBERT
    là mô hình ngôn ngữ (masked LM) được huấn luyện để hiểu từ y khoa, **không được huấn luyện để so độ giống nhau
    giữa hai câu**; lấy trung bình vector token (mean pooling) cho vector câu kém phân biệt. Nó phù hợp để
-   **fine-tune** cho phân loại ý định / NER (xem `ai-training/train_intent.py`, `train_ner.py`), không phải để tìm kiếm.
+   **fine-tune** cho phân loại ý định hoặc nhận diện thực thể, không phải để tìm kiếm.
 2. Model Hugging Face **đúng loại** (sentence-embedding cho truy xuất như multilingual-e5) thì có giúp: 87,5–92,5%.
    Nhưng phải chạy thêm server Python có torch (Railway gói thử không đủ RAM, cold start ~1 phút tải model).
 3. **Giải pháp chọn:** Gemini Embedding — chính xác nhất (97,5%), không cần server mới, dùng chung API key với chat;

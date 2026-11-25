@@ -1,9 +1,9 @@
 /**
- * Đánh giá truy xuất tri thức (RAG) trên bộ ai-training/retrieval_eval: 20 tài liệu, 40 câu hỏi viết kiểu người dùng.
+ * Đánh giá truy xuất tri thức (RAG) trên bộ ai/retrieval_eval: 20 tài liệu, 40 câu hỏi viết kiểu người dùng.
  * So sánh: (1) chấm điểm trùng từ khoá hiện tại  (2) Gemini Embedding (gemini-embedding-001).
- * Model Hugging Face (ViHealthBERT, multilingual-e5) chạy bằng ai-training/retrieval_eval/eval_hf.py.
+ * Model Hugging Face (ViHealthBERT, multilingual-e5) chạy bằng ai/retrieval_eval/eval_hf.py.
  *
- * Chạy: npx tsx scripts/eval_retrieval.ts
+ * Chạy: npm run eval:retrieval
  */
 import 'dotenv/config';
 import fs from 'fs';
@@ -12,7 +12,7 @@ import { GoogleGenAI } from '@google/genai';
 
 // Số chiều vector giống cấu hình app (GEMINI_EMBED_DIM, mặc định 768)
 const DIM = Number(process.env.GEMINI_EMBED_DIM || '768');
-const DIR = path.join(__dirname, '../../ai-training/retrieval_eval');
+const DIR = path.join(__dirname, '../../../ai/retrieval_eval');
 const corpus: { id: string; title: string; content: string }[] = JSON.parse(fs.readFileSync(path.join(DIR, 'corpus.json'), 'utf8'));
 const queries: { q: string; doc: string }[] = JSON.parse(fs.readFileSync(path.join(DIR, 'queries.json'), 'utf8'));
 

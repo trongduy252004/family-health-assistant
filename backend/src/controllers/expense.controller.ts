@@ -2,48 +2,6 @@ import { Response } from 'express';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 
-// 1. Thêm hoặc cập nhật Thẻ Bảo hiểm Y tế
-export const upsertHealthInsurance = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { familyMemberId, cardNumber, registeredHospital, expiryDate, cardImageUrl } = req.body;
-
-  if (!familyMemberId || !cardNumber) {
-    res.status(400).json({ message: 'Vui lòng cung cấp mã số thẻ BHYT.' });
-    return;
-  }
-
-  const cleanHospital = (registeredHospital && String(registeredHospital).trim()) || null;
-  const cleanExpiry = (expiryDate && String(expiryDate).trim()) || null;
-  const cleanImageUrl = (cardImageUrl && String(cardImageUrl).trim()) || null;
-
-  try {
-    const existing = await pool.query('SELECT id FROM health_insurances WHERE family_member_id = $1', [familyMemberId]);
-
-    let result;
-    if (existing.rows.length > 0) {
-      result = await pool.query(
-        `UPDATE health_insurances 
-         SET card_number = $1, registered_hospital = $2, expiry_date = $3, card_image_url = $4
-         WHERE family_member_id = $5
-         RETURNING *`,
-        [String(cardNumber).trim().toUpperCase(), cleanHospital, cleanExpiry, cleanImageUrl, familyMemberId]
-      );
-    } else {
-      result = await pool.query(
-        `INSERT INTO health_insurances (family_member_id, card_number, registered_hospital, expiry_date, card_image_url)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING *`,
-        [familyMemberId, String(cardNumber).trim().toUpperCase(), cleanHospital, cleanExpiry, cleanImageUrl]
-      );
-    }
-
-    res.status(200).json({
-      message: 'Cập nhật thông tin thẻ BHYT thành công.',
-      insurance: result.rows[0],
-    });
-  } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi lưu thẻ BHYT.', error: (error as Error).message });
-  }
-};
 
 // 2. Ghi nhận chi phí khám chữa bệnh
 export const addMedicalExpense = async (req: AuthRequest, res: Response): Promise<void> => {

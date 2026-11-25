@@ -291,7 +291,6 @@ export const BMIGaugeChart: React.FC<BMIGaugeChartProps> = (props) => (
   </SafeChartErrorBoundary>
 );
 
-export const BMIGaugeCard = BMIGaugeChart;
 
 const styles = StyleSheet.create({
   container: {

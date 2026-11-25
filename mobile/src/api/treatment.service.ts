@@ -30,11 +30,6 @@ export const treatmentService = {
     return res.data.roadmap;
   },
 
-  async updateRoadmap(id: string, payload: Partial<TreatmentRoadmap>): Promise<TreatmentRoadmap> {
-    const res = await apiClient.put<{ message: string; roadmap: TreatmentRoadmap }>(`/treatment/roadmaps/${id}`, payload);
-    return res.data.roadmap;
-  },
-
   async deleteRoadmap(id: string): Promise<void> {
     await apiClient.delete(`/treatment/roadmaps/${id}`);
   },
@@ -44,8 +39,4 @@ export const treatmentService = {
     return res.data;
   },
 
-  async getDoseLogs(roadmapId: string): Promise<any[]> {
-    const res = await apiClient.get<{ logs: any[] }>(`/treatment/dose-logs/${roadmapId}`);
-    return res.data.logs || [];
-  },
 };

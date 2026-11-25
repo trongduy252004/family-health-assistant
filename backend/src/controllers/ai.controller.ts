@@ -154,24 +154,6 @@ export const drugInteractionHandler = async (req: AuthRequest, res: Response): P
   }
 };
 
-export const familyHealthScoreHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { familyId } = req.params;
-
-  if (!familyId) {
-    res.status(400).json({ message: 'Thiếu mã nhóm gia đình (familyId).' });
-    return;
-  }
-
-  try {
-    const score = await import('../services/ai.service').then((m) =>
-      m.calculateFamilyHealthScore(familyId as string)
-    );
-    res.status(200).json({ success: true, data: score });
-  } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi tính điểm sức khỏe gia đình.', error: (error as Error).message });
-  }
-};
-
 // ==============================================================================
 // 4. AUTONOMOUS AI ENDPOINTS (VOICE LOGGER, PROACTIVE BRIEFING & CLINICAL SUMMARY)
 // ==============================================================================
@@ -218,23 +200,6 @@ export const meterImageParseHandler = async (req: AuthRequest, res: Response): P
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     sendVisionError(res, error, 'Lỗi khi phân tích hình ảnh máy đo bằng AI.');
-  }
-};
-
-export const proactiveBriefingHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { memberId } = req.params;
-
-  if (!memberId) {
-    res.status(400).json({ message: 'Thiếu mã thành viên (memberId).' });
-    return;
-  }
-
-  try {
-    const { generateProactiveHealthBriefing } = await import('../services/aiAutomation.service');
-    const briefing = await generateProactiveHealthBriefing(memberId as string);
-    res.status(200).json({ success: true, data: briefing });
-  } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi tạo báo cáo tiên lượng sức khỏe AI.', error: (error as Error).message });
   }
 };
 

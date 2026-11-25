@@ -1,17 +1,5 @@
 import { apiClient } from './client';
-import { HealthInsurance, MedicalExpense, ExpenseSummary, FamilyExpenseStats } from '../types';
-
-export interface UpsertInsurancePayload {
-  familyMemberId?: string;
-  family_member_id?: string;
-  cardNumber?: string;
-  card_number?: string;
-  registeredHospital?: string;
-  registered_hospital?: string;
-  expiryDate?: string;
-  expiry_date?: string;
-  cardImageUrl?: string;
-}
+import { MedicalExpense, ExpenseSummary, FamilyExpenseStats } from '../types';
 
 export interface AddExpensePayload {
   familyMemberId?: string;
@@ -35,18 +23,6 @@ export interface AddExpensePayload {
 }
 
 export const expensesService = {
-  async upsertInsurance(payload: UpsertInsurancePayload): Promise<{ message: string; insurance: HealthInsurance }> {
-    const formatted = {
-      familyMemberId: payload.familyMemberId || payload.family_member_id,
-      cardNumber: payload.cardNumber || payload.card_number,
-      registeredHospital: payload.registeredHospital || payload.registered_hospital,
-      expiryDate: payload.expiryDate || payload.expiry_date,
-      cardImageUrl: payload.cardImageUrl,
-    };
-    const response = await apiClient.post('/expenses/insurance', formatted);
-    return response.data;
-  },
-
   async createExpense(payload: AddExpensePayload): Promise<{ message: string; expense: MedicalExpense }> {
     const formatted = {
       familyMemberId: payload.familyMemberId || payload.family_member_id,
@@ -63,10 +39,6 @@ export const expensesService = {
     };
     const response = await apiClient.post('/expenses', formatted);
     return response.data;
-  },
-
-  async addExpense(payload: AddExpensePayload): Promise<{ message: string; expense: MedicalExpense }> {
-    return this.createExpense(payload);
   },
 
   async getMemberExpenses(familyMemberId: string): Promise<{ summary: ExpenseSummary; expenses: MedicalExpense[] }> {

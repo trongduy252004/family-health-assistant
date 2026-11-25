@@ -35,7 +35,6 @@ import { SOSModal } from '../../components/common/SOSModal';
 import { SOSHoldingOverlay } from '../../components/common/SOSHoldingOverlay';
 import { startHoldVibration, stopHoldVibration, executeEmergencySOS } from '../../utils/sosHelper';
 import { confirmDialog } from '../../utils/confirmDialog';
-import { DoctorReportModal } from '../../components/common/DoctorReportModal';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
 import { EmergencyMedicalIDModal } from '../../components/common/EmergencyMedicalIDModal';
@@ -69,7 +68,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   // Tiện ích chuyên sâu (Mở theo nhu cầu, không bày tràn lan trên trang chủ)
   const [showSymptomModal, setShowSymptomModal] = useState(false);
   const [showSOSModal, setShowSOSModal] = useState(false);
-  const [showDoctorReportModal, setShowDoctorReportModal] = useState(false);
   const [showVoiceLoggerModal, setShowVoiceLoggerModal] = useState(false);
   const [showDoctorVisitSummaryModal, setShowDoctorVisitSummaryModal] = useState(false);
   const [showMedicalIDModal, setShowMedicalIDModal] = useState(false);
@@ -822,13 +820,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         visible={showSOSModal}
         onClose={() => setShowSOSModal(false)}
         familyId={activeMember?.familyId}
-        memberId={activeMember?.memberId}
-        memberName={activeMember?.displayName}
-      />
-
-      <DoctorReportModal
-        visible={showDoctorReportModal}
-        onClose={() => setShowDoctorReportModal(false)}
         memberId={activeMember?.memberId}
         memberName={activeMember?.displayName}
       />

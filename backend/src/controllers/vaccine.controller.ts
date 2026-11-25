@@ -1,12 +1,9 @@
 import { Response } from 'express';
-import { randomUUID } from 'crypto';
 import { pool } from '../config/db';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { checkMemberOperationPermission } from './family.controller';
 import { checkDoseInterval, findVaccineIntervalRule, formatIntervalDays } from '../utils/vaccineIntervalRules';
 
-// TCMR Việt Nam; Thông tư 52/2025/TT-BYT (hiệu lực 15/02/2026).
-export const VACCINE_SCHEDULE_SOURCE = { name: 'Bộ Y tế Việt Nam — Thông tư 52/2025/TT-BYT', url: 'https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=185600', version: '2026-02-15' };
 
 
 /**
@@ -61,12 +58,6 @@ function isNonFixedAgeDisease(diseaseName?: string, vaccineName?: string, ageGro
 let cachedTemplates: any[] | null = null;
 let cachedDiseaseInfoRes: any[] | null = null;
 let cachedCatalogRes: any[] | null = null;
-
-export function invalidateVaccineCache(): void {
-  cachedTemplates = null;
-  cachedDiseaseInfoRes = null;
-  cachedCatalogRes = null;
-}
 
 async function loadVaccineScheduleTemplates() {
   if (cachedTemplates) {
@@ -727,139 +718,3 @@ export const getVaccineScheduleCatalog = async (_req: AuthRequest, res: Response
   }
 };
 
-export const updateVaccineScheduleCatalog = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { id } = req.params;
-  const { doseCount, doseName, targetAgeMonths, targetAgeDays, targetAgeGroup, route, advanceAlertDays, recurrenceMonths, isActive } = req.body;
-  const integers = [doseCount, targetAgeMonths, targetAgeDays ?? 0, advanceAlertDays ?? 1];
-  if (integers.some((value) => !Number.isInteger(Number(value))) || Number(doseCount) < 1 || Number(targetAgeMonths) < 0 || Number(targetAgeDays ?? 0) < 0 || !doseName?.trim() || !targetAgeGroup?.trim() || !['injection', 'oral', 'nasal', 'other'].includes(route)) {
-    res.status(400).json({ message: 'Thông tin liều, độ tuổi, đường dùng không hợp lệ.' });
-    return;
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const current = await client.query('SELECT plan_key FROM vaccine_schedule_catalog WHERE id = $1', [id]);
-    if (!current.rows.length) {
-      await client.query('ROLLBACK');
-      res.status(404).json({ message: 'Không tìm thấy mốc lịch chuẩn.' });
-      return;
-    }
-    await client.query(
-      `UPDATE vaccine_schedule_catalog
-       SET dose_count = $2, dose_name = $3, target_age_months = $4, target_age_days = $5,
-           target_age_group = $6, route = $7, advance_alert_days = $8, recurrence_months = $9,
-           is_active = COALESCE($10, is_active), updated_at = CURRENT_TIMESTAMP
-       WHERE id = $1`,
-      [id, Number(doseCount), doseName.trim(), Number(targetAgeMonths), Number(targetAgeDays || 0), targetAgeGroup.trim(), route,
-        Number(advanceAlertDays || 1), recurrenceMonths ? Number(recurrenceMonths) : null, typeof isActive === 'boolean' ? isActive : null]
-    );
-    await client.query('UPDATE vaccine_schedule_catalog SET dose_count = $2, updated_at = CURRENT_TIMESTAMP WHERE plan_key = $1', [current.rows[0].plan_key, Number(doseCount)]);
-    const updated = await client.query('SELECT * FROM vaccine_schedule_catalog WHERE id = $1', [id]);
-    await client.query('COMMIT');
-    res.status(200).json({ template: updated.rows[0] });
-  } catch (error) {
-    await client.query('ROLLBACK');
-    res.status(500).json({ message: 'Không thể cập nhật mốc lịch chuẩn.', error: (error as Error).message });
-  } finally {
-    client.release();
-  }
-};
-
-export const createVaccineScheduleCatalog = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { diseaseName, diseaseKeys, planKey, doseOrder, doseCount, doseName, targetAgeMonths, targetAgeDays, targetAgeGroup, route, advanceAlertDays, recurrenceMonths, isActive } = req.body;
-  const numeric = [doseOrder, doseCount, targetAgeMonths, targetAgeDays ?? 0, advanceAlertDays ?? 1];
-  if (!diseaseName?.trim() || !Array.isArray(diseaseKeys) || !diseaseKeys.length || numeric.some((value) => !Number.isInteger(Number(value))) || Number(doseOrder) < 1 || Number(doseCount) < 1 || Number(targetAgeMonths) < 0 || Number(targetAgeDays ?? 0) < 0 || !doseName?.trim() || !targetAgeGroup?.trim() || !['injection', 'oral', 'nasal', 'other'].includes(route)) {
-    res.status(400).json({ message: 'Vui lòng nhập bệnh, liều, tuổi, đường dùng và thông tin map hợp lệ.' });
-    return;
-  }
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const info = await client.query('SELECT disease_key FROM vaccine_disease_info WHERE disease_key = ANY($1::varchar[])', [diseaseKeys]);
-    if (info.rows.length !== diseaseKeys.length) {
-      await client.query('ROLLBACK');
-      res.status(400).json({ message: 'Có mã bệnh chưa tồn tại trong danh mục thông tin bệnh.' });
-      return;
-    }
-    const key = `admin::${randomUUID()}`;
-    const normalizedPlanKey = planKey?.trim() || `${diseaseName.trim().toLocaleLowerCase('vi')}::custom`;
-    const inserted = await client.query(
-      `INSERT INTO vaccine_schedule_catalog
-       (template_key, plan_key, disease_name, disease_keys, vaccine_label, dose_order, dose_count, dose_name,
-        target_age_months, target_age_days, target_age_group, route, advance_alert_days, recurrence_months, is_active)
-       VALUES ($1, $2, $3, $4, $3, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
-       RETURNING *`,
-      [key, normalizedPlanKey, diseaseName.trim(), diseaseKeys, Number(doseOrder), Number(doseCount), doseName.trim(),
-        Number(targetAgeMonths), Number(targetAgeDays || 0), targetAgeGroup.trim(), route, Number(advanceAlertDays || 1),
-        recurrenceMonths ? Number(recurrenceMonths) : null, isActive !== false]
-    );
-    for (const diseaseKey of diseaseKeys) {
-      await client.query('INSERT INTO vaccine_schedule_catalog_diseases (template_id, disease_key) VALUES ($1, $2)', [inserted.rows[0].id, diseaseKey]);
-    }
-    await client.query('COMMIT');
-    res.status(201).json({ template: inserted.rows[0] });
-  } catch (error) {
-    await client.query('ROLLBACK');
-    res.status(500).json({ message: 'Không thể thêm mốc lịch chuẩn.', error: (error as Error).message });
-  } finally {
-    client.release();
-  }
-};
-
-export const createVaccineDiseaseInfo = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { diseaseKey, summary, transmission, concern, causativeAgent, recommendedAge, vaccineScheduleDetail, sourceUrl, strainDetails } = req.body;
-  if (!diseaseKey?.trim() || !summary?.trim() || !transmission?.trim() || !concern?.trim() || !causativeAgent?.trim() || !recommendedAge?.trim() || !vaccineScheduleDetail?.trim()) {
-    res.status(400).json({ message: 'Mã bệnh và các nội dung mô tả chi tiết đều bắt buộc.' });
-    return;
-  }
-  try {
-    const result = await pool.query(
-      `INSERT INTO vaccine_disease_info
-       (disease_key, summary, transmission, concern, causative_agent, recommended_age, vaccine_schedule_detail, source_url, strain_details)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING disease_key, summary, transmission, concern, causative_agent, recommended_age, vaccine_schedule_detail, source_url, strain_details`,
-      [diseaseKey.trim().toLocaleLowerCase('vi'), summary.trim(), transmission.trim(), concern.trim(), causativeAgent.trim(), recommendedAge.trim(), vaccineScheduleDetail.trim(), sourceUrl?.trim() || null, strainDetails?.trim() || null]
-    );
-    res.status(201).json({ disease: result.rows[0] });
-  } catch (error) {
-    const duplicate = (error as any).code === '23505';
-    res.status(duplicate ? 409 : 500).json({ message: duplicate ? 'Mã bệnh đã tồn tại.' : 'Không thể thêm thông tin bệnh.' });
-  }
-};
-
-export const updateVaccineDiseaseInfo = async (req: AuthRequest, res: Response): Promise<void> => {
-  const diseaseKey = String(req.params.diseaseKey).toLocaleLowerCase('vi');
-  const { summary, transmission, concern, causativeAgent, recommendedAge, vaccineScheduleDetail, sourceUrl, strainDetails } = req.body;
-  if (!summary?.trim() || !transmission?.trim() || !concern?.trim() || !causativeAgent?.trim() || !recommendedAge?.trim() || !vaccineScheduleDetail?.trim()) {
-    res.status(400).json({ message: 'Các nội dung mô tả chi tiết đều bắt buộc.' });
-    return;
-  }
-  try {
-    const result = await pool.query(
-      `UPDATE vaccine_disease_info SET summary = $2, transmission = $3, concern = $4,
-       causative_agent = $5, recommended_age = $6, vaccine_schedule_detail = $7, source_url = $8, strain_details = $9, updated_at = CURRENT_TIMESTAMP
-       WHERE disease_key = $1 RETURNING disease_key, summary, transmission, concern, causative_agent, recommended_age, vaccine_schedule_detail, source_url, strain_details`,
-      [diseaseKey, summary.trim(), transmission.trim(), concern.trim(), causativeAgent.trim(), recommendedAge.trim(), vaccineScheduleDetail.trim(), sourceUrl?.trim() || null, strainDetails?.trim() || null]
-    );
-    if (!result.rows.length) {
-      res.status(404).json({ message: 'Không tìm thấy thông tin bệnh.' });
-      return;
-    }
-    res.json({ disease: result.rows[0] });
-  } catch {
-    res.status(500).json({ message: 'Không thể cập nhật thông tin bệnh.' });
-  }
-};
-
-export const deleteVaccineDiseaseInfo = async (req: AuthRequest, res: Response): Promise<void> => {
-  try {
-    const result = await pool.query('DELETE FROM vaccine_disease_info WHERE disease_key = $1 RETURNING disease_key', [String(req.params.diseaseKey).toLocaleLowerCase('vi')]);
-    if (!result.rows.length) {
-      res.status(404).json({ message: 'Không tìm thấy thông tin bệnh.' });
-      return;
-    }
-    res.json({ message: 'Đã xóa thông tin bệnh.' });
-  } catch {
-    res.status(500).json({ message: 'Không thể xóa thông tin bệnh.' });
-  }
-};

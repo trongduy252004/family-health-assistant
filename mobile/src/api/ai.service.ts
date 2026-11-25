@@ -95,9 +95,5 @@ export const aiService = {
     return response.data.data;
   },
 
-  async getFamilyHealthScore(familyId: string) {
-    const response = await apiClient.get<{ success: boolean; data: any }>(`/ai/family-health-score/${familyId}`);
-    return response.data.data;
-  },
 };
 

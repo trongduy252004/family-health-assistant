@@ -7,13 +7,13 @@ import { GoogleGenAI } from '@google/genai';
  *
  * Nhà cung cấp (theo thứ tự ưu tiên):
  *  1. EMBEDDING_SERVICE_URL (tuỳ chọn): dịch vụ FastAPI tự host chạy model Hugging Face
- *     (ai-training/embedding_service). Với model e5 đặt EMBEDDING_QUERY_PREFIX="query: ",
+ *     (ai/embedding_service). Với model e5 đặt EMBEDDING_QUERY_PREFIX="query: ",
  *     EMBEDDING_DOC_PREFIX="passage: ".
  *  2. Gemini Embedding (gemini-embedding-001) qua GEMINI_API_KEY sẵn có — mặc định trên Railway,
  *     không cần thêm server.
  * Không nhà cung cấp nào dùng được → trả lỗi để ai.service quay về chấm điểm từ khoá.
  *
- * Kết quả đánh giá trên ai-training/retrieval_eval (20 tài liệu, 40 câu hỏi): xem README.md ở thư mục đó.
+ * Kết quả đánh giá trên ai/retrieval_eval (20 tài liệu, 40 câu hỏi): xem README.md ở thư mục đó.
  */
 
 interface FaqItem {
@@ -74,9 +74,6 @@ export const loadFaq = (): FaqItem[] => {
   if (!fs.existsSync(faqPath)) return [];
   return JSON.parse(fs.readFileSync(faqPath, 'utf8')) as FaqItem[];
 };
-
-export const embeddingProviderName = (): string =>
-  EMBEDDING_SERVICE_URL ? `self-hosted (${EMBEDDING_SERVICE_URL})` : process.env.GEMINI_API_KEY ? GEMINI_EMBED_MODEL : 'none';
 
 const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('embedding timeout')), ms))]);

@@ -1,5 +1,5 @@
 /**
- * SEED BỔ SUNG DỮ LIỆU LỚN ĐỂ KIỂM THỬ & DEMO (chạy SAU seed_master_all_cases.js)
+ * SEED BỔ SUNG DỮ LIỆU LỚN ĐỂ KIỂM THỬ & DEMO (chạy SAU npm run seed)
  *
  * Nạp thêm cho gia đình demo FH8888 (6 thành viên, 3 thế hệ):
  *   1. Sinh hiệu dày đặc 120 ngày (~1 000 bản ghi) có XU HƯỚNG được thiết kế sẵn để kiểm tra
@@ -18,14 +18,14 @@
  * được xoá trước khi nạp lại (không gắn nhãn vào nội dung nên không lộ ra giao diện).
  * KHÔNG đụng tới dữ liệu do người dùng tự nhập.
  *
- * Chạy:  cd backend && node scripts/seed_bulk_demo_data.js
+ * Chạy:  cd backend && npm run seed:bulk
  */
 
 const { Client } = require('pg');
 const dotenv = require('dotenv');
 const path = require('path');
 
-dotenv.config({ path: path.join(__dirname, '..', '.env') });
+dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
 
 const TAG = '[DEMO+]';
 const DAY = 86400000;
@@ -94,7 +94,7 @@ async function main() {
 
   // ---------------------------------------------------------------- Lấy gia đình demo
   const fam = (await client.query(`SELECT id FROM families WHERE invite_code = 'FH8888'`)).rows[0];
-  if (!fam) throw new Error('Chưa có gia đình demo FH8888. Hãy chạy trước: node scripts/seed_master_all_cases.js');
+  if (!fam) throw new Error('Chưa có gia đình demo FH8888. Hãy chạy trước: npm run seed');
   const userRows = (
     await client.query(`SELECT id, email FROM users WHERE email = ANY($1)`, [[
       'ba.khuong@familyhealth.vn', 'me.tam@familyhealth.vn', 'trongduysv7@gmail.com',
@@ -104,12 +104,12 @@ async function main() {
   const dadId = U['ba.khuong@familyhealth.vn'];
   const momId = U['me.tam@familyhealth.vn'];
   const sonId = U['trongduysv7@gmail.com'];
-  if (!dadId || !momId) throw new Error('Thiếu tài khoản demo. Hãy chạy trước: node scripts/seed_master_all_cases.js');
+  if (!dadId || !momId) throw new Error('Thiếu tài khoản demo. Hãy chạy trước: npm run seed');
 
   const memRows = (await client.query(`SELECT id, display_name FROM family_members WHERE family_id = $1`, [fam.id])).rows;
   const M = Object.fromEntries(memRows.map((m) => [m.display_name, m.id]));
   const need = ['Hoàng Văn Tuân', 'Nguyễn Thị Len', 'Đào Trọng Khương', 'Hoàng Thanh Tâm', 'Đào Trọng Duy', 'Đào Quỳnh Anh'];
-  for (const n of need) if (!M[n]) throw new Error(`Thiếu thành viên "${n}". Hãy chạy seed_master_all_cases.js trước.`);
+  for (const n of need) if (!M[n]) throw new Error(`Thiếu thành viên "${n}". Hãy chạy npm run seed.js trước.`);
   const ong = M['Hoàng Văn Tuân'];
   const ba = M['Nguyễn Thị Len'];
   const cha = M['Đào Trọng Khương'];

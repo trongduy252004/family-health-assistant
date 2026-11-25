@@ -41,8 +41,4 @@ export const insuranceService = {
     return res.data.insurance;
   },
 
-  async getExpiringInsurances(): Promise<any[]> {
-    const res = await apiClient.get('/insurances/expiring');
-    return res.data.insurances || [];
-  },
 };

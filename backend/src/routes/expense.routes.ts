@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import {
-  upsertHealthInsurance,
   addMedicalExpense,
   getMemberExpensesSummary,
   getFamilyExpensesStats,
@@ -12,7 +11,6 @@ const router = Router();
 
 router.use(authenticateToken);
 
-router.post('/insurance', upsertHealthInsurance);
 router.post('/', addMedicalExpense);
 router.get('/member/:familyMemberId', getMemberExpensesSummary);
 router.get('/family-stats/:familyId', getFamilyExpensesStats);

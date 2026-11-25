@@ -1,108 +1,173 @@
 import { Response } from 'express';
-import { AuthRequest } from '../middlewares/auth.middleware';
 import { pool } from '../config/db';
+import { AuthRequest } from '../middlewares/auth.middleware';
+import { analyzeVitalsTrend, computeMedicationAdherence } from '../services/healthInsights.service';
 
-export const getClinicalSummaryReport = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { memberId } = req.params;
+/**
+ * Báo cáo - thống kê tổng hợp sức khỏe gia đình theo kỳ (mặc định 6 tháng gần nhất):
+ * chi phí y tế (theo tháng, loại, thành viên, BHYT), lượt khám theo loại, chẩn đoán hay gặp,
+ * xét nghiệm bất thường, tuân thủ thuốc & tình trạng sinh hiệu từng người, tiêm chủng, lịch hẹn sắp tới.
+ */
+/** Chuẩn hoá loại bệnh án (dữ liệu cũ có thể lưu chuỗi tự do như "Khám chuyên khoa Tim Mạch") về 6 loại */
+const RECORD_TYPE_SQL = `CASE
+  WHEN record_type IN ('new_exam', 're_exam', 'periodic_exam', 'lab_test', 'inpatient', 'vaccination') THEN record_type
+  WHEN record_type ILIKE '%tiêm%' OR record_type ILIKE '%vaccin%' THEN 'vaccination'
+  WHEN record_type ILIKE '%nằm viện%' OR record_type ILIKE '%nội trú%' THEN 'inpatient'
+  WHEN record_type ILIKE '%xét nghiệm%' AND record_type NOT ILIKE '%khám%' THEN 'lab_test'
+  WHEN record_type ILIKE '%định kỳ%' OR record_type ILIKE '%tổng quát%' THEN 'periodic_exam'
+  WHEN record_type ILIKE '%tái khám%' THEN 're_exam'
+  ELSE 'new_exam' END`;
 
-  if (!memberId) {
-    res.status(400).json({ message: 'Thiếu mã định danh thành viên (memberId).' });
-    return;
-  }
+export const getFamilySummaryReport = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { familyId } = req.params;
+  const userId = req.user?.userId;
+  const months = Math.min(24, Math.max(1, Number(req.query.months) || 6));
 
   try {
-    // 1. Thông tin bệnh nhân
-    const memberRes = await pool.query(
-      `SELECT fm.id, fm.display_name, fm.relationship,
-              u.full_name, u.gender, u.date_of_birth, u.blood_type, u.height, u.weight,
-              u.allergies, u.underlying_conditions, f.name as family_name
-       FROM family_members fm
-       LEFT JOIN users u ON fm.user_id = u.id
-       JOIN families f ON fm.family_id = f.id
-       WHERE fm.id = $1`,
-      [memberId]
-    );
-
-    if (memberRes.rows.length === 0) {
-      res.status(404).json({ message: 'Không tìm thấy thông tin bệnh nhân.' });
+    const access = await pool.query(`SELECT 1 FROM family_members WHERE family_id = $1 AND user_id = $2 LIMIT 1`, [familyId, userId]);
+    if (access.rows.length === 0) {
+      res.status(403).json({ message: 'Bạn không thuộc gia đình này.' });
       return;
     }
 
-    const patient = memberRes.rows[0];
+    const membersRes = await pool.query(
+      `SELECT id, display_name, relationship FROM family_members WHERE family_id = $1 ORDER BY joined_at ASC`,
+      [familyId]
+    );
+    const memberIds = membersRes.rows.map((m: any) => m.id);
+    const since = `CURRENT_DATE - INTERVAL '${months} months'`;
 
-    // 2. Thống kê sinh hiệu 30 ngày gần nhất
-    const vitalsRes = await pool.query(
-      `SELECT systolic_bp, diastolic_bp, blood_glucose, glucose_state, heart_rate, bmi, warning_level, measured_at
-       FROM vital_signs
-       WHERE family_member_id = $1
-       ORDER BY measured_at DESC LIMIT 30`,
-      [memberId]
+    const [expMonthly, expCategory, expMember, visitsByType, visitsMonthly, topDiagnoses, labStats, vacStats, upcoming] =
+      await Promise.all([
+        pool.query(
+          `SELECT to_char(date_trunc('month', expense_date), 'YYYY-MM') AS month,
+                  COALESCE(SUM(total_amount), 0)::float AS total, COALESCE(SUM(insurance_covered), 0)::float AS insurance
+           FROM medical_expenses WHERE family_member_id = ANY($1::uuid[]) AND expense_date >= ${since}
+           GROUP BY 1 ORDER BY 1`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT COALESCE(category, 'Khác') AS category, COUNT(*)::int AS count, COALESCE(SUM(total_amount), 0)::float AS total
+           FROM medical_expenses WHERE family_member_id = ANY($1::uuid[]) AND expense_date >= ${since}
+           GROUP BY 1 ORDER BY total DESC`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT family_member_id AS member_id, COALESCE(SUM(total_amount), 0)::float AS total,
+                  COALESCE(SUM(insurance_covered), 0)::float AS insurance
+           FROM medical_expenses WHERE family_member_id = ANY($1::uuid[]) AND expense_date >= ${since}
+           GROUP BY 1`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT ${RECORD_TYPE_SQL} AS record_type, COUNT(*)::int AS count FROM medical_records
+           WHERE family_member_id = ANY($1::uuid[]) AND examination_date >= ${since} GROUP BY 1 ORDER BY count DESC`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT to_char(date_trunc('month', examination_date), 'YYYY-MM') AS month, COUNT(*)::int AS count
+           FROM medical_records WHERE family_member_id = ANY($1::uuid[]) AND examination_date >= ${since}
+           GROUP BY 1 ORDER BY 1`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT preliminary_diagnosis AS diagnosis, MAX(icd_code) AS icd_code, COUNT(*)::int AS count
+           FROM medical_records
+           WHERE family_member_id = ANY($1::uuid[]) AND examination_date >= ${since}
+             AND preliminary_diagnosis IS NOT NULL AND preliminary_diagnosis <> ''
+           GROUP BY 1 ORDER BY count DESC, MAX(examination_date) DESC LIMIT 5`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT COUNT(*)::int AS total,
+                  COUNT(*) FILTER (WHERE lr.flag IN ('high', 'low'))::int AS abnormal
+           FROM lab_results lr JOIN medical_records mr ON mr.id = lr.medical_record_id
+           WHERE mr.family_member_id = ANY($1::uuid[]) AND mr.examination_date >= ${since}`,
+          [memberIds]
+        ).catch(() => ({ rows: [{ total: 0, abnormal: 0 }] })),
+        pool.query(
+          `SELECT
+             COUNT(*) FILTER (WHERE status = 'completed' AND administered_date >= ${since})::int AS completed,
+             COUNT(*) FILTER (WHERE status NOT IN ('completed', 'skipped') AND scheduled_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 60)::int AS upcoming,
+             COUNT(*) FILTER (WHERE status NOT IN ('completed', 'skipped') AND scheduled_date < CURRENT_DATE
+                              AND scheduled_date >= CURRENT_DATE - INTERVAL '1 year')::int AS overdue
+           FROM vaccine_schedules WHERE family_member_id = ANY($1::uuid[])`,
+          [memberIds]
+        ),
+        pool.query(
+          `SELECT r.id, r.title, r.reminder_type, to_char(r.start_date, 'YYYY-MM-DD') AS start_date, fm.display_name
+           FROM reminders r JOIN family_members fm ON fm.id = r.family_member_id
+           WHERE r.family_member_id = ANY($1::uuid[]) AND r.is_active = TRUE
+             AND r.reminder_type IN ('appointment', 'checkup', 'lab_test', 'vaccination')
+             AND r.start_date BETWEEN CURRENT_DATE AND CURRENT_DATE + 30
+           ORDER BY r.start_date ASC LIMIT 8`,
+          [memberIds]
+        ),
+      ]);
+
+    // Tình trạng từng thành viên (sinh hiệu 30 ngày + tuân thủ thuốc 30 ngày, không gọi AI để nhanh)
+    const memberStatus = await Promise.all(
+      membersRes.rows.map(async (m: any) => {
+        const [trend, adherence] = await Promise.all([
+          analyzeVitalsTrend(m.id, 30, false).catch(() => null),
+          computeMedicationAdherence(m.id, 30, false).catch(() => null),
+        ]);
+        const exp = expMember.rows.find((e: any) => e.member_id === m.id);
+        return {
+          memberId: m.id,
+          name: m.display_name,
+          relationship: m.relationship,
+          vitalsStatus: trend?.overallStatus || 'no_data',
+          alerts: (trend?.alerts || []).slice(0, 3).map((a) => ({ level: a.level, title: a.title })),
+          measurements: trend?.totalMeasurements || 0,
+          adherenceRate: adherence?.overallRate ?? null,
+          adherenceLabel: adherence?.ratingLabel || null,
+          expenseTotal: exp ? Number(exp.total) : 0,
+        };
+      })
     );
 
-    const vitals = vitalsRes.rows || [];
-    const validBP = vitals.filter((v: any) => v.systolic_bp && v.diastolic_bp);
-    const avgSystolic = validBP.length
-      ? Math.round(validBP.reduce((acc: number, v: any) => acc + Number(v.systolic_bp), 0) / validBP.length)
-      : null;
-    const avgDiastolic = validBP.length
-      ? Math.round(validBP.reduce((acc: number, v: any) => acc + Number(v.diastolic_bp), 0) / validBP.length)
-      : null;
-
-    const validGlucose = vitals.filter((v: any) => v.blood_glucose);
-    const avgGlucose = validGlucose.length
-      ? (validGlucose.reduce((acc: number, v: any) => acc + Number(v.blood_glucose), 0) / validGlucose.length).toFixed(1)
-      : null;
-
-    // 3. Đơn thuốc hiện hành
-    const medsRes = await pool.query(
-      `SELECT m.name, m.dosage, m.frequency, m.instructions, mr.examination_date, mr.medical_facility
-       FROM medications m
-       JOIN prescriptions p ON m.prescription_id = p.id
-       JOIN medical_records mr ON p.medical_record_id = mr.id
-       WHERE mr.family_member_id = $1
-       ORDER BY mr.examination_date DESC LIMIT 10`,
-      [memberId]
-    );
-
-    // 4. Lịch sử khám gần nhất
-    const recordsRes = await pool.query(
-      `SELECT medical_facility, record_type, reason_for_visit, preliminary_diagnosis, doctor_conclusion, examination_date
-       FROM medical_records
-       WHERE family_member_id = $1
-       ORDER BY examination_date DESC LIMIT 5`,
-      [memberId]
-    );
-
-    const clinicalReport = {
-      reportId: `CR-${Date.now().toString().slice(-6)}`,
-      generatedAt: new Date().toISOString(),
-      patientInfo: {
-        fullName: patient.full_name || patient.display_name,
-        relationship: patient.relationship,
-        familyName: patient.family_name,
-        gender: patient.gender === 'male' ? 'Nam' : patient.gender === 'female' ? 'Nữ' : 'Khác',
-        dateOfBirth: patient.date_of_birth,
-        bloodType: patient.blood_type || 'Chưa rõ',
-        allergies: patient.allergies || 'Không có dị ứng thuốc/thực phẩm',
-        underlyingConditions: patient.underlying_conditions || 'Không có tiền sử bệnh lý mạn tính',
-        bmi: patient.height && patient.weight ? (Number(patient.weight) / ((Number(patient.height) / 100) ** 2)).toFixed(1) : 'Chưa đo',
-      },
-      vitalsSummary: {
-        totalReadings: vitals.length,
-        avgBloodPressure: avgSystolic && avgDiastolic ? `${avgSystolic}/${avgDiastolic} mmHg` : 'Chưa có đủ số liệu',
-        avgBloodGlucose: avgGlucose ? `${avgGlucose} mmol/L` : 'Chưa có đủ số liệu',
-        latestReadings: vitals.slice(0, 5),
-      },
-      activeMedications: medsRes.rows || [],
-      recentExaminations: recordsRes.rows || [],
-      qrVerificationCode: `FHA-VERIFY-${patient.id.slice(0, 8)}`,
-    };
+    const totalExpense = expMonthly.rows.reduce((s: number, r: any) => s + Number(r.total), 0);
+    const totalInsurance = expMonthly.rows.reduce((s: number, r: any) => s + Number(r.insurance), 0);
+    const adherenceRates = memberStatus.map((m) => m.adherenceRate).filter((x): x is number => typeof x === 'number');
 
     res.status(200).json({
-      success: true,
-      report: clinicalReport,
+      data: {
+        months,
+        generatedAt: new Date().toISOString(),
+        overview: {
+          totalExpense,
+          totalInsurance,
+          visits: visitsByType.rows.reduce((s: number, r: any) => s + r.count, 0),
+          abnormalLabs: Number(labStats.rows[0]?.abnormal || 0),
+          totalLabs: Number(labStats.rows[0]?.total || 0),
+          avgAdherence: adherenceRates.length
+            ? Math.round(adherenceRates.reduce((a, b) => a + b, 0) / adherenceRates.length)
+            : null,
+          membersNeedAttention: memberStatus.filter((m) => m.vitalsStatus === 'concern' || m.vitalsStatus === 'watch').length,
+        },
+        expenses: {
+          monthly: expMonthly.rows.map((r: any) => ({ month: r.month, total: Number(r.total), insurance: Number(r.insurance) })),
+          byCategory: expCategory.rows.map((r: any) => ({ category: r.category, count: r.count, total: Number(r.total) })),
+        },
+        visits: {
+          byType: visitsByType.rows,
+          monthly: visitsMonthly.rows,
+          topDiagnoses: topDiagnoses.rows,
+        },
+        vaccines: vacStats.rows[0] || { completed: 0, upcoming: 0, overdue: 0 },
+        upcomingAppointments: upcoming.rows.map((r: any) => ({
+          id: r.id,
+          title: r.title,
+          type: r.reminder_type,
+          date: r.start_date,
+          memberName: r.display_name,
+        })),
+        members: memberStatus,
+      },
     });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi tạo báo cáo lâm sàng.', error: (error as Error).message });
+    console.error('❌ getFamilySummaryReport:', error);
+    res.status(500).json({ message: 'Lỗi khi tổng hợp báo cáo gia đình.', error: (error as Error).message });
   }
 };

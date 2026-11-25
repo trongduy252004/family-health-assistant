@@ -104,11 +104,6 @@ export const familyService = {
     return response.data;
   },
 
-  async getFamilyQRCode(familyId: string): Promise<{ family: any; inviteCode: string; qrPayload: string }> {
-    const response = await apiClient.get(`/family/qr/${familyId}`);
-    return response.data;
-  },
-
   async graduateDependent(payload: GraduateDependentPayload): Promise<{ message: string; user: any; member: FamilyMember }> {
     const response = await apiClient.post('/family/graduate-dependent', payload);
     return response.data;

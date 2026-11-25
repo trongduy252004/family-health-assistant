@@ -29,8 +29,6 @@ const getClient = (): GoogleGenAI | null => {
   return null;
 };
 
-export const isVisionAvailable = (): boolean => getClient() !== null;
-
 const detectMimeType = (buf: Buffer, declared?: string): string => {
   if (buf.length > 12) {
     if (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) return 'image/png';

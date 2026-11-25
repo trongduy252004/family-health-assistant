@@ -90,40 +90,6 @@ export const extractVitalsFromTextLocal = (rawText: string): ParsedHealthLogResu
   return vitals;
 };
 
-export interface ProactiveBriefingData {
-  memberId: string;
-  memberName: string;
-  dateStr: string;
-  overallStatus: 'excellent' | 'stable' | 'needs_attention' | 'critical';
-  overallStatusLabel: string;
-  score: number;
-  vitalsSummary: {
-    bloodPressureTrend: string;
-    avgSysBp: number;
-    avgDiaBp: number;
-    avgHeartRate: number;
-    avgSpo2: number;
-    stabilityText: string;
-  };
-  treatmentAdherence: {
-    activeRoadmapTitle?: string;
-    adherenceRate: number;
-    cyclePhaseText: string;
-    nextDoseInfo: string;
-  };
-  vaccineStatus: {
-    totalShots: number;
-    completedShots: number;
-    overdueCount: number;
-    summaryText: string;
-  };
-  aiPrognosis: {
-    cardioRiskLevel: 'Thấp' | 'Trung bình' | 'Cần lưu ý' | 'Báo động';
-    prognosisText: string;
-    keyRecommendations: string[];
-  };
-}
-
 export interface DoctorVisitSummaryData {
   patientInfo: {
     name: string;
@@ -207,11 +173,6 @@ export const aiAutomationService = {
       imageBase64,
       memberId,
     }, { timeout: 90000 });
-    return res.data.data;
-  },
-
-  async getProactiveBriefing(memberId: string): Promise<ProactiveBriefingData> {
-    const res = await apiClient.get<{ success: boolean; data: ProactiveBriefingData }>(`/ai/proactive-briefing/${memberId}`);
     return res.data.data;
   },
 

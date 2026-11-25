@@ -44,11 +44,6 @@ export const recordsService = {
     return response.data.medicalRecords;
   },
 
-  async getRecordDetail(recordId: string): Promise<MedicalRecord> {
-    const response = await apiClient.get<{ medicalRecord: MedicalRecord }>(`/medical-records/${recordId}`);
-    return response.data.medicalRecord;
-  },
-
   async updateMedicalRecord(recordId: string, payload: Partial<CreateMedicalRecordPayload>): Promise<{ message: string; medicalRecord: MedicalRecord }> {
     const response = await apiClient.put(`/medical-records/${recordId}`, payload);
     return response.data;

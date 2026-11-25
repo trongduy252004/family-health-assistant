@@ -70,7 +70,7 @@ const ragTokens = (text: string): string[] =>
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !RAG_STOPWORDS.has(w));
 
-// Ngưỡng độ gần nghĩa (cosine) để coi tài liệu là liên quan — hiệu chỉnh trên ai-training/retrieval_eval
+// Ngưỡng độ gần nghĩa (cosine) để coi tài liệu là liên quan — hiệu chỉnh trên ai/retrieval_eval
 const RAG_SEMANTIC_THRESHOLD = Number(process.env.RAG_SEMANTIC_THRESHOLD || '0.645');
 
 const keywordRank = (query: string, kb: any[]) => {
@@ -99,7 +99,7 @@ const keywordRank = (query: string, kb: any[]) => {
  * Truy xuất tri thức RAG:
  *  1. Tìm theo NGHĨA bằng embedding (Gemini Embedding mặc định, hoặc dịch vụ Hugging Face tự host) trên kho tri thức + FAQ.
  *  2. Embedding lỗi / chưa cấu hình → chấm điểm trùng TỪ KHOÁ như trước.
- * Đánh giá 40 câu hỏi: từ khoá đúng 80% (top-1), Gemini Embedding 97,5% — xem ai-training/retrieval_eval.
+ * Đánh giá 40 câu hỏi: từ khoá đúng 80% (top-1), Gemini Embedding 97,5% — xem ai/retrieval_eval.
  */
 const retrieveRAGContext = async (query: string): Promise<string> => {
   const kb = loadVectorKnowledgeBase();
@@ -143,7 +143,7 @@ export interface AskAssistantResult {
 const EMERGENCY_PATTERN =
   /(đau (thắt )?ngực|tức ngực|khó thở (dữ dội|nặng)|không thở được|méo miệng|yếu nửa người|liệt nửa người|nói ngọng đột ngột|bất tỉnh|ngất xỉu|co giật|nôn ra máu|ho ra máu|đi ngoài ra máu|tím tái|uống nhầm|ngộ độc|sốc phản vệ|sốt (cao )?40)/i;
 
-/** Đoán ý định câu hỏi (sẽ được thay bằng model ViHealthBERT fine-tune — xem ai-training/). */
+/** Đoán ý định câu hỏi bằng luật từ khoá. */
 const detectIntent = (q: string): string => {
   if (EMERGENCY_PATTERN.test(q)) return 'emergency';
   if (/xét nghiệm|men gan|\balt\b|\bast\b|cholesterol|triglycerid|hba1c|acid uric|creatinin|bạch cầu|tiểu cầu|\bldl\b|\bhdl\b/i.test(q)) return 'lab_analysis';
@@ -979,124 +979,6 @@ export const conductSymptomTriage = async (input: SymptomTriageInput): Promise<S
   };
 };
 
-// ==============================================================================
-// BIG UPDATE: TÍNH ĐIỂM SỨC KHỎE GIA ĐÌNH (FAMILY HEALTH SCORE - APPLE HEALTH STYLE)
-// ==============================================================================
-export interface FamilyHealthScoreResult {
-  overallScore: number; // 0 - 100
-  grade: 'Xuất sắc' | 'Tốt' | 'Cần cải thiện' | 'Nguy cơ';
-  vitalsScore: number; // Max 40
-  adherenceScore: number; // Max 40
-  medicalCareScore: number; // Max 20
-  insights: string[];
-  memberBreakdown: {
-    displayName: string;
-    score: number;
-    status: string;
-  }[];
-}
-
-export const calculateFamilyHealthScore = async (familyId: string): Promise<FamilyHealthScoreResult> => {
-  try {
-    const membersRes = await pool.query(
-      `SELECT id, display_name, role FROM family_members WHERE family_id = $1`,
-      [familyId]
-    );
-
-    const members = membersRes.rows || [];
-    if (members.length === 0) {
-      return {
-        overallScore: 85,
-        grade: 'Tốt',
-        vitalsScore: 35,
-        adherenceScore: 35,
-        medicalCareScore: 15,
-        insights: ['Chào mừng gia đình bạn! Hãy bắt đầu ghi nhận chỉ số sinh hiệu để theo dõi điểm sức khỏe chính xác.'],
-        memberBreakdown: [],
-      };
-    }
-
-    let totalVitalsScore = 0;
-    let totalAdherenceScore = 0;
-    const memberBreakdown = [];
-
-    for (const m of members) {
-      const vitalsRes = await pool.query(
-        `SELECT warning_level, systolic_bp, blood_glucose FROM vital_signs 
-         WHERE family_member_id = $1 ORDER BY measured_at DESC LIMIT 5`,
-        [m.id]
-      );
-
-      let mVital = 35;
-      if (vitalsRes.rows && vitalsRes.rows.length > 0) {
-        const dangerCount = vitalsRes.rows.filter((v: any) => v.warning_level === 'danger').length;
-        const warningCount = vitalsRes.rows.filter((v: any) => v.warning_level === 'warning').length;
-        mVital = Math.max(15, 40 - dangerCount * 12 - warningCount * 5);
-      }
-
-      const reminderRes = await pool.query(
-        `SELECT rl.status FROM reminder_logs rl 
-         JOIN reminders r ON rl.reminder_id = r.id 
-         WHERE r.family_member_id = $1 LIMIT 10`,
-        [m.id]
-      );
-
-      let mAdhere = 35;
-      if (reminderRes.rows && reminderRes.rows.length > 0) {
-        const completed = reminderRes.rows.filter((r: any) => r.status === 'completed').length;
-        mAdhere = Math.round((completed / reminderRes.rows.length) * 40);
-      }
-
-      const mScore = Math.min(100, Math.round(mVital + mAdhere + 18));
-      totalVitalsScore += mVital;
-      totalAdherenceScore += mAdhere;
-
-      memberBreakdown.push({
-        displayName: m.display_name,
-        score: mScore,
-        status: mScore >= 80 ? 'Khỏe mạnh' : mScore >= 65 ? 'Ổn định' : 'Cần chú ý',
-      });
-    }
-
-    const avgVitals = Math.round(totalVitalsScore / members.length);
-    const avgAdhere = Math.round(totalAdherenceScore / members.length);
-    const careScore = 18;
-    const overallScore = Math.min(100, Math.max(20, avgVitals + avgAdhere + careScore));
-
-    const grade: 'Xuất sắc' | 'Tốt' | 'Cần cải thiện' | 'Nguy cơ' =
-      overallScore >= 85 ? 'Xuất sắc' : overallScore >= 70 ? 'Tốt' : overallScore >= 50 ? 'Cần cải thiện' : 'Nguy cơ';
-
-    const insights = [
-      `Gia đình bạn đang duy trì mức điểm sức khỏe ${overallScore}/100 (${grade}).`,
-      avgAdhere >= 30
-        ? 'Tỷ lệ tuân thủ uống thuốc và đo sinh hiệu đúng giờ đạt mức cao.'
-        : 'Hãy nhắc nhở người thân uống thuốc đúng giờ hơn để nâng cao chỉ số.',
-      avgVitals >= 30
-        ? 'Các chỉ số huyết áp và đường huyết của các thành viên đều trong giới hạn an toàn chuẩn WHO.'
-        : 'Một số thành viên có chỉ số huyết áp hoặc đường huyết dao động, nên kiểm tra thường xuyên hơn.',
-    ];
-
-    return {
-      overallScore,
-      grade,
-      vitalsScore: avgVitals,
-      adherenceScore: avgAdhere,
-      medicalCareScore: careScore,
-      insights,
-      memberBreakdown,
-    };
-  } catch (error) {
-    return {
-      overallScore: 82,
-      grade: 'Tốt',
-      vitalsScore: 34,
-      adherenceScore: 33,
-      medicalCareScore: 15,
-      insights: ['Chỉ số sức khỏe gia đình đang ở mức ổn định theo dõi.'],
-      memberBreakdown: [],
-    };
-  }
-};
 
 // ==============================================================================
 // TÍNH NĂNG: QUÉT VÀ GIẢI MÃ MÃ QR CODE / MÃ MỜI GIA ĐÌNH BẰNG AI VISION

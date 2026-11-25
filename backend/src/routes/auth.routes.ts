@@ -27,10 +27,8 @@ router.post('/login', login);
 router.post('/send-restore-otp', sendRestoreOtp);
 router.post('/restore-account', restoreAccount);
 router.get('/me', authenticateToken, getProfile);
-router.get('/profile', authenticateToken, getProfile);
 router.put('/profile', authenticateToken, updateProfile);
 router.put('/change-password', authenticateToken, changePassword);
-router.post('/change-password', authenticateToken, changePassword);
 router.post('/request-delete-account', authenticateToken, requestDeleteAccount);
 router.post('/confirm-delete-account', authenticateToken, confirmDeleteAccount);
 

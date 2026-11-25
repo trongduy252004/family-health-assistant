@@ -9,11 +9,6 @@ import {
   getUpcomingVaccinesForFamily,
   getVaccineDiseaseInfo,
   getVaccineScheduleCatalog,
-  updateVaccineScheduleCatalog,
-  createVaccineScheduleCatalog,
-  createVaccineDiseaseInfo,
-  updateVaccineDiseaseInfo,
-  deleteVaccineDiseaseInfo,
 } from '../controllers/vaccine.controller';
 
 const router = Router();
@@ -23,11 +18,6 @@ router.use(authenticateToken);
 router.get('/schedule/:memberId', getMemberVaccineSchedule);
 router.get('/diseases', getVaccineDiseaseInfo);
 router.get('/catalog', getVaccineScheduleCatalog);
-router.post('/catalog', createVaccineScheduleCatalog);
-router.put('/catalog/:id', updateVaccineScheduleCatalog);
-router.post('/diseases', createVaccineDiseaseInfo);
-router.put('/diseases/:diseaseKey', updateVaccineDiseaseInfo);
-router.delete('/diseases/:diseaseKey', deleteVaccineDiseaseInfo);
 router.post('/generate/:memberId', generateVaccineSchedule);
 router.put('/record/:id', recordVaccineShot);
 router.post('/custom', addCustomVaccine);

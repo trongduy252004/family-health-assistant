@@ -302,12 +302,6 @@ const pickInterval = (list: number[], fromDoseOrder: number): number => {
 export const getMinIntervalDays = (rule: VaccineIntervalRule | null, fromDoseOrder: number): number =>
   rule ? pickInterval(rule.minIntervalsDays, fromDoseOrder) : DEFAULT_MIN_INTERVAL_DAYS;
 
-/** Khoảng cách khuyến nghị (ngày) giữa mũi `fromDoseOrder` và mũi kế tiếp (sau mũi cuối dùng chu kỳ nhắc lại). */
-export const getRecommendedIntervalDays = (rule: VaccineIntervalRule | null, fromDoseOrder: number): number => {
-  if (!rule) return DEFAULT_MIN_INTERVAL_DAYS;
-  if (fromDoseOrder >= rule.totalDoses && rule.boosterDays) return rule.boosterDays;
-  return pickInterval(rule.recommendedIntervalsDays, fromDoseOrder);
-};
 
 export const formatIntervalDays = (days: number): string => {
   if (days >= 365 && days % 365 === 0) return `${days / 365} năm`;

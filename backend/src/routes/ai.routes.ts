@@ -6,10 +6,8 @@ import {
   getConversationHistory,
   symptomTriageHandler,
   drugInteractionHandler,
-  familyHealthScoreHandler,
   voiceHealthParseHandler,
   meterImageParseHandler,
-  proactiveBriefingHandler,
   doctorVisitSummaryHandler,
 } from '../controllers/ai.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
@@ -18,23 +16,21 @@ const router = Router();
 
 router.use(authenticateToken);
 
+// Hỏi đáp và lịch sử hội thoại
 router.post('/chat', askAssistant);
-router.post('/ask', askAssistant);
-router.post('/ocr-scan', ocrScanDocument);
-router.post('/ocr', ocrScanDocument);
-router.post('/scan-prescription', prescriptionScanHandler);
-router.post('/ocr-prescription', prescriptionScanHandler);
 router.get('/history', getConversationHistory);
 
-// Health AI Modules
+// Quét giấy tờ y tế
+router.post('/ocr-scan', ocrScanDocument);
+router.post('/scan-prescription', prescriptionScanHandler);
+
+// Sàng lọc triệu chứng, tương tác thuốc
 router.post('/symptom-triage', symptomTriageHandler);
 router.post('/drug-interaction', drugInteractionHandler);
-router.get('/family-health-score/:familyId', familyHealthScoreHandler);
 
-// Autonomous AI Engine Endpoints
+// Nhập sinh hiệu bằng giọng nói, ảnh máy đo; tóm tắt khám cho bác sĩ
 router.post('/voice-health-parse', voiceHealthParseHandler);
 router.post('/meter-image-parse', meterImageParseHandler);
-router.get('/proactive-briefing/:memberId', proactiveBriefingHandler);
 router.get('/doctor-visit-summary/:memberId', doctorVisitSummaryHandler);
 
 export default router;

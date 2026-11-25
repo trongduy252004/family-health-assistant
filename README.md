@@ -1,271 +1,198 @@
-# ỨNG DỤNG QUẢN LÝ SỨC KHỎE GIA ĐÌNH TÍCH HỢP TRỢ LÝ AI
-### (Family Health Assistant Integrated with AI 4.0)
+# Ứng dụng quản lý sức khỏe gia đình tích hợp trợ lý AI
 
-> **ĐỒ ÁN TỐT NGHIỆP / BÁO CÁO MÔN HỌC CHUYÊN NGÀNH KỸ THUẬT PHẦN MỀM**  
-> **KHOA CÔNG NGHỆ THÔNG TIN - TRƯỜNG ĐẠI HỌC CÔNG NGHIỆP TP. HỒ CHÍ MINH (IUH)**
+Đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm – Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh.
 
----
+- **Giảng viên hướng dẫn:** Thạc sĩ Châu Thị Bảo Hà
+- **Sinh viên thực hiện:** Lê Đình Trường, Đào Trọng Duy (MSSV 22641761)
 
-## 👥 THÔNG TIN ĐỀ TÀI
-- **Giảng viên hướng dẫn:** ThS. Châu Thị Bảo Hà
-- **Sinh viên thực hiện:**
-  - Đào Trọng Duy (MSSV: 22641761)
-- **Tài liệu đặc tả gốc:** `tailieu.docx` (Nguồn sự thật duy nhất về yêu cầu hệ thống)
-- **Bộ tài liệu kỹ thuật & nghiệm thu chính thức:**
-  - 📋 [Báo cáo Kiểm toán 39 Use Cases (`docs/AUDIT.md`)](./docs/AUDIT.md)
-  - 💾 [Báo cáo Tối ưu CSDL Neon Cloud (`docs/DB_OPTIMIZATION.md`)](./docs/DB_OPTIMIZATION.md)
-  - 🧪 [Báo cáo Kiểm thử Toàn diện Hệ thống (`docs/TEST_REPORT.md`)](./docs/TEST_REPORT.md)
-  - 🚀 [Hướng dẫn Đóng gói & Triển khai Sản phẩm (`docs/DEPLOY.md`)](./docs/DEPLOY.md)
+Ứng dụng di động giúp một hộ gia đình nhiều thế hệ quản lý tập trung hồ sơ sức khỏe: bệnh án theo giấy tờ y tế Việt Nam,
+đơn thuốc, chỉ số sinh hiệu, lịch nhắc, sổ tiêm chủng, thẻ bảo hiểm y tế và chi phí khám chữa bệnh. Trợ lý AI dùng
+Google Gemini kết hợp truy xuất tri thức y khoa để quét giấy tờ, trả lời câu hỏi theo hồ sơ của từng thành viên,
+sàng lọc triệu chứng và cảnh báo khi sinh hiệu bất thường.
 
 ---
 
-## 🔑 TÀI KHOẢN TRẢI NGHIỆM DEMO (GIA ĐÌNH 3 THẾ HỆ - 12 THÁNG DỮ LIỆU)
+## Mục lục
 
-| Phân hệ / Vai trò | Email đăng nhập | Mật khẩu | Họ và tên | Chức năng kiểm thử chính |
-| :--- | :--- | :---: | :--- | :--- |
-| **Trưởng nhóm (Owner)** | `ba.khuong@familyhealth.vn` | `123456` | Đào Trọng Khương (Ba) | Quản lý gia đình 3 thế hệ, phân quyền, cấp cứu SOS |
-| **Phó nhóm (Deputy)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm (Mẹ) | Tạo đơn thuốc, ghi nhận sinh hiệu, theo dõi tuân thủ |
-| **Thành viên (Member)**| `trongduysv7@gmail.com` | `Password123!` | Đào Trọng Duy (Con) | Hồ sơ cá nhân, đo sinh hiệu, tư vấn Bác sĩ AI |
-
----
-
-## 🌟 GIỚI THIỆU TỔNG QUAN
-Trong bối cảnh chuyển đổi số y tế và xu hướng Y học 4.0, các nền tảng số hiện hành như **Apple Health** (tập trung vào sinh hiệu cá nhân), **Ada Health** (sàng lọc triệu chứng AI), **Medpro** (đặt khám trực tuyến) hay **Sổ Sức khỏe điện tử** (tiêm chủng quốc gia) chủ yếu phục vụ nhu cầu cá nhân đơn lẻ. Bài toán quản lý hồ sơ sức khỏe tập trung cho nhiều thế hệ trong cùng một hộ gia đình tại Việt Nam vẫn còn rời rạc.
-
-**Hệ thống Quản lý Sức khỏe Gia đình tích hợp Trợ lý AI** ra đời nhằm giải quyết triệt để vấn đề này, cung cấp một hệ sinh thái trọn vẹn kết nối 3 thế hệ (Ông bà - Cha mẹ - Con cái):
-1. **Quản lý y tế tập trung:** Số hóa hồ sơ khám bệnh, đơn thuốc 4 buổi, lịch tiêm chủng trọn đời, thẻ BHYT số, chỉ số sinh tồn và chi phí khám chữa bệnh.
-2. **Trợ lý AI Y tế 4.0 (Multimodal Vision & RAG):** Ứng dụng kỹ thuật Retrieval-Augmented Generation (RAG) đối soát tri thức y học chuẩn WHO/Bộ Y tế để tư vấn triệu chứng, bóc tách đơn thuốc bằng thị giác máy tính (OCR), giải thích kết quả xét nghiệm cận lâm sàng và chủ động cảnh báo nguy cấp khi sinh hiệu bất thường.
-3. **Nhắc nhở y lệnh & Lịch trực quan:** Hỗ trợ bộ chọn giờ bánh xe (Wheel Time Picker), ma trận lịch y tế trực quan (thuốc, khám, tiêm, xét nghiệm) và cảnh báo uống thuốc cả online/offline.
-
-### Tham khảo các ứng dụng hiện có
-
-| Ứng dụng | Điểm mạnh | Hạn chế so với nhu cầu gia đình | Hệ thống này bổ sung |
-| :--- | :--- | :--- | :--- |
-| **Sổ sức khỏe điện tử (VNeID)** | Dữ liệu chính thống: tiêm chủng quốc gia, khám BHYT | Chỉ xem cá nhân; không nhắc uống thuốc, không nhập được giấy tờ từ cơ sở tư nhân | Hồ sơ cả gia đình 3 thế hệ, quét giấy tờ bất kỳ cơ sở nào, nhắc thuốc/tái khám |
-| **Medpro / YouMed** | Đặt lịch khám, trả kết quả tại bệnh viện liên kết | Dữ liệu nằm ở từng bệnh viện, không tổng hợp lịch sử, không theo dõi sinh hiệu | Lưu tập trung bệnh án, xét nghiệm, đơn thuốc của mọi nơi khám |
-| **eDoctor / Hello Bacsi** | Tư vấn bác sĩ, kiến thức y khoa | Tư vấn không biết hồ sơ của người hỏi | Chatbot AI đọc hồ sơ thật (thuốc đang dùng, chỉ số xét nghiệm, xu hướng sinh hiệu) |
-| **Apple Health / Google Fit** | Đồng bộ thiết bị đeo, biểu đồ sinh hiệu | Cá nhân, không có bệnh án/BHYT/tiêm chủng Việt Nam | Phân tích xu hướng + cảnh báo theo ngưỡng WHO/ADA cho cả nhà |
-| **Medisafe** | Nhắc uống thuốc, báo cáo tuân thủ | Không có tiếng Việt, không có bệnh án | Nhắc thuốc sinh tự động từ đơn thuốc quét, tương tác thuốc theo biệt dược VN |
-
-### Yêu cầu chức năng chính
-- **Quản lý:** thành viên gia đình (phân quyền chủ/phó/thành viên, hồ sơ người phụ thuộc), hồ sơ sức khỏe, bệnh án theo **loại giấy tờ y tế VN**, lịch khám, tiêm chủng, chỉ số sức khỏe, thẻ BHYT, chi phí y tế.
-- **Nhắc nhở:** uống thuốc, tái khám (tự tạo từ ngày hẹn trên bệnh án), khám định kỳ, xét nghiệm, mũi tiêm tiếp theo, đo chỉ số; ghi nhận "Đã uống / Bỏ qua".
-- **Báo cáo, thống kê:** màn **Báo cáo & thống kê** theo 3/6/12 tháng (chi phí theo tháng/loại/BHYT, lượt khám, chẩn đoán hay gặp, xét nghiệm bất thường, tuân thủ thuốc và tình trạng sinh hiệu từng người, tiêm chủng, lịch hẹn sắp tới).
-- **AI:** chatbot sức khỏe theo ngữ cảnh gia đình (triệu chứng, toa thuốc, giải thích xét nghiệm, xu hướng & nguy cơ sức khỏe, tóm tắt bệnh án), quét giấy tờ, nhắc nhở thông minh.
-- **Lịch trực quan:** xem theo ngày, **lịch tháng chấm màu** theo loại (thuốc, khám, xét nghiệm, tiêm), danh sách toàn bộ lịch nhắc.
-
-### Trường dữ liệu bệnh án theo giấy tờ y tế Việt Nam
-
-| Loại giấy tờ | Trường chung | Trường riêng |
-| :--- | :--- | :--- |
-| Phiếu khám / Sổ khám bệnh | Cơ sở y tế, khoa/phòng, bác sĩ, ngày, chẩn đoán + **mã ICD-10**, lời dặn, **ngày hẹn tái khám** | Lý do khám/triệu chứng, sinh hiệu lúc khám (HA, mạch, nhiệt độ, cân nặng, SpO₂) |
-| Đơn thuốc | như trên | Mỗi thuốc: tên + hàm lượng, **tổng số lượng**, **cách dùng** |
-| Phiếu kết quả xét nghiệm | như trên | Bảng chỉ số: tên, kết quả, đơn vị, khoảng tham chiếu → tự gắn cờ **Cao/Thấp** |
-| Giấy ra viện | như trên | Ngày vào viện, ngày ra viện, phương pháp điều trị, thuốc ra viện |
-| Phiếu tiêm chủng | Cơ sở, ngày tiêm, hẹn mũi tiếp | Tên vắc-xin, bệnh phòng ngừa, mũi số, số lô, phản ứng sau tiêm → tự ghi vào Sổ tiêm chủng |
-
-AI quét giấy tờ **tự nhận diện loại** rồi chỉ bóc tách nhóm trường của loại đó (`scanMedicalDocumentImage` trong `backend/src/services/ai.service.ts`); form nhập tay chỉ hiện 4–6 ô chính theo loại, phần phụ gom vào "Thêm chi tiết".
+1. [Tính năng](#tính-năng)
+2. [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+3. [Công nghệ](#công-nghệ)
+4. [Cài đặt và chạy](#cài-đặt-và-chạy)
+5. [Biến môi trường](#biến-môi-trường)
+6. [Tài khoản dùng thử](#tài-khoản-dùng-thử)
+7. [Kiểm thử](#kiểm-thử)
+8. [Đóng gói và triển khai](#đóng-gói-và-triển-khai)
+9. [Trợ lý AI](#trợ-lý-ai)
 
 ---
 
-## 🏗️ KIẾN TRÚC HỆ THỐNG VÀ PHÂN QUYỀN
+## Tính năng
 
-### 1. Kiến trúc Monorepo
+| Phân hệ | Chức năng chính |
+| :--- | :--- |
+| Xác thực và tài khoản | Đăng ký có xác thực mã một lần qua email, đăng nhập JWT, quên/đổi mật khẩu, hồ sơ cá nhân, chế độ người cao tuổi, giao diện tối |
+| Nhóm gia đình | Tạo nhóm, mời bằng mã 6 ký tự hoặc mã QR, vai trò trưởng nhóm / phó nhóm / thành viên, hồ sơ phụ thuộc cho trẻ nhỏ và ông bà, tách hồ sơ thành tài khoản riêng |
+| Bệnh án và đơn thuốc | Bệnh án theo 6 loại giấy tờ (khám bệnh, tái khám, khám định kỳ, xét nghiệm, ra viện, tiêm chủng) với mã ICD-10; bảng chỉ số xét nghiệm tự gắn cờ cao/thấp; quét giấy tờ bằng AI tự nhận loại; đơn thuốc 3 trường tên thuốc, tổng số lượng, cách dùng; cảnh báo tương tác thuốc |
+| Sinh hiệu và cảnh báo | Ghi nhận 8 nhóm chỉ số bằng bàn phím, giọng nói hoặc ảnh máy đo; biểu đồ xu hướng; phân loại theo ngưỡng của Tổ chức Y tế Thế giới; nút SOS gửi vị trí cho người thân |
+| Lịch nhắc và tuân thủ | Lịch nhắc thuốc, tái khám, đo chỉ số, tiêm chủng; xem theo ngày, tuần, tháng; chuông nhắc với "Đã uống", "Bỏ qua", "Báo lại sau 10 phút"; báo cáo tuân thủ 30 ngày |
+| Sổ tiêm chủng | Tự sinh lịch tiêm theo ngày sinh từ danh mục mốc tiêm chuẩn, kiểm tra khoảng cách tối thiểu giữa các mũi |
+| Chi phí và bảo hiểm y tế | Thẻ bảo hiểm y tế, khoản chi theo danh mục, phần bảo hiểm chi trả, biểu đồ theo năm/tháng |
+| Báo cáo và thống kê | Tổng hợp cả gia đình theo kỳ 3, 6 hoặc 12 tháng: chi phí, lượt khám, chẩn đoán hay gặp, xét nghiệm bất thường, tuân thủ thuốc, tình trạng từng thành viên |
+| Trợ lý AI | Hỏi đáp theo hồ sơ thành viên, sàng lọc triệu chứng 3 mức, phân tích xu hướng sinh hiệu, tóm tắt khám cho bác sĩ; lịch sử chat tải dần khi kéo lên |
+
+---
+
+## Cấu trúc thư mục
+
 ```
 family-health-assistant/
-├── backend/          # RESTful API Server (Node.js, Express, TypeScript, JWT, PostgreSQL) + phục vụ bản mobile chạy trên trình duyệt
-├── mobile/           # Ứng dụng Di động Đa nền tảng (React Native, Expo, TypeScript) — giao diện duy nhất của hệ thống
-└── ai-training/      # Script fine-tune ViHealthBERT (phân loại ý định & NER y tế tiếng Việt) + tài liệu thực nghiệm
+├── backend/                    # API RESTful (Node.js, Express, TypeScript, PostgreSQL)
+│   ├── src/
+│   │   ├── config/             # Kết nối PostgreSQL, tự tạo bảng và nạp dữ liệu danh mục khi khởi động
+│   │   ├── controllers/        # Xử lý request theo từng phân hệ
+│   │   ├── routes/             # Khai báo endpoint /api/*
+│   │   ├── services/           # Nghiệp vụ AI: Gemini, truy xuất tri thức, đọc ảnh, phân tích xu hướng
+│   │   ├── middlewares/        # Xác thực JWT
+│   │   ├── utils/              # Tính toán chỉ số sức khỏe, trường bệnh án, quy tắc giãn cách mũi tiêm
+│   │   ├── data/               # Kho tri thức y khoa, câu hỏi thường gặp, danh mục vắc-xin
+│   │   ├── types/
+│   │   └── server.ts           # Điểm khởi chạy, phục vụ cả bản web của ứng dụng
+│   ├── scripts/
+│   │   ├── build/              # Bước sau tsc: chép dữ liệu JSON vào dist/
+│   │   ├── seed/               # Dữ liệu mẫu gia đình 3 thế hệ
+│   │   ├── test/               # Kiểm thử API và embedding
+│   │   ├── eval/               # Đánh giá chất lượng truy xuất tri thức
+│   │   └── migrations/         # Câu lệnh SQL nâng cấp dữ liệu đã chạy trên môi trường thật
+│   └── public/mobile/          # Bản web của ứng dụng (build từ mobile/ bằng Expo Web)
+├── mobile/                     # Ứng dụng di động (React Native, Expo, TypeScript)
+│   └── src/
+│       ├── api/                # Gọi API backend
+│       ├── screens/            # Màn hình theo phân hệ
+│       ├── components/         # Thành phần giao diện dùng chung
+│       ├── navigation/         # Điều hướng
+│       ├── context/            # Trạng thái đăng nhập, gia đình, chế độ hiển thị
+│       ├── theme/  types/  utils/  data/
+├── ai/                         # Thành phần AI chạy tách rời (tùy chọn)
+│   ├── embedding_service/      # Dịch vụ embedding tự host bằng mô hình Hugging Face
+│   └── retrieval_eval/         # Bộ dữ liệu và kết quả đánh giá truy xuất tri thức
+├── scripts/start-dev.bat       # Khởi động backend và Expo cùng lúc trên Windows
+├── Dockerfile                  # Image triển khai: build backend kèm bản web
+├── docker-compose.yml          # Chạy đầy đủ trên máy: backend, PostgreSQL, dịch vụ embedding
+└── railway.json                # Cấu hình triển khai Railway
 ```
-> Cổng Web quản trị (React/Vite) đã được gỡ bỏ — toàn bộ nghiệp vụ thực hiện trên ứng dụng mobile.
-
-### 2. Mô hình 4 Tác nhân (Actors) theo chuẩn phân quyền RBAC
-1. **Trưởng nhóm (Family Owner):** Người khởi tạo nhóm gia đình, nắm quyền quản trị tối cao. Bổ nhiệm/bãi nhiệm Phó nhóm, xóa thành viên thường, giải tán nhóm hoặc chuyển giao quyền trước khi rời nhóm. Quản lý toàn quyền dữ liệu của bản thân và các thành viên phụ thuộc (trẻ em, người cao tuổi không dùng smartphone).
-2. **Phó nhóm (Co-host / Caregiver):** Người được Trưởng nhóm phân quyền chia sẻ gánh nặng chăm sóc; có quyền tạo/sửa hồ sơ thành viên phụ thuộc, cập nhật sinh hiệu, đơn thuốc, lịch nhắc nhở; có quyền xóa thành viên thường. Tuyệt đối không có quyền phân quyền vai trò, không được xóa Trưởng nhóm/Phó nhóm khác và không thể giải tán nhóm.
-3. **Thành viên gia đình (Family Member):** Tham gia qua mã QR hoặc chuỗi mã mời 6 ký tự; tự quản lý hồ sơ, sinh hiệu, lịch nhắc cá nhân và hỏi đáp với Trợ lý AI. Không can thiệp vào dữ liệu của thành viên khác.
-4. **Trợ lý AI Y tế (System AI Agent):** Tác nhân tự động hóa chủ động giám sát luồng sinh hiệu thời gian thực theo ngưỡng WHO, kích hoạt cảnh báo đỏ SOS, bóc tách OCR đơn thuốc và trả lời y khoa dựa trên RAG.
 
 ---
 
-## 🚀 7 PHÂN HỆ VÀ 39 CHỨC NĂNG CỐT LÕI (BẢNG 1.1)
+## Công nghệ
 
-| Phân hệ | Số CN | Chức năng nổi bật |
-| :--- | :---: | :--- |
-| **1. Xác thực & Tài khoản** | 6 | Đăng ký (OTP 6 số đếm ngược 60s), Đăng nhập JWT, Đổi mật khẩu bcrypt, Quên mật khẩu OTP, Chế độ người cao tuổi (Senior Mode font +30%). |
-| **2. Quản lý Nhóm gia đình** | 9 | Tạo không gian gia đình, Tạo hồ sơ người phụ thuộc, Sinh mã QR/Mã mời 6 ký tự, Quét mã camera gia nhập, Phân quyền Chủ/Phó, Giải tán/Rời nhóm. |
-| **3. Hồ sơ bệnh án & Đơn thuốc**| 6 | Bệnh án theo 6 loại (khám, tái khám, định kỳ, xét nghiệm, nằm viện, tiêm chủng) với ICD-10, khoa, bác sĩ, ngày hẹn tái khám tự tạo lịch nhắc; bảng chỉ số xét nghiệm tự gắn cờ Cao/Thấp; quét giấy tờ bằng AI tự nhận loại; đơn thuốc 3 trường (tên, tổng số lượng, cách dùng); cảnh báo tương tác thuốc. |
-| **4. Chỉ số sinh hiệu & Cảnh báo**| 5 | Ghi nhận 5 nhóm sinh hiệu (HA, Đường huyết, BMI, Thân nhiệt, SpO2), Biểu đồ xu hướng, Cảnh báo ngưỡng WHO, Điểm sức khỏe gia đình (Health Score 100đ), Cấp cứu SOS GPS. |
-| **5. Lịch y tế & Nhắc nhở** | 3 | Wheel Time Picker, xem theo Ngày / **Tháng (chấm màu theo loại lịch)** / Tất cả, Thông báo offline/online & ghi nhận tuân thủ y lệnh ("Đã uống" / "Bỏ qua"). |
-| **6. Chi phí y tế, Bảo hiểm & Báo cáo** | 5 | Quản lý thẻ BHYT số 2 mặt, Ghi nhận chi phí (khám, xét nghiệm, thuốc, BHYT chi trả), Thống kê tài chính toàn gia đình, Xuất tóm tắt lâm sàng kèm mã QR Bác sĩ, **Báo cáo & thống kê sức khỏe gia đình** (`GET /api/reports/family-summary/:familyId?months=6`). |
-| **7. Trợ lý AI Y tế** | 8 | Hỏi đáp y tế theo ngữ cảnh gia đình (Gemini + RAG), Sàng lọc triệu chứng (3 mức rủi ro), Nhập liệu giọng nói, Quét đơn thuốc & màn hình máy đo (Gemini Vision), Phân tích xét nghiệm, Tóm tắt bệnh án, **Phân tích xu hướng sinh hiệu & cảnh báo sớm**, **Báo cáo tuân thủ uống thuốc**. |
+- **Mobile:** React Native 0.88, Expo SDK 58, React 19, TypeScript, React Navigation, Expo Notifications, Expo Secure Store
+- **Backend:** Node.js 22, Express 5, TypeScript, PostgreSQL (`pg`), JWT, bcrypt, Nodemailer
+- **AI:** Google Gemini (`@google/genai`) cho hội thoại, đọc ảnh và embedding; kho tri thức 24 tài liệu y khoa
+- **Triển khai:** Docker, Railway (tự triển khai khi đẩy nhánh `develop`)
 
 ---
 
-## 🤖 KIẾN TRÚC TRỢ LÝ AI
+## Cài đặt và chạy
 
-| Thành phần | Vị trí trong code | Mô tả |
-| :--- | :--- | :--- |
-| **Chat AI theo ngữ cảnh gia đình** | `backend/src/services/ai.service.ts` (`generateHealthAdvice`) | Tự nhận diện 9 loại câu hỏi (thuốc, tiêm chủng, sinh hiệu, xét nghiệm, cấp cứu...). Ghép **hồ sơ sức khỏe của thành viên** (tuổi, dị ứng, bệnh nền, thuốc đang dùng, bệnh án gần đây, sổ tiêm chủng, xu hướng sinh hiệu 30 ngày, tỉ lệ tuân thủ 14 ngày) + **6 lượt hội thoại gần nhất** + **tri thức RAG** rồi gửi Gemini. Câu trả lời hiển thị kèm **nguồn dữ liệu đã dùng**. Câu cấp cứu luôn được nhắc gọi 115. |
-| **Phân tích xu hướng sinh hiệu** | `backend/src/services/healthInsights.service.ts` · `GET /api/insights/vitals-trend/:memberId?days=30` | Hồi quy tuyến tính theo thời gian (thay đổi/tuần), so sánh nửa đầu – nửa sau kỳ, hệ số biến thiên, số lần vượt ngưỡng WHO/ADA cho 8 chỉ số. Sinh cảnh báo (huyết áp cao kéo dài / có xu hướng tăng, hạ đường huyết, đường huyết dao động, SpO2 giảm, tăng/sụt cân nhanh, sốt nhiều lần...) kèm khuyến nghị. Gemini chỉ viết đoạn tóm tắt từ số liệu đã tính. |
-| **Báo cáo tuân thủ uống thuốc** | `GET /api/insights/adherence/:memberId?days=30` | Đối chiếu lịch nhắc uống thuốc (tần suất, khoảng ngày) với nhật ký "Đã uống / Bỏ qua": tỉ lệ từng thuốc, theo tuần, chuỗi ngày liên tiếp, ngày trong tuần hay quên, gợi ý cải thiện từ AI. |
-| **Quét đơn thuốc / máy đo / bệnh án** | `backend/src/services/geminiVision.ts` | Gemini Vision ép trả JSON, tự chuyển model khi lỗi, kiểm tra hợp lệ số liệu; báo lỗi rõ ràng thay vì trả dữ liệu mẫu. Quét bệnh án tự nhận 5 loại giấy tờ và chỉ trả nhóm trường tương ứng. |
-| **Kiểm tra tương tác thuốc** | `checkDrugInteractions` trong `ai.service.ts` | ~30 nhóm hoạt chất (kèm biệt dược VN) & ~30 cặp tương tác + phát hiện trùng hoạt chất, bổ sung bằng AI. |
-| **Giãn cách mũi tiêm** | `vaccineIntervalRules.ts` (mobile & backend) | Khoảng cách tối thiểu/khuyến nghị và thời gian bảo vệ của ~22 loại vắc-xin. |
-| **ViHealthBERT (thực nghiệm)** | `ai-training/` | Fine-tune mô hình ngôn ngữ y tế tiếng Việt cho phân loại ý định câu hỏi & NER (triệu chứng, thuốc, thủ thuật, liều). Xem `ai-training/README.md`. |
+Yêu cầu: Node.js 20 trở lên, PostgreSQL (hoặc chuỗi kết nối PostgreSQL trên đám mây), khóa Gemini API.
 
-Trên app mobile: thẻ **"AI phân tích xu hướng sinh hiệu"** ở Trang chủ và tab Sinh hiệu; thẻ **"Báo cáo tuân thủ uống thuốc"** ở Trang chủ và Lịch nhắc → "Tất cả lịch nhắc".
+### Backend
 
----
-
-## 🛠️ CÔNG NGHỆ SỬ DỤNG
-- **Backend API:** Node.js, Express Framework, TypeScript, PostgreSQL (Neon Cloud / Local), pg Pool, In-Memory Failover Store.
-- **Mobile Application:** React Native (0.86), Expo SDK 57, TypeScript, React Navigation v7, Expo Notifications, Expo Image Picker, Expo Secure Store.
-- **Trí tuệ nhân tạo (AI):** Google Gemini (chat & Vision), kho tri thức y khoa cục bộ cho RAG, thuật toán phân tích xu hướng/tuân thủ; ViHealthBERT (PyTorch, HuggingFace Transformers) cho thực nghiệm NLP y tế tiếng Việt.
-- **Bảo mật & Mã hóa:** JSON Web Token (JWT), bcryptjs (salt rounds 10), OTP 6 chữ số có thời hạn 60s.
-
----
-
-## ⚙️ CẤU HÌNH BIẾN MÔI TRƯỜNG (.ENV)
-Tại thư mục `backend/`, cấu hình file `.env` dựa theo mẫu `.env.example`:
-
-| Tên biến | Bắt buộc | Mô tả | Giá trị mẫu |
-| :--- | :---: | :--- | :--- |
-| `PORT` | Có | Cổng khởi chạy Backend API | `5001` |
-| `EMBEDDING_SERVICE_URL` | Không | URL dịch vụ embedding tự host (Hugging Face). Bỏ trống = dùng Gemini Embedding | `http://localhost:8001` |
-| `RAG_SEMANTIC_THRESHOLD` | Không | Ngưỡng cosine để coi tài liệu tri thức là liên quan | `0.645` (Gemini) / `0.82` (e5-base) |
-| `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine similarity FAQ | `0.7` (Gemini) / `0.86` (e5-base) |
-| `NODE_ENV` | Có | Môi trường thực thi | `development` / `production` |
-| `DATABASE_URL` | Tùy chọn | Chuỗi kết nối PostgreSQL (Neon / Supabase) | `postgresql://user:pass@host/db?sslmode=require` |
-| `JWT_SECRET` | Có | Khóa bí mật ký JWT Token | `family_health_secret_key_2026_jwt` |
-| `JWT_EXPIRES_IN` | Có | Thời gian hiệu lực phiên đăng nhập | `7d` |
-| `GEMINI_API_KEY` | Có | API Key Google Gemini phục vụ AI RAG & Vision | `AIzaSy...` |
-| `SMTP_USER` | Tùy chọn | Gmail gửi mã xác thực OTP thực tế | `your_email@gmail.com` |
-| `SMTP_PASS` | Tùy chọn | Mật khẩu ứng dụng 16 chữ số của Google | `xxxx xxxx xxxx xxxx` |
-
----
-
-## 🔑 TÀI KHOẢN THỬ NGHIỆM HỆ THỐNG (DEMO ACCOUNTS)
-
-| Vai trò | Email đăng nhập | Mật khẩu | Mô tả dữ liệu |
-| :--- | :--- | :---: | :--- |
-| **Trưởng nhóm (Ba)** | `ba.khuong@familyhealth.vn` | `123456` | Trưởng nhóm Đào Trọng Khương, quản lý toàn bộ gia đình 3 thế hệ. |
-| **Phó nhóm (Mẹ)**| `me.tam@familyhealth.vn` | `123456` | Hoàng Thanh Tâm, có quyền thêm/sửa thành viên phụ thuộc và sinh hiệu. |
-| **Thành viên (Con)**| `trongduysv7@gmail.com` | `Password123!` | Tài khoản Đào Trọng Duy đã xác thực OTP email. |
-
----
-
-## 💻 HƯỚNG DẪN CÀI ĐẶT VÀ KHỞI CHẠY HỆ THỐNG
-
-### 1. Khởi chạy Backend API
 ```bash
 cd backend
+cp .env.example .env        # điền DATABASE_URL, JWT_SECRET, GEMINI_API_KEY...
 npm install
-npm run dev
-# Server lắng nghe tại: http://localhost:5001/api
-# Kiểm tra trạng thái: http://localhost:5001/api/health
+npm run dev                 # http://localhost:5000/api
+npm run seed                # (tùy chọn) nạp dữ liệu mẫu gia đình 3 thế hệ
 ```
 
-### Tìm tri thức theo nghĩa (embedding) cho Trợ lý AI
+Khi khởi động, backend tự tạo bảng còn thiếu và nạp danh mục vắc-xin, không cần chạy SQL thủ công.
 
-Mặc định backend dùng **Gemini Embedding** (`gemini-embedding-001`, 768 chiều) qua `GEMINI_API_KEY` sẵn có để tìm
-tài liệu trong `backend/src/data/medical_vector_kb.json` (24 tài liệu) và `faq.json` gần nghĩa với câu hỏi; lỗi thì
-quay về chấm điểm từ khoá. Kết quả đánh giá 40 câu hỏi (chi tiết: `ai-training/retrieval_eval/README.md`):
+### Mobile
+
+```bash
+cd mobile
+npm install
+npx expo start              # quét mã QR bằng Expo Go, hoặc bấm "w" để mở trên trình duyệt
+```
+
+Trên Windows có thể chạy `scripts\start-dev.bat` để mở backend và Expo cùng lúc.
+
+### Chạy bằng Docker
+
+```bash
+docker compose up --build   # backend kèm bản web tại http://localhost:5001, PostgreSQL, dịch vụ embedding
+```
+
+---
+
+## Biến môi trường
+
+Tạo `backend/.env` theo mẫu `backend/.env.example`.
+
+| Biến | Bắt buộc | Mô tả |
+| :--- | :---: | :--- |
+| `PORT` | Có | Cổng backend, ví dụ `5000` |
+| `NODE_ENV` | Có | `development` hoặc `production` |
+| `DATABASE_URL` | Một trong hai | Chuỗi kết nối PostgreSQL đầy đủ |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Một trong hai | Kết nối PostgreSQL theo từng tham số |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Có | Khóa ký và thời hạn phiên đăng nhập, ví dụ `7d` |
+| `GEMINI_API_KEY` | Có | Khóa Google Gemini cho hội thoại, đọc ảnh, embedding |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Không | Gửi mã xác thực qua email |
+| `EMBEDDING_SERVICE_URL` | Không | Dùng dịch vụ embedding tự host thay cho Gemini Embedding |
+| `RAG_SEMANTIC_THRESHOLD`, `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine khi tìm tri thức và câu hỏi thường gặp |
+
+---
+
+## Tài khoản dùng thử
+
+Có sau khi chạy `npm run seed`.
+
+| Vai trò | Email | Mật khẩu |
+| :--- | :--- | :---: |
+| Trưởng nhóm (Ba) | `ba.khuong@familyhealth.vn` | `123456` |
+| Phó nhóm (Mẹ) | `me.tam@familyhealth.vn` | `123456` |
+| Thành viên (Con) | `trongduysv7@gmail.com` | `Password123!` |
+
+---
+
+## Kiểm thử
+
+```bash
+cd backend
+npm run build               # kiểm tra biên dịch TypeScript
+npm test                    # kiểm thử API toàn diện (cần backend đang chạy và đã seed dữ liệu)
+npm run test:embedding      # kiểm thử hàm tính độ tương đồng và nạp câu hỏi thường gặp
+npm run eval:retrieval      # đánh giá truy xuất tri thức trên 40 câu hỏi
+```
+
+---
+
+## Đóng gói và triển khai
+
+- **Backend:** `npm run build` tạo `backend/dist/`. Railway build bằng `Dockerfile` ở thư mục gốc và tự triển khai khi đẩy nhánh `develop`.
+- **Bản web:** build từ `mobile/` bằng Expo Web rồi chép vào `backend/public/mobile/`; backend phục vụ cùng địa chỉ với API.
+- **Android:** `cd mobile && npx eas build -p android --profile preview` để tạo tệp APK.
+
+---
+
+## Trợ lý AI
+
+| Thành phần | Vị trí | Mô tả |
+| :--- | :--- | :--- |
+| Hỏi đáp theo hồ sơ | `backend/src/services/ai.service.ts` | Kiểm tra phạm vi y tế, nhận diện ý định, truy xuất tri thức, ghép hồ sơ thành viên rồi gọi Gemini; lưu tối đa 300 tin, tải theo trang 20 tin |
+| Truy xuất tri thức | `backend/src/services/embedding.service.ts` | Gemini Embedding 768 chiều trên 24 tài liệu và câu hỏi thường gặp; lỗi thì tìm theo từ khóa |
+| Đọc ảnh giấy tờ, máy đo | `backend/src/services/geminiVision.ts` | Gemini Vision trả về JSON theo loại giấy tờ, tự chuyển mô hình dự phòng khi lỗi |
+| Xu hướng sinh hiệu, tuân thủ thuốc | `backend/src/services/healthInsights.service.ts` | Hồi quy tuyến tính, so sánh hai nửa kỳ, đối chiếu lịch nhắc với nhật ký uống thuốc |
+| Giãn cách mũi tiêm | `backend/src/utils/vaccineIntervalRules.ts` | Khoảng cách tối thiểu giữa các mũi của khoảng 22 loại vắc-xin |
+
+Kết quả đánh giá truy xuất tri thức trên 40 câu hỏi (chi tiết tại `ai/retrieval_eval/README.md`):
 
 | Cách tìm | Top-1 | Top-3 |
 | :--- | :---: | :---: |
-| Từ khoá (cũ) | 80% | 87,5% |
+| Từ khóa | 80% | 87,5% |
 | ViHealthBERT mean pooling | 70% | 87,5% |
-| multilingual-e5-base (Hugging Face, tự host) | 92,5% | 97,5% |
-| **Gemini Embedding (mặc định)** | **97,5%** | **100%** |
+| multilingual-e5-base, tự host | 92,5% | 97,5% |
+| **Gemini Embedding, mặc định** | **97,5%** | **100%** |
 
-Muốn chạy hoàn toàn offline thì dùng dịch vụ tự host tại `ai-training/embedding_service` (docker-compose đã cấu hình
-model `intfloat/multilingual-e5-base`):
-
-```bash
-cd ai-training/embedding_service
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app:app --host 0.0.0.0 --port 8001
-```
-
-Kiểm tra service:
-
-```bash
-curl http://localhost:8001/health
-curl -X POST http://localhost:8001/embedding \
-  -H "Content-Type: application/json" \
-  -d '{"text":"Huyết áp cao thì nên làm gì"}'
-```
-
-Chạy cùng toàn bộ stack bằng Docker:
-
-```bash
-docker compose up --build
-```
-
-Khi đặt `EMBEDDING_SERVICE_URL`, backend gửi câu hỏi/tài liệu (kèm tiền tố `query: ` / `passage: ` cho e5) tới dịch vụ
-này thay cho Gemini. Nếu dịch vụ không khả dụng, backend tự động giữ RAG theo từ khóa. Chạy lại đánh giá:
-`npx tsx scripts/eval_retrieval.ts` (backend) và `python ai-training/retrieval_eval/eval_hf.py vihealthbert e5-base`.
-
-Chạy test:
-
-```bash
-cd ai-training/embedding_service
-pytest -q tests/test_embedding.py
-
-cd ../../backend
-npm run test:embedding
-npm run build
-```
-
-### 2. Khởi chạy Ứng dụng Di động (Mobile App)
-```bash
-cd mobile
-npm install
-npx expo start
-# Metro Bundler chạy tại: http://localhost:8081
-# - Bấm 'w' để mở trên trình duyệt Web Responsive Mobile
-# - Dùng app Expo Go trên điện thoại thật quét mã QR để trải nghiệm
-```
-
----
-
-## 🧪 KIỂM THỬ HỆ THỐNG TỰ ĐỘNG
-Hệ thống tích hợp bộ kịch bản kiểm thử tự động toàn diện:
-```bash
-# Kiểm thử toàn diện tất cả các phân hệ: Xác thực, RBAC, Gia đình, Chỉ số sinh tồn, Đơn thuốc, Lộ trình, Vaccine, BHYT, Chi phí, AI:
-npm --prefix backend run test
-# Hoặc chạy trực tiếp:
-node backend/scripts/test_comprehensive.js
-```
-
----
-
-## 📦 HƯỚNG DẪN BUILD & ĐÓNG GÓI SẢN PHẨM
-
-### 1. Đóng gói Backend API
-```bash
-cd backend
-npm run build
-# Bản build Node.js JavaScript thuần nằm trong thư mục backend/dist/
-```
-
-### 2. Đóng gói Ứng dụng Mobile (.APK cho Android)
-```bash
-cd mobile
-# Build file APK nội bộ qua Expo EAS:
-npx eas build -p android --profile preview
-```
-
-### 3. Huấn luyện mô hình ViHealthBERT (tuỳ chọn)
-```bash
-cd ai-training
-pip install -r requirements.txt   # Python 3.9–3.11
-python build_intent_dataset.py
-python train_intent.py --epochs 5
-python train_ner.py --epochs 10
-```
-
----
-*© 2026 Bản quyền thuộc về Đào Trọng Duy - Đồ án Tốt nghiệp Kỹ thuật Phần mềm, Đại học Công nghiệp TP. Hồ Chí Minh (IUH).*
+Muốn chạy truy xuất hoàn toàn offline, xem hướng dẫn dịch vụ embedding tự host tại `ai/README.md`.

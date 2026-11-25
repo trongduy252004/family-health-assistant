@@ -5,8 +5,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const from = path.join(__dirname, '..', 'src', 'data');
-const to = path.join(__dirname, '..', 'dist', 'data');
+const from = path.join(__dirname, '..', '..', 'src', 'data');
+const to = path.join(__dirname, '..', '..', 'dist', 'data');
 fs.mkdirSync(to, { recursive: true });
 const files = fs.readdirSync(from).filter((f) => f.endsWith('.json'));
 for (const f of files) fs.copyFileSync(path.join(from, f), path.join(to, f));

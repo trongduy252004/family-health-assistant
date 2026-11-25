@@ -5,12 +5,13 @@
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc && node scripts/copy-data.js",
+    "build": "tsc && node scripts/build/copy-data.js",
     "start": "node dist/server.js",
-    "seed": "node scripts/seed_master_all_cases.js",
-    "seed:bulk": "node scripts/seed_bulk_demo_data.js",
-    "test": "node scripts/test_comprehensive.js",
-    "test:embedding": "tsx scripts/test_embedding_retrieval.ts"
+    "seed": "node scripts/seed/seed-demo-family.js",
+    "seed:bulk": "node scripts/seed/seed-bulk-demo.js",
+    "test": "node scripts/test/api.test.js",
+    "test:embedding": "tsx scripts/test/embedding.test.ts",
+    "eval:retrieval": "tsx scripts/eval/eval-retrieval.ts"
   },
   "keywords": [],
   "author": "",

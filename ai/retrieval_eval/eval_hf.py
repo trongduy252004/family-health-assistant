@@ -2,7 +2,7 @@
 Đánh giá truy xuất bằng model Hugging Face trên cùng bộ 20 tài liệu / 40 câu hỏi.
 
 - ViHealthBERT (demdecuong/vihealthbert-base-syllable): mean pooling hidden state — đúng cách
-  ai-training/embedding_service/app.py đang làm.
+  ai/embedding_service/app.py đang làm.
 - intfloat/multilingual-e5-small / -base: model sentence embedding được huấn luyện cho truy xuất
   (đầu vào cần tiền tố "query: " / "passage: ").
 

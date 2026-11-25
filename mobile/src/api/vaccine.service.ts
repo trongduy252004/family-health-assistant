@@ -142,13 +142,6 @@ export const vaccineService = {
   },
 
   /**
-   * Xóa mũi tiêm chưa ghi nhận.
-   */
-  async deleteVaccine(id: string): Promise<void> {
-    await apiClient.delete(`/vaccine/${id}`);
-  },
-
-  /**
    * Lấy danh sách mũi tiêm sắp đến hạn (≤30 ngày) của tất cả trẻ trong gia đình.
    * Dùng cho widget trang chủ.
    */

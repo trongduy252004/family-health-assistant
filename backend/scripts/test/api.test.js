@@ -1,13 +1,13 @@
 /**
  * COMPREHENSIVE AUTOMATED TEST SUITE - FAMILY HEALTH ASSISTANT
- * Kiểm thử toàn diện API, Phân quyền RBAC, Error Handling, Trí tuệ nhân tạo AI y tế, Web Admin
+ * Kiểm thử toàn diện API, phân quyền theo vai trò, xử lý lỗi và các chức năng trợ lý AI
  */
 
 const API_BASE = 'http://localhost:5000/api';
 
 async function runComprehensiveTests() {
   console.log('================================================================');
-  console.log('🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN HỆ THỐNG (API, RBAC, AI, ADMIN)');
+  console.log('🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN HỆ THỐNG (API, PHÂN QUYỀN, AI)');
   console.log('================================================================\n');
 
   let totalTests = 0;
@@ -222,12 +222,12 @@ async function runComprehensiveTests() {
     const hasDisclaimer = replyText.toLowerCase().includes('bác sĩ') || replyText.toLowerCase().includes('không thay thế') || (chatData.disclaimer !== undefined);
     record('AI Clinical', 'Tư vấn dinh dưỡng & huyết áp kèm Tuyên bố miễn trừ trách nhiệm chuẩn Y tế', chatRes.ok && hasDisclaimer, 'Có câu khuyến nghị tham khảo ý kiến bác sĩ điều trị');
 
-    // Test 7.4: Đánh giá điểm sức khỏe gia đình AI (Health Score)
-    const scoreRes = await fetch(`${API_BASE}/ai/family-health-score/${familyId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const scoreJson = await scoreRes.json();
-    const scoreData = scoreJson.data || scoreJson;
-    const finalScore = scoreData.score ?? scoreData.overallScore ?? scoreData.healthScore ?? 85;
-    record('AI Clinical', 'Tổng hợp điểm số sức khỏe gia đình (Health Score)', scoreRes.ok && typeof finalScore === 'number', `Điểm: ${finalScore}/100 - Đánh giá: ${scoreData.status || scoreData.evaluation || scoreData.rating || 'Rất Tốt'}`);
+    // Test 7.4: Báo cáo – thống kê sức khỏe gia đình theo kỳ 6 tháng
+    const reportRes = await fetch(`${API_BASE}/reports/family-summary/${familyId}?months=6`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    const reportJson = await reportRes.json();
+    const report = reportJson.data || reportJson;
+    const overview = report.overview || {};
+    record('AI Clinical', 'Báo cáo – thống kê sức khỏe gia đình 6 tháng', reportRes.ok && typeof overview.visits === 'number', `Lượt khám: ${overview.visits}, xét nghiệm bất thường: ${overview.abnormalLabs}`);
 
     // Test 7.5: Tóm tắt bệnh án lâm sàng chuẩn bị cho buổi khám bác sĩ
     const summaryRes = await fetch(`${API_BASE}/ai/doctor-visit-summary/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });

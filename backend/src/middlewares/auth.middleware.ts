@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { pool } from '../config/db';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -28,15 +27,3 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
   }
 };
 
-export const requireAdmin = async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const result = await pool.query('SELECT is_admin FROM users WHERE id = $1', [req.user?.userId]);
-    if (!result.rows[0]?.is_admin) {
-      res.status(403).json({ message: 'Chỉ quản trị viên mới được phép quản lý danh mục bệnh.' });
-      return;
-    }
-    next();
-  } catch {
-    res.status(500).json({ message: 'Không thể xác minh quyền quản trị.' });
-  }
-};
