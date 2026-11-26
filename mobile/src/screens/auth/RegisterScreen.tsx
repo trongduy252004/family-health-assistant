@@ -68,8 +68,18 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       showError('Vui lòng nhập họ và tên.');
       return;
     }
-    if (!email.trim() && !phone.trim()) {
-      showError('Vui lòng cung cấp Email hoặc Số điện thoại.');
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      showError('Vui lòng nhập địa chỉ Email.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      showError('Địa chỉ Email không đúng định dạng.');
+      return;
+    }
+    const trimmedPhone = phone.trim().replace(/[\s.-]/g, '');
+    if (trimmedPhone && !/^\+?[0-9]{8,15}$/.test(trimmedPhone)) {
+      showError('Số điện thoại không hợp lệ (cần từ 8-15 chữ số).');
       return;
     }
     if (!password) {
@@ -90,8 +100,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     try {
       const res = await authService.register({
         fullName: fullName.trim(),
-        email: email.trim() || undefined,
-        phone: phone.trim() || undefined,
+        email: trimmedEmail.toLowerCase(),
+        phone: trimmedPhone || undefined,
         password,
       });
 
@@ -179,7 +189,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           />
 
           <InputField
-            label="Email"
+            label="Email *"
             placeholder="VD: nguyenvana@gmail.com"
             value={email}
             onChangeText={setEmail}
@@ -188,8 +198,8 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
           />
 
           <InputField
-            label="Số điện thoại"
-            placeholder="VD: 0912345678"
+            label="Số điện thoại (tùy chọn)"
+            placeholder="VD: 0912345678 (không bắt buộc)"
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"

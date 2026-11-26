@@ -159,6 +159,20 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
   }
 
   try {
+    const userId = req.user?.userId;
+    if (userId) {
+      const existing = await pool.query('SELECT family_member_id FROM reminders WHERE id = $1', [reminderId]);
+      if (existing.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lịch nhắc nhở.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền ghi nhận nhắc nhở cho thành viên này.' });
+        return;
+      }
+    }
+
     let timestamp: Date;
     if (typeof scheduledTime === 'string' && (scheduledTime.includes('T') || scheduledTime.includes('-'))) {
       timestamp = new Date(scheduledTime);

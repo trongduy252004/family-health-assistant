@@ -16,51 +16,61 @@ const generateOtpCode = (): string => {
 // 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực & gửi email)
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { fullName, email, phone, password } = req.body;
+  const cleanFullName = fullName ? String(fullName).trim() : '';
+  const cleanEmail = email ? String(email).trim().toLowerCase() : '';
+  const cleanPhone = phone && String(phone).trim() ? String(phone).trim().replace(/[\s.-]/g, '') : null;
 
-  if (!fullName || (!email && !phone) || !password) {
-    res.status(400).json({ message: 'Vui lòng cung cấp đầy đủ thông tin: họ tên, email/số điện thoại và mật khẩu.' });
+  if (!cleanFullName || !cleanEmail || !password) {
+    res.status(400).json({ message: 'Vui lòng cung cấp đầy đủ thông tin bắt buộc: Họ tên, Email và Mật khẩu.' });
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    res.status(400).json({ message: 'Địa chỉ Email không hợp lệ.' });
     return;
   }
 
   try {
     const existingUser = await pool.query(
-      'SELECT id, is_verified, email, phone FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
-      [email || null, phone || null]
+      'SELECT id, is_verified, email, phone FROM users WHERE (email IS NOT NULL AND LOWER(email) = LOWER($1)) OR ($2::text IS NOT NULL AND phone IS NOT NULL AND phone = $2)',
+      [cleanEmail, cleanPhone]
     );
 
     if (existingUser.rows.length > 0) {
       const u = existingUser.rows[0];
-      const conflictingAccount =
-        existingUser.rows.length > 1 ||
-        (email && u.email !== email) ||
-        (phone && u.phone !== phone);
+      const hasMemberRes = await pool.query('SELECT id FROM family_members WHERE user_id = $1 LIMIT 1', [u.id]);
+      const alreadyActiveAccount = u.is_verified || hasMemberRes.rows.length > 0;
+      const emailMatchedOther = u.email && u.email.toLowerCase() !== cleanEmail;
+      const conflictingAccount = existingUser.rows.length > 1 || emailMatchedOther;
 
-      if (u.is_verified || conflictingAccount) {
-        res.status(409).json({ message: 'Email hoặc số điện thoại này đã được đăng ký trên hệ thống.' });
+      if (alreadyActiveAccount || conflictingAccount) {
+        const isEmailTaken = existingUser.rows.some((r: any) => r.email && r.email.toLowerCase() === cleanEmail);
+        res.status(409).json({
+          message: isEmailTaken
+            ? 'Email này đã được đăng ký trên hệ thống. Vui lòng sử dụng Email khác hoặc đăng nhập.'
+            : 'Số điện thoại này đã được sử dụng cho một tài khoản khác trên hệ thống.',
+        });
         return;
       }
-      // Người dùng đã đăng ký trước đó nhưng chưa hoàn tất nhập OTP: Cập nhật lại mật khẩu và gửi mã OTP mới
+
+      // Người dùng đã bấm đăng ký với đúng email này trước đó nhưng chưa hoàn tất nhập OTP
       const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
       const otpCode = generateOtpCode();
       const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 phút
 
       await pool.query(
-        `UPDATE users SET full_name = $1, password_hash = $2, otp_code = $3, otp_expires_at = $4 WHERE id = $5`,
-        [fullName, passwordHash, otpCode, otpExpiresAt, u.id]
+        `UPDATE users SET full_name = $1, phone = $2, password_hash = $3, otp_code = $4, otp_expires_at = $5 WHERE id = $6`,
+        [cleanFullName, cleanPhone, passwordHash, otpCode, otpExpiresAt, u.id]
       );
 
-      if (email) {
-        await emailService.sendOtpEmail(email, otpCode, 'register');
-      }
+      await emailService.sendOtpEmail(cleanEmail, otpCode, 'register');
 
-      console.log(`🔑 [OTP RE-REGISTER]: Mã OTP mới của ${email || phone} là: ${otpCode}`);
+      console.log(`🔑 [OTP RE-REGISTER]: Mã OTP mới của ${cleanEmail} là: ${otpCode}`);
 
       res.status(200).json({
-        message: email
-          ? `Mã xác thực OTP đã được gửi đến email ${email}. Vui lòng nhập mã để hoàn tất đăng ký.`
-          : 'Mã xác thực OTP đã được tạo lại. Vui lòng nhập mã để hoàn tất đăng ký.',
+        message: `Mã xác thực OTP đã được gửi đến email ${cleanEmail}. Vui lòng nhập mã để hoàn tất đăng ký.`,
         requiresOtp: true,
-        account: email || phone,
+        account: cleanEmail,
         previewOtp: otpCode,
       });
       return;
@@ -74,25 +84,21 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       `INSERT INTO users (full_name, email, phone, password_hash, otp_code, otp_expires_at, is_verified)
        VALUES ($1, $2, $3, $4, $5, $6, FALSE)
        RETURNING id, full_name, email, phone, created_at`,
-      [fullName, email || null, phone || null, passwordHash, otpCode, otpExpiresAt]
+      [cleanFullName, cleanEmail, cleanPhone, passwordHash, otpCode, otpExpiresAt]
     );
 
     const newUser = result.rows[0];
 
-    // Gửi email OTP thực tế qua nodemailer nếu có email
-    if (email) {
-      await emailService.sendOtpEmail(email, otpCode, 'register');
-    }
+    // Gửi email OTP thực tế qua nodemailer
+    await emailService.sendOtpEmail(cleanEmail, otpCode, 'register');
 
-    console.log(`🔑 [OTP REGISTER]: Mã OTP của ${email || phone} là: ${otpCode}`);
+    console.log(`🔑 [OTP REGISTER]: Mã OTP của ${cleanEmail} là: ${otpCode}`);
 
     res.status(201).json({
-      message: email
-        ? `Mã xác thực OTP đã được gửi đến email ${email}. Vui lòng nhập mã để hoàn tất đăng ký.`
-        : 'Mã xác thực OTP đã được tạo. Vui lòng nhập mã để hoàn tất đăng ký.',
+      message: `Mã xác thực OTP đã được gửi đến email ${cleanEmail}. Vui lòng nhập mã để hoàn tất đăng ký.`,
       requiresOtp: true,
       requireOtp: true,
-      account: email || phone,
+      account: cleanEmail,
       otpCode, // Trả về OTP trong response để kiểm thử tiện lợi
       previewOtp: otpCode,
       user: newUser,
@@ -114,8 +120,8 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
 
   try {
     const userRes = await pool.query(
-      'SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2',
-      [account.trim(), otpCode.toString().trim()]
+      'SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2',
+      [String(account).trim(), otpCode.toString().trim()]
     );
 
     if (userRes.rows.length === 0) {
@@ -337,6 +343,23 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         previewOtp: otpCode,
       });
       return;
+    }
+
+    if (!user.is_verified) {
+      await pool.query('UPDATE users SET is_verified = TRUE, otp_code = NULL, otp_expires_at = NULL WHERE id = $1', [
+        user.id,
+      ]);
+      user.is_verified = true;
+    }
+
+    // Đảm bảo người dùng có hồ sơ cá nhân độc lập nếu chưa thuộc nhóm gia đình nào
+    const checkMem = await pool.query('SELECT id FROM family_members WHERE user_id = $1 LIMIT 1', [user.id]);
+    if (checkMem.rows.length === 0) {
+      await pool.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
+         VALUES (NULL, $1, $2, 'member', FALSE, 'Bản thân')`,
+        [user.id, user.full_name]
+      );
     }
 
     const token = jwt.sign({ userId: user.id, email: user.email }, JWT_SECRET, { expiresIn: '7d' });

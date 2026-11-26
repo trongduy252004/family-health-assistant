@@ -24,6 +24,15 @@ export const addMedicalExpense = async (req: AuthRequest, res: Response): Promis
     return;
   }
 
+  const userId = req.user?.userId;
+  if (userId) {
+    const perm = await checkMemberOperationPermission(userId, familyMemberId);
+    if (!perm.allowed) {
+      res.status(403).json({ message: perm.reason || 'Bạn không có quyền thêm chi phí y tế cho thành viên này.' });
+      return;
+    }
+  }
+
   let cFee = Number(consultationFee || 0);
   let lFee = Number(labTestFee || 0);
   let mFee = Number(medicineFee || 0);
@@ -123,7 +132,7 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
         COALESCE(SUM(me.total_amount), 0) AS total_amount
        FROM medical_expenses me
        JOIN family_members fm ON me.family_member_id = fm.id
-       WHERE fm.family_id = $1`,
+       WHERE fm.family_id = $1 OR fm.id = $1`,
       [familyId]
     );
 
@@ -134,7 +143,7 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
         COALESCE(SUM(me.total_amount), 0) AS member_total
        FROM family_members fm
        LEFT JOIN medical_expenses me ON me.family_member_id = fm.id
-       WHERE fm.family_id = $1
+       WHERE fm.family_id = $1 OR fm.id = $1
        GROUP BY fm.id, fm.display_name
        ORDER BY member_total DESC, fm.display_name ASC`,
       [familyId]
@@ -147,7 +156,7 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
         COALESCE(SUM(me.total_amount), 0) AS total
        FROM medical_expenses me
        JOIN family_members fm ON me.family_member_id = fm.id
-       WHERE fm.family_id = $1
+       WHERE fm.family_id = $1 OR fm.id = $1
        GROUP BY COALESCE(me.category, 'Khác')
        ORDER BY total DESC`,
       [familyId]
@@ -158,7 +167,7 @@ export const getFamilyExpensesStats = async (req: AuthRequest, res: Response): P
        FROM medical_expenses me
        JOIN family_members fm ON me.family_member_id = fm.id
        LEFT JOIN medical_records mr ON mr.id = me.medical_record_id
-       WHERE fm.family_id = $1
+       WHERE fm.family_id = $1 OR fm.id = $1
        ORDER BY me.expense_date DESC, me.id`,
       [familyId]
     );

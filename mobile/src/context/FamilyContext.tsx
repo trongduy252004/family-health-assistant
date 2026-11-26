@@ -205,15 +205,20 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
 
   const selfMember = useMemo(() => {
     if (!user?.id || families.length === 0) return null;
-    const currentFamId = activeMember?.familyId || families[0]?.family_id;
+    if (families.length === 1 && !families[0].family_id) {
+      return families[0];
+    }
+    const currentFamId = activeMember?.familyId || families[0]?.family_id || null;
     return (
       families.find(
         (f) =>
           f &&
-          f.family_id === currentFamId &&
+          (f.family_id || null) === currentFamId &&
           (String((f as any).user_id || '').toLowerCase() === String(user.id).toLowerCase() ||
-            (user.fullName && f.display_name?.trim().toLowerCase() === user.fullName?.trim().toLowerCase()) ||
-            (user.full_name && f.display_name?.trim().toLowerCase() === user.full_name?.trim().toLowerCase()))
+            (!f.is_dependent &&
+              !f.user_id &&
+              ((user.fullName && f.display_name?.trim().toLowerCase() === user.fullName?.trim().toLowerCase()) ||
+                (user.full_name && f.display_name?.trim().toLowerCase() === user.full_name?.trim().toLowerCase()))))
       ) || null
     );
   }, [families, activeMember?.familyId, user?.id, user?.fullName, user?.full_name]);
@@ -226,14 +231,20 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
 
   const canOperateMember = useCallback(
     (target?: MyFamilyItem | ActiveMemberInfo | string | null): boolean => {
+      // Nếu người dùng mới tạo tài khoản chưa tham gia nhóm gia đình nào -> Toàn quyền trên hồ sơ cá nhân của mình
+      const hasJoinedFamily = families.some((f) => Boolean(f.family_id));
+      if (!hasJoinedFamily) {
+        return true;
+      }
+
       let candidate = target;
       if (!candidate) {
-        if (!activeMember) return false;
+        if (!activeMember) return true;
         candidate = activeMember;
       }
 
-      // Trưởng nhóm và Phó nhóm có toàn quyền quản lý mọi thành viên trong nhóm
-      if (currentUserRole === 'owner' || currentUserRole === 'deputy') {
+      // Trưởng nhóm có toàn quyền quản lý mọi thành viên trong nhóm
+      if (currentUserRole === 'owner') {
         return true;
       }
 
@@ -253,7 +264,15 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
             return true;
           }
         }
+        if (typeof candidate === 'object' && candidate && 'familyId' in candidate && !candidate.familyId) {
+          return true;
+        }
         return false;
+      }
+
+      // Nếu hồ sơ cá nhân độc lập chưa thuộc nhóm gia đình nào
+      if (!item.family_id) {
+        return true;
       }
 
       // 1. Thao tác với chính mình
@@ -264,7 +283,12 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
         return true;
       }
 
-      // 2. Thao tác với thành viên phụ thuộc do mình phụ trách
+      // 2. Phó nhóm: có quyền thao tác với thành viên thường và thành viên phụ thuộc (không được sửa Trưởng nhóm hoặc Phó nhóm khác)
+      if (currentUserRole === 'deputy') {
+        return Boolean(item.is_dependent) || item.role === 'member';
+      }
+
+      // 3. Thành viên thường: chỉ thao tác được với thành viên phụ thuộc do mình phụ trách
       if (item.is_dependent) {
         const currentUserId = user?.id ? String(user.id).toLowerCase() : '';
         const selfMemberId = selfMember?.member_id ? String(selfMember.member_id).toLowerCase() : '';
@@ -280,16 +304,18 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
         return !!isManager;
       }
 
-      // 3. Đối với thành viên độc lập khác trong nhóm: chỉ có quyền XEM (Read-only)
+      // 4. Đối với thành viên độc lập khác trong nhóm: chỉ có quyền XEM (Read-only)
       return false;
     },
     [families, activeMember, currentUserRole, user?.id, selfMember]
   );
 
   const canOperateActiveMember = useMemo(() => {
-    if (!activeMember) return false;
+    const hasJoinedFamily = families.some((f) => Boolean(f.family_id));
+    if (!hasJoinedFamily) return true;
+    if (!activeMember || !activeMember.familyId) return true;
     return canOperateMember(activeMember);
-  }, [activeMember, canOperateMember]);
+  }, [families, activeMember, canOperateMember]);
 
   return (
     <FamilyContext.Provider

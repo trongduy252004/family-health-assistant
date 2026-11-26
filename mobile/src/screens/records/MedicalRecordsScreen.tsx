@@ -577,17 +577,17 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   const renderSearchAndFilter = () => (
     <>
-      {canOperateActiveMember ? (
-        <View style={styles.quickActionsRow}>
-          <TouchableOpacity style={[styles.quickActionBtn, styles.quickActionPrimary]} onPress={() => setShowCameraModal(true)} activeOpacity={0.85}>
-            <AppIcon name="camera-outline" style={styles.quickActionIcon} color="#FFFFFF" />
-            <Text style={styles.quickActionTextPrimary}>Quét giấy tờ</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.quickActionBtn} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
-            <AppIcon name="pencil-outline" style={styles.quickActionIcon} color="#334155" />
-            <Text style={styles.quickActionText}>Nhập tay</Text>
-          </TouchableOpacity>
-        </View>
+      {periodicCount > 0 ? (
+        <TouchableOpacity style={styles.compareBanner} onPress={() => setShowCompare(true)} activeOpacity={0.85}>
+          <AppIcon name="chart-line" size={20} color="#0F766E" standalone />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.compareTitle}>Đối chiếu kết quả khám định kỳ</Text>
+            <Text style={styles.compareSub}>
+              So sánh chỉ số qua {periodicCount} lần khám, xét nghiệm và nhờ AI nhận xét xu hướng
+            </Text>
+          </View>
+          <AppIcon name="chevron-right" size={20} color="#0F766E" standalone />
+        </TouchableOpacity>
       ) : null}
 
       {upcomingFollowUps.map(({ r, d }) => {
@@ -604,7 +604,6 @@ export const MedicalRecordsScreen: React.FC = () => {
           </View>
         );
       })}
-
     </>
   );
 
@@ -666,19 +665,6 @@ export const MedicalRecordsScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
         </View>
-
-        {periodicCount > 0 ? (
-          <TouchableOpacity style={styles.compareBanner} onPress={() => setShowCompare(true)} activeOpacity={0.85}>
-            <AppIcon name="chart-line" size={20} color="#0F766E" standalone />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.compareTitle}>Đối chiếu kết quả khám định kỳ</Text>
-              <Text style={styles.compareSub}>
-                So sánh chỉ số qua {periodicCount} lần khám, xét nghiệm và nhờ AI nhận xét xu hướng
-              </Text>
-            </View>
-            <AppIcon name="chevron-right" size={20} color="#0F766E" standalone />
-          </TouchableOpacity>
-        ) : null}
 
         {loading && !refreshing ? (
           <LoadingState message="Đang tải danh sách hồ sơ khám..." />

@@ -211,6 +211,20 @@ export const updateTreatmentRoadmap = async (req: AuthRequest, res: Response): P
   const { title, diagnosis, startDate, endDate, cycleDaysOn, cycleDaysOff, status, notes } = req.body;
 
   try {
+    const userId = req.user?.userId;
+    if (userId) {
+      const existingRm = await pool.query('SELECT family_member_id FROM treatment_roadmaps WHERE id = $1', [id]);
+      if (existingRm.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lộ trình điều trị.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existingRm.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sửa lộ trình điều trị của thành viên này.' });
+        return;
+      }
+    }
+
     const result = await pool.query(
       `UPDATE treatment_roadmaps SET
         title = COALESCE($1, title),
@@ -258,6 +272,20 @@ export const deleteTreatmentRoadmap = async (req: AuthRequest, res: Response): P
   const { id } = req.params;
 
   try {
+    const userId = req.user?.userId;
+    if (userId) {
+      const existingRm = await pool.query('SELECT family_member_id FROM treatment_roadmaps WHERE id = $1', [id]);
+      if (existingRm.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lộ trình điều trị.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existingRm.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền chỉnh sửa lộ trình điều trị của thành viên này.' });
+        return;
+      }
+    }
+
     const result = await pool.query(`DELETE FROM treatment_roadmaps WHERE id = $1 RETURNING id`, [id]);
     if (result.rowCount === 0) {
       res.status(404).json({ message: 'Không tìm thấy lộ trình để xóa.' });
@@ -282,6 +310,20 @@ export const logTreatmentDose = async (req: AuthRequest, res: Response): Promise
   }
 
   try {
+    const userId = req.user?.userId;
+    if (userId) {
+      const existingRm = await pool.query('SELECT family_member_id FROM treatment_roadmaps WHERE id = $1', [roadmapId]);
+      if (existingRm.rows.length === 0) {
+        res.status(404).json({ message: 'Không tìm thấy lộ trình điều trị.' });
+        return;
+      }
+      const perm = await checkMemberOperationPermission(userId, existingRm.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền điểm danh uống thuốc cho thành viên này.' });
+        return;
+      }
+    }
+
     const existing = await pool.query(
       `SELECT id FROM treatment_dose_logs
        WHERE roadmap_id = $1

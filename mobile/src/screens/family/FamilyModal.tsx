@@ -97,16 +97,22 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   }, [currentUserRole, selfMember, activeMember?.familyId, user?.id, families]);
 
   // Kiểm tra quyền thao tác trên tài khoản thành viên:
-  // - Trưởng nhóm & Phó nhóm: được phép thao tác trên các tài khoản khác
+  // - Trưởng nhóm: toàn quyền trên tất cả thành viên
+  // - Phó nhóm: được phép thao tác trên bản thân, thành viên thường và thành viên phụ thuộc (không được sửa Trưởng nhóm hoặc Phó nhóm khác)
   // - Thành viên thường: CHỈ được xem các tài khoản khác, chỉ được chỉnh sửa bản thân hoặc người phụ thuộc được phân công quản lý
   const canOperateMember = (fam: any): boolean => {
     if (!fam) return false;
-    if (effectiveUserRole === 'owner' || effectiveUserRole === 'deputy') {
-      return true;
-    }
-    const isSelf = fam.user_id === user?.id || fam.member_id === selfMember?.member_id;
+    const isSelf =
+      (user?.id && fam.user_id && String(fam.user_id).toLowerCase() === String(user.id).toLowerCase()) ||
+      (selfMember?.member_id && fam.member_id === selfMember.member_id);
     if (isSelf) {
       return true;
+    }
+    if (effectiveUserRole === 'owner') {
+      return true;
+    }
+    if (effectiveUserRole === 'deputy') {
+      return Boolean(fam.is_dependent) || fam.role === 'member';
     }
     if (fam.is_dependent) {
       const mgrIds: string[] = fam.manager_ids || [];
@@ -199,7 +205,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   const handleUpdateMember = async () => {
     if (!editingMemberId || !displayName.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập tên hiển thị của thành viên.');
+      showAlert('Lỗi', 'Vui lòng nhập tên hiển thị của thành viên.');
       return;
     }
     setLoading(true);
@@ -210,13 +216,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         relationship: relationship.trim() || 'Thành viên',
         dateOfBirth: memberDob.trim() || undefined,
       });
-      Alert.alert('Thành công', 'Đã cập nhật thông tin thành viên!');
+      showAlert('Thành công', 'Đã cập nhật thông tin thành viên!');
       await refreshFamilies();
       if (activeMember?.familyId) fetchRoster();
       setTab('select');
       setEditingMemberId(null);
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật thành viên.');
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật thành viên.');
     } finally {
       setLoading(false);
     }
@@ -224,7 +230,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   const handleCreateFamily = async () => {
     if (!familyName.trim() || !displayName.trim()) {
-      Alert.alert('Lỗi', 'Vui lòng nhập tên gia đình và tên hiển thị.');
+      showAlert('Lỗi', 'Vui lòng nhập tên gia đình và tên hiển thị.');
       return;
     }
     setLoading(true);
@@ -234,7 +240,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         memberDisplayName: displayName.trim(),
         relationship: relationship.trim() || 'Trưởng nhóm',
       });
-      Alert.alert('Thành công', 'Tạo không gian gia đình thành công!');
+      showAlert('Thành công', 'Tạo không gian gia đình thành công!');
       if (res.membership && res.family) {
         setActiveMember({
           memberId: res.membership.member_id || res.membership.id,
@@ -248,7 +254,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       await refreshFamilies();
       setTab('select');
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể tạo gia đình.');
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể tạo gia đình.');
     } finally {
       setLoading(false);
     }
@@ -363,17 +369,17 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     if (!activeMember?.familyId) return;
     const target = currentFamilyMembers.find((m) => m.member_id === targetMemberId);
     if (target?.is_dependent) {
-      Alert.alert('Không thể phân quyền', 'Thành viên phụ thuộc không thể đảm nhận chức vụ Trưởng nhóm hay Phó nhóm.');
+      showAlert('Không thể phân quyền', 'Thành viên phụ thuộc không thể đảm nhận chức vụ Trưởng nhóm hay Phó nhóm.');
       return;
     }
     try {
       await familyService.assignRole(activeMember.familyId, targetMemberId, newRole);
-      Alert.alert('Thành công', `Đã phân quyền ${newRole === 'deputy' ? 'Phó nhóm' : 'Thành viên'}`);
+      showAlert('Thành công', `Đã phân quyền ${newRole === 'deputy' ? 'Phó nhóm' : 'Thành viên'}`);
       setSelectedMemberForRole(null);
       await refreshFamilies();
       fetchRoster();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Chỉ Trưởng nhóm mới có quyền phân quyền thành viên');
+      showAlert('Lỗi', e?.response?.data?.message || 'Chỉ Trưởng nhóm mới có quyền phân quyền thành viên');
     }
   };
 
@@ -384,11 +390,11 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       families.find((f) => Boolean(f.family_id))?.family_id;
 
     if (!familyIdToUse) {
-      Alert.alert('Lỗi', 'Không tìm thấy thông tin nhóm gia đình.');
+      showAlert('Lỗi', 'Không tìm thấy thông tin nhóm gia đình.');
       return;
     }
 
-    Alert.alert(
+    showAlert(
       'Xóa thành viên',
       `Bạn có chắc chắn muốn xóa thành viên "${name}" khỏi không gian gia đình?`,
       [
@@ -399,7 +405,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           onPress: async () => {
             try {
               await familyService.removeMember(familyIdToUse, targetMemberId);
-              Alert.alert('Thành công', `Đã xóa thành viên "${name}" khỏi không gian gia đình.`);
+              showAlert('Thành công', `Đã xóa thành viên "${name}" khỏi không gian gia đình.`);
               setSelectedMemberForRole(null);
 
               // Nếu thành viên vừa bị xóa đang được chọn làm activeMember, chuyển activeMember về chính tài khoản hiện tại
@@ -422,7 +428,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               fetchRoster();
             } catch (e: any) {
               console.error('Lỗi khi xóa thành viên:', e);
-              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa thành viên này.');
+              showAlert('Lỗi', e?.response?.data?.message || 'Không thể xóa thành viên này.');
             }
           },
         },
@@ -434,10 +440,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     if (!activeMember?.familyId) return;
     const target = currentFamilyMembers.find((m) => m.member_id === targetMemberId);
     if (target?.is_dependent) {
-      Alert.alert('Không thể chuyển giao', 'Thành viên phụ thuộc không thể đảm nhận chức vụ Trưởng nhóm.');
+      showAlert('Không thể chuyển giao', 'Thành viên phụ thuộc không thể đảm nhận chức vụ Trưởng nhóm.');
       return;
     }
-    Alert.alert(
+    showAlert(
       'Chuyển nhượng quyền Trưởng nhóm',
       `Bạn có chắc chắn muốn chuyển giao toàn quyền Trưởng nhóm hệ thống cho thành viên "${name}"?`,
       [
@@ -448,12 +454,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
           onPress: async () => {
             try {
               await familyService.transferOwner(activeMember.familyId!, targetMemberId);
-              Alert.alert('Thành công', `Đã chuyển quyền Trưởng nhóm cho ${name}.`);
+              showAlert('Thành công', `Đã chuyển quyền Trưởng nhóm cho ${name}.`);
               setSelectedMemberForRole(null);
               await refreshFamilies();
               fetchRoster();
             } catch (e: any) {
-              Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể chuyển quyền Trưởng nhóm.');
+              showAlert('Lỗi', e?.response?.data?.message || 'Không thể chuyển quyền Trưởng nhóm.');
             }
           },
         },
@@ -471,7 +477,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
         transferDependentTarget.member_id,
         newManagerId
       );
-      Alert.alert(
+      showAlert(
         'Thành công',
         `Đã chuyển quyền chăm sóc chính của "${transferDependentTarget.display_name}" cho ${newManagerMember.display_name}!`
       );
@@ -479,7 +485,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       await refreshFamilies();
       fetchRoster();
     } catch (e: any) {
-      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể đổi người chăm sóc chính.');
+      showAlert('Lỗi', e?.response?.data?.message || 'Không thể đổi người chăm sóc chính.');
     } finally {
       setLoading(false);
     }
@@ -842,7 +848,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   const handleCopyInviteCode = (code: string) => {
     if (!code) return;
-    Alert.alert('Đã sao chép', `Đã sao chép mã mời: ${code}`);
+    showAlert('Đã sao chép', `Đã sao chép mã mời: ${code}`);
   };
 
   const handleShareInviteCode = async (famName: string, code: string) => {
@@ -1121,6 +1127,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                               relationship: fam.relationship,
                               userId: fam.user_id,
                               dateOfBirth: fam.date_of_birth,
+                              isDependent: fam.is_dependent,
+                              managedBy: fam.managed_by,
+                              managerIds: fam.manager_ids || fam.managerIds,
                             });
                             onClose();
                           }}
@@ -1652,7 +1661,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                                   onPress={() => {
                                     if (isSelected) {
                                       if (selectedManagerIds.length === 1) {
-                                        Alert.alert(
+                                        showAlert(
                                           'Lưu ý',
                                           'Cần có ít nhất 1 thành viên có tài khoản chịu trách nhiệm quản lý hồ sơ này.'
                                         );

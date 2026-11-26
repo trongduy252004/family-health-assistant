@@ -57,18 +57,20 @@ export const ReportsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const targetScopeId = activeMember?.familyId || activeMember?.memberId;
+
   const load = useCallback(async () => {
-    if (!activeMember?.familyId) return;
+    if (!targetScopeId) return;
     setLoading(true);
     setError(null);
     try {
-      setReport(await reportsService.getFamilySummary(activeMember.familyId, months));
+      setReport(await reportsService.getFamilySummary(targetScopeId, months));
     } catch (e: any) {
       setError(e?.response?.data?.message || 'Không tải được báo cáo.');
     } finally {
       setLoading(false);
     }
-  }, [activeMember?.familyId, months]);
+  }, [targetScopeId, months]);
 
   useEffect(() => {
     load();

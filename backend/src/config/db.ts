@@ -1678,13 +1678,27 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('SELECT id, is_verified, email, phone FROM users WHERE')) {
-    const email = params[0];
-    const phone = params[1];
+    const email = params[0] ? String(params[0]).toLowerCase() : null;
+    const phone = params[1] ? String(params[1]) : null;
     const found = inMemoryStore.users.filter(
-      (u) => (email && u.email === email) || (phone && u.phone === phone)
+      (u) => (email && u.email && u.email.toLowerCase() === email) || (phone && u.phone === phone)
     );
     const rows = found.map(({ id, is_verified, email, phone }) => ({ id, is_verified, email, phone }));
     return { rows, rowCount: rows.length };
+  }
+
+  if (sql.includes('UPDATE users SET full_name = $1')) {
+    const userId = params[5];
+    const user = inMemoryStore.users.find((u) => u.id === userId);
+    if (user) {
+      user.full_name = params[0];
+      user.phone = params[1];
+      user.password_hash = params[2];
+      user.otp_code = params[3];
+      user.otp_expires_at = params[4];
+      user.is_verified = false;
+    }
+    return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
   }
 
   if (sql.includes('SELECT id FROM users WHERE')) {
@@ -1741,7 +1755,8 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (
-    sql.includes('SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2')
+    sql.includes('SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2') ||
+    sql.includes('SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2')
   ) {
     const account = String(params[0] || '').toLowerCase().trim();
     const otpCode = String(params[1] || '').trim();

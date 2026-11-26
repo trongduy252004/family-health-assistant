@@ -14,6 +14,7 @@ import {
   Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
 import { OCRScanModal } from '../../components/common/OCRScanModal';
@@ -57,6 +58,15 @@ export const AIChatScreen: React.FC = () => {
   const pendingPrependRef = useRef<{ prevHeight: number; prevOffset: number } | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
+
+  const scrollToLatestMessage = useCallback((animated = false) => {
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 60);
+    setTimeout(() => {
+      flatListRef.current?.scrollToEnd({ animated });
+    }, 220);
+  }, []);
 
   const handleVoiceInput = () => {
     if (
@@ -109,6 +119,7 @@ export const AIChatScreen: React.FC = () => {
           },
         ]);
       }
+      scrollToLatestMessage(false);
     } catch (e) {
       console.warn('Lỗi lấy lịch sử chat AI:', e);
     }
@@ -117,6 +128,14 @@ export const AIChatScreen: React.FC = () => {
   useEffect(() => {
     fetchHistory();
   }, [fetchHistory]);
+
+  // Luôn cuộn xuống tin nhắn gần nhất mỗi khi bấm vào tab Chat AI
+  useFocusEffect(
+    useCallback(() => {
+      didInitialScrollRef.current = false;
+      scrollToLatestMessage(false);
+    }, [scrollToLatestMessage])
+  );
 
   const loadOlderHistory = useCallback(async () => {
     if (loadingOlderRef.current || !historyHasMore) return;
@@ -292,7 +311,7 @@ export const AIChatScreen: React.FC = () => {
     );
   };
 
-  // List Header: Công cụ & Câu hỏi gợi ý cuộn tự nhiên theo hội thoại (KHÔNG ghim cứng làm chật màn hình)
+  // List Header: Banner lưu ý y tế ở đầu cuộc hội thoại
   const renderListHeader = () => {
     return (
       <View style={styles.listHeaderContainer}>
@@ -302,7 +321,7 @@ export const AIChatScreen: React.FC = () => {
             <Text style={styles.oldMessagesLoadingText}>Đang tải tin nhắn trước...</Text>
           </View>
         )}
-        {/* Banner lưu ý an toàn y tế (cuộn tự nhiên cùng tin nhắn) */}
+        {/* Banner lưu ý an toàn y tế */}
         {!dismissGuardrail && (
           <View style={styles.inlineGuardrailBanner}>
             <AppIcon name="shield-check-outline" style={styles.guardrailIcon} standalone />
@@ -314,133 +333,6 @@ export const AIChatScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         )}
-
-        {/* 5 Thẻ công cụ nhanh (Đặt trong danh sách cuộn, không ghim cứng trên màn hình) */}
-        <View style={styles.toolsGridWrapper}>
-          <Text style={styles.toolsGridTitle}>Tính năng AI chuyên sâu</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hubScroll}>
-            {/* 1. Voice Logger */}
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => setShowVoiceLoggerModal(true)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.hubIconBg, { backgroundColor: '#EEF2FF' }]}>
-                <AppIcon name="microphone-outline" style={styles.hubIcon} standalone />
-              </View>
-              <Text style={styles.hubCardTitle}>Nói Sinh Hiệu</Text>
-              <Text style={styles.hubCardSub}>Bóc tách tự động</Text>
-            </TouchableOpacity>
-
-            {/* 2. Symptom Triage */}
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => setShowSymptomModal(true)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.hubIconBg, { backgroundColor: '#FEE2E2' }]}>
-                <AppIcon name="stethoscope" style={styles.hubIcon} standalone />
-              </View>
-              <Text style={styles.hubCardTitle}>Khám Triệu Chứng</Text>
-              <Text style={styles.hubCardSub}>Sàng lọc 3 mức độ</Text>
-            </TouchableOpacity>
-
-            {/* 3. OCR Scanner */}
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => setShowOCRModal(true)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.hubIconBg, { backgroundColor: '#FEF3C7' }]}>
-                <AppIcon name="camera-outline" style={styles.hubIcon} standalone />
-              </View>
-              <Text style={styles.hubCardTitle}>Quét Đơn Thuốc</Text>
-              <Text style={styles.hubCardSub}>OCR máy đo & sổ</Text>
-            </TouchableOpacity>
-
-            {/* 4. Doctor Summary */}
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() => setShowDoctorVisitSummaryModal(true)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.hubIconBg, { backgroundColor: '#E0F2FE' }]}>
-                <AppIcon name="file-document-outline" style={styles.hubIcon} standalone />
-              </View>
-              <Text style={styles.hubCardTitle}>Tóm Tắt Bác Sĩ</Text>
-              <Text style={styles.hubCardSub}>Hồ sơ khám bệnh</Text>
-            </TouchableOpacity>
-
-            {/* 5. Drug Collision */}
-            <TouchableOpacity
-              style={styles.hubCard}
-              onPress={() =>
-                handleSendPrompt(
-                  'Kiểm tra giúp tôi các loại thuốc điều trị hiện tại có tương tác hay xung đột dược lý nguy hiểm nào không?',
-                  'general_qa'
-                )
-              }
-              activeOpacity={0.8}
-            >
-              <View style={[styles.hubIconBg, { backgroundColor: '#DCFCE7' }]}>
-                <AppIcon name="pill" style={styles.hubIcon} standalone />
-              </View>
-              <Text style={styles.hubCardTitle}>Đụng Độ Thuốc</Text>
-              <Text style={styles.hubCardSub}>Kiểm tra tương tác</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
-
-        {/* Gợi ý câu hỏi nhanh (Chỉ cuộn trong nội dung đầu trang) */}
-        <View style={styles.quickPromptsSection}>
-          <Text style={styles.quickPromptsTitle}>Gợi ý câu hỏi phổ biến</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
-            <TouchableOpacity
-              style={styles.chipBtn}
-              onPress={() =>
-                handleSendPrompt('Huyết áp của tôi sáng nay là 135/85 mmHg, có cao không và cần xử lý thế nào?', 'vitals_trend')
-              }
-            >
-              <Text style={styles.chipText}><AppIcon name="water-outline" /> Huyết áp 135/85</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.chipBtn}
-              onPress={() =>
-                handleSendPrompt('Chỉ số men gan ALT 55 U/L và AST 48 U/L trong xét nghiệm máu có bình thường không?', 'lab_analysis')
-              }
-            >
-              <Text style={styles.chipText}><AppIcon name="test-tube" /> Xét nghiệm men gan</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.chipBtn}
-              onPress={() =>
-                handleSendPrompt('Hãy tóm tắt tiền sử bệnh án và các lần khám gần đây của tôi.', 'record_summary')
-              }
-            >
-              <Text style={styles.chipText}><AppIcon name="clipboard-text-outline" /> Tóm tắt bệnh án</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.chipBtn}
-              onPress={() =>
-                handleSendPrompt('Lịch tiêm chủng cho trẻ em từ 2 đến 4 tháng tuổi gồm những mũi nào?', 'general_qa')
-              }
-            >
-              <Text style={styles.chipText}><AppIcon name="needle" /> Lịch tiêm 2-4 tháng</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.chipBtn}
-              onPress={() =>
-                handleSendPrompt('Uống Aspirin chung với thuốc hạ áp Amlodipine có an toàn không?', 'general_qa')
-              }
-            >
-              <Text style={styles.chipText}><AppIcon name="pill" /> Tương tác Aspirin</Text>
-            </TouchableOpacity>
-          </ScrollView>
-        </View>
       </View>
     );
   };
@@ -457,6 +349,82 @@ export const AIChatScreen: React.FC = () => {
         showMemberSelector
         onMemberSelectorPress={() => setShowFamilyModal(true)}
       />
+
+      {/* GHIM TÍNH NĂNG AI CHUYÊN SÂU ĐỂ DÙ ĐOẠN CHAT DÀI VẪN LUÔN HIỂN THỊ */}
+      <View style={styles.toolsGridWrapper}>
+        <Text style={styles.toolsGridTitle}>Tính năng AI chuyên sâu</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.hubScroll}>
+          {/* 1. Voice Logger */}
+          <TouchableOpacity
+            style={styles.hubCard}
+            onPress={() => setShowVoiceLoggerModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.hubIconBg, { backgroundColor: '#EEF2FF' }]}>
+              <AppIcon name="microphone-outline" style={styles.hubIcon} standalone />
+            </View>
+            <Text style={styles.hubCardTitle}>Nói Sinh Hiệu</Text>
+            <Text style={styles.hubCardSub}>Bóc tách tự động</Text>
+          </TouchableOpacity>
+
+          {/* 2. Symptom Triage */}
+          <TouchableOpacity
+            style={styles.hubCard}
+            onPress={() => setShowSymptomModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.hubIconBg, { backgroundColor: '#FEE2E2' }]}>
+              <AppIcon name="stethoscope" style={styles.hubIcon} standalone />
+            </View>
+            <Text style={styles.hubCardTitle}>Khám Triệu Chứng</Text>
+            <Text style={styles.hubCardSub}>Sàng lọc 3 mức độ</Text>
+          </TouchableOpacity>
+
+          {/* 3. OCR Scanner */}
+          <TouchableOpacity
+            style={styles.hubCard}
+            onPress={() => setShowOCRModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.hubIconBg, { backgroundColor: '#FEF3C7' }]}>
+              <AppIcon name="camera-outline" style={styles.hubIcon} standalone />
+            </View>
+            <Text style={styles.hubCardTitle}>Quét Đơn Thuốc</Text>
+            <Text style={styles.hubCardSub}>OCR máy đo & sổ</Text>
+          </TouchableOpacity>
+
+          {/* 4. Doctor Summary */}
+          <TouchableOpacity
+            style={styles.hubCard}
+            onPress={() => setShowDoctorVisitSummaryModal(true)}
+            activeOpacity={0.8}
+          >
+            <View style={[styles.hubIconBg, { backgroundColor: '#E0F2FE' }]}>
+              <AppIcon name="file-document-outline" style={styles.hubIcon} standalone />
+            </View>
+            <Text style={styles.hubCardTitle}>Tóm Tắt Bác Sĩ</Text>
+            <Text style={styles.hubCardSub}>Hồ sơ khám bệnh</Text>
+          </TouchableOpacity>
+
+          {/* 5. Drug Collision */}
+          <TouchableOpacity
+            style={styles.hubCard}
+            onPress={() =>
+              handleSendPrompt(
+                'Kiểm tra giúp tôi các loại thuốc điều trị hiện tại có tương tác hay xung đột dược lý nguy hiểm nào không?',
+                'general_qa'
+              )
+            }
+            activeOpacity={0.8}
+          >
+            <View style={[styles.hubIconBg, { backgroundColor: '#DCFCE7' }]}>
+              <AppIcon name="pill" style={styles.hubIcon} standalone />
+            </View>
+            <Text style={styles.hubCardTitle}>Đụng Độ Thuốc</Text>
+            <Text style={styles.hubCardSub}>Kiểm tra tương tác</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
 
       {/* TOÀN BỘ KHÔNG GIAN MÀN HÌNH DÀNH CHO KHUNG CHAT (RỘNG RÃI, THOÁNG ĐÃNG) */}
       <View style={styles.chatArea}>
@@ -479,7 +447,7 @@ export const AIChatScreen: React.FC = () => {
             }
             if (!didInitialScrollRef.current) {
               didInitialScrollRef.current = true;
-              setTimeout(() => flatListRef.current?.scrollToEnd({ animated: false }), 50);
+              scrollToLatestMessage(false);
             }
           }}
           onScroll={({ nativeEvent }) => {
@@ -756,46 +724,51 @@ const styles = StyleSheet.create({
   },
 
   toolsGridWrapper: {
-    marginBottom: 14,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+    paddingTop: 6,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
   },
   toolsGridTitle: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '700',
     color: '#64748B',
-    marginBottom: 8,
+    marginBottom: 5,
   },
   hubScroll: {
-    gap: 8,
+    gap: 6,
     paddingRight: 10,
   },
   hubCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    borderRadius: 10,
+    paddingVertical: 5,
+    paddingHorizontal: 8,
     alignItems: 'center',
-    minWidth: 96,
+    minWidth: 82,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
   hubIconBg: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 4,
+    marginBottom: 3,
   },
   hubIcon: {
-    fontSize: 16,
+    fontSize: 13.5,
   },
   hubCardTitle: {
-    fontSize: 11,
+    fontSize: 10,
     fontWeight: '700',
     color: '#0F172A',
   },
   hubCardSub: {
-    fontSize: 9,
+    fontSize: 8.5,
     color: '#64748B',
     marginTop: 1,
   },

@@ -88,8 +88,9 @@ async function checkMemberAccess(memberId: string, userId: string): Promise<bool
      AND (
        fm.user_id = $2
        OR fm.managed_by = $2
+       OR $2 = ANY(COALESCE(fm.manager_ids, '{}'::uuid[]))
        OR (fm.family_id IS NOT NULL AND fm.family_id IN (
-         SELECT family_id FROM family_members WHERE (user_id = $2 OR managed_by = $2) AND family_id IS NOT NULL
+         SELECT family_id FROM family_members WHERE (user_id = $2 OR managed_by = $2 OR $2 = ANY(COALESCE(manager_ids, '{}'::uuid[]))) AND family_id IS NOT NULL
        ))
      )`,
     [memberId, userId]

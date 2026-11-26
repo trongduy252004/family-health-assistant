@@ -24,14 +24,17 @@ export const getFamilySummaryReport = async (req: AuthRequest, res: Response): P
   const months = Math.min(24, Math.max(1, Number(req.query.months) || 6));
 
   try {
-    const access = await pool.query(`SELECT 1 FROM family_members WHERE family_id = $1 AND user_id = $2 LIMIT 1`, [familyId, userId]);
+    const access = await pool.query(
+      `SELECT 1 FROM family_members WHERE (family_id = $1 OR id = $1) AND user_id = $2 LIMIT 1`,
+      [familyId, userId]
+    );
     if (access.rows.length === 0) {
       res.status(403).json({ message: 'Bạn không thuộc gia đình này.' });
       return;
     }
 
     const membersRes = await pool.query(
-      `SELECT id, display_name, relationship FROM family_members WHERE family_id = $1 ORDER BY joined_at ASC`,
+      `SELECT id, display_name, relationship FROM family_members WHERE family_id = $1 OR id = $1 ORDER BY joined_at ASC`,
       [familyId]
     );
     const memberIds = membersRes.rows.map((m: any) => m.id);

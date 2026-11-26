@@ -267,7 +267,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
 
     // Nếu người dùng chưa tham gia nhóm gia đình nào, lấy bản ghi hồ sơ cá nhân độc lập (bảo toàn dữ liệu)
     if (result.rows.length === 0) {
-      const personalRes = await pool.query(
+      let personalRes = await pool.query(
         `SELECT 
            NULL AS family_id,
            NULL AS family_name,
@@ -279,6 +279,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
            fm.relationship,
            fm.is_dependent,
            fm.managed_by,
+           COALESCE(fm.manager_ids, '{}'::uuid[]) AS manager_ids,
            fm.joined_at,
            COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
            NULL AS manager_name
@@ -288,6 +289,42 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
          LIMIT 1`,
         [userId]
       );
+
+      // Tự động khởi tạo hồ sơ cá nhân độc lập nếu tài khoản mới tạo chưa có bản ghi family_members
+      if (personalRes.rows.length === 0 && userId) {
+        const userCheck = await pool.query('SELECT id, full_name FROM users WHERE id = $1', [userId]);
+        if (userCheck.rows.length > 0) {
+          const u = userCheck.rows[0];
+          await pool.query(
+            `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
+             VALUES (NULL, $1, $2, 'member', FALSE, 'Bản thân')`,
+            [u.id, u.full_name || 'Bản thân']
+          );
+          personalRes = await pool.query(
+            `SELECT 
+               NULL AS family_id,
+               NULL AS family_name,
+               NULL AS invite_code,
+               fm.id AS member_id,
+               fm.user_id,
+               fm.role,
+               fm.display_name,
+               fm.relationship,
+               fm.is_dependent,
+               fm.managed_by,
+               COALESCE(fm.manager_ids, '{}'::uuid[]) AS manager_ids,
+               fm.joined_at,
+               COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
+               NULL AS manager_name
+             FROM family_members fm
+             JOIN users u ON fm.user_id = u.id
+             WHERE fm.user_id = $1 AND fm.family_id IS NULL
+             LIMIT 1`,
+            [userId]
+          );
+        }
+      }
+
       if (personalRes.rows.length > 0) {
         res.status(200).json({ families: personalRes.rows });
         return;
@@ -743,8 +780,11 @@ export const transferDependentManager = async (req: AuthRequest, res: Response):
       ? target.manager_ids
       : (target.managed_by ? [target.managed_by] : []);
 
-    // Loại bỏ người cũ (nếu là người quản lý tự chuyển giao và không phải là owner)
-    if (isCurrentManager && !isOwner) {
+    // Loại bỏ người quản lý chính cũ khỏi danh sách khi chuyển giao người chịu trách nhiệm chính
+    if (target.managed_by && target.managed_by !== targetNewManagerUserId) {
+      currentMgrs = currentMgrs.filter((mId) => mId !== target.managed_by);
+    }
+    if (isCurrentManager && !isOwner && userId !== targetNewManagerUserId) {
       currentMgrs = currentMgrs.filter((mId) => mId !== userId);
     }
     // Thêm người mới vào đầu danh sách nếu chưa có
@@ -1049,7 +1089,7 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
   try {
     const checkMember = await pool.query(
       `SELECT fm.*, f.name as family_name FROM family_members fm
-       JOIN families f ON fm.family_id = f.id
+       LEFT JOIN families f ON fm.family_id = f.id
        WHERE fm.id = $1`,
       [memberId]
     );
@@ -1061,20 +1101,40 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
 
     const member = checkMember.rows[0];
     const familyId = member.family_id;
+    const isSelf = Boolean(member.user_id && member.user_id === userId);
 
-    // Kiểm tra quyền của người đang gọi API
-    const requesterRes = await pool.query(
-      `SELECT role FROM family_members WHERE family_id = $1 AND user_id = $2`,
-      [familyId, userId]
-    );
+    let canManage = false;
+    if (!familyId) {
+      // Hồ sơ cá nhân độc lập (chưa vào nhóm gia đình) -> Toàn quyền nếu là chính bản thân
+      canManage = isSelf;
+    } else {
+      // Kiểm tra quyền của người đang gọi API trong nhóm gia đình
+      const requesterRes = await pool.query(
+        `SELECT id, role FROM family_members WHERE family_id = $1 AND user_id = $2`,
+        [familyId, userId]
+      );
 
-    const requesterRole = requesterRes.rows[0]?.role;
-    const isSelf = member.user_id === userId;
-    const isManager = member.managed_by === userId || (Boolean(userId) && Array.isArray(member.manager_ids) && member.manager_ids.includes(userId as string));
-    const canManage = requesterRole === 'owner' || requesterRole === 'deputy' || isSelf || (member.is_dependent && isManager);
+      const requesterRole = requesterRes.rows[0]?.role;
+      const requesterMemberId = requesterRes.rows[0]?.id;
+      const mgrIds: string[] = Array.isArray(member.manager_ids) ? member.manager_ids : [];
+      const isManager =
+        member.managed_by === userId ||
+        member.managed_by === requesterMemberId ||
+        (Boolean(userId) && mgrIds.includes(userId as string)) ||
+        (Boolean(requesterMemberId) && mgrIds.includes(requesterMemberId as string));
+
+      if (requesterRole === 'owner') {
+        canManage = true;
+      } else if (requesterRole === 'deputy') {
+        // Phó nhóm được chỉnh sửa bản thân, thành viên thường và thành viên phụ thuộc (không được sửa Trưởng nhóm hoặc Phó nhóm khác)
+        canManage = isSelf || Boolean(member.is_dependent) || member.role === 'member';
+      } else if (requesterRole === 'member') {
+        canManage = isSelf || (Boolean(member.is_dependent) && isManager);
+      }
+    }
 
     if (!canManage) {
-      res.status(403).json({ message: 'Bạn không có quyền chỉnh sửa tài khoản này. Chỉ Trưởng nhóm, Phó nhóm, tài khoản của bản thân hoặc người quản lý được phân công mới có quyền sửa.' });
+      res.status(403).json({ message: 'Bạn không có quyền chỉnh sửa tài khoản này. Chỉ Trưởng nhóm, Phó nhóm (với thành viên cấp dưới), tài khoản của bản thân hoặc người quản lý được phân công mới có quyền sửa.' });
       return;
     }
 
@@ -1347,7 +1407,7 @@ export const checkMemberOperationPermission = async (
   try {
     // 1. Lấy thông tin thành viên mục tiêu
     const targetRes = await pool.query(
-      `SELECT id, family_id, user_id, is_dependent, managed_by, manager_ids, display_name
+      `SELECT id, family_id, user_id, role, is_dependent, managed_by, manager_ids, display_name
        FROM family_members WHERE id = $1`,
       [familyMemberId]
     );
@@ -1355,7 +1415,7 @@ export const checkMemberOperationPermission = async (
     if (targetRes.rows.length === 0) {
       // Trường hợp không tìm thấy bằng id, thử tìm bằng user_id
       const byUserRes = await pool.query(
-        `SELECT id, family_id, user_id, is_dependent, managed_by, manager_ids, display_name
+        `SELECT id, family_id, user_id, role, is_dependent, managed_by, manager_ids, display_name
          FROM family_members WHERE user_id = $1 LIMIT 1`,
         [familyMemberId]
       );
@@ -1392,9 +1452,20 @@ export const checkMemberOperationPermission = async (
     const callerRole = callerRes.rows[0].role;
     const callerMemberId = callerRes.rows[0].id;
 
-    // 4. Trưởng nhóm và Phó nhóm có quyền quản lý toàn bộ thành viên trong nhóm
-    if (callerRole === 'owner' || callerRole === 'deputy') {
+    // 4. Trưởng nhóm có toàn quyền quản lý tất cả thành viên trong nhóm
+    if (callerRole === 'owner') {
       return { allowed: true };
+    }
+
+    // 4b. Phó nhóm có quyền thao tác trên thành viên thường và thành viên phụ thuộc (không được sửa Trưởng nhóm hoặc Phó nhóm khác)
+    if (callerRole === 'deputy') {
+      if (Boolean(target.is_dependent) || target.role === 'member') {
+        return { allowed: true };
+      }
+      return {
+        allowed: false,
+        reason: 'Phó nhóm không có quyền chỉnh sửa hồ sơ của Trưởng nhóm hoặc Phó nhóm khác.',
+      };
     }
 
     // 5. Nếu người gọi là thành viên thường (member):

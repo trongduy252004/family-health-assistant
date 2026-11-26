@@ -57,7 +57,7 @@ interface ExpensesScreenProps {
 }
 
 export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenRecord }) => {
-  const { activeMember, families, canOperateMember } = useFamily();
+  const { activeMember, families, canOperateMember, canOperateActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
   const now = new Date();
   const [stats, setStats] = useState<FamilyExpenseStats | null>(null);
@@ -70,17 +70,19 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
   const [listMode, setListMode] = useState<'visit' | 'item'>('visit');
   const [detail, setDetail] = useState<MedicalExpense | null>(null);
 
+  const targetScopeId = activeMember?.familyId || activeMember?.memberId;
+
   const fetchData = useCallback(async () => {
-    if (!activeMember?.familyId) return;
+    if (!targetScopeId) return;
     setLoading(true);
     try {
-      setStats(await expensesService.getFamilyExpensesStats(activeMember.familyId));
+      setStats(await expensesService.getFamilyExpensesStats(targetScopeId));
     } catch (e) {
       console.warn('Lỗi lấy dữ liệu chi phí y tế:', e);
     } finally {
       setLoading(false);
     }
-  }, [activeMember?.familyId]);
+  }, [targetScopeId]);
 
   useEffect(() => {
     fetchData();
@@ -93,7 +95,10 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
   };
 
   const members = useMemo(
-    () => families.filter((f) => f.family_id === activeMember?.familyId),
+    () =>
+      families.filter(
+        (f) => (f.family_id || null) === (activeMember?.familyId || null)
+      ),
     [families, activeMember?.familyId]
   );
 
@@ -225,9 +230,11 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
         showBack={!!onClose}
         onBackPress={onClose}
         rightAction={
-          <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAdd(true)} activeOpacity={0.7}>
-            <Text style={styles.addIconText}>+</Text>
-          </TouchableOpacity>
+          canOperateActiveMember ? (
+            <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAdd(true)} activeOpacity={0.7}>
+              <Text style={styles.addIconText}>+</Text>
+            </TouchableOpacity>
+          ) : undefined
         }
       />
 
@@ -441,9 +448,11 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
               <View style={styles.card}>{periodList.map(renderExpenseRow)}</View>
             )}
 
-            <TouchableOpacity style={styles.addBtn} onPress={() => setShowAdd(true)} activeOpacity={0.85}>
-              <Text style={styles.addBtnText}>+ Ghi nhận khoản chi</Text>
-            </TouchableOpacity>
+            {canOperateActiveMember ? (
+              <TouchableOpacity style={styles.addBtn} onPress={() => setShowAdd(true)} activeOpacity={0.85}>
+                <Text style={styles.addBtnText}>+ Ghi nhận khoản chi</Text>
+              </TouchableOpacity>
+            ) : null}
           </>
         )}
       </ScrollView>
