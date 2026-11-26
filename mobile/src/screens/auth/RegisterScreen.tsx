@@ -106,16 +106,12 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
         password,
       });
 
-      if (res.requiresOtp || res.requireOtp || res.otpCode || res.previewOtp) {
-        setPreviewOtp(res.otpCode || res.previewOtp || '');
-        setOtpCode('');
-        setCountdown(60);
-        setShowOtpModal(true);
-        showSuccess('Đăng ký thành công! Vui lòng nhập mã OTP 6 chữ số để kích hoạt tài khoản.');
-      } else {
-        showSuccess('Đăng ký tài khoản thành công!');
-        await loginWithResponse(res);
-      }
+      // Bắt buộc mở bảng nhập mã OTP gửi về Gmail để xác thực email trước khi hoàn tất đăng ký
+      setPreviewOtp('');
+      setOtpCode('');
+      setCountdown(60);
+      setShowOtpModal(true);
+      showSuccess(res.message || `Mã xác thực OTP 6 chữ số đã được gửi tới email ${trimmedEmail.toLowerCase()}. Vui lòng kiểm tra hộp thư Gmail!`);
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng ký thất bại. Email/Số điện thoại có thể đã được sử dụng.';
       setErrorMsg(msg);
@@ -149,13 +145,11 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const handleResendOtp = async () => {
     if (countdown > 0) return;
     try {
-      const targetAccount = email.trim() || phone.trim();
-      const res = await authService.forgotPassword(targetAccount);
-      if (res.previewOtp) {
-        setPreviewOtp(res.previewOtp);
-      }
+      const targetAccount = email.trim().toLowerCase();
+      await authService.forgotPassword(targetAccount, 'register_resend');
+      setPreviewOtp('');
       setCountdown(60);
-      showSuccess('Đã gửi lại mã OTP mới!');
+      showSuccess(`Đã gửi lại mã OTP mới tới email ${targetAccount}!`);
     } catch (err: any) {
       showError(err?.response?.data?.message || 'Không thể gửi lại mã OTP');
     }
@@ -237,16 +231,10 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
       <Modal visible={showOtpModal} animationType="fade" transparent>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalCard, shadows.medium]}>
-            <Text style={styles.modalTitle}>Xác thực mã OTP</Text>
+            <Text style={styles.modalTitle}>Xác thực mã OTP qua Email</Text>
             <Text style={styles.modalSub}>
-              Mã OTP 6 chữ số đã được gửi đến email/số điện thoại của bạn.
+              Mã OTP 6 chữ số đã được gửi đến hộp thư <Text style={{ fontWeight: '700', color: colors.primary }}>{email.trim().toLowerCase()}</Text>. Vui lòng kiểm tra Gmail (cả mục Thư rác/Spam) và nhập mã để kích hoạt tài khoản.
             </Text>
-
-            {previewOtp ? (
-              <View style={styles.otpPreviewBox}>
-                <Text style={styles.otpPreviewText}>Mã OTP thử nghiệm: {previewOtp}</Text>
-              </View>
-            ) : null}
 
             {/* 6 Ô nhập mã OTP trực tiếp (nhập thẳng vào 6 ô) */}
             <TouchableOpacity

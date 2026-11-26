@@ -1,7 +1,90 @@
 import nodemailer from 'nodemailer';
 import dotenv from 'dotenv';
+import dns from 'dns';
 
 dotenv.config();
+
+// Danh sách các lỗi viết sai phổ biến của tên miền email
+const COMMON_DOMAIN_TYPOS: Record<string, string> = {
+  'gmai.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gamil.com': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.vn': 'gmail.com',
+  'yaho.com': 'yahoo.com',
+  'yahooo.com': 'yahoo.com',
+  'hotmai.com': 'hotmail.com',
+  'outlok.com': 'outlook.com',
+};
+
+/**
+ * Kiểm tra địa chỉ email có hợp lệ và tên miền email có tồn tại máy chủ nhận thư (MX/A record) thật hay không
+ */
+export const verifyEmailDomainExists = async (
+  rawEmail: string
+): Promise<{ valid: boolean; reason?: string }> => {
+  const email = String(rawEmail || '').trim().toLowerCase();
+  const basicRegex = /^[a-zA-Z0-9._%+-]+@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})$/;
+  const match = email.match(basicRegex);
+  if (!match) {
+    return { valid: false, reason: 'Địa chỉ Email không đúng định dạng.' };
+  }
+
+  const [localPart, domain] = email.split('@');
+  if (!localPart || !domain) {
+    return { valid: false, reason: 'Địa chỉ Email không hợp lệ.' };
+  }
+
+  if (COMMON_DOMAIN_TYPOS[domain]) {
+    return {
+      valid: false,
+      reason: `Tên miền "@${domain}" không tồn tại. Có phải bạn muốn nhập "@${COMMON_DOMAIN_TYPOS[domain]}" không?`,
+    };
+  }
+
+  // Kiểm tra quy tắc tên tài khoản Gmail (6 - 30 ký tự chữ, số hoặc dấu chấm)
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const cleanGmailUser = localPart.split('+')[0];
+    if (
+      cleanGmailUser.length < 6 ||
+      cleanGmailUser.length > 30 ||
+      !/^[a-z0-9.]+$/.test(cleanGmailUser) ||
+      cleanGmailUser.startsWith('.') ||
+      cleanGmailUser.endsWith('.') ||
+      cleanGmailUser.includes('..')
+    ) {
+      return {
+        valid: false,
+        reason: 'Địa chỉ Gmail không hợp lệ hoặc không tồn tại (tên Gmail phải từ 6-30 ký tự chữ cái/số).',
+      };
+    }
+  }
+
+  // Kiểm tra bản ghi DNS MX (Mail Exchange) của tên miền để xác minh tên miền email có tồn tại thật
+  try {
+    const mxRecords = await Promise.race([
+      dns.promises.resolveMx(domain),
+      new Promise<dns.MxRecord[]>((_, reject) => setTimeout(() => reject(new Error('DNS_TIMEOUT')), 3000)),
+    ]);
+    if (!mxRecords || mxRecords.length === 0) {
+      return {
+        valid: false,
+        reason: `Tên miền email "@${domain}" không tồn tại hoặc không thể nhận email.`,
+      };
+    }
+  } catch (err: any) {
+    if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA' || err?.code === 'ESERVFAIL') {
+      return {
+        valid: false,
+        reason: `Tên miền email "@${domain}" không tồn tại. Vui lòng kiểm tra lại địa chỉ Email.`,
+      };
+    }
+    // Nếu mạng chặn truy vấn DNS hoặc timeout thì không chặn cứng
+  }
+
+  return { valid: true };
+};
 
 // Create reusable transporter object using SMTP transport
 const createTransporter = () => {

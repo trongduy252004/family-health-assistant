@@ -44,20 +44,24 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   }, [step]);
 
   const handleSendOtp = async () => {
-    if (!email.trim()) {
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail) {
       setErrorMsg('Vui lòng nhập email tài khoản của bạn.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMsg('Địa chỉ Email không đúng định dạng.');
       return;
     }
     setErrorMsg('');
     setLoading(true);
     try {
-      const res = await authService.forgotPassword(email.trim());
-      if (res.previewOtp) {
-        setPreviewOtp(res.previewOtp);
-      }
+      await authService.forgotPassword(trimmedEmail);
+      setPreviewOtp('');
+      setOtpCode('');
       setStep(2);
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || 'Không tìm thấy tài khoản với email này.');
+      setErrorMsg(err?.response?.data?.message || 'Email này chưa được đăng ký tài khoản trên hệ thống.');
     } finally {
       setLoading(false);
     }
@@ -148,12 +152,6 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
 
           {step === 2 && (
             <View>
-              {previewOtp ? (
-                <View style={styles.otpBox}>
-                  <Text style={styles.otpText}>Mã OTP thử nghiệm: {previewOtp}</Text>
-                </View>
-              ) : null}
-
               {/* 6 Ô nhập mã OTP trực tiếp (nhập thẳng vào 6 ô) */}
               <TouchableOpacity
                 activeOpacity={1}

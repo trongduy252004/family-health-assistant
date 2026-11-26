@@ -81,8 +81,12 @@ export const authService = {
     return response.data;
   },
 
-  async forgotPassword(email: string): Promise<{ message: string; previewOtp?: string }> {
-    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/forgot-password', { email });
+  async forgotPassword(email: string, purpose?: string): Promise<{ message: string; previewOtp?: string }> {
+    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/forgot-password', {
+      email,
+      account: email,
+      purpose,
+    });
     return response.data;
   },
 
