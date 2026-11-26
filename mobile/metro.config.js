@@ -63,34 +63,38 @@ config.server = {
             cloudReq.end();
           };
 
-          const localReq = http.request(
-            {
-              hostname: '127.0.0.1',
-              port: 5001,
-              path: req.url,
-              method: req.method,
-              headers: {
-                ...forwardHeaders,
-                host: '127.0.0.1:5001',
+          const tryLocalPort = (port, onFail) => {
+            const localReq = http.request(
+              {
+                hostname: '127.0.0.1',
+                port,
+                path: req.url,
+                method: req.method,
+                headers: {
+                  ...forwardHeaders,
+                  host: `127.0.0.1:${port}`,
+                },
               },
-            },
-            (localRes) => {
-              res.writeHead(localRes.statusCode || 200, localRes.headers);
-              localRes.pipe(res);
-            }
-          );
+              (localRes) => {
+                res.writeHead(localRes.statusCode || 200, localRes.headers);
+                localRes.pipe(res);
+              }
+            );
 
-          localReq.on('error', (err) => {
-            if (err && err.code === 'ECONNREFUSED') {
-              proxyToCloud();
-            } else if (!res.headersSent) {
-              res.writeHead(502, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ message: 'Lỗi kết nối với máy chủ Backend cục bộ.', error: err.message }));
-            }
-          });
+            localReq.on('error', (err) => {
+              if (err && err.code === 'ECONNREFUSED') {
+                onFail();
+              } else if (!res.headersSent) {
+                res.writeHead(502, { 'Content-Type': 'application/json' });
+                res.end(JSON.stringify({ message: 'Lỗi kết nối với máy chủ Backend cục bộ.', error: err.message }));
+              }
+            });
 
-          if (bodyBuffer.length > 0) localReq.write(bodyBuffer);
-          localReq.end();
+            if (bodyBuffer.length > 0) localReq.write(bodyBuffer);
+            localReq.end();
+          };
+
+          tryLocalPort(5001, () => tryLocalPort(5000, proxyToCloud));
         });
         return;
       }

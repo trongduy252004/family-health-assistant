@@ -67,6 +67,16 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+
+      CREATE TABLE IF NOT EXISTS pending_registrations (
+        email VARCHAR(100) PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        phone VARCHAR(20),
+        password_hash VARCHAR(255) NOT NULL,
+        otp_code VARCHAR(10) NOT NULL,
+        otp_expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
       ALTER TABLE family_members ADD COLUMN IF NOT EXISTS vaccine_hidden_diseases TEXT[] NOT NULL DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS families (

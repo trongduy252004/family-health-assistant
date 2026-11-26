@@ -13,7 +13,7 @@ const generateOtpCode = (): string => {
   return Math.floor(100000 + Math.random() * 900000).toString();
 };
 
-// Bộ nhớ đệm lưu các yêu cầu đăng ký đang chờ xác thực mã OTP (chỉ lưu vào database sau khi xác thực OTP thành công)
+// Bộ nhớ đệm lưu các yêu cầu đăng ký đang chờ xác thực mã OTP (chỉ lưu vào bảng users sau khi xác thực OTP thành công)
 interface PendingRegistrationData {
   fullName: string;
   email: string;
@@ -24,7 +24,25 @@ interface PendingRegistrationData {
 }
 const pendingRegistrations = new Map<string, PendingRegistrationData>();
 
-// 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực & gửi email - CHƯA lưu vào database cho tới khi xác thực OTP)
+const ensurePendingRegistrationsTable = async (): Promise<void> => {
+  try {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS pending_registrations (
+        email VARCHAR(100) PRIMARY KEY,
+        full_name VARCHAR(100) NOT NULL,
+        phone VARCHAR(20),
+        password_hash VARCHAR(255) NOT NULL,
+        otp_code VARCHAR(10) NOT NULL,
+        otp_expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+  } catch (e) {
+    // Bỏ qua nếu dùng in-memory fallback
+  }
+};
+
+// 1. Đăng ký tài khoản (Tạo mã OTP 6 chữ số xác thực & gửi email - CHƯA lưu vào bảng users cho tới khi xác thực OTP)
 export const register = async (req: Request, res: Response): Promise<void> => {
   const { fullName, email, phone, password } = req.body;
   const cleanFullName = fullName ? String(fullName).trim() : '';
@@ -48,6 +66,8 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 
   try {
+    await ensurePendingRegistrationsTable();
+
     const existingUser = await pool.query(
       'SELECT id, is_verified, otp_code, email, phone FROM users WHERE (email IS NOT NULL AND LOWER(email) = LOWER($1)) OR ($2::text IS NOT NULL AND phone IS NOT NULL AND phone = $2)',
       [cleanEmail, cleanPhone]
@@ -60,7 +80,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         const memRes = await pool.query('SELECT id FROM family_members WHERE user_id = $1 LIMIT 1', [row.id]);
         const isUnverifiedOrphan = memRes.rows.length === 0 && (row.is_verified === false || Boolean(row.otp_code));
         if (isUnverifiedOrphan) {
-          // Dọn sạch tài khoản chưa xác thực OTP bị kẹt trong DB trước đây
+          // Dọn sạch tài khoản chưa xác thực OTP bị kẹt trong bảng users trước đây
           await pool.query('DELETE FROM users WHERE id = $1', [row.id]);
         } else {
           verifiedRows.push(row);
@@ -80,20 +100,41 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     const otpCode = generateOtpCode();
-    const otpExpiresAt = Date.now() + 10 * 60 * 1000; // Hạn 10 phút
+    const otpExpiresAtMs = Date.now() + 10 * 60 * 1000; // Hạn 10 phút
+    const otpExpiresAtDate = new Date(otpExpiresAtMs);
 
-    // Lưu thông tin đăng ký tạm thời, CHỈ thêm vào bảng users trong database khi người dùng xác thực đúng mã OTP
+    // Lưu thông tin đăng ký vào vùng chờ xác thực (pending_registrations), tuyệt đối CHƯA thêm vào bảng users
     pendingRegistrations.set(cleanEmail, {
       fullName: cleanFullName,
       email: cleanEmail,
       phone: cleanPhone,
       passwordHash,
       otpCode,
-      otpExpiresAt,
+      otpExpiresAt: otpExpiresAtMs,
     });
 
-    // Gửi email OTP tới Gmail người dùng
-    emailService.sendOtpEmail(cleanEmail, otpCode, 'register').catch((err) => {
+    try {
+      await pool.query(
+        `INSERT INTO pending_registrations (email, full_name, phone, password_hash, otp_code, otp_expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (email) DO UPDATE
+         SET full_name = EXCLUDED.full_name,
+             phone = EXCLUDED.phone,
+             password_hash = EXCLUDED.password_hash,
+             otp_code = EXCLUDED.otp_code,
+             otp_expires_at = EXCLUDED.otp_expires_at,
+             created_at = CURRENT_TIMESTAMP`,
+        [cleanEmail, cleanFullName, cleanPhone, passwordHash, otpCode, otpExpiresAtDate]
+      );
+    } catch (e) {
+      // Bỏ qua nếu dùng in-memory fallback
+    }
+
+    // Gửi email OTP tới Gmail người dùng (chờ tối đa 5 giây để đảm bảo gửi thực tế nhưng không làm treo request)
+    await Promise.race([
+      emailService.sendOtpEmail(cleanEmail, otpCode, 'register'),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000)),
+    ]).catch((err) => {
       console.warn('⚠️ Không gửi được email OTP register:', err);
     });
 
@@ -110,7 +151,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
-// 2. Xác thực mã OTP đăng ký tài khoản (Xác thực đúng OTP mới INSERT tài khoản vào Database)
+// 2. Xác thực mã OTP đăng ký tài khoản (Xác thực đúng OTP mới INSERT tài khoản vào bảng users trong Database)
 export const verifyRegisterOtp = async (req: Request, res: Response): Promise<void> => {
   const account = req.body.account || req.body.email || req.body.phone;
   const otpCode = req.body.otpCode || req.body.code;
@@ -124,8 +165,32 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
   const cleanOtp = String(otpCode).trim();
 
   try {
-    // 1. Ưu tiên kiểm tra trong bộ nhớ chờ xác thực đăng ký (pendingRegistrations)
-    const pending = pendingRegistrations.get(cleanAcc);
+    await ensurePendingRegistrationsTable();
+
+    // 1. Kiểm tra trong bảng pending_registrations hoặc bộ nhớ đệm
+    let pending = pendingRegistrations.get(cleanAcc);
+    if (!pending) {
+      try {
+        const dbPending = await pool.query(
+          'SELECT * FROM pending_registrations WHERE LOWER(email) = LOWER($1) LIMIT 1',
+          [cleanAcc]
+        );
+        if (dbPending.rows.length > 0) {
+          const row = dbPending.rows[0];
+          pending = {
+            fullName: row.full_name,
+            email: row.email,
+            phone: row.phone,
+            passwordHash: row.password_hash,
+            otpCode: String(row.otp_code).trim(),
+            otpExpiresAt: new Date(row.otp_expires_at).getTime(),
+          };
+        }
+      } catch (e) {
+        // Bỏ qua nếu dùng in-memory fallback
+      }
+    }
+
     if (pending) {
       if (pending.otpCode !== cleanOtp) {
         res.status(400).json({ message: 'Mã OTP không chính xác. Vui lòng kiểm tra lại hộp thư Gmail.' });
@@ -136,7 +201,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
         return;
       }
 
-      // Kiểm tra lại một lần nữa trước khi INSERT vào database
+      // Kiểm tra lại một lần nữa trước khi INSERT vào bảng users
       const checkDup = await pool.query(
         'SELECT id FROM users WHERE (email IS NOT NULL AND LOWER(email) = LOWER($1)) OR ($2::text IS NOT NULL AND phone IS NOT NULL AND phone = $2)',
         [pending.email, pending.phone]
@@ -148,6 +213,9 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
             await pool.query('DELETE FROM users WHERE id = $1', [r.id]);
           } else {
             pendingRegistrations.delete(cleanAcc);
+            try {
+              await pool.query('DELETE FROM pending_registrations WHERE LOWER(email) = LOWER($1)', [cleanAcc]);
+            } catch (e) {}
             res.status(409).json({ message: 'Email hoặc số điện thoại này đã được kích hoạt trên hệ thống.' });
             return;
           }
@@ -162,6 +230,9 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
       );
       const user = insertUserRes.rows[0];
       pendingRegistrations.delete(cleanAcc);
+      try {
+        await pool.query('DELETE FROM pending_registrations WHERE LOWER(email) = LOWER($1)', [cleanAcc]);
+      } catch (e) {}
 
       // Tạo hồ sơ cá nhân độc lập (family_id = NULL)
       await pool.query(
@@ -233,23 +304,57 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
   const cleanAcc = String(account).trim().toLowerCase();
 
   try {
+    await ensurePendingRegistrationsTable();
+
     // Nếu đang gửi lại mã OTP cho tài khoản đang chờ xác thực đăng ký
-    if (purpose === 'register_resend' && pendingRegistrations.has(cleanAcc)) {
-      const pending = pendingRegistrations.get(cleanAcc)!;
-      const newOtp = generateOtpCode();
-      pending.otpCode = newOtp;
-      pending.otpExpiresAt = Date.now() + 10 * 60 * 1000;
-      pendingRegistrations.set(cleanAcc, pending);
+    if (purpose === 'register_resend') {
+      let pending = pendingRegistrations.get(cleanAcc);
+      if (!pending) {
+        try {
+          const dbPending = await pool.query(
+            'SELECT * FROM pending_registrations WHERE LOWER(email) = LOWER($1) LIMIT 1',
+            [cleanAcc]
+          );
+          if (dbPending.rows.length > 0) {
+            const row = dbPending.rows[0];
+            pending = {
+              fullName: row.full_name,
+              email: row.email,
+              phone: row.phone,
+              passwordHash: row.password_hash,
+              otpCode: String(row.otp_code).trim(),
+              otpExpiresAt: new Date(row.otp_expires_at).getTime(),
+            };
+          }
+        } catch (e) {}
+      }
 
-      emailService.sendOtpEmail(pending.email, newOtp, 'register').catch((err) => {
-        console.warn('⚠️ Không gửi được email OTP resend register:', err);
-      });
+      if (pending) {
+        const newOtp = generateOtpCode();
+        const newExpMs = Date.now() + 10 * 60 * 1000;
+        pending.otpCode = newOtp;
+        pending.otpExpiresAt = newExpMs;
+        pendingRegistrations.set(cleanAcc, pending);
+        try {
+          await pool.query(
+            'UPDATE pending_registrations SET otp_code = $1, otp_expires_at = $2 WHERE LOWER(email) = LOWER($3)',
+            [newOtp, new Date(newExpMs), cleanAcc]
+          );
+        } catch (e) {}
 
-      res.status(200).json({
-        message: `Đã gửi lại mã xác thực OTP 6 chữ số đến email ${pending.email}.`,
-        account: pending.email,
-      });
-      return;
+        await Promise.race([
+          emailService.sendOtpEmail(pending.email, newOtp, 'register'),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000)),
+        ]).catch((err) => {
+          console.warn('⚠️ Không gửi được email OTP resend register:', err);
+        });
+
+        res.status(200).json({
+          message: `Đã gửi lại mã xác thực OTP 6 chữ số đến email ${pending.email}.`,
+          account: pending.email,
+        });
+        return;
+      }
     }
 
     const userRes = await pool.query(
