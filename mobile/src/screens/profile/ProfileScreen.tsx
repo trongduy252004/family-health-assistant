@@ -66,7 +66,7 @@ export const ProfileScreen: React.FC = () => {
   const { user, refreshProfile, logout } = useAuth();
   const { activeMember, selfMember } = useFamily();
   const { showSuccess, showError } = useToast();
-  const { isSeniorMode, toggleSeniorMode } = useSeniorMode();
+  const { isSeniorMode, toggleSeniorMode, scaleFont } = useSeniorMode();
   const { isDarkMode, toggleDarkMode, colors: themeColors } = useThemeMode();
   const [loading, setLoading] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -517,19 +517,17 @@ export const ProfileScreen: React.FC = () => {
     );
   };
 
-  const fontScale = isSeniorMode ? 1.25 : 1.0;
-
-  const dynHeaderTitle = { fontSize: Math.round(20 * fontScale) };
-  const dynHeaderSub = { fontSize: Math.round(12 * fontScale) };
-  const dynUserName = { fontSize: Math.round(20 * fontScale) };
-  const dynUserEmail = { fontSize: Math.round(12 * fontScale) };
-  const dynSectionLabel = { fontSize: Math.round(12 * fontScale) };
-  const dynLabel = { fontSize: Math.round(14 * fontScale) };
-  const dynValueHighlight = { fontSize: Math.round(15 * fontScale) };
-  const dynInputSubLabel = { fontSize: Math.round(12 * fontScale) };
-  const dynTextInput = { fontSize: Math.round(14 * fontScale) };
-  const dynActionText = { fontSize: Math.round(14 * fontScale) };
-  const dynSettingSubText = { fontSize: Math.round(12 * fontScale) };
+  const dynHeaderTitle = { fontSize: scaleFont(20) };
+  const dynHeaderSub = { fontSize: scaleFont(12) };
+  const dynUserName = { fontSize: scaleFont(20) };
+  const dynUserEmail = { fontSize: scaleFont(12) };
+  const dynSectionLabel = { fontSize: scaleFont(12) };
+  const dynLabel = { fontSize: scaleFont(14) };
+  const dynValueHighlight = { fontSize: scaleFont(15) };
+  const dynInputSubLabel = { fontSize: scaleFont(12) };
+  const dynTextInput = { fontSize: scaleFont(14) };
+  const dynActionText = { fontSize: scaleFont(14) };
+  const dynSettingSubText = { fontSize: scaleFont(12) };
 
   return (
     <View style={styles.container}>

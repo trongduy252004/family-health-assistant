@@ -19,6 +19,9 @@ const createTransporter = () => {
   if (host.includes('gmail')) {
     return nodemailer.createTransport({
       service: 'gmail',
+      connectionTimeout: 4000,
+      greetingTimeout: 4000,
+      socketTimeout: 5000,
       auth: {
         user: user.trim(),
         pass: cleanPass,
@@ -30,6 +33,9 @@ const createTransporter = () => {
     host,
     port,
     secure: port === 465,
+    connectionTimeout: 4000,
+    greetingTimeout: 4000,
+    socketTimeout: 5000,
     auth: {
       user: user.trim(),
       pass: cleanPass,

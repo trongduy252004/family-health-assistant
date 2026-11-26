@@ -178,8 +178,15 @@ apiClient.interceptors.response.use(
         : JSON.stringify(error.response?.data || '');
     const isRouteMissing404 =
       status === 404 && /Cannot\s+(POST|GET|PUT|DELETE|PATCH)/i.test(rawData);
+    const isMutatingAuthRequest =
+      originalConfig?.url?.includes('/auth/register') ||
+      originalConfig?.url?.includes('/auth/verify-register-otp');
+    const isTimeoutError = error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '');
     const isGatewayOrNetworkError =
-      !error.response || status === 502 || status === 503 || status === 504;
+      (!error.response && !(isMutatingAuthRequest && isTimeoutError)) ||
+      status === 502 ||
+      status === 503 ||
+      status === 504;
 
     if (originalConfig && (isGatewayOrNetworkError || isRouteMissing404)) {
       const currentBase = (originalConfig.baseURL || apiClient.defaults.baseURL || '').replace(/\/+$/, '');

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,9 +15,12 @@ import {
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { CalendarPicker } from '../common/CalendarPicker';
+import { useFamily } from '../../context/FamilyContext';
+import { MyFamilyItem } from '../../types';
 
 import { AppIcon } from '../common/AppIcon';
 export interface ExpenseFormValues {
+  familyMemberId?: string;
   category: string;
   amount: number;
   expenseDate: string; // YYYY-MM-DD
@@ -77,6 +80,64 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   onBack,
   loading = false,
 }) => {
+  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
+
+  const operableFamilies = useMemo(() => {
+    const currentFamId = activeMember?.familyId || null;
+    return families.filter(
+      (f) => (f.family_id || null) === currentFamId && canOperateMember(f)
+    );
+  }, [families, activeMember?.familyId, canOperateMember]);
+
+  const [selectedMember, setSelectedMember] = useState<{
+    memberId: string;
+    displayName: string;
+    relationship?: string;
+    role?: string;
+  } | null>(null);
+  const [showMemberModal, setShowMemberModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (activeMember && canOperateMember(activeMember)) {
+      setSelectedMember({
+        memberId: activeMember.memberId,
+        displayName: activeMember.displayName,
+        relationship: activeMember.relationship,
+        role: activeMember.role,
+      });
+    } else if (operableFamilies.length > 0) {
+      setSelectedMember({
+        memberId: operableFamilies[0].member_id,
+        displayName: operableFamilies[0].display_name,
+        relationship: operableFamilies[0].relationship,
+        role: operableFamilies[0].role,
+      });
+    }
+  }, [activeMember?.memberId, operableFamilies.length]);
+
+  const handleSelectMember = (item: MyFamilyItem) => {
+    setSelectedMember({
+      memberId: item.member_id,
+      displayName: item.display_name,
+      relationship: item.relationship,
+      role: item.role,
+    });
+    setActiveMember({
+      memberId: item.member_id,
+      displayName: item.display_name,
+      familyId: item.family_id,
+      familyName: item.family_name,
+      role: item.role,
+      relationship: item.relationship,
+      userId: item.user_id,
+      dateOfBirth: item.date_of_birth,
+      isDependent: item.is_dependent,
+      managedBy: item.managed_by,
+      managerIds: item.manager_ids || item.managerIds,
+    });
+    setShowMemberModal(false);
+  };
+
   const [category, setCategory] = useState<string>(initialValues?.category || 'Khám bệnh');
   const [rawAmount, setRawAmount] = useState<string>(
     initialValues?.amount ? String(initialValues.amount) : ''
@@ -178,6 +239,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     if (hasError) return;
 
     await onSubmit({
+      familyMemberId: selectedMember?.memberId || activeMember?.memberId,
       category,
       amount: numAmount,
       expenseDate,
@@ -212,6 +274,33 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
 
         {/* Main Card Container */}
         <View style={styles.mainCard}>
+          {/* FIELD 0: Chọn thành viên gia đình */}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.fieldLabel}>Thành viên chi trả / khám bệnh</Text>
+            <TouchableOpacity
+              style={styles.memberSelectorCard}
+              onPress={() => setShowMemberModal(true)}
+              activeOpacity={0.75}
+            >
+              <View style={styles.memberAvatarCircle}>
+                <Text style={styles.memberAvatarText}>
+                  {selectedMember?.displayName
+                    ? selectedMember.displayName.trim().slice(0, 1).toUpperCase()
+                    : 'T'}
+                </Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.memberSubTitle}>Thành viên</Text>
+                <Text style={styles.memberDisplayName} numberOfLines={1}>
+                  {selectedMember?.displayName || activeMember?.displayName || 'Chọn thành viên'}
+                </Text>
+              </View>
+              <View style={styles.memberChangeBadge}>
+                <Text style={styles.memberChangeText}>Đổi ▾</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+
           {/* FIELD 1: Chọn loại chi phí */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Chọn loại chi phí</Text>
@@ -342,6 +431,74 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           </TouchableOpacity>
         </View>
       </ScrollView>
+
+      {/* Modal Chọn thành viên */}
+      <Modal
+        visible={showMemberModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowMemberModal(false)}
+      >
+        <TouchableOpacity
+          style={styles.modalOverlay}
+          activeOpacity={1}
+          onPress={() => setShowMemberModal(false)}
+        >
+          <TouchableWithoutFeedback>
+            <View style={styles.categoryModalCard}>
+              <View style={styles.memberPickerHeader}>
+                <Text style={styles.memberPickerTitle}>Chọn thành viên</Text>
+                <TouchableOpacity onPress={() => setShowMemberModal(false)}>
+                  <Text style={styles.memberPickerCloseText}>Đóng</Text>
+                </TouchableOpacity>
+              </View>
+              <ScrollView style={{ maxHeight: 320 }}>
+                {operableFamilies.map((item) => {
+                  const isSelected = selectedMember?.memberId === item.member_id;
+                  const roleLabel =
+                    item.role === 'owner'
+                      ? 'Trưởng nhóm'
+                      : item.role === 'deputy'
+                        ? 'Phó nhóm'
+                        : item.is_dependent
+                          ? 'Thành viên phụ thuộc'
+                          : 'Thành viên';
+                  return (
+                    <TouchableOpacity
+                      key={item.member_id}
+                      style={[
+                        styles.memberPickerOption,
+                        isSelected && styles.memberPickerOptionActive,
+                      ]}
+                      onPress={() => handleSelectMember(item)}
+                    >
+                      <View style={styles.memberPickerAvatar}>
+                        <Text style={styles.memberPickerAvatarText}>
+                          {(item.display_name || '?').trim().slice(0, 1).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[
+                            styles.memberPickerName,
+                            isSelected && styles.memberPickerNameActive,
+                          ]}
+                        >
+                          {item.display_name}
+                        </Text>
+                        <Text style={styles.memberPickerRole}>
+                          {item.relationship ? `${item.relationship} • ${roleLabel}` : roleLabel}
+                        </Text>
+                      </View>
+                      {isSelected && <AppIcon name="check" style={styles.checkmarkIcon} standalone />}
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* Modal Chọn loại chi phí */}
       <Modal
@@ -524,6 +681,109 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  memberSelectorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0FDF4',
+    borderWidth: 1,
+    borderColor: '#A7F3D0',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  memberAvatarCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#059669',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  memberAvatarText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  memberSubTitle: {
+    fontSize: 11,
+    color: '#047857',
+    fontWeight: '600',
+  },
+  memberDisplayName: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#064E3B',
+  },
+  memberChangeBadge: {
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#86EFAC',
+  },
+  memberChangeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  memberPickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  memberPickerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#111827',
+  },
+  memberPickerCloseText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#059669',
+  },
+  memberPickerOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  memberPickerOptionActive: {
+    backgroundColor: '#ECFDF5',
+  },
+  memberPickerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#D1FAE5',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 10,
+  },
+  memberPickerAvatarText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#047857',
+  },
+  memberPickerName: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  memberPickerNameActive: {
+    fontWeight: '700',
+    color: '#059669',
+  },
+  memberPickerRole: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 2,
   },
   dropdownValueText: {
     fontSize: 15,

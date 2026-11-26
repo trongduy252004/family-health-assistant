@@ -23,7 +23,7 @@ import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { refreshProfile } = useAuth();
+  const { refreshProfile, loginWithResponse } = useAuth();
   const { showSuccess, showError } = useToast();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -64,6 +64,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   }, [showOtpModal]);
 
   const handleRegister = async () => {
+    if (loading) return;
     if (!fullName.trim()) {
       showError('Vui lòng nhập họ và tên.');
       return;
@@ -107,12 +108,13 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
 
       if (res.requiresOtp || res.requireOtp || res.otpCode || res.previewOtp) {
         setPreviewOtp(res.otpCode || res.previewOtp || '');
+        setOtpCode('');
         setCountdown(60);
         setShowOtpModal(true);
-        showSuccess('Mã OTP đã được tạo, vui lòng kiểm tra!');
+        showSuccess('Đăng ký thành công! Vui lòng nhập mã OTP 6 chữ số để kích hoạt tài khoản.');
       } else {
-        showSuccess('Đăng ký thành công!');
-        await refreshProfile();
+        showSuccess('Đăng ký tài khoản thành công!');
+        await loginWithResponse(res);
       }
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'Đăng ký thất bại. Email/Số điện thoại có thể đã được sử dụng.';
@@ -124,6 +126,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleVerifyOtp = async (codeToVerify?: string) => {
+    if (otpLoading) return;
     const code = codeToVerify || otpCode;
     if (code.length !== 6) {
       showError('Vui lòng nhập đủ 6 chữ số OTP');
@@ -131,11 +134,11 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
     }
     setOtpLoading(true);
     try {
-      const targetAccount = email.trim() || phone.trim();
-      await authService.verifyRegisterOtp(targetAccount, code);
+      const targetAccount = email.trim().toLowerCase() || phone.trim();
+      const res = await authService.verifyRegisterOtp(targetAccount, code);
       setShowOtpModal(false);
-      showSuccess('Xác thực OTP thành công! Chào mừng bạn.');
-      await refreshProfile();
+      showSuccess('Đăng ký và kích hoạt tài khoản thành công! Chào mừng bạn.');
+      await loginWithResponse(res);
     } catch (err: any) {
       showError(err?.response?.data?.message || 'Mã OTP không hợp lệ hoặc đã hết hạn');
     } finally {

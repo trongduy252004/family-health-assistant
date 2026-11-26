@@ -54,7 +54,7 @@ export const typography: Record<string, TextStyle> = {
 };
 
 export const applySeniorTypography = (isSeniorMode: boolean) => {
-  const scale = isSeniorMode ? 1.3 : 1.0;
+  const scale = isSeniorMode ? 1.25 : 1.0;
   Object.keys(baseTypography).forEach((key) => {
     const base = baseTypography[key];
     typography[key] = {

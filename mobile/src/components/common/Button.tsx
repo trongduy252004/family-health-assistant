@@ -96,13 +96,13 @@ export const Button: React.FC<ButtonProps> = ({
       color = colors.textMuted;
     }
 
-    let fontSize = typography.bodyBold.fontSize;
-    if (size === 'sm') fontSize = typography.caption.fontSize;
-    if (size === 'lg') fontSize = typography.button.fontSize;
+    let fontSize = 14;
+    if (size === 'sm') fontSize = 12;
+    if (size === 'lg') fontSize = 16;
 
     return {
       color,
-      fontSize: scaleFont(fontSize || 14),
+      fontSize: scaleFont(fontSize),
       fontWeight: '600',
     };
   };

@@ -38,17 +38,16 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     if (existingUser.rows.length > 0) {
       const u = existingUser.rows[0];
-      const hasMemberRes = await pool.query('SELECT id FROM family_members WHERE user_id = $1 LIMIT 1', [u.id]);
-      const alreadyActiveAccount = u.is_verified || hasMemberRes.rows.length > 0;
       const emailMatchedOther = u.email && u.email.toLowerCase() !== cleanEmail;
       const conflictingAccount = existingUser.rows.length > 1 || emailMatchedOther;
 
-      if (alreadyActiveAccount || conflictingAccount) {
-        const isEmailTaken = existingUser.rows.some((r: any) => r.email && r.email.toLowerCase() === cleanEmail);
+      if (u.is_verified || conflictingAccount) {
+        const isEmailTaken = existingUser.rows.some((r: any) => r.email && r.email.toLowerCase() === cleanEmail && r.is_verified);
         res.status(409).json({
-          message: isEmailTaken
-            ? 'Email này đã được đăng ký trên hệ thống. Vui lòng sử dụng Email khác hoặc đăng nhập.'
-            : 'Số điện thoại này đã được sử dụng cho một tài khoản khác trên hệ thống.',
+          message:
+            isEmailTaken || !emailMatchedOther
+              ? 'Email này đã được đăng ký trên hệ thống. Vui lòng sử dụng Email khác hoặc đăng nhập.'
+              : 'Số điện thoại này đã được sử dụng cho một tài khoản khác trên hệ thống.',
         });
         return;
       }
@@ -63,14 +62,19 @@ export const register = async (req: Request, res: Response): Promise<void> => {
         [cleanFullName, cleanPhone, passwordHash, otpCode, otpExpiresAt, u.id]
       );
 
-      await emailService.sendOtpEmail(cleanEmail, otpCode, 'register');
+      // Gửi email OTP bất đồng bộ để phản hồi ngay lập tức, tránh vượt quá timeout 15s của client dẫn đến retry báo trùng email
+      emailService.sendOtpEmail(cleanEmail, otpCode, 'register').catch((err) => {
+        console.warn('⚠️ Không gửi được email OTP re-register:', err);
+      });
 
       console.log(`🔑 [OTP RE-REGISTER]: Mã OTP mới của ${cleanEmail} là: ${otpCode}`);
 
       res.status(200).json({
         message: `Mã xác thực OTP đã được gửi đến email ${cleanEmail}. Vui lòng nhập mã để hoàn tất đăng ký.`,
         requiresOtp: true,
+        requireOtp: true,
         account: cleanEmail,
+        otpCode,
         previewOtp: otpCode,
       });
       return;
@@ -89,8 +93,20 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
     const newUser = result.rows[0];
 
-    // Gửi email OTP thực tế qua nodemailer
-    await emailService.sendOtpEmail(cleanEmail, otpCode, 'register');
+    // Tạo luôn hồ sơ cá nhân độc lập và cấp JWT token để đăng ký xong có thể vào thẳng trang Thiết lập hồ sơ / Trang chủ
+    const checkMem = await pool.query('SELECT id FROM family_members WHERE user_id = $1 LIMIT 1', [newUser.id]);
+    if (checkMem.rows.length === 0) {
+      await pool.query(
+        `INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)
+         VALUES (NULL, $1, $2, 'member', FALSE, 'Bản thân')`,
+        [newUser.id, newUser.full_name]
+      );
+    }
+
+    // Gửi email OTP bất đồng bộ (không chặn phản hồi HTTP)
+    emailService.sendOtpEmail(cleanEmail, otpCode, 'register').catch((err) => {
+      console.warn('⚠️ Không gửi được email OTP register:', err);
+    });
 
     console.log(`🔑 [OTP REGISTER]: Mã OTP của ${cleanEmail} là: ${otpCode}`);
 

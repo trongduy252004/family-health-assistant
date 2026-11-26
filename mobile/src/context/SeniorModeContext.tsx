@@ -2,6 +2,21 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { applySeniorTypography } from '../theme/typography';
 
+export const SENIOR_FONT_SCALE = 1.25;
+export const SENIOR_SPACING_SCALE = 1.2;
+
+let currentSeniorModeState = false;
+export const getGlobalSeniorMode = () => currentSeniorModeState;
+
+const syncGlobalSeniorMode = (enabled: boolean) => {
+  currentSeniorModeState = enabled;
+  (globalThis as any).__FHA_SENIOR_MODE__ = enabled;
+  applySeniorTypography(enabled);
+  if (typeof document !== 'undefined' && document.documentElement) {
+    document.documentElement.dataset.seniorMode = enabled ? 'true' : 'false';
+  }
+};
+
 interface SeniorModeContextType {
   isSeniorMode: boolean;
   toggleSeniorMode: () => void;
@@ -24,45 +39,49 @@ export const SeniorModeProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       try {
         const saved = await SecureStore.getItemAsync('fha_senior_mode');
         if (saved === 'true') {
+          syncGlobalSeniorMode(true);
           setIsSeniorMode(true);
-          applySeniorTypography(true);
+          return;
         }
-      } catch (e) {
-        try {
-          if (typeof localStorage !== 'undefined') {
-            const webSaved = localStorage.getItem('fha_senior_mode');
-            if (webSaved === 'true') {
-              setIsSeniorMode(true);
-              applySeniorTypography(true);
-            }
+      } catch (e) {}
+      try {
+        if (typeof localStorage !== 'undefined') {
+          const webSaved = localStorage.getItem('fha_senior_mode');
+          if (webSaved === 'true') {
+            syncGlobalSeniorMode(true);
+            setIsSeniorMode(true);
           }
-        } catch (err) {}
-      }
+        }
+      } catch (err) {}
     };
     loadMode();
   }, []);
 
   const toggleSeniorMode = async () => {
     const nextState = !isSeniorMode;
+    syncGlobalSeniorMode(nextState);
     setIsSeniorMode(nextState);
-    applySeniorTypography(nextState);
     try {
       await SecureStore.setItemAsync('fha_senior_mode', nextState ? 'true' : 'false');
-    } catch (e) {
-      try {
-        if (typeof localStorage !== 'undefined') {
-          localStorage.setItem('fha_senior_mode', nextState ? 'true' : 'false');
-        }
-      } catch (err) {}
-    }
+    } catch (e) {}
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('fha_senior_mode', nextState ? 'true' : 'false');
+      }
+    } catch (err) {}
   };
 
   const scaleFont = (baseSize: number) => {
-    return isSeniorMode ? Math.round(baseSize * 1.3) : baseSize;
+    const val = isSeniorMode ? Math.round(baseSize * SENIOR_FONT_SCALE) : baseSize;
+    if (isSeniorMode) {
+      // Đánh dấu bằng phần thập phân 0.01 để interceptor toàn cục nhận biết giá trị đã được scale qua scaleFont()
+      return val + 0.01;
+    }
+    return val;
   };
 
   const scaleSpacing = (baseSpacing: number) => {
-    return isSeniorMode ? Math.round(baseSpacing * 1.25) : baseSpacing;
+    return isSeniorMode ? Math.round(baseSpacing * SENIOR_SPACING_SCALE) : baseSpacing;
   };
 
   return (

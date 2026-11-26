@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View, Platform } from 'react-native';
+import { StyleSheet, View, Platform, Text, TextInput } from 'react-native';
 import { enableScreens } from 'react-native-screens';
 
 if (Platform.OS === 'web') {
@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
-import { SeniorModeProvider } from './src/context/SeniorModeContext';
+import { SeniorModeProvider, useSeniorMode, SENIOR_FONT_SCALE } from './src/context/SeniorModeContext';
 import { ThemeProvider, useThemeMode } from './src/context/ThemeContext';
 import { NotificationProvider, useNotifications } from './src/context/NotificationContext';
 import { NotificationModal } from './src/components/common/NotificationModal';
@@ -21,6 +21,53 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 import { useFonts } from 'expo-font';
 import { APP_ICON_FONT } from './src/components/common/AppIcon';
+
+// Thiết lập interceptor toàn cục cho Text và TextInput để Chế độ người cao tuổi
+// tự động phóng chữ đồng bộ trên TẤT CẢ màn hình, modal và component trong ứng dụng
+const installSeniorModeGlobalInterceptor = () => {
+  const g = globalThis as any;
+  if (g.__FHA_SENIOR_INTERCEPTOR_INSTALLED__) return;
+  g.__FHA_SENIOR_INTERCEPTOR_INSTALLED__ = true;
+
+  const origCreateElement = React.createElement;
+
+  (React as any).createElement = function (type: any, props: any, ...children: any[]) {
+    if (g.__FHA_SENIOR_MODE__ && props && (type === Text || type === TextInput || type?.displayName === 'Text' || type?.displayName === 'TextInput')) {
+      const noScale = props.dataSet?.noSeniorScale === 'true';
+      if (!noScale) {
+        const flat = StyleSheet.flatten(props.style) || {};
+        const rawFontSize = typeof flat.fontSize === 'number' ? flat.fontSize : 14;
+        // Nếu fontSize đã được gọi qua scaleFont() (có phần dư 0.01), giữ nguyên và làm tròn
+        const alreadyScaledByHook = Math.abs((rawFontSize % 1) - 0.01) < 0.002;
+
+        if (alreadyScaledByHook) {
+          const cleanSize = Math.round(rawFontSize);
+          const cleanOverride: any = { fontSize: cleanSize };
+          if (typeof flat.lineHeight === 'number' && Math.abs((flat.lineHeight % 1) - 0.01) < 0.002) {
+            cleanOverride.lineHeight = Math.round(flat.lineHeight);
+          }
+          props = {
+            ...props,
+            style: [props.style, cleanOverride],
+          };
+        } else if (rawFontSize > 0 && rawFontSize <= 36) {
+          const scaledFontSize = Math.round(rawFontSize * SENIOR_FONT_SCALE);
+          const scaledOverride: any = { fontSize: scaledFontSize };
+          if (typeof flat.lineHeight === 'number') {
+            scaledOverride.lineHeight = Math.round(flat.lineHeight * SENIOR_FONT_SCALE);
+          }
+          props = {
+            ...props,
+            style: [props.style, scaledOverride],
+          };
+        }
+      }
+    }
+    return origCreateElement.apply(this, [type, props, ...children] as any);
+  };
+};
+
+installSeniorModeGlobalInterceptor();
 
 function GlobalAlarmOverlay() {
   const { activeAlarm, closeAlarm, checkInAlarm, skipAlarm, snoozeAlarm } = useNotifications();
@@ -38,9 +85,11 @@ function GlobalAlarmOverlay() {
 
 function AppFrame() {
   const { isDarkMode } = useThemeMode();
+  const { isSeniorMode } = useSeniorMode();
 
   return (
     <View
+      key={isSeniorMode ? 'senior-mode-on' : 'senior-mode-off'}
       style={[
         Platform.OS === 'web' ? styles.webFrame : styles.mobileFrame,
         { backgroundColor: colors.background }

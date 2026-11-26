@@ -188,7 +188,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [medQuantity, setMedQuantity] = useState('');
   const [medUsage, setMedUsage] = useState('');
   const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
-  const [medCreateReminder, setMedCreateReminder] = useState<boolean>(true);
+  const [medCreateReminder, setMedCreateReminder] = useState<boolean>(false);
   const [medStartDate, setMedStartDate] = useState<Date>(new Date());
   const [medReminderTimes, setMedReminderTimes] = useState<string[]>(['08:00', '20:00']);
   const [medFrequencyType, setMedFrequencyType] = useState<FrequencyType>('daily');
@@ -508,7 +508,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
               timing: schedule.timing,
               instructions: schedule.instructions,
               startDate: formatDateISO(baseDate),
-              createReminder: true,
+              createReminder: false,
               reminderTimes: schedule.reminderTimes,
               reminderFrequency: 'daily',
               hasEndDate: Boolean(schedule.days),
@@ -538,7 +538,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         const defEnd = new Date(nowD);
         defEnd.setDate(defEnd.getDate() + 7);
         setMedEndDate(defEnd);
-        setMedCreateReminder(true);
+        setMedCreateReminder(false);
         setMedHasEndDate(false);
         setMedReminderTimes(['08:00', '20:00']);
         setMedFrequencyType('daily');
@@ -717,7 +717,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setMedName('');
     setMedQuantity('');
     setMedUsage('');
-    setMedCreateReminder(true);
+    setMedCreateReminder(false);
     setMedReminderTimes(['08:00', '20:00']);
     setMedFrequencyType('daily');
     setMedHasEndDate(false);
@@ -784,7 +784,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           hasEndDate: Boolean(days),
           endDateDays: days,
           endDate: days ? formatDateISO(endD) : undefined,
-          createReminder: true,
+          createReminder: false,
           reminderTimes: schedule.reminderTimes,
           reminderFrequency: 'daily',
           enableNotification: true,
@@ -1660,23 +1660,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   <View style={styles.divider} />
                   <View style={styles.inputGroupRow}>
                     <Text style={styles.rowLabel}>{recordType === 'inpatient' ? 'Chẩn đoán ra viện' : 'Chẩn đoán'}</Text>
-                    <View style={styles.diagnosisRow}>
-                      <TextInput
-                        style={[styles.textInputFull, { flex: 1 }, aiFilled.has('diagnosis') && styles.aiFilledInput]}
-                        placeholder="Tăng huyết áp độ 1"
-                        placeholderTextColor="#A0AEC0"
-                        value={preliminaryDiagnosis}
-                        onChangeText={setPreliminaryDiagnosis}
-                      />
-                      <TextInput
-                        style={[styles.textInputFull, styles.icdInput, aiFilled.has('icd') && styles.aiFilledInput]}
-                        placeholder="ICD"
-                        placeholderTextColor="#A0AEC0"
-                        autoCapitalize="characters"
-                        value={icdCode}
-                        onChangeText={(v) => setIcdCode(v.toUpperCase().slice(0, 8))}
-                      />
-                    </View>
+                    <TextInput
+                      style={[styles.textInputFull, aiFilled.has('diagnosis') && styles.aiFilledInput]}
+                      placeholder="Tăng huyết áp độ 1"
+                      placeholderTextColor="#A0AEC0"
+                      value={preliminaryDiagnosis}
+                      onChangeText={setPreliminaryDiagnosis}
+                    />
                   </View>
                   <View style={styles.divider} />
                 </>
@@ -2207,23 +2197,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   <View style={styles.divider} />
                   <View style={styles.inputGroupRow}>
                     <Text style={styles.rowLabel}>Chẩn đoán (nếu có)</Text>
-                    <View style={styles.diagnosisRow}>
-                      <TextInput
-                        style={[styles.textInputFull, { flex: 1 }, aiFilled.has('diagnosis') && styles.aiFilledInput]}
-                        placeholder="Đái tháo đường type 2"
-                        placeholderTextColor="#A0AEC0"
-                        value={preliminaryDiagnosis}
-                        onChangeText={setPreliminaryDiagnosis}
-                      />
-                      <TextInput
-                        style={[styles.textInputFull, styles.icdInput, aiFilled.has('icd') && styles.aiFilledInput]}
-                        placeholder="ICD"
-                        placeholderTextColor="#A0AEC0"
-                        autoCapitalize="characters"
-                        value={icdCode}
-                        onChangeText={(v) => setIcdCode(v.toUpperCase().slice(0, 8))}
-                      />
-                    </View>
+                    <TextInput
+                      style={[styles.textInputFull, aiFilled.has('diagnosis') && styles.aiFilledInput]}
+                      placeholder="Đái tháo đường type 2"
+                      placeholderTextColor="#A0AEC0"
+                      value={preliminaryDiagnosis}
+                      onChangeText={setPreliminaryDiagnosis}
+                    />
                   </View>
                 </>
               ) : null}

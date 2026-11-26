@@ -59,6 +59,7 @@ export const AppIcon: React.FC<AppIconProps> = ({ name, size, color, style, stan
       importantForAccessibility={accessibilityLabel ? 'auto' : 'no-hide-descendants'}
       allowFontScaling={false}
       selectable={false}
+      {...({ dataSet: { noSeniorScale: 'true' } } as any)}
       style={[
         style,
         styles.base,
