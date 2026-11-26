@@ -80,8 +80,13 @@ config.server = {
             }
           );
 
-          localReq.on('error', () => {
-            proxyToCloud();
+          localReq.on('error', (err) => {
+            if (err && err.code === 'ECONNREFUSED') {
+              proxyToCloud();
+            } else if (!res.headersSent) {
+              res.writeHead(502, { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify({ message: 'Lỗi kết nối với máy chủ Backend cục bộ.', error: err.message }));
+            }
           });
 
           if (bodyBuffer.length > 0) localReq.write(bodyBuffer);

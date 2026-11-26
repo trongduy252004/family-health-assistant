@@ -9,6 +9,7 @@ import {
   Image,
 } from 'react-native';
 import { useFamily } from '../../context/FamilyContext';
+import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatAgeAndDob } from '../../utils/datetime';
 
@@ -19,7 +20,8 @@ interface MemberSelectorBarProps {
 }
 
 export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress, style }) => {
-  const { families, activeMember, setActiveMember, canOperateMember } = useFamily();
+  const { user } = useAuth();
+  const { families, activeMember, selfMember, setActiveMember, canOperateMember } = useFamily();
 
   const sortedFamilies = React.useMemo(() => {
     if (!families) return [];
@@ -56,11 +58,18 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
           const avatarUri = (m as any).avatar_url || (m as any).avatarUrl || (m as any).avatar;
           const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
-          let roleOrRel = m.role === 'owner'
-            ? (m.relationship || 'Trưởng nhóm')
-            : (m.relationship && m.relationship !== 'Thành viên'
-              ? m.relationship
-              : (m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'));
+          const isSelfMember = Boolean(
+            (user?.id && (m as any).user_id && String((m as any).user_id).toLowerCase() === String(user.id).toLowerCase()) ||
+            (selfMember?.member_id && m.member_id === selfMember.member_id)
+          );
+
+          let roleOrRel = isSelfMember
+            ? 'Bạn'
+            : m.role === 'owner'
+              ? (m.relationship || 'Trưởng nhóm')
+              : (m.relationship && m.relationship !== 'Thành viên'
+                ? m.relationship
+                : (m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'));
 
           return (
             <TouchableOpacity

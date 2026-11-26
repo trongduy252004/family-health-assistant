@@ -656,7 +656,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
     families.some((f) => Boolean(f.family_id))
   );
   const currentInviteCode = families.find((f) => f.family_id === activeMember?.familyId)?.invite_code || '';
-  const currentFamilyName = activeMember?.familyName || '';
+  const rawFamilyName = activeMember?.familyName || families.find((f) => f.family_id === activeMember?.familyId)?.family_name || '';
+  const currentFamilyName = rawFamilyName.replace(/\s*\([^)]*\)\s*$/g, '').trim() || rawFamilyName;
 
   // Danh sách các thành viên hợp lệ có thể kế nhiệm chức Trưởng nhóm (Độc lập, có tài khoản riêng, không phải người phụ thuộc)
   const eligibleSuccessors = React.useMemo(() => {
@@ -981,14 +982,6 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                       {currentFamilyName || 'Gia đình của tôi'}
                     </Text>
                   </View>
-                  {currentInviteCode ? (
-                    <View style={styles.groupCodeBadge}>
-                      <Text style={styles.groupCodeLabel}>MÃ NHÓM</Text>
-                      <Text style={styles.groupCodeValue}>
-                        {currentInviteCode}
-                      </Text>
-                    </View>
-                  ) : null}
                 </View>
               </View>
             ) : (

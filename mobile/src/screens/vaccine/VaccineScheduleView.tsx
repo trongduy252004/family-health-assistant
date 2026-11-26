@@ -51,6 +51,7 @@ import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
 import { VaccineTrackingModal, TrackingDisease } from './VaccineTrackingModal';
 import { useFamily } from '../../context/FamilyContext';
+import { confirmDialog } from '../../utils/confirmDialog';
 import {
   addDaysIso,
   findVaccineIntervalRule,
@@ -902,13 +903,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     setDoseModalNotes(item.notes || '');
   };
 
-  const handleSubmitDoseModal = async (action: 'completed' | 'skipped') => {
-    if (!canEdit) {
-      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
-      return;
-    }
-    if (!selectedDoseItem) return;
-    const item = selectedDoseItem;
+  const executeSubmitDoseModal = async (action: 'completed' | 'skipped', item: VaccineScheduleItem) => {
     const today = new Date().toISOString().slice(0, 10);
     const chosenDate = doseModalDate.trim() || today;
     const finalVaccineName = doseModalVaccineName.trim() || item.vaccine_name;
@@ -1004,6 +999,32 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   };
 
+  const handleSubmitDoseModal = async (action: 'completed' | 'skipped') => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
+    if (!selectedDoseItem) return;
+    const item = selectedDoseItem;
+    const today = new Date().toISOString().slice(0, 10);
+    const chosenDate = doseModalDate.trim() || today;
+    const scheduledKey = item.scheduled_date ? String(item.scheduled_date).slice(0, 10) : '';
+
+    if (action === 'completed' && scheduledKey && (scheduledKey > today || chosenDate < scheduledKey)) {
+      confirmDialog(
+        '⚠️ Cảnh báo chưa đến ngày khuyến nghị',
+        `Mũi tiêm này có ngày khuyến nghị là ${formatVNDate(scheduledKey)} (chưa đến ngày khuyến nghị so với ngày tiêm ${formatVNDate(chosenDate)}). Tiêm sớm hơn khuyến nghị có thể ảnh hưởng hiệu quả miễn dịch. Bạn có chắc chắn muốn xác nhận đã tiêm không?`,
+        () => {
+          executeSubmitDoseModal(action, item);
+        },
+        'Vẫn xác nhận tiêm'
+      );
+      return;
+    }
+
+    await executeSubmitDoseModal(action, item);
+  };
+
   const handleUndoFromModal = async () => {
     if (!selectedDoseItem) return;
     const item = selectedDoseItem;
@@ -1011,11 +1032,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     await handleUndoComplete(item);
   };
 
-  const handleToggleComplete = async (item: VaccineScheduleItem) => {
-    if (!canEdit) {
-      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
-      return;
-    }
+  const executeToggleComplete = async (item: VaccineScheduleItem) => {
     const today = new Date().toISOString().slice(0, 10);
     const prevSchedules = [...schedules];
 
@@ -1088,6 +1105,27 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       setSchedules(prevSchedules);
       showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật trạng thái mũi tiêm.');
     }
+  };
+
+  const handleToggleComplete = async (item: VaccineScheduleItem) => {
+    if (!canEdit) {
+      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const scheduledKey = item.scheduled_date ? String(item.scheduled_date).slice(0, 10) : '';
+    if (scheduledKey && scheduledKey > today) {
+      confirmDialog(
+        '⚠️ Cảnh báo chưa đến ngày khuyến nghị',
+        `Mũi tiêm này có ngày khuyến nghị là ${formatVNDate(scheduledKey)} (chưa đến ngày khuyến nghị). Tiêm sớm hơn khuyến nghị có thể ảnh hưởng hiệu quả miễn dịch. Bạn có chắc chắn muốn xác nhận đã tiêm không?`,
+        () => {
+          executeToggleComplete(item);
+        },
+        'Vẫn xác nhận tiêm'
+      );
+      return;
+    }
+    await executeToggleComplete(item);
   };
 
   const handleUndoComplete = async (item: VaccineScheduleItem) => {

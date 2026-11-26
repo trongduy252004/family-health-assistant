@@ -133,32 +133,50 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   }, [memberReminders, activeMember, families]);
 
   const refreshNotifications = useCallback(async () => {
-    // Thu thập danh sách các thành viên cần nhận thông báo:
-    // 1. Thành viên activeMember hiện tại (nếu có)
-    // 2. TẤT CẢ các thành viên phụ thuộc mà user đang quản lý / chăm sóc (managed_by hoặc nằm trong manager_ids)
+    // Thu thập danh sách các thành viên cần nhận thông báo cho tài khoản đang đăng nhập:
+    // 1. Chính bản thân tài khoản đang đăng nhập (selfMember)
+    // 2. Các thành viên phụ thuộc mà tài khoản đang đăng nhập chịu trách nhiệm quản lý / chăm sóc (managed_by hoặc manager_ids)
+    // (KHÔNG lấy thông báo của các thành viên khác khi người dùng chỉ đang bấm xem hồ sơ của họ)
     const targets: { memberId: string; displayName: string; isDependent: boolean; isSelf: boolean }[] = [];
     const addedIds = new Set<string>();
 
-    if (activeMember?.memberId) {
+    const myUserId = user?.id ? String(user.id).toLowerCase() : '';
+    const myMemberId = selfMember?.member_id ? String(selfMember.member_id).toLowerCase() : '';
+
+    // 1. Thêm chính bản thân người dùng đang đăng nhập
+    if (selfMember?.member_id) {
+      targets.push({
+        memberId: selfMember.member_id,
+        displayName: selfMember.display_name || user?.fullName || user?.full_name || 'Bạn',
+        isDependent: false,
+        isSelf: true,
+      });
+      addedIds.add(selfMember.member_id);
+    } else if (
+      activeMember?.memberId &&
+      (!activeMember.familyId ||
+        (myUserId && activeMember.userId && String(activeMember.userId).toLowerCase() === myUserId))
+    ) {
       targets.push({
         memberId: activeMember.memberId,
-        displayName: activeMember.displayName || 'Thành viên',
-        isDependent: Boolean((activeMember as any).isDependent || (activeMember as any).is_dependent),
+        displayName: activeMember.displayName || user?.fullName || user?.full_name || 'Bạn',
+        isDependent: false,
         isSelf: true,
       });
       addedIds.add(activeMember.memberId);
     }
 
-    const myUserId = user?.id;
-    const myMemberId = selfMember?.member_id;
-
+    // 2. Thêm các thành viên phụ thuộc mà tài khoản đang đăng nhập trực tiếp chịu trách nhiệm quản lý
     if (families && families.length > 0) {
       families.forEach((fam) => {
         if (!fam.is_dependent) return;
-        const mgrIds: string[] = fam.manager_ids || [];
+        const managedBy = String(fam.managed_by || '').toLowerCase();
+        const mgrIds: string[] = (fam.manager_ids || fam.managerIds || []).map((id: any) =>
+          String(id).toLowerCase()
+        );
         const isManager =
-          (myUserId && fam.managed_by === myUserId) ||
-          (myMemberId && fam.managed_by === myMemberId) ||
+          (myUserId && managedBy === myUserId) ||
+          (myMemberId && managedBy === myMemberId) ||
           (myUserId && mgrIds.includes(myUserId)) ||
           (myMemberId && mgrIds.includes(myMemberId));
 
@@ -786,6 +804,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           if (diffMin >= 0 && diffMin <= 10) {
             alarmedKeysRef.current.add(alarmKey);
 
+            const remMemberId = (rem as any).family_member_id || (rem as any).familyMemberId;
+            const remMember = families?.find((f) => f.member_id === remMemberId);
             const isMed = rem.reminder_type === 'medication';
             const alarmPayload = {
               id: notifId,
@@ -794,7 +814,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               time: shortTime,
               type: rem.reminder_type || 'medication',
               dosage: rem.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
-              memberName: activeMember?.displayName || 'Thành viên',
+              memberName: remMember?.display_name || selfMember?.display_name || 'Bạn',
             };
 
             // 1. Kích hoạt thông báo thẳng ra màn hình như báo thức

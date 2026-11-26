@@ -18,6 +18,7 @@ import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
 import { normalizeVaccineDiseaseName } from './normalizeVaccineDiseaseName';
+import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<RootStackParamList, 'VaccineDiseaseDetails'>;
@@ -239,11 +240,8 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     setNotes(item.notes || '');
   };
 
-  const saveRecord = async () => {
-    if (!selected || !administeredDate) {
-      Alert.alert('Thiếu thông tin', 'Vui lòng chọn ngày tiêm thực tế.');
-      return;
-    }
+  const executeSaveRecord = async () => {
+    if (!selected || !administeredDate) return;
     setSaving(true);
     try {
       let updatedItem: VaccineScheduleItem | null = null;
@@ -276,7 +274,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
         setItems((prev) => {
           const exists = prev.some((item) => item.id === updatedItem?.id);
           const next = exists
-            ? prev.map((item) => item.id === updatedItem?.id ? updatedItem : item)
+            ? prev.map((item) => (item.id === updatedItem?.id ? updatedItem : item))
             : [...prev, updatedItem];
           return next.sort((a, b) => Number(a.dose_order) - Number(b.dose_order));
         });
@@ -289,6 +287,39 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     } finally {
       setSaving(false);
     }
+  };
+
+  const saveRecord = async () => {
+    if (!selected || !administeredDate) {
+      Alert.alert('Thiếu thông tin', 'Vui lòng chọn ngày tiêm thực tế.');
+      return;
+    }
+
+    const todayKey = getDateKey(new Date());
+    const scheduledKey = selected.scheduled_date ? String(selected.scheduled_date).slice(0, 10) : '';
+    const order = Number(selected.dose_order) || 1;
+    const isNotYetRecommended =
+      (scheduledKey && (scheduledKey > todayKey || administeredDate < scheduledKey)) ||
+      (order > 1 && !isDose1Completed);
+
+    if (isNotYetRecommended) {
+      const warningText =
+        order > 1 && !isDose1Completed
+          ? `Mũi ${order} chưa đến lịch khuyến nghị do Mũi 1 chưa được ghi nhận tiêm. Bạn có chắc chắn muốn xác nhận đã tiêm mũi này không?`
+          : `Mũi tiêm này có ngày khuyến nghị là ${formatDate(scheduledKey)} (chưa đến ngày khuyến nghị so với ngày tiêm ${formatDate(administeredDate)}). Tiêm sớm hơn lịch khuyến nghị có thể ảnh hưởng hiệu quả miễn dịch. Bạn có chắc chắn muốn xác nhận đã tiêm không?`;
+
+      confirmDialog(
+        '⚠️ Cảnh báo chưa đến ngày khuyến nghị',
+        warningText,
+        () => {
+          executeSaveRecord();
+        },
+        'Vẫn xác nhận tiêm'
+      );
+      return;
+    }
+
+    await executeSaveRecord();
   };
 
   const handleRevertShot = async () => {
