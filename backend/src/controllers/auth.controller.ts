@@ -24,13 +24,18 @@ export const register = async (req: Request, res: Response): Promise<void> => {
 
   try {
     const existingUser = await pool.query(
-      'SELECT id, is_verified FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
+      'SELECT id, is_verified, email, phone FROM users WHERE (email IS NOT NULL AND email = $1) OR (phone IS NOT NULL AND phone = $2)',
       [email || null, phone || null]
     );
 
     if (existingUser.rows.length > 0) {
       const u = existingUser.rows[0];
-      if (u.is_verified) {
+      const conflictingAccount =
+        existingUser.rows.length > 1 ||
+        (email && u.email !== email) ||
+        (phone && u.phone !== phone);
+
+      if (u.is_verified || conflictingAccount) {
         res.status(409).json({ message: 'Email hoặc số điện thoại này đã được đăng ký trên hệ thống.' });
         return;
       }

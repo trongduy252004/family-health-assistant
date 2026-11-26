@@ -1677,6 +1677,16 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: [{ db_time: new Date(), db_name: 'family_health_inmemory' }], rowCount: 1 };
   }
 
+  if (sql.includes('SELECT id, is_verified, email, phone FROM users WHERE')) {
+    const email = params[0];
+    const phone = params[1];
+    const found = inMemoryStore.users.filter(
+      (u) => (email && u.email === email) || (phone && u.phone === phone)
+    );
+    const rows = found.map(({ id, is_verified, email, phone }) => ({ id, is_verified, email, phone }));
+    return { rows, rowCount: rows.length };
+  }
+
   if (sql.includes('SELECT id FROM users WHERE')) {
     const email = params[0];
     const phone = params[1];
@@ -1687,39 +1697,60 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('INSERT INTO users')) {
+    const isRegistrationInsert = sql.includes('otp_code') && sql.includes('is_verified');
     const newUser = {
       id: crypto.randomUUID(),
       full_name: params[0],
       email: params[1],
       phone: params[2],
       password_hash: params[3],
-      date_of_birth: params[4] || null,
+      date_of_birth: isRegistrationInsert ? null : params[4] || null,
       gender: null,
       blood_type: null,
       height: null,
       weight: null,
       allergies: null,
       underlying_conditions: null,
-      is_verified: true,
+      otp_code: isRegistrationInsert ? params[4] : null,
+      otp_expires_at: isRegistrationInsert ? params[5] : null,
+      is_verified: !isRegistrationInsert,
       created_at: new Date().toISOString(),
     };
     inMemoryStore.users.push(newUser);
 
-    // Không tự động tạo nhóm gia đình và không tự gán làm Trưởng nhóm khi mới đăng ký tài khoản.
-    // Tạo bản ghi thành viên cá nhân độc lập với family_id = null để lưu trữ dữ liệu cá nhân an toàn.
-    const personalMember = {
-      id: crypto.randomUUID(),
-      family_id: null,
-      user_id: newUser.id,
-      display_name: newUser.full_name,
-      role: 'member',
-      is_dependent: false,
-      relationship: 'Bản thân',
-      joined_at: new Date().toISOString(),
-    };
-    inMemoryStore.familyMembers.push(personalMember as any);
+    if (!isRegistrationInsert) {
+      const personalMember = {
+        id: crypto.randomUUID(),
+        family_id: null,
+        user_id: newUser.id,
+        display_name: newUser.full_name,
+        role: 'member',
+        is_dependent: false,
+        relationship: 'Bản thân',
+        joined_at: new Date().toISOString(),
+      };
+      inMemoryStore.familyMembers.push(personalMember as any);
+    }
+
+    if (isRegistrationInsert) {
+      const { id, full_name, email, phone, created_at } = newUser;
+      return { rows: [{ id, full_name, email, phone, created_at }], rowCount: 1 };
+    }
 
     return { rows: [newUser], rowCount: 1 };
+  }
+
+  if (
+    sql.includes('SELECT * FROM users WHERE (email = $1 OR phone = $1) AND otp_code = $2')
+  ) {
+    const account = String(params[0] || '').toLowerCase().trim();
+    const otpCode = String(params[1] || '').trim();
+    const found = inMemoryStore.users.find(
+      (u) =>
+        ((u.email && u.email.toLowerCase() === account) || u.phone === account) &&
+        u.otp_code === otpCode
+    );
+    return { rows: found ? [found] : [], rowCount: found ? 1 : 0 };
   }
 
   if (
@@ -1779,6 +1810,36 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       user.otp_expires_at = exp;
     }
     return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE users SET is_verified = TRUE')) {
+    const user = inMemoryStore.users.find((u) => u.id === params[0]);
+    if (user) {
+      user.is_verified = true;
+      user.otp_code = null;
+      user.otp_expires_at = null;
+    }
+    return { rows: user ? [user] : [], rowCount: user ? 1 : 0 };
+  }
+
+  if (sql.includes('SELECT id FROM family_members WHERE user_id = $1')) {
+    const found = inMemoryStore.familyMembers.find((member) => member.user_id === params[0]);
+    return { rows: found ? [{ id: found.id }] : [], rowCount: found ? 1 : 0 };
+  }
+
+  if (sql.includes('INSERT INTO family_members (family_id, user_id, display_name, role, is_dependent, relationship)')) {
+    const newMember = {
+      id: crypto.randomUUID(),
+      family_id: params[0],
+      user_id: params[1],
+      display_name: params[2],
+      role: 'member',
+      is_dependent: false,
+      relationship: 'Bản thân',
+      joined_at: new Date().toISOString(),
+    };
+    inMemoryStore.familyMembers.push(newMember as any);
+    return { rows: [newMember], rowCount: 1 };
   }
 
   if (sql.includes('UPDATE users')) {
