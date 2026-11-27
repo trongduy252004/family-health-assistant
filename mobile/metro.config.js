@@ -94,7 +94,7 @@ config.server = {
             localReq.end();
           };
 
-          tryLocalPort(5001, () => tryLocalPort(5000, proxyToCloud));
+          tryLocalPort(5001, proxyToCloud);
         });
         return;
       }

@@ -24,7 +24,6 @@ export const getCandidateBaseUrls = (): string[] => {
     const { hostname, origin } = window.location;
     if (hostname === 'localhost' || hostname === '127.0.0.1') {
       addUrl('http://localhost:5001/api');
-      addUrl('http://localhost:5000/api');
       if (origin) addUrl(`${origin}/api`);
     } else if (origin) {
       addUrl(`${origin}/api`);
@@ -55,7 +54,6 @@ export const getCandidateBaseUrls = (): string[] => {
       } else {
         if (hostOnly) {
           addUrl(`http://${hostOnly}:5001/api`);
-          addUrl(`http://${hostOnly}:5000/api`);
         }
         addUrl(`http://${cleanHost}/api`);
       }

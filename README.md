@@ -102,7 +102,7 @@ Yêu cầu: Node.js 20 trở lên, PostgreSQL (hoặc chuỗi kết nối Postgr
 cd backend
 cp .env.example .env        # điền DATABASE_URL, JWT_SECRET, GEMINI_API_KEY...
 npm install
-npm run dev                 # http://localhost:5000/api
+npm run dev                 # http://localhost:5001/api
 npm run seed                # (tùy chọn) nạp dữ liệu mẫu gia đình 3 thế hệ
 ```
 
@@ -132,7 +132,7 @@ Tạo `backend/.env` theo mẫu `backend/.env.example`.
 
 | Biến | Bắt buộc | Mô tả |
 | :--- | :---: | :--- |
-| `PORT` | Có | Cổng backend, ví dụ `5000` |
+| `PORT` | Có | Cổng backend, ví dụ `5001` |
 | `NODE_ENV` | Có | `development` hoặc `production` |
 | `DATABASE_URL` | Một trong hai | Chuỗi kết nối PostgreSQL đầy đủ |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Một trong hai | Kết nối PostgreSQL theo từng tham số |
