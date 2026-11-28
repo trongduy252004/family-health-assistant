@@ -426,6 +426,8 @@ const styles = StyleSheet.create({
     color: '#FEE2E2',
     fontWeight: '700',
     marginTop: 2,
+    textAlign: 'center',
+    paddingHorizontal: 20,
   },
   quickCallRow: {
     width: '100%',

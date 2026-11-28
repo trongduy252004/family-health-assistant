@@ -694,6 +694,32 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         </View>
       )}
 
+      {/* Chuyển giữa lịch nhắc hằng ngày và lộ trình điều trị theo đợt */}
+      <View style={styles.streamTabBar}>
+        {([
+          { key: 'daily', label: 'Lịch nhắc', count: 0 },
+          { key: 'treatment', label: 'Lộ trình điều trị', count: uncompletedTreatmentCount },
+        ] as const).map((tab) => (
+          <TouchableOpacity
+            key={tab.key}
+            style={[styles.streamTabBtn, activeStream === tab.key && styles.streamTabBtnActive]}
+            onPress={() => setActiveStream(tab.key)}
+            activeOpacity={0.8}
+          >
+            <View style={styles.streamTabContent}>
+              <Text style={[styles.streamTabText, activeStream === tab.key && styles.streamTabTextActive]}>
+                {tab.label}
+              </Text>
+              {tab.count > 0 && (
+                <View style={styles.streamBadge}>
+                  <Text style={styles.streamBadgeText}>{tab.count > 99 ? '99+' : tab.count}</Text>
+                </View>
+              )}
+            </View>
+          </TouchableOpacity>
+        ))}
+      </View>
+
       {/* STREAM 1: LỘ TRÌNH ĐƠN THUỐC THEO ĐỢT (PRESCRIPTION ROADMAP) */}
       {activeStream === 'treatment' && (
         <View style={styles.streamContentWrapper}>

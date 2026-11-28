@@ -79,7 +79,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
   const handleSOSPressIn = () => {
     holdStartTimeRef.current = Date.now();
-    setHoldingSOS(true);
+    // Lớp phủ đếm ngược chỉ hiện khi đã giữ quá 400ms: nếu hiện ngay, trên web lớp phủ chặn sự kiện thả tay
+    // nên chạm nhanh không mở được hộp thoại SOS.
     setSosProgress(0);
     setSosCountdown(3);
     setSosTriggered(false);
@@ -91,6 +92,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
     holdIntervalRef.current = setInterval(() => {
       const elapsed = Date.now() - holdStartTimeRef.current;
+      if (elapsed >= 400) setHoldingSOS(true);
       const progressRatio = Math.min(1, elapsed / HOLD_DURATION);
       setSosProgress(progressRatio);
 
