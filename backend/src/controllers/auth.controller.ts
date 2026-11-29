@@ -135,15 +135,23 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       // Bỏ qua nếu dùng in-memory fallback
     }
 
-    // Gửi email OTP tới Gmail người dùng (chờ tối đa 5 giây để đảm bảo gửi thực tế nhưng không làm treo request)
-    await Promise.race([
+    // Gửi email OTP tới Gmail người dùng (chờ tối đa 12 giây cho HTTPS API / SMTP)
+    const emailSent = await Promise.race([
       emailService.sendOtpEmail(cleanEmail, otpCode, 'register'),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 5000)),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 12000)),
     ]).catch((err) => {
       console.warn('⚠️ Không gửi được email OTP register:', err);
+      return false;
     });
 
-    console.log(`🔑 [OTP REGISTER PENDING]: Mã OTP của ${cleanEmail} là: ${otpCode}`);
+    console.log(`🔑 [OTP REGISTER PENDING]: Mã OTP của ${cleanEmail} là: ${otpCode} (emailSent=${emailSent})`);
+
+    if (!emailSent) {
+      res.status(503).json({
+        message: 'Không thể gửi mã xác thực OTP tới email lúc này (máy chủ thư điện tử đang bận hoặc bị chặn). Vui lòng thử lại sau ít phút.',
+      });
+      return;
+    }
 
     res.status(200).json({
       message: `Mã xác thực OTP 6 chữ số đã được gửi đến email ${cleanEmail}. Vui lòng kiểm tra hộp thư Gmail và nhập mã OTP để hoàn tất tạo tài khoản.`,

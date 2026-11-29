@@ -102,9 +102,9 @@ const createTransporter = () => {
   if (host.includes('gmail')) {
     return nodemailer.createTransport({
       service: 'gmail',
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-      socketTimeout: 5000,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 10000,
       auth: {
         user: user.trim(),
         pass: cleanPass,
@@ -116,14 +116,117 @@ const createTransporter = () => {
     host,
     port,
     secure: port === 465,
-    connectionTimeout: 4000,
-    greetingTimeout: 4000,
-    socketTimeout: 5000,
+    connectionTimeout: 8000,
+    greetingTimeout: 8000,
+    socketTimeout: 10000,
     auth: {
       user: user.trim(),
       pass: cleanPass,
     },
   });
+};
+
+/**
+ * Gửi email qua HTTPS (cổng 443) để hoạt động ổn định trên Railway Cloud (nơi cổng SMTP 25/465/587 bị chặn).
+ * Hỗ trợ lần lượt: Brevo API -> Resend API -> Google Apps Script Webhook.
+ */
+const sendViaHttpsProvider = async (
+  toEmail: string,
+  subject: string,
+  htmlContent: string,
+  fromEmail: string
+): Promise<'sent' | 'not_configured' | 'failed'> => {
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoApiKey) {
+    try {
+      const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': brevoApiKey,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender: { name: 'Family Health Assistant', email: fromEmail },
+          to: [{ email: toEmail }],
+          subject,
+          htmlContent,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (resp.ok) {
+        console.log(`✅ [BREVO HTTPS SENT] Đã gửi OTP thành công tới: ${toEmail}`);
+        return 'sent';
+      }
+      const errText = await resp.text().catch(() => '');
+      console.error(`❌ [BREVO ERROR] Status ${resp.status}: ${errText}`);
+      return 'failed';
+    } catch (err) {
+      console.error('❌ [BREVO EXCEPTION]:', (err as Error).message);
+      return 'failed';
+    }
+  }
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (resendApiKey) {
+    try {
+      const resendFrom = process.env.RESEND_FROM?.trim() || 'Family Health Assistant <onboarding@resend.dev>';
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: resendFrom,
+          to: [toEmail],
+          subject,
+          html: htmlContent,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (resp.ok) {
+        console.log(`✅ [RESEND HTTPS SENT] Đã gửi OTP thành công tới: ${toEmail}`);
+        return 'sent';
+      }
+      const errText = await resp.text().catch(() => '');
+      console.error(`❌ [RESEND ERROR] Status ${resp.status}: ${errText}`);
+      return 'failed';
+    } catch (err) {
+      console.error('❌ [RESEND EXCEPTION]:', (err as Error).message);
+      return 'failed';
+    }
+  }
+
+  const gasWebhookUrl = process.env.GAS_EMAIL_WEBHOOK_URL?.trim();
+  if (gasWebhookUrl) {
+    try {
+      const resp = await fetch(gasWebhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to: toEmail,
+          subject,
+          html: htmlContent,
+          secret: process.env.GAS_EMAIL_SECRET || '',
+        }),
+        redirect: 'follow',
+        signal: AbortSignal.timeout(12000),
+      });
+      if (resp.ok) {
+        console.log(`✅ [GAS HTTPS SENT] Đã gửi OTP thành công tới: ${toEmail}`);
+        return 'sent';
+      }
+      const errText = await resp.text().catch(() => '');
+      console.error(`❌ [GAS WEBHOOK ERROR] Status ${resp.status}: ${errText}`);
+      return 'failed';
+    } catch (err) {
+      console.error('❌ [GAS WEBHOOK EXCEPTION]:', (err as Error).message);
+      return 'failed';
+    }
+  }
+
+  return 'not_configured';
 };
 
 export const emailService = {
@@ -193,18 +296,25 @@ export const emailService = {
       </div>
     `;
 
-    // Nếu chưa cấu hình thông tin SMTP, in ra console và thông báo
+    const fromEmail = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@familyhealth.com';
+
+    // 1. Ưu tiên gửi qua HTTPS API (Brevo / Resend / Google Apps Script) để vượt giới hạn chặn cổng SMTP trên Railway Cloud
+    const httpsStatus = await sendViaHttpsProvider(toEmail, subject, htmlContent, fromEmail);
+    if (httpsStatus === 'sent') {
+      return true;
+    }
+
+    // 2. Fallback sang SMTP trực tiếp (hoạt động ổn định ở local hoặc server cho phép cổng 465/587)
     if (!transporter) {
       console.log(`\n======================================================`);
       console.log(`📧 [EMAIL OTP SIMULATION] Gửi tới: ${toEmail}`);
       console.log(`🔑 Mã OTP 6 chữ số: ${otpCode}`);
-      console.log(`ℹ️ Để gửi email thật tới hòm thư, vui lòng cấu hình SMTP_USER và SMTP_PASS trong file backend/.env`);
+      console.log(`ℹ️ Vui lòng cấu hình BREVO_API_KEY / GAS_EMAIL_WEBHOOK_URL (cho Railway) hoặc SMTP_USER/SMTP_PASS.`);
       console.log(`======================================================\n`);
       return false;
     }
 
     try {
-      const fromEmail = process.env.SMTP_FROM || process.env.SMTP_USER || 'no-reply@familyhealth.com';
       await transporter.sendMail({
         from: `"Family Health Assistant" <${fromEmail}>`,
         to: toEmail,
