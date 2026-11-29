@@ -74,8 +74,8 @@ export const CalendarPicker: React.FC<CalendarPickerProps> = ({
   // Dual Scroll Wheel Modal State
   const [showWheelModal, setShowWheelModal] = useState<boolean>(false);
 
-  const monthScrollRef = useRef<ScrollView>(null);
-  const yearScrollRef = useRef<ScrollView>(null);
+  const monthScrollRef = useRef<any>(null);
+  const yearScrollRef = useRef<any>(null);
 
   const maxDateObj = maxDate ? parseDateISO(maxDate) : null;
   const minDateObj = minDate ? parseDateISO(minDate) : null;

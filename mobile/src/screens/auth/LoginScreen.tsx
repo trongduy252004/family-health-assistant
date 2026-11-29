@@ -198,7 +198,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
       </ScrollView>
 
       {/* Modal Khôi phục tài khoản đã bị xóa (trong vòng 30 ngày) */}
-      <Modal visible={showRestoreModal} animationType="fade" transparent onRequestClose={() => !isRestoring && setShowRestoreModal(false)}>
+      <Modal visible={showRestoreModal} animationType="fade" transparent onRequestClose={() => { if (!isRestoring) setShowRestoreModal(false); }}>
         <TouchableOpacity
           style={styles.modalOverlay}
           activeOpacity={1}
@@ -253,12 +253,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                   <Text style={styles.restoreSubtitle}>
                     Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text>
                   </Text>
-
-                  {restoreOtpPreview ? (
-                    <View style={styles.otpPreviewBadge}>
-                      <Text style={styles.otpPreviewText}>Mã OTP thử nghiệm: <Text style={{ fontWeight: '800' }}>{restoreOtpPreview}</Text></Text>
-                    </View>
-                  ) : null}
 
                   <TextInput
                     style={styles.otpInput}

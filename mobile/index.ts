@@ -15,7 +15,6 @@ if (typeof (globalThis as any).ErrorUtils === 'undefined') {
     guard: (fn: any) => fn,
   };
   (globalThis as any).ErrorUtils = errorUtils;
-  if (typeof global !== 'undefined') (global as any).ErrorUtils = errorUtils;
 }
 
 import { registerRootComponent } from 'expo';

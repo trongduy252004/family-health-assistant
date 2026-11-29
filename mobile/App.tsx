@@ -22,8 +22,47 @@ import { colors } from './src/theme';
 import { useFonts } from 'expo-font';
 import { APP_ICON_FONT } from './src/components/common/AppIcon';
 
-// Thiết lập interceptor toàn cục cho Text và TextInput để Chế độ người cao tuổi
-// tự động phóng chữ đồng bộ trên TẤT CẢ màn hình, modal và component trong ứng dụng
+const DARK_BG_MAP: Record<string, string> = {
+  '#ffffff': '#1E293B',
+  '#fff': '#1E293B',
+  'white': '#1E293B',
+  '#f8fafc': '#0F172A',
+  '#f9fafb': '#0F172A',
+  '#fafafa': '#0F172A',
+  '#f1f5f9': '#334155',
+  '#e2e8f0': '#334155',
+  '#e6f4f1': '#133831',
+  '#f0fdfa': '#112E2C',
+  '#ecfdf5': '#064E3B',
+  '#eff6ff': '#172554',
+  '#fef2f2': '#450A0A',
+  '#fffbeb': '#451A03',
+  '#fefce8': '#422006',
+};
+
+const DARK_BORDER_MAP: Record<string, string> = {
+  '#e2e8f0': '#334155',
+  '#cbd5e1': '#475569',
+  '#f1f5f9': '#334155',
+  '#e5e7eb': '#334155',
+  '#d1d5db': '#475569',
+};
+
+const DARK_TEXT_MAP: Record<string, string> = {
+  '#0f172a': '#F8FAFC',
+  '#1e293b': '#F1F5F9',
+  '#111827': '#F8FAFC',
+  '#1f2937': '#F1F5F9',
+  '#334155': '#E2E8F0',
+  '#374151': '#E2E8F0',
+  '#475569': '#CBD5E1',
+  '#64748b': '#94A3B8',
+  '#000000': '#F8FAFC',
+  '#000': '#F8FAFC',
+  'black': '#F8FAFC',
+};
+
+// Thiết lập interceptor toàn cục cho Chế độ người cao tuổi (1.25x) và Chế độ giao diện tối (Dark Mode)
 const installSeniorModeGlobalInterceptor = () => {
   const g = globalThis as any;
   if (g.__FHA_SENIOR_INTERCEPTOR_INSTALLED__) return;
@@ -32,35 +71,69 @@ const installSeniorModeGlobalInterceptor = () => {
   const origCreateElement = React.createElement;
 
   (React as any).createElement = function (type: any, props: any, ...children: any[]) {
-    if (g.__FHA_SENIOR_MODE__ && props && (type === Text || type === TextInput || type?.displayName === 'Text' || type?.displayName === 'TextInput')) {
-      const noScale = props.dataSet?.noSeniorScale === 'true';
-      if (!noScale) {
-        const flat = StyleSheet.flatten(props.style) || {};
-        const rawFontSize = typeof flat.fontSize === 'number' ? flat.fontSize : 14;
-        // Nếu fontSize đã được gọi qua scaleFont() (có phần dư 0.01), giữ nguyên và làm tròn
-        const alreadyScaledByHook = Math.abs((rawFontSize % 1) - 0.01) < 0.002;
+    if (props && props.style) {
+      const isTextLike = type === Text || type === TextInput || type?.displayName === 'Text' || type?.displayName === 'TextInput';
+      let nextStyle = props.style;
+      let styleChanged = false;
 
-        if (alreadyScaledByHook) {
-          const cleanSize = Math.round(rawFontSize);
-          const cleanOverride: any = { fontSize: cleanSize };
-          if (typeof flat.lineHeight === 'number' && Math.abs((flat.lineHeight % 1) - 0.01) < 0.002) {
-            cleanOverride.lineHeight = Math.round(flat.lineHeight);
-          }
-          props = {
-            ...props,
-            style: [props.style, cleanOverride],
-          };
-        } else if (rawFontSize > 0 && rawFontSize <= 36) {
-          const scaledFontSize = Math.round(rawFontSize * SENIOR_FONT_SCALE);
-          const scaledOverride: any = { fontSize: scaledFontSize };
-          if (typeof flat.lineHeight === 'number') {
-            scaledOverride.lineHeight = Math.round(flat.lineHeight * SENIOR_FONT_SCALE);
-          }
-          props = {
-            ...props,
-            style: [props.style, scaledOverride],
-          };
+      if (g.__FHA_DARK_MODE__) {
+        const flat = StyleSheet.flatten(props.style) || {};
+        const darkOverride: any = {};
+        if (typeof flat.backgroundColor === 'string') {
+          const mappedBg = DARK_BG_MAP[flat.backgroundColor.trim().toLowerCase()];
+          if (mappedBg) darkOverride.backgroundColor = mappedBg;
         }
+        if (typeof flat.borderColor === 'string') {
+          const mappedBd = DARK_BORDER_MAP[flat.borderColor.trim().toLowerCase()];
+          if (mappedBd) darkOverride.borderColor = mappedBd;
+        }
+        if (typeof flat.borderTopColor === 'string') {
+          const mappedBd = DARK_BORDER_MAP[flat.borderTopColor.trim().toLowerCase()];
+          if (mappedBd) darkOverride.borderTopColor = mappedBd;
+        }
+        if (typeof flat.borderBottomColor === 'string') {
+          const mappedBd = DARK_BORDER_MAP[flat.borderBottomColor.trim().toLowerCase()];
+          if (mappedBd) darkOverride.borderBottomColor = mappedBd;
+        }
+        if (isTextLike && typeof flat.color === 'string') {
+          const mappedText = DARK_TEXT_MAP[flat.color.trim().toLowerCase()];
+          if (mappedText) darkOverride.color = mappedText;
+        }
+        if (Object.keys(darkOverride).length > 0) {
+          nextStyle = [nextStyle, darkOverride];
+          styleChanged = true;
+        }
+      }
+
+      if (g.__FHA_SENIOR_MODE__ && isTextLike) {
+        const noScale = props.dataSet?.noSeniorScale === 'true';
+        if (!noScale) {
+          const flat = StyleSheet.flatten(props.style) || {};
+          const rawFontSize = typeof flat.fontSize === 'number' ? flat.fontSize : 14;
+          const alreadyScaledByHook = Math.abs((rawFontSize % 1) - 0.01) < 0.002;
+
+          if (alreadyScaledByHook) {
+            const cleanSize = Math.round(rawFontSize);
+            const cleanOverride: any = { fontSize: cleanSize };
+            if (typeof flat.lineHeight === 'number' && Math.abs((flat.lineHeight % 1) - 0.01) < 0.002) {
+              cleanOverride.lineHeight = Math.round(flat.lineHeight);
+            }
+            nextStyle = [nextStyle, cleanOverride];
+            styleChanged = true;
+          } else if (rawFontSize > 0 && rawFontSize <= 36) {
+            const scaledFontSize = Math.round(rawFontSize * SENIOR_FONT_SCALE);
+            const scaledOverride: any = { fontSize: scaledFontSize };
+            if (typeof flat.lineHeight === 'number') {
+              scaledOverride.lineHeight = Math.round(flat.lineHeight * SENIOR_FONT_SCALE);
+            }
+            nextStyle = [nextStyle, scaledOverride];
+            styleChanged = true;
+          }
+        }
+      }
+
+      if (styleChanged) {
+        props = { ...props, style: nextStyle };
       }
     }
     return origCreateElement.apply(this, [type, props, ...children] as any);
@@ -84,15 +157,15 @@ function GlobalAlarmOverlay() {
 }
 
 function AppFrame() {
-  const { isDarkMode } = useThemeMode();
+  const { isDarkMode, colors: themeColors } = useThemeMode();
   const { isSeniorMode } = useSeniorMode();
 
   return (
     <View
-      key={isSeniorMode ? 'senior-mode-on' : 'senior-mode-off'}
+      key={`${isSeniorMode ? 'senior-on' : 'senior-off'}-${isDarkMode ? 'dark' : 'light'}`}
       style={[
         Platform.OS === 'web' ? styles.webFrame : styles.mobileFrame,
-        { backgroundColor: colors.background }
+        { backgroundColor: themeColors.background }
       ]}
     >
       <ErrorBoundary fallbackTitle="Đã xảy ra sự cố trong phiên làm việc">

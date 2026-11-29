@@ -54,6 +54,11 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
+  if (String(password).length < 8) {
+    res.status(400).json({ message: 'Mật khẩu phải chứa ít nhất 8 ký tự.' });
+    return;
+  }
+
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     res.status(400).json({ message: 'Địa chỉ Email không hợp lệ.' });
     return;
@@ -358,7 +363,7 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
     }
 
     const userRes = await pool.query(
-      'SELECT id, email, phone, is_verified, is_deleted FROM users WHERE LOWER(email) = LOWER($1) OR phone = $1',
+      'SELECT id, email, phone, is_verified, is_deleted, otp_expires_at FROM users WHERE LOWER(email) = LOWER($1) OR phone = $1',
       [cleanAcc]
     );
 
@@ -377,6 +382,19 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
       if (hasMem.rows.length === 0) {
         res.status(404).json({
           message: 'Email này chưa hoàn tất xác thực đăng ký tài khoản trên hệ thống. Vui lòng đăng ký tài khoản trước.',
+        });
+        return;
+      }
+    }
+
+    // Chặn gửi lại OTP liên tục trong vòng 60 giây (hiệu lực OTP 10 phút => còn > 9 phút là vừa gửi)
+    if (user.otp_expires_at) {
+      const remainingMs = new Date(user.otp_expires_at).getTime() - Date.now();
+      const cooldownRemainingSec = Math.ceil((remainingMs - 9 * 60 * 1000) / 1000);
+      if (cooldownRemainingSec > 0) {
+        res.status(429).json({
+          message: `Vui lòng đợi ${cooldownRemainingSec} giây trước khi yêu cầu gửi lại mã xác thực.`,
+          retryAfterSeconds: cooldownRemainingSec,
         });
         return;
       }
@@ -424,7 +442,7 @@ export const verifyOtp = async (req: Request, res: Response): Promise<void> => {
 
   try {
     const userRes = await pool.query(
-      'SELECT id FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2',
+      'SELECT id FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2 AND otp_expires_at > NOW()',
       [String(account).trim(), otpCode.toString().trim()]
     );
 
@@ -450,14 +468,14 @@ export const resetPassword = async (req: Request, res: Response): Promise<void> 
     return;
   }
 
-  if (newPassword.length < 6) {
-    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 6 ký tự.' });
+  if (String(newPassword).length < 8) {
+    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 8 ký tự.' });
     return;
   }
 
   try {
     const userRes = await pool.query(
-      'SELECT id FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2',
+      'SELECT id FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) AND otp_code = $2 AND otp_expires_at > NOW()',
       [String(account).trim(), otpCode.toString().trim()]
     );
 
@@ -545,7 +563,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
         message: `Tài khoản này đã bị xoá. Bạn có muốn khôi phục lại không? (Còn ${daysRemaining} ngày để khôi phục)`,
         daysRemaining,
         account: user.email || user.phone,
-        previewOtp: otpCode,
+      // Không trả mã OTP trong API response để đảm bảo bảo mật xác thực email
       });
       return;
     }
@@ -789,8 +807,8 @@ export const changePassword = async (req: AuthRequest, res: Response): Promise<v
     return;
   }
 
-  if (newPassword.length < 6) {
-    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 6 ký tự.' });
+  if (String(newPassword).length < 8) {
+    res.status(400).json({ message: 'Mật khẩu mới phải chứa ít nhất 8 ký tự.' });
     return;
   }
 
@@ -829,13 +847,26 @@ export const requestDeleteAccount = async (req: AuthRequest, res: Response): Pro
   }
 
   try {
-    const userRes = await pool.query('SELECT id, email, phone FROM users WHERE id = $1', [userId]);
+    const userRes = await pool.query('SELECT id, email, phone, otp_expires_at FROM users WHERE id = $1', [userId]);
     if (userRes.rows.length === 0) {
       res.status(404).json({ message: 'Không tìm thấy thông tin tài khoản.' });
       return;
     }
 
     const user = userRes.rows[0];
+    // Chặn gửi lại OTP liên tục trong vòng 60 giây (hiệu lực OTP 10 phút => còn > 9 phút là vừa gửi)
+    if (user.otp_expires_at) {
+      const remainingMs = new Date(user.otp_expires_at).getTime() - Date.now();
+      const cooldownRemainingSec = Math.ceil((remainingMs - 9 * 60 * 1000) / 1000);
+      if (cooldownRemainingSec > 0) {
+        res.status(429).json({
+          message: `Vui lòng đợi ${cooldownRemainingSec} giây trước khi yêu cầu gửi lại mã xác thực.`,
+          retryAfterSeconds: cooldownRemainingSec,
+        });
+        return;
+      }
+    }
+
     const otpCode = generateOtpCode();
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 phút
 
@@ -856,7 +887,7 @@ export const requestDeleteAccount = async (req: AuthRequest, res: Response): Pro
         ? `Mã xác thực OTP đã được gửi đến email ${user.email}. Vui lòng nhập mã để xác nhận xóa tài khoản.`
         : 'Mã xác thực OTP đã được tạo. Vui lòng nhập mã để xác nhận xóa tài khoản.',
       account: user.email || user.phone,
-      previewOtp: otpCode,
+      // Không trả mã OTP trong API response để đảm bảo bảo mật xác thực email
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi gửi yêu cầu xóa tài khoản.', error: (error as Error).message });
@@ -945,6 +976,19 @@ export const sendRestoreOtp = async (req: Request, res: Response): Promise<void>
       return;
     }
 
+    // Chặn gửi lại OTP liên tục trong vòng 60 giây (hiệu lực OTP 10 phút => còn > 9 phút là vừa gửi)
+    if (user.otp_expires_at) {
+      const remainingMs = new Date(user.otp_expires_at).getTime() - Date.now();
+      const cooldownRemainingSec = Math.ceil((remainingMs - 9 * 60 * 1000) / 1000);
+      if (cooldownRemainingSec > 0) {
+        res.status(429).json({
+          message: `Vui lòng đợi ${cooldownRemainingSec} giây trước khi yêu cầu gửi lại mã xác thực.`,
+          retryAfterSeconds: cooldownRemainingSec,
+        });
+        return;
+      }
+    }
+
     const otpCode = generateOtpCode();
     const otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
@@ -962,7 +1006,7 @@ export const sendRestoreOtp = async (req: Request, res: Response): Promise<void>
 
     res.status(200).json({
       message: 'Mã xác thực OTP khôi phục tài khoản mới đã được gửi!',
-      previewOtp: otpCode,
+      // Không trả mã OTP trong API response để đảm bảo bảo mật xác thực email
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi gửi lại mã OTP khôi phục.', error: (error as Error).message });

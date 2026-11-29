@@ -37,14 +37,19 @@ export const addMedicalExpense = async (req: AuthRequest, res: Response): Promis
   let lFee = Number(labTestFee || 0);
   let mFee = Number(medicineFee || 0);
 
-  if (amount && Number(amount) > 0) {
-    const numAmt = Number(amount);
-    if (category === 'Khám bệnh') cFee = numAmt;
-    else if (category === 'Mua thuốc') mFee = numAmt;
-    else if (category === 'Xét nghiệm') lFee = numAmt;
+  const rawAmount = amount !== undefined && amount !== null ? Number(amount) : (req.body.totalAmount !== undefined ? Number(req.body.totalAmount) : null);
+  if (rawAmount !== null && rawAmount > 0) {
+    if (category === 'Khám bệnh' && cFee === 0) cFee = rawAmount;
+    else if (category === 'Mua thuốc' && mFee === 0) mFee = rawAmount;
+    else if (category === 'Xét nghiệm' && lFee === 0) lFee = rawAmount;
   }
 
-  const finalAmount = amount ? Number(amount) : Math.max(0, cFee + lFee + mFee);
+  const finalAmount = rawAmount !== null ? rawAmount : Math.max(0, cFee + lFee + mFee);
+
+  if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+    res.status(400).json({ message: 'Số tiền chi phí y tế phải lớn hơn 0.' });
+    return;
+  }
 
   try {
     const result = await pool.query(

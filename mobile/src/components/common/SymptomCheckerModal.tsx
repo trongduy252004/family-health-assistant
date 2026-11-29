@@ -8,6 +8,7 @@ import {
   ScrollView,
   ActivityIndicator,
   TouchableWithoutFeedback,
+  Linking,
 } from 'react-native';
 import { colors } from '../../theme';
 import { aiService } from '../../api/ai.service';
@@ -268,6 +269,28 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                       <AppIcon name="hospital-building" /> Khuyến nghị: {result.suggestedSpecialty}
                     </Text>
                   </View>
+                  {result.riskLevel === 'emergency' && (
+                    <TouchableOpacity
+                      style={{
+                        marginTop: 12,
+                        backgroundColor: '#DC2626',
+                        paddingVertical: 11,
+                        paddingHorizontal: 16,
+                        borderRadius: 12,
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                      }}
+                      activeOpacity={0.85}
+                      onPress={() => Linking.openURL('tel:115')}
+                    >
+                      <AppIcon name="phone-alert" color="#FFFFFF" style={{ fontSize: 18 }} standalone />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: scaleFont(14) }}>
+                        Gọi Cấp Cứu 115 Ngay
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 {/* Các bước hành động */}

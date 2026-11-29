@@ -181,15 +181,6 @@ const initDbSchema = async () => {
         action_time TIMESTAMP WITH TIME ZONE
       );
 
-      CREATE TABLE IF NOT EXISTS health_insurances (
-        id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-        family_member_id UUID NOT NULL REFERENCES family_members(id) ON DELETE CASCADE,
-        card_number VARCHAR(30) NOT NULL,
-        registered_hospital VARCHAR(255),
-        expiry_date DATE,
-        card_image_url TEXT
-      );
-
       CREATE TABLE IF NOT EXISTS medical_expenses (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
         medical_record_id UUID REFERENCES medical_records(id) ON DELETE SET NULL,
@@ -403,13 +394,9 @@ const initDbSchema = async () => {
 
       -- Cho phép family_id = NULL khi người dùng chưa tham gia nhóm hoặc rời nhóm để bảo toàn 100% dữ liệu cá nhân
       ALTER TABLE family_members ALTER COLUMN family_id DROP NOT NULL;
-      ALTER TABLE health_insurances ALTER COLUMN registered_hospital DROP NOT NULL;
-      ALTER TABLE health_insurances ALTER COLUMN expiry_date DROP NOT NULL;
 
       CREATE UNIQUE INDEX IF NOT EXISTS uq_family_members_family_user
         ON family_members (family_id, user_id);
-      CREATE UNIQUE INDEX IF NOT EXISTS uq_health_insurances_member
-        ON health_insurances (family_member_id);
       CREATE UNIQUE INDEX IF NOT EXISTS uq_reminder_logs_occurrence
         ON reminder_logs (reminder_id, scheduled_time);
       CREATE UNIQUE INDEX IF NOT EXISTS uq_treatment_dose_logs_occurrence

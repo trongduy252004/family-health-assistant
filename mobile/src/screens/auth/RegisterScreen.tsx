@@ -39,7 +39,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [previewOtp, setPreviewOtp] = useState('');
   const [countdown, setCountdown] = useState(60);
-  const otpInputRef = useRef<TextInput>(null);
+  const otpInputRef = useRef<any>(null);
   const [isOtpFocused, setIsOtpFocused] = useState(false);
 
   useEffect(() => {

@@ -49,7 +49,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [parsedResult, setParsedResult] = useState<ParsedHealthLogResult | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<any>(null);
 
   const handleQuickPromptSelect = (prompt: string) => {
     setInputText(prompt);

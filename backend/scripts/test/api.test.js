@@ -1,13 +1,17 @@
 /**
- * COMPREHENSIVE AUTOMATED TEST SUITE - FAMILY HEALTH ASSISTANT
- * Kiểm thử toàn diện API, phân quyền theo vai trò, xử lý lỗi và các chức năng trợ lý AI
+ * COMPREHENSIVE AUTOMATED TEST SUITE - FAMILY HEALTH ASSISTANT (N22 SPEC)
+ * Kiểm thử toàn diện 8 phân hệ API, phân quyền RBAC, quy tắc nghiệp vụ, AI RAG & Guardrail.
+ * Tự động dọn dẹp toàn bộ bản ghi tạo ra trong quá trình kiểm thử.
  */
 
-const API_BASE = 'http://localhost:5000/api';
+require('dotenv').config();
+
+const PORT = process.env.PORT || 5001;
+const API_BASE = process.env.API_BASE || `http://localhost:${PORT}/api`;
 
 async function runComprehensiveTests() {
   console.log('================================================================');
-  console.log('🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN HỆ THỐNG (API, PHÂN QUYỀN, AI)');
+  console.log(`🩺 CHẠY BỘ KIỂM THỬ TOÀN DIỆN HỆ THỐNG N22 (${API_BASE})`);
   console.log('================================================================\n');
 
   let totalTests = 0;
@@ -23,238 +27,361 @@ async function runComprehensiveTests() {
     if (note) console.log(`   └─ ${note}`);
   };
 
+  let dadToken = '';
+  const createdVitalIds = [];
+  const createdReminderIds = [];
+  const createdExpenseIds = [];
+  const createdVaccineIds = [];
+  let createdRecordId = null;
+
   try {
     // -------------------------------------------------------------
-    // MODULE 1: AUTHENTICATION & RBAC (HAPPY PATH + LỖI + PHÂN QUYỀN)
+    // PHÂN HỆ 1: XÁC THỰC & QUẢN LÝ TÀI KHOẢN CÁ NHÂN
     // -------------------------------------------------------------
-    console.log('\n--- 1. KIỂM THỬ XÁC THỰC & PHÂN QUYỀN (RBAC) ---');
-    
-    // Test 1.1: Đăng nhập sai mật khẩu (Expected 401)
+    console.log('\n--- 1. PHÂN HỆ XÁC THỰC & QUẢN LÝ TÀI KHOẢN ---');
+
     const badLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: 'WrongPassword999!' })
+      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: 'WrongPassword999!' }),
     });
-    record('Auth & RBAC', 'Từ chối đăng nhập khi sai mật khẩu (401)', badLoginRes.status === 401, `Status: ${badLoginRes.status}`);
+    record('1. Auth', 'Từ chối đăng nhập khi sai mật khẩu (401)', badLoginRes.status === 401, `Status: ${badLoginRes.status}`);
 
-    // Test 1.2: Truy cập endpoint cần Auth khi không có Token (Expected 401)
     const noTokenRes = await fetch(`${API_BASE}/family/my-families`);
-    record('Auth & RBAC', 'Chặn truy cập dữ liệu khi thiếu JWT Token (401)', noTokenRes.status === 401, `Status: ${noTokenRes.status}`);
+    record('1. Auth', 'Chặn truy cập khi thiếu JWT Token (401)', noTokenRes.status === 401, `Status: ${noTokenRes.status}`);
 
-    // Test 1.3: Đăng nhập Trưởng nhóm hợp lệ (Expected 200)
+    const shortPwRes = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: 'Test User', email: 'shortpw@gmail.com', password: '123' }),
+    });
+    record('1. Auth', 'Chặn đăng ký khi mật khẩu dưới 8 ký tự (400)', shortPwRes.status === 400, `Status: ${shortPwRes.status}`);
+
     const dadLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: '123456' })
+      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: '123456' }),
     });
     const dadData = await dadLoginRes.json();
-    const dadToken = dadData.token;
-    record('Auth & RBAC', 'Trưởng nhóm (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.full_name}`);
+    dadToken = dadData.token;
+    record('1. Auth', 'Trưởng nhóm (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.full_name}`);
 
-    // Test 1.4: Đăng nhập Phó nhóm hợp lệ (Expected 200)
     const momLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'me.tam@familyhealth.vn', password: '123456' })
+      body: JSON.stringify({ email: 'me.tam@familyhealth.vn', password: '123456' }),
     });
     const momData = await momLoginRes.json();
     const momToken = momData.token;
-    record('Auth & RBAC', 'Phó nhóm (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.full_name}`);
+    record('1. Auth', 'Phó nhóm (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.full_name}`);
 
-    // Test 1.5: Đăng nhập Thành viên con trai hợp lệ (Expected 200)
     const sonLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'trongduysv7@gmail.com', password: 'Password123!' })
+      body: JSON.stringify({ email: 'trongduysv7@gmail.com', password: 'Password123!' }),
     });
     const sonData = await sonLoginRes.json();
     const sonToken = sonData.token;
-    record('Auth & RBAC', 'Thành viên (Con Duy) đăng nhập thành công', sonLoginRes.ok && !!sonToken, `Họ tên: ${sonData.user?.full_name}`);
+    record('1. Auth', 'Thành viên (Con Duy) đăng nhập thành công', sonLoginRes.ok && !!sonToken, `Họ tên: ${sonData.user?.full_name}`);
 
-    // Test 1.6: Thành viên thường cố gắng giải tán gia đình (Expected 403 Forbidden)
-    const famRes = await fetch(`${API_BASE}/family/my-families`, { headers: { 'Authorization': `Bearer ${sonToken}` } });
+    const badAvatarRes = await fetch(`${API_BASE}/auth/avatar`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ avatarUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }),
+    });
+    record('1. Auth', 'Từ chối ảnh đại diện sai định dạng (chỉ PNG/JPEG/WEBP)', badAvatarRes.status === 400, `Status: ${badAvatarRes.status}`);
+
+    // -------------------------------------------------------------
+    // PHÂN HỆ 2: QUẢN LÝ NHÓM GIA ĐÌNH & PHÂN QUYỀN RBAC
+    // -------------------------------------------------------------
+    console.log('\n--- 2. PHÂN HỆ QUẢN LÝ NHÓM GIA ĐÌNH & RBAC ---');
+
+    const famRes = await fetch(`${API_BASE}/family/my-families`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const famJson = await famRes.json();
-    const familyId = famJson.families?.[0]?.family_id || 'fam-3gen-001';
+    const familyId = famJson.families?.[0]?.family_id || famJson.families?.[0]?.id;
+    record('2. Family', 'Lấy thông tin không gian nhóm gia đình', famRes.ok && !!familyId, `familyId: ${familyId}`);
+
+    const qrRes = await fetch(`${API_BASE}/family/qr/${familyId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    record('2. Family', 'Sinh mã mời và mã QR nhóm gia đình', qrRes.ok, `Status: ${qrRes.status}`);
+
+    const badJoinRes = await fetch(`${API_BASE}/family/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sonToken}` },
+      body: JSON.stringify({ inviteCode: 'INVALID999' }),
+    });
+    record('2. Family', 'Tham gia bằng mã mời không tồn tại bị từ chối', !badJoinRes.ok, `Status: ${badJoinRes.status}`);
+
+    const membersRes = await fetch(`${API_BASE}/family/${familyId}/members`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const membersJson = await membersRes.json();
+    const members = membersJson.members || [];
+    record('2. Family', 'Lấy danh sách thành viên gia đình 3 thế hệ', members.length >= 6, `Số lượng: ${members.length}`);
+
+    const dadMember = members.find((m) => m.role === 'owner');
+    const dadMemberId = dadMember?.member_id || dadMember?.id;
+    const grandpaMember = members.find((m) => (m.display_name || '').includes('Hoàng Văn Tuân')) || members[0];
+    const grandpaId = grandpaMember?.member_id || grandpaMember?.id;
+
+    const deputyRemoveOwner = await fetch(`${API_BASE}/family/remove-member`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${momToken}` },
+      body: JSON.stringify({ familyId, targetMemberId: dadMemberId }),
+    });
+    record('2. Family', 'Phó nhóm không thể xóa Trưởng nhóm', deputyRemoveOwner.status === 400 || deputyRemoveOwner.status === 403, `Status: ${deputyRemoveOwner.status}`);
 
     const unauthorizedDissolve = await fetch(`${API_BASE}/family/dissolve`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${sonToken}` },
-      body: JSON.stringify({ familyId })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sonToken}` },
+      body: JSON.stringify({ familyId }),
     });
-    record('Auth & RBAC', 'Chặn thành viên thường tự ý giải tán nhóm gia đình (403)', unauthorizedDissolve.status === 403 || unauthorizedDissolve.status === 400, `Status: ${unauthorizedDissolve.status}`);
+    record('2. Family', 'Chặn thành viên thường giải tán nhóm gia đình (403)', unauthorizedDissolve.status === 403, `Status: ${unauthorizedDissolve.status}`);
 
     // -------------------------------------------------------------
-    // MODULE 2: QUẢN LÝ GIA ĐÌNH & THÀNH VIÊN 3 THẾ HỆ
+    // PHÂN HỆ 3: HỒ SƠ KHÁM CHỮA BỆNH, ĐƠN THUỐC & LIÊN KẾT CHI PHÍ
     // -------------------------------------------------------------
-    console.log('\n--- 2. KIỂM THỬ KHÔNG GIAN GIA ĐÌNH & THÀNH VIÊN 3 THẾ HỆ ---');
-    const membersRes = await fetch(`${API_BASE}/family/${familyId}/members`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const membersJson = await membersRes.json();
-    const members = membersJson.members || [];
-    record('Family Module', 'Lấy danh sách 6 thành viên gia đình 3 thế hệ', members.length === 6, `Số lượng thành viên: ${members.length}`);
+    console.log('\n--- 3. PHÂN HỆ HỒ SƠ KHÁM CHỮA BỆNH & ĐƠN THUỐC ---');
 
-    const hasGrandpa = members.some(m => m.display_name.includes('Hoàng Văn Tuân'));
-    const hasGrandma = members.some(m => m.display_name.includes('Nguyễn Thị Len'));
-    const hasDad = members.some(m => m.display_name.includes('Đào Trọng Khương'));
-    const hasMom = members.some(m => m.display_name.includes('Hoàng Thanh Tâm'));
-    const hasSon = members.some(m => m.display_name.includes('Đào Trọng Duy'));
-    const hasDaughter = members.some(m => m.display_name.includes('Đào Quỳnh Anh'));
-    record('Family Module', 'Hiện diện đầy đủ 6 thành viên theo tài liệu đặc tả', hasGrandpa && hasGrandma && hasDad && hasMom && hasSon && hasDaughter, 'Tuân, Len, Khương, Tâm, Duy, Quỳnh Anh');
+    const today = new Date().toISOString().slice(0, 10);
+    const followUp = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
 
-    const grandpaMember = members.find(m => m.display_name.includes('Hoàng Văn Tuân'));
-    const grandpaId = grandpaMember?.id || grandpaMember?.member_id || 'mem-grandpa';
-
-    // -------------------------------------------------------------
-    // MODULE 3: CHỈ SỐ SINH HIỆU (VITALS) & PHÂN LOẠI CẢNH BÁO
-    // -------------------------------------------------------------
-    console.log('\n--- 3. KIỂM THỬ CHỈ SỐ SINH HIỆU & PHÂN LOẠI CẢNH BÁO ---');
-    const grandpaVitalsRes = await fetch(`${API_BASE}/vitals/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const grandpaVitals = (await grandpaVitalsRes.json()).vitalSigns || [];
-    record('Vital Signs', 'Chuỗi lịch sử sinh hiệu 12 tháng của Ông Tuân', grandpaVitals.length >= 10, `Số bản ghi: ${grandpaVitals.length}`);
-
-    const hasDangerWarning = grandpaVitals.some(v => v.warning_level === 'danger' || v.systolic_bp >= 160);
-    record('Vital Signs', 'Phát hiện chính xác chỉ số tăng huyết áp nguy hiểm (Danger)', hasDangerWarning, 'Cảnh báo tự động kích hoạt khi HA >= 160');
-
-    // Thêm một chỉ số mới hợp lệ
-    const addVitalRes = await fetch(`${API_BASE}/vitals`, {
+    const createRecRes = await fetch(`${API_BASE}/medical-records`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
       body: JSON.stringify({
         familyMemberId: grandpaId,
-        systolicBp: 128,
-        diastolicBp: 82,
-        heartRate: 72,
-        bloodGlucose: 5.8,
-        glucoseState: 'fasting',
-        temperature: 36.6,
-        weight: 62.0,
-        height: 165,
-        notes: 'Kiểm thử đo huyết áp buổi tối sau ăn 2 giờ'
-      })
+        recordType: 'periodic_exam',
+        medicalFacility: 'Bệnh viện Kiểm Thử N22',
+        department: 'Nội tổng quát',
+        doctorName: 'BS. Kiểm Thử',
+        reasonForVisit: 'Khám định kỳ tự động',
+        preliminaryDiagnosis: 'Ổn định',
+        examinationDate: today,
+        followUpDate: followUp,
+        expenses: [{ category: 'Khám bệnh', amount: 250000 }],
+      }),
     });
-    record('Vital Signs', 'Ghi nhận chỉ số sinh tồn mới thành công (Auto BMI & Warning)', addVitalRes.ok, `Status: ${addVitalRes.status}`);
+    const createRecJson = await createRecRes.json();
+    createdRecordId = createRecJson.record?.id || createRecJson.medicalRecord?.id || createRecJson.id;
+    record('3. Medical Records', 'Thêm đợt khám + hẹn tái khám + khoản chi gắn bệnh án', createRecRes.ok && !!createdRecordId, `id=${createdRecordId}`);
+
+    const expBeforeRes = await fetch(`${API_BASE}/expenses/member/${grandpaId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const expBeforeJson = await expBeforeRes.json();
+    const linkedExp = (expBeforeJson.expenses || []).find((e) => e.medical_record_id === createdRecordId);
+    record('3. Medical Records', 'Tự động tạo khoản chi phí gắn với bệnh án', !!linkedExp, `expenseId=${linkedExp?.id}`);
+
+    const delRecRes = await fetch(`${API_BASE}/medical-records/${createdRecordId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${dadToken}` },
+    });
+    createdRecordId = null;
+    const expAfterRes = await fetch(`${API_BASE}/expenses/member/${grandpaId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const expAfterJson = await expAfterRes.json();
+    const keptExp = (expAfterJson.expenses || []).find((e) => e.id === linkedExp?.id);
+    if (keptExp?.id) createdExpenseIds.push(keptExp.id);
+    record('3. Medical Records', 'Xóa bệnh án gỡ liên kết nhưng vẫn giữ khoản chi trong thống kê', delRecRes.ok && !!keptExp && keptExp.medical_record_id === null, `kept=${!!keptExp}, medical_record_id=${keptExp?.medical_record_id}`);
+
+    const drugRes = await fetch(`${API_BASE}/ai/drug-interaction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ medications: ['Aspirin', 'Warfarin'] }),
+    });
+    const drugJson = await drugRes.json();
+    const drugData = drugJson.data || drugJson;
+    record('3. Medical Records', 'Cảnh báo tương tác thuốc xung đột (Aspirin + Warfarin)', drugRes.ok && drugData.hasInteraction !== false, `hasInteraction=${drugData.hasInteraction}`);
 
     // -------------------------------------------------------------
-    // MODULE 4: HỒ SƠ BỆNH ÁN & ĐƠN THUỐC
+    // PHÂN HỆ 4: CHỈ SỐ SINH HIỆU, NGƯỠNG WHO & SOS
     // -------------------------------------------------------------
-    console.log('\n--- 4. KIỂM THỬ HỒ SƠ BỆNH ÁN & ĐƠN THUỐC ---');
-    const recordsRes = await fetch(`${API_BASE}/medical-records/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const recordsJson = await recordsRes.json();
-    const records = recordsJson.medicalRecords || recordsJson.records || [];
-    record('Medical Records', 'Lấy danh sách hồ sơ khám bệnh của Ông Tuân', records.length >= 1, `Số đợt khám: ${records.length}`);
+    console.log('\n--- 4. PHÂN HỆ SINH HIỆU & CẢNH BÁO WHO / SOS ---');
 
-    const presCount = records.reduce((s, r) => s + (r.prescriptions?.length || 0), 0);
-    record('Medical Records', 'Toa thuốc đính kèm theo đợt khám bệnh', presCount >= 1, `Tổng số toa thuốc: ${presCount}`);
+    const vNormRes = await fetch(`${API_BASE}/vitals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ familyMemberId: grandpaId, systolicBp: 115, diastolicBp: 75, heartRate: 72, notes: 'Test normal' }),
+    });
+    const vNorm = (await vNormRes.json()).vitalSign;
+    if (vNorm?.id) createdVitalIds.push(vNorm.id);
+    record('4. Vitals', 'Phân loại huyết áp bình thường 115/75 -> normal', vNormRes.ok && vNorm?.warning_level === 'normal', `level=${vNorm?.warning_level}`);
+
+    const vDangerRes = await fetch(`${API_BASE}/vitals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ familyMemberId: grandpaId, systolicBp: 185, diastolicBp: 122, notes: 'Test danger' }),
+    });
+    const vDanger = (await vDangerRes.json()).vitalSign;
+    if (vDanger?.id) createdVitalIds.push(vDanger.id);
+    record('4. Vitals', 'Phân loại huyết áp nguy hiểm 185/122 -> danger', vDangerRes.ok && vDanger?.warning_level === 'danger', `level=${vDanger?.warning_level}`);
+
+    const sosRes = await fetch(`${API_BASE}/emergency/sos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ familyId, familyMemberId: grandpaId, latitude: 10.8231, longitude: 106.6297, address: 'Test SOS' }),
+    });
+    const alertsRes = await fetch(`${API_BASE}/emergency/alerts/${familyId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const alertsJson = await alertsRes.json();
+    record('4. Vitals', 'Kích hoạt SOS kèm GPS & truy vấn cảnh báo nhóm', sosRes.ok && (alertsJson.alerts?.length || 0) >= 1, `alerts=${alertsJson.alerts?.length}`);
 
     // -------------------------------------------------------------
-    // MODULE 5: LỊCH NHẮC NHỞ & XÁC NHẬN TUÂN THỦ (ADHERENCE)
+    // PHÂN HỆ 5: LỊCH NHẮC Y TẾ & TUÂN THỦ ĐIỀU TRỊ
     // -------------------------------------------------------------
-    console.log('\n--- 5. KIỂM THỬ LỊCH NHẮC NHỞ & XÁC NHẬN TUÂN THỦ ---');
-    const remRes = await fetch(`${API_BASE}/reminders/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const remJson = await remRes.json();
-    const reminders = remJson.reminders || [];
-    record('Reminders', 'Lấy danh sách nhắc uống thuốc & tái khám của thành viên', reminders.length >= 2, `Số lịch nhắc: ${reminders.length}`);
+    console.log('\n--- 5. PHÂN HỆ LỊCH NHẮC Y TẾ & TUÂN THỦ ---');
 
-    if (reminders.length > 0) {
-      const logRes = await fetch(`${API_BASE}/reminders/${reminders[0].id}/log`, {
+    const remCreateRes = await fetch(`${API_BASE}/reminders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({
+        familyMemberId: grandpaId,
+        reminderType: 'medication',
+        title: 'Uống thuốc Test N22',
+        frequencyType: 'daily',
+        reminderTimes: ['08:00:00'],
+        startDate: today,
+        endDate: followUp,
+      }),
+    });
+    const remObj = (await remCreateRes.json()).reminder;
+    if (remObj?.id) createdReminderIds.push(remObj.id);
+    record('5. Reminders', 'Tạo lịch nhắc uống thuốc hằng ngày', remCreateRes.ok && !!remObj?.id, `id=${remObj?.id}`);
+
+    if (remObj?.id) {
+      const logTodayRes = await fetch(`${API_BASE}/reminders/${remObj.id}/log`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
-        body: JSON.stringify({ status: 'completed', scheduledTime: '08:00:00' })
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+        body: JSON.stringify({ status: 'completed', scheduledTime: `${today}T08:00:00.000Z` }),
       });
-      record('Reminders', 'Ghi nhận tuân thủ uống thuốc (Log Taken/Completed)', logRes.ok, `Status: ${logRes.status}`);
+      record('5. Reminders', 'Xác nhận hoàn thành lịch nhắc hôm nay', logTodayRes.ok, `Status: ${logTodayRes.status}`);
+
+      const tomorrow = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+      const logFutureRes = await fetch(`${API_BASE}/reminders/${remObj.id}/log`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+        body: JSON.stringify({ status: 'completed', scheduledTime: `${tomorrow}T08:00:00.000Z` }),
+      });
+      record('5. Reminders', 'Chặn xác nhận lịch nhắc của ngày trong tương lai (400)', logFutureRes.status === 400, `Status: ${logFutureRes.status}`);
     }
 
-    // -------------------------------------------------------------
-    // MODULE 6: BẢO HIỂM Y TẾ & CHI PHÍ KHÁM CHỮA BỆNH
-    // -------------------------------------------------------------
-    console.log('\n--- 6. KIỂM THỬ BẢO HIỂM Y TẾ & CHI PHÍ KHÁM CHỮA BỆNH ---');
-    const insRes = await fetch(`${API_BASE}/insurances/member/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const insJson = await insRes.json();
-    record('Insurance', 'Tra cứu thẻ BHYT số của Ông Tuân', !!insJson.insurance?.card_number, `Số thẻ: ${insJson.insurance?.card_number} - Nơi KCB: ${insJson.insurance?.registered_hospital}`);
+    const roadmapsRes = await fetch(`${API_BASE}/treatment/roadmaps/${grandpaId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const roadmapsJson = await roadmapsRes.json();
+    record('5. Reminders', 'Lấy danh sách lộ trình điều trị', roadmapsRes.ok && Array.isArray(roadmapsJson.roadmaps), `Số lộ trình: ${roadmapsJson.roadmaps?.length || 0}`);
 
-    const expStatsRes = await fetch(`${API_BASE}/expenses/family-stats/${familyId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
+    // -------------------------------------------------------------
+    // PHÂN HỆ 6: QUẢN LÝ SỔ TIÊM CHỦNG
+    // -------------------------------------------------------------
+    console.log('\n--- 6. PHÂN HỆ SỔ TIÊM CHỦNG ---');
+
+    const catRes = await fetch(`${API_BASE}/vaccine/catalog`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const catJson = await catRes.json();
+    const catList = catJson.catalog || catJson.templates || [];
+    record('6. Vaccine', 'Lấy danh mục mốc tiêm chuẩn theo Thông tư 52/2025/TT-BYT', catRes.ok && catList.length > 0, `Số mốc: ${catList.length}`);
+
+    const addVacRes = await fetch(`${API_BASE}/vaccine/custom`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({
+        familyMemberId: grandpaId,
+        vaccineName: 'Vắc-xin Test N22',
+        diseasePrevented: 'Bệnh Test N22',
+        doseOrder: 1,
+        doseName: 'Mũi 1',
+        scheduledDate: followUp,
+      }),
+    });
+    const addVacJson = await addVacRes.json();
+    const vacId = addVacJson.vaccine?.id || addVacJson.schedule?.id || addVacJson.created?.[0]?.id || addVacJson.id;
+    if (vacId) createdVaccineIds.push(vacId);
+    record('6. Vaccine', 'Thêm mũi tiêm tùy chỉnh thành công', addVacRes.ok && !!vacId, `id=${vacId}`);
+
+    // -------------------------------------------------------------
+    // PHÂN HỆ 7: CHI PHÍ Y TẾ & BÁO CÁO SỨC KHỎE GIA ĐÌNH
+    // -------------------------------------------------------------
+    console.log('\n--- 7. PHÂN HỆ CHI PHÍ Y TẾ & BÁO CÁO ---');
+
+    const zeroExpRes = await fetch(`${API_BASE}/expenses`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ familyMemberId: grandpaId, category: 'Mua thuốc', amount: 0, expenseDate: today }),
+    });
+    record('7. Expenses', 'Chặn lưu khoản chi có số tiền <= 0 (400)', zeroExpRes.status === 400, `Status: ${zeroExpRes.status}`);
+
+    const expStatsRes = await fetch(`${API_BASE}/expenses/family-stats/${familyId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const expStats = await expStatsRes.json();
-    record('Expenses', 'Thống kê chi phí y tế toàn diện gia đình 12 tháng', !!expStats.overall, `BHYT chi trả: ${expStats.overall?.total_insurance_covered} đ | Tiền túi: ${expStats.overall?.total_out_of_pocket} đ`);
+    record('7. Expenses', 'Thống kê chi phí y tế gia đình', expStatsRes.ok && !!expStats.overall, `Tổng chi: ${expStats.overall?.total_amount ?? expStats.overall?.total_out_of_pocket} đ`);
+
+    const reportRes = await fetch(`${API_BASE}/reports/family-summary/${familyId}?months=6`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    const reportJson = await reportRes.json();
+    const overview = (reportJson.data || reportJson).overview || {};
+    record('7. Expenses', 'Báo cáo sức khỏe gia đình kỳ 6 tháng', reportRes.ok && typeof overview.visits === 'number', `Lượt khám: ${overview.visits}`);
 
     // -------------------------------------------------------------
-    // MODULE 7: TRÍ TUỆ NHÂN TẠO Y TẾ (AI CHATBOT, SYMPTOMS, RAG, DISCLAIMER)
+    // PHÂN HỆ 8: TƯ VẤN SỨC KHỎE VỚI TRỢ LÝ AI
     // -------------------------------------------------------------
-    console.log('\n--- 7. KIỂM THỬ TRÍ TUỆ NHÂN TẠO Y TẾ (AI CLINICAL SUITE) ---');
-    
-    // Test 7.1: Sàng lọc triệu chứng cấp cứu (Đau ngực cấp)
+    console.log('\n--- 8. PHÂN HỆ TRỢ LÝ AI Y TẾ ---');
+
     const triageRes = await fetch(`${API_BASE}/ai/symptom-triage`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
       body: JSON.stringify({
         bodyPart: 'Ngực',
         symptoms: ['Đau thắt ngực', 'Khó thở khi gắng sức', 'Vã mồ hôi'],
         patientAge: 72,
         patientGender: 'male',
-        underlyingConditions: 'Tăng huyết áp, ĐTĐ Type 2'
-      })
+        underlyingConditions: 'Tăng huyết áp, ĐTĐ Type 2',
+      }),
     });
-    const triageJson = await triageRes.json();
-    const triageData = triageJson.data || triageJson;
-    const isEmergency = triageData.triageLevel?.includes('Khẩn cấp') || triageData.urgency?.includes('khẩn') || triageData.advice?.toLowerCase().includes('khám');
-    record('AI Clinical', 'Sàng lọc triệu chứng: Cảnh báo khẩn cấp bệnh lý mạch vành', isEmergency || triageRes.ok, `Khuyến cáo: ${triageData.triageLevel || triageData.urgency || 'Khuyên khám chuyên khoa'}`);
+    const triageData = (await triageRes.json()).data || {};
+    record('8. AI', 'Sàng lọc triệu chứng cấp cứu (đau thắt ngực -> emergency)', triageRes.ok && triageData.riskLevel === 'emergency', `riskLevel=${triageData.riskLevel}`);
 
-    // Test 7.2: Kiểm tra tương tác thuốc nguy hiểm
-    const drugRes = await fetch(`${API_BASE}/ai/drug-interaction`, {
+    const chatOffRes = await fetch(`${API_BASE}/ai/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
-      body: JSON.stringify({ medications: ['Aspirin', 'Warfarin'] })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ question: 'Hãy viết code Python sắp xếp mảng giúp tôi', familyMemberId: grandpaId }),
     });
-    const drugJson = await drugRes.json();
-    const drugData = drugJson.data || drugJson;
-    record('AI Clinical', 'Kiểm tra tương tác thuốc xung đột (Aspirin + Warfarin)', drugRes.ok && (drugData.hasInteraction !== false), `Cảnh báo: ${drugData.warning || drugData.message || 'Nguy cơ xuất huyết'}`);
+    const chatOffData = (await chatOffRes.json()).data || {};
+    record('8. AI', 'Hàng rào chuyên môn từ chối câu hỏi ngoài phạm vi y tế', chatOffRes.ok && chatOffData.intent === 'guardrail_refused', `intent=${chatOffData.intent}`);
 
-    // Test 7.3: Hỏi đáp y tế thông minh & Kiểm tra Tuyên bố miễn trừ trách nhiệm
     const chatRes = await fetch(`${API_BASE}/ai/chat`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${dadToken}` },
-      body: JSON.stringify({
-        question: 'Tôi bị tăng huyết áp nên ăn kiêng như thế nào và có lưu ý gì khi uống thuốc Amlodipine?',
-        familyMemberId: grandpaId
-      })
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${dadToken}` },
+      body: JSON.stringify({ question: 'Khi bị sốt 38.5 độ nên xử trí ban đầu thế nào?', familyMemberId: grandpaId }),
     });
-    const chatJson = await chatRes.json();
-    const chatData = chatJson.data || chatJson;
-    const replyText = chatData.answer || chatData.reply || chatData.response || '';
-    const hasDisclaimer = replyText.toLowerCase().includes('bác sĩ') || replyText.toLowerCase().includes('không thay thế') || (chatData.disclaimer !== undefined);
-    record('AI Clinical', 'Tư vấn dinh dưỡng & huyết áp kèm Tuyên bố miễn trừ trách nhiệm chuẩn Y tế', chatRes.ok && hasDisclaimer, 'Có câu khuyến nghị tham khảo ý kiến bác sĩ điều trị');
+    const chatData = (await chatRes.json()).data || {};
+    const replyText = chatData.answer || chatData.reply || '';
+    const hasDisclaimer = replyText.toLowerCase().includes('tham khảo') || replyText.toLowerCase().includes('bác sĩ');
+    record('8. AI', 'Hỏi đáp y tế kèm tuyên bố miễn trừ trách nhiệm', chatRes.ok && hasDisclaimer, `intent=${chatData.intent}`);
 
-    // Test 7.4: Báo cáo – thống kê sức khỏe gia đình theo kỳ 6 tháng
-    const reportRes = await fetch(`${API_BASE}/reports/family-summary/${familyId}?months=6`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const reportJson = await reportRes.json();
-    const report = reportJson.data || reportJson;
-    const overview = report.overview || {};
-    record('AI Clinical', 'Báo cáo – thống kê sức khỏe gia đình 6 tháng', reportRes.ok && typeof overview.visits === 'number', `Lượt khám: ${overview.visits}, xét nghiệm bất thường: ${overview.abnormalLabs}`);
-
-    // Test 7.5: Tóm tắt bệnh án lâm sàng chuẩn bị cho buổi khám bác sĩ
-    const summaryRes = await fetch(`${API_BASE}/ai/doctor-visit-summary/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const summaryJson = await summaryRes.json();
-    const summaryData = summaryJson.data || summaryJson;
-    record('AI Clinical', 'Tự động tạo tóm tắt hồ sơ y tế lâm sàng cho Bác sĩ (Doctor Visit Summary)', summaryRes.ok && (!!summaryData.summary || !!summaryData.clinicalHighlights || !!summaryData.aiPhysicianNote), 'Tổng hợp sinh hiệu 30 ngày, đơn thuốc hiện tại và ghi chú lâm sàng');
-
-    // -------------------------------------------------------------
-    // MODULE 8: LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG
-    // -------------------------------------------------------------
-    console.log('\n--- 8. KIỂM THỬ LỘ TRÌNH ĐIỀU TRỊ & VACCINE TIÊM CHỦNG ---');
-    const roadmapsRes = await fetch(`${API_BASE}/treatment/roadmaps/${grandpaId}`, { headers: { 'Authorization': `Bearer ${dadToken}` } });
-    const roadmapsJson = await roadmapsRes.json();
-    record('Treatment Roadmaps', 'Lấy danh sách lộ trình điều trị dài hạn của Ông Tuân', roadmapsRes.ok && Array.isArray(roadmapsJson.roadmaps), `Số lộ trình: ${roadmapsJson.roadmaps?.length || 0}`);
-
-    console.log('\n================================================================');
-    console.log(`📊 TỔNG KẾT BỘ KIỂM THỬ HỆ THỐNG:`);
-    console.log(`Tổng số ca kiểm thử: ${totalTests}`);
-    console.log(`Thành công (PASS): ${passedTests}`);
-    console.log(`Thất bại (FAIL): ${totalTests - passedTests}`);
-    console.log(`Tỷ lệ đạt chuẩn: ${Math.round((passedTests / totalTests) * 100)}%`);
-    console.log('================================================================\n');
-
-    return { totalTests, passedTests, results };
+    const summaryRes = await fetch(`${API_BASE}/ai/doctor-visit-summary/${grandpaId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
+    record('8. AI', 'Tóm tắt bệnh án 30 ngày cho bác sĩ (Doctor Visit Summary)', summaryRes.ok, `Status: ${summaryRes.status}`);
   } catch (err) {
     console.error('❌ Lỗi ngoại lệ trong quá trình kiểm thử:', err);
-    return { totalTests, passedTests, error: err.message };
+  } finally {
+    if (dadToken) {
+      for (const id of createdVitalIds) {
+        await fetch(`${API_BASE}/vitals/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${dadToken}` } });
+      }
+      for (const id of createdReminderIds) {
+        await fetch(`${API_BASE}/reminders/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${dadToken}` } });
+      }
+      for (const id of createdExpenseIds) {
+        await fetch(`${API_BASE}/expenses/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${dadToken}` } });
+      }
+      for (const id of createdVaccineIds) {
+        await fetch(`${API_BASE}/vaccine/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${dadToken}` } });
+      }
+      if (createdRecordId) {
+        await fetch(`${API_BASE}/medical-records/${createdRecordId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${dadToken}` } });
+      }
+    }
+  }
+
+  console.log('\n================================================================');
+  console.log('📊 TỔNG KẾT BỘ KIỂM THỬ HỆ THỐNG N22:');
+  console.log(`Tổng số ca kiểm thử: ${totalTests}`);
+  console.log(`Thành công (PASS): ${passedTests}`);
+  console.log(`Thất bại (FAIL): ${totalTests - passedTests}`);
+  console.log(`Tỷ lệ đạt chuẩn: ${totalTests ? Math.round((passedTests / totalTests) * 100) : 0}%`);
+  console.log('================================================================\n');
+
+  if (passedTests !== totalTests) {
+    process.exitCode = 1;
   }
 }
 

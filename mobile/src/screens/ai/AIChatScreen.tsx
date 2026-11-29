@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import * as Speech from 'expo-speech';
 import {
   View,
   Text,
@@ -58,6 +59,7 @@ export const AIChatScreen: React.FC = () => {
   const pendingPrependRef = useRef<{ prevHeight: number; prevOffset: number } | null>(null);
 
   const flatListRef = useRef<FlatList>(null);
+  const chatInputRef = useRef<any>(null);
 
   const scrollToLatestMessage = useCallback((animated = false) => {
     setTimeout(() => {
@@ -89,7 +91,11 @@ export const AIChatScreen: React.FC = () => {
       recognition.onend = () => setIsListening(false);
       recognition.start();
     } else {
-      setShowVoiceLoggerModal(true);
+      chatInputRef.current?.focus();
+      Alert.alert(
+        '🎙️ Đặt câu hỏi bằng giọng nói',
+        'Hãy chạm vào biểu tượng Micro 🎙️ trên bàn phím điện thoại (Gboard / Samsung / iPhone) để đọc câu hỏi tiếng Việt trực tiếp vào khung trò chuyện.'
+      );
     }
   };
 
@@ -228,6 +234,8 @@ export const AIChatScreen: React.FC = () => {
 
   const handleSpeak = (text: string, msgId?: string) => {
     const id = msgId || 'unknown';
+    const cleanText = text.replace(/[*#_•\-~`]/g, ' ');
+
     if (Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       if (speakingMsgId === id) {
         window.speechSynthesis.cancel();
@@ -235,7 +243,6 @@ export const AIChatScreen: React.FC = () => {
         return;
       }
       window.speechSynthesis.cancel();
-      const cleanText = text.replace(/[*#_•\-~`]/g, ' ');
       const utterance = new SpeechSynthesisUtterance(cleanText);
       utterance.lang = 'vi-VN';
       utterance.rate = 1.0;
@@ -243,9 +250,24 @@ export const AIChatScreen: React.FC = () => {
       utterance.onerror = () => setSpeakingMsgId(null);
       setSpeakingMsgId(id);
       window.speechSynthesis.speak(utterance);
-    } else {
-      Alert.alert('🔊 Giọng đọc Bác sĩ AI', text.slice(0, 300) + '...');
+      return;
     }
+
+    // Mobile Native (Android / iOS): đọc văn bản thành tiếng Việt qua expo-speech
+    if (speakingMsgId === id) {
+      Speech.stop();
+      setSpeakingMsgId(null);
+      return;
+    }
+    Speech.stop();
+    setSpeakingMsgId(id);
+    Speech.speak(cleanText, {
+      language: 'vi-VN',
+      rate: 0.95,
+      onDone: () => setSpeakingMsgId(null),
+      onStopped: () => setSpeakingMsgId(null),
+      onError: () => setSpeakingMsgId(null),
+    });
   };
 
   const renderMessageBubble = ({ item }: { item: AIChatMessage }) => {
@@ -490,6 +512,7 @@ export const AIChatScreen: React.FC = () => {
 
         {/* Ô nhập nội dung câu hỏi */}
         <TextInput
+          ref={chatInputRef}
           style={[styles.textInput, { fontSize: scaleFont(14) }]}
           placeholder={isListening ? 'Đang nghe...' : 'Hỏi bác sĩ AI về bệnh, đơn thuốc...'}
           placeholderTextColor={isListening ? '#DC2626' : '#94A3B8'}

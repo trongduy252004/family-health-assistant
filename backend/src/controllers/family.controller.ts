@@ -450,8 +450,8 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
     // Nếu người dùng nhập kèm tài khoản đăng nhập & mật khẩu ngay khi tạo
     if (account && String(account).trim()) {
       const trimmedAccount = String(account).trim();
-      if (!password || String(password).length < 6) {
-        res.status(400).json({ message: 'Mật khẩu tài khoản phải có ít nhất 6 ký tự.' });
+      if (!password || String(password).length < 8) {
+        res.status(400).json({ message: 'Mật khẩu tài khoản phải có ít nhất 8 ký tự.' });
         return;
       }
       const normalizedPhoneCandidate = trimmedAccount.replace(/[\s.-]/g, '');
@@ -1209,8 +1209,8 @@ export const graduateDependentProfile = async (req: AuthRequest, res: Response):
     return;
   }
 
-  if (password.length < 6) {
-    res.status(400).json({ message: 'Mật khẩu phải có độ dài ít nhất 6 ký tự.' });
+  if (String(password).length < 8) {
+    res.status(400).json({ message: 'Mật khẩu phải có độ dài ít nhất 8 ký tự.' });
     return;
   }
 

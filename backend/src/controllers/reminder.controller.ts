@@ -186,6 +186,15 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
       timestamp = new Date();
     }
 
+    // Chặn xác nhận lịch nhắc cho các ngày trong tương lai (so sánh theo múi giờ VN UTC+7)
+    const vnOffsetMs = 7 * 60 * 60 * 1000;
+    const todayVn = new Date(Date.now() + vnOffsetMs).toISOString().slice(0, 10);
+    const targetVn = new Date(timestamp.getTime() + vnOffsetMs).toISOString().slice(0, 10);
+    if (targetVn > todayVn) {
+      res.status(400).json({ message: 'Không thể xác nhận lịch nhắc của các ngày trong tương lai.' });
+      return;
+    }
+
     const result = await pool.query(
       `INSERT INTO reminder_logs (reminder_id, scheduled_time, status, action_time)
        VALUES ($1, $2, $3, CURRENT_TIMESTAMP)

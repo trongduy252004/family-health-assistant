@@ -689,8 +689,9 @@ export const deleteMedicalRecord = async (req: AuthRequest, res: Response): Prom
   try {
     await client.query('BEGIN');
 
+    // Gỡ liên kết chi phí với bệnh án (giữ nguyên số tiền trong thống kê theo quy tắc nghiệp vụ)
     await client.query(
-      'DELETE FROM medical_expenses WHERE medical_record_id = $1',
+      'UPDATE medical_expenses SET medical_record_id = NULL WHERE medical_record_id = $1',
       [id]
     );
 

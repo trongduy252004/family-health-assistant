@@ -31,3 +31,37 @@ export const colors = {
   success: '#059669',
   info: '#0284C7',
 };
+
+export const darkColors: typeof colors = {
+  // Thương hiệu chủ đạo & Phụ trợ
+  primary: '#14B896',
+  primaryDark: '#0F9478',
+  primaryLight: '#133831',
+  secondary: '#2DD4BF',
+  secondaryLight: '#112E2C',
+
+  // Mức độ cảnh báo chỉ số sinh hiệu
+  statusNormal: '#34D399',
+  statusNormalBg: '#064E3B',
+  statusWarning: '#FBBF24',
+  statusWarningBg: '#451A03',
+  statusDanger: '#F87171',
+  statusDangerBg: '#450A0A',
+
+  // Nền ứng dụng & Thẻ bề mặt (Dark Slate)
+  background: '#0F172A',
+  surface: '#1E293B',
+  surfaceSecondary: '#334155',
+  border: '#334155',
+
+  // Màu chữ & Typography
+  textPrimary: '#F8FAFC',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
+  textInverted: '#0F172A',
+
+  // Màu trạng thái hệ thống
+  error: '#F87171',
+  success: '#34D399',
+  info: '#38BDF8',
+};

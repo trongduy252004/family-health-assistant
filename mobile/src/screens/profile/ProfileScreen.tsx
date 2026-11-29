@@ -915,7 +915,7 @@ export const ProfileScreen: React.FC = () => {
       </Modal>
 
       {/* Modal Cảnh báo yêu cầu Xóa tài khoản */}
-      <Modal visible={showDeleteConfirmModal} animationType="fade" transparent onRequestClose={() => !isDeletingLoading && setShowDeleteConfirmModal(false)}>
+      <Modal visible={showDeleteConfirmModal} animationType="fade" transparent onRequestClose={() => { if (!isDeletingLoading) setShowDeleteConfirmModal(false); }}>
         <TouchableOpacity
           style={styles.modalOverlay}
           activeOpacity={1}
@@ -959,7 +959,7 @@ export const ProfileScreen: React.FC = () => {
       </Modal>
 
       {/* Modal Nhập mã OTP Xác nhận Xóa tài khoản */}
-      <Modal visible={showDeleteOtpModal} animationType="fade" transparent onRequestClose={() => !isDeletingLoading && setShowDeleteOtpModal(false)}>
+      <Modal visible={showDeleteOtpModal} animationType="fade" transparent onRequestClose={() => { if (!isDeletingLoading) setShowDeleteOtpModal(false); }}>
         <TouchableOpacity
           style={styles.modalOverlay}
           activeOpacity={1}
@@ -974,12 +974,6 @@ export const ProfileScreen: React.FC = () => {
               <Text style={styles.logoutSub}>
                 Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{deleteAccountTarget}</Text>.
               </Text>
-
-              {deleteOtpPreview ? (
-                <View style={styles.otpPreviewBadge}>
-                  <Text style={styles.otpPreviewText}>Mã thử nghiệm (Dev): <Text style={{ fontWeight: '800' }}>{deleteOtpPreview}</Text></Text>
-                </View>
-              ) : null}
 
               <TextInput
                 style={styles.otpInput}

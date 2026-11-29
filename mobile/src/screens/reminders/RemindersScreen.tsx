@@ -1559,10 +1559,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 0,
     marginBottom: 10,
     borderWidth: 0,
-    paddingHorizontal: 0,
   },
   weekArrowBtn: {
     width: 24,

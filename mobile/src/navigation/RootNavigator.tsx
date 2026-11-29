@@ -1,9 +1,10 @@
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { navigationRef, navigate } from './navigationRef';
 import { createUniversalStackNavigator } from './createUniversalStackNavigator';
 import { RootStackParamList } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { useThemeMode } from '../context/ThemeContext';
 import { AuthNavigator } from './AuthNavigator';
 import { MainTabNavigator } from './MainTabNavigator';
 import { ProfileSetupScreen } from '../screens/auth/ProfileSetupScreen';
@@ -19,13 +20,38 @@ const Stack = createUniversalStackNavigator<RootStackParamList>();
 
 export const RootNavigator = () => {
   const { isAuthenticated, isLoading, needsProfileSetup } = useAuth();
+  const { isDarkMode, colors: themeColors } = useThemeMode();
+
+  const navTheme = isDarkMode
+    ? {
+        ...DarkTheme,
+        colors: {
+          ...DarkTheme.colors,
+          primary: themeColors.primary,
+          background: themeColors.background,
+          card: themeColors.surface,
+          text: themeColors.textPrimary,
+          border: themeColors.border,
+        },
+      }
+    : {
+        ...DefaultTheme,
+        colors: {
+          ...DefaultTheme.colors,
+          primary: themeColors.primary,
+          background: themeColors.background,
+          card: themeColors.surface,
+          text: themeColors.textPrimary,
+          border: themeColors.border,
+        },
+      };
 
   if (isLoading) {
     return <LoadingState message="Đang kiểm tra trạng thái đăng nhập..." />;
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer ref={navigationRef} theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />

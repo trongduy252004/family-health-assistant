@@ -71,9 +71,9 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
       emergencyContactName: member?.emergency_contact_name || undefined,
       message: message || 'Khẩn cấp! Tôi cần hỗ trợ y tế ngay lập tức!',
       emergencyMedicalId: {
-        bloodType: member?.blood_type || 'O+',
+        bloodType: member?.blood_type || 'Chưa cập nhật',
         allergies: member?.allergies || 'Chưa ghi nhận dị ứng',
-        underlyingConditions: member?.underlying_conditions || 'Huyết áp, Tim mạch',
+        underlyingConditions: member?.underlying_conditions || 'Chưa ghi nhận',
         activeMedications: medsRes.rows || [],
         emergencyContacts: contactsRes.rows || [],
       },

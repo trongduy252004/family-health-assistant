@@ -9,7 +9,9 @@ import {
   Image,
   Alert,
   Share,
+  Platform,
 } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { Button } from './Button';
 import { getStandardQRCodeUrl } from '../../utils/qrcode';
@@ -37,10 +39,19 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
   const qrPayload = inviteCode.trim();
   const qrImageUrl = getStandardQRCodeUrl(qrPayload, 320);
 
-  const handleCopy = () => {
-    setCopied(true);
-    Alert.alert('Đã sao chép', `Đã sao chép mã mời: ${inviteCode}`);
-    setTimeout(() => setCopied(false), 2500);
+  const handleCopy = async () => {
+    try {
+      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(inviteCode);
+      } else {
+        await Clipboard.setStringAsync(inviteCode);
+      }
+      setCopied(true);
+      Alert.alert('Đã sao chép', `Đã sao chép mã mời: ${inviteCode}`);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      Alert.alert('Mã mời gia đình', `Mã mời của bạn là: ${inviteCode}`);
+    }
   };
 
   const handleShare = async () => {

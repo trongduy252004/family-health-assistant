@@ -29,8 +29,19 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   const [loading, setLoading] = useState(false);
   const [previewOtp, setPreviewOtp] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const otpInputRef = useRef<TextInput>(null);
+  const [countdown, setCountdown] = useState(0);
+  const otpInputRef = useRef<any>(null);
   const [isOtpFocused, setIsOtpFocused] = useState(false);
+
+  useEffect(() => {
+    let timer: any;
+    if (step === 2 && countdown > 0) {
+      timer = setInterval(() => {
+        setCountdown((prev) => (prev > 0 ? prev - 1 : 0));
+      }, 1000);
+    }
+    return () => clearInterval(timer);
+  }, [step, countdown]);
 
   useEffect(() => {
     if (step === 2) {
@@ -59,6 +70,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
       await authService.forgotPassword(trimmedEmail);
       setPreviewOtp('');
       setOtpCode('');
+      setCountdown(60);
       setStep(2);
     } catch (err: any) {
       setErrorMsg(err?.response?.data?.message || 'Email này chưa được đăng ký tài khoản trên hệ thống.');
@@ -204,6 +216,16 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
                 loading={loading}
                 style={styles.submitBtn}
               />
+
+              <TouchableOpacity
+                onPress={handleSendOtp}
+                disabled={countdown > 0 || loading}
+                style={{ alignItems: 'center', marginTop: 14, opacity: countdown > 0 || loading ? 0.55 : 1 }}
+              >
+                <Text style={{ fontSize: 13, fontWeight: '600', color: colors.primary }}>
+                  {countdown > 0 ? `Gửi lại mã OTP sau ${countdown}s` : 'Gửi lại mã OTP'}
+                </Text>
+              </TouchableOpacity>
             </View>
           )}
 
