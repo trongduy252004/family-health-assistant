@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -9,6 +9,7 @@ import { RemindersScreen } from '../screens/reminders/RemindersScreen';
 import { AIChatScreen } from '../screens/ai/AIChatScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors, typography, spacing } from '../theme';
+import { useThemeMode } from '../context/ThemeContext';
 
 import { AppIcon, AppIconName } from '../components/common/AppIcon';
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -24,16 +25,28 @@ const TabIcon = ({
   focused: boolean;
   label: string;
 }) => {
+  const { isDarkMode, colors: themeColors } = useThemeMode();
+  const nativeDark = Platform.OS !== 'web' && isDarkMode;
   return (
-    <View style={[styles.tabItem, focused && styles.tabItemActive]}>
+    <View
+      style={[
+        styles.tabItem,
+        focused && styles.tabItemActive,
+        focused && nativeDark && { backgroundColor: '#133831', borderColor: 'rgba(20, 184, 150, 0.4)' },
+      ]}
+    >
       <AppIcon
         name={focused ? iconActive : icon}
         size={22}
-        color={focused ? colors.primary : colors.textSecondary}
+        color={focused ? themeColors.primary : themeColors.textSecondary}
         style={[styles.iconText, focused && styles.iconTextActive]}
       />
       <Text
-        style={[styles.labelText, focused && styles.labelTextActive]}
+        style={[
+          styles.labelText,
+          { color: focused ? themeColors.primary : themeColors.textSecondary },
+          focused && styles.labelTextActive,
+        ]}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.65}
@@ -45,8 +58,10 @@ const TabIcon = ({
 };
 
 const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
+  const { isDarkMode, colors: themeColors } = useThemeMode();
+  const nativeDark = Platform.OS !== 'web' && isDarkMode;
   return (
-    <View style={styles.tabBar}>
+    <View style={[styles.tabBar, { backgroundColor: themeColors.surface, borderTopColor: themeColors.border }]}>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -78,12 +93,16 @@ const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps)
                 accessibilityLabel={options.tabBarAccessibilityLabel}
                 testID={options.tabBarButtonTestID}
                 onPress={onPress}
-                style={[styles.tabBarButton, isFocused && styles.tabBarButtonActive]}
+                style={[
+                  styles.tabBarButton,
+                  isFocused && styles.tabBarButtonActive,
+                  isFocused && nativeDark && { backgroundColor: '#133831' },
+                ]}
                 activeOpacity={0.8}
               >
                 {options.tabBarIcon?.({
                   focused: isFocused,
-                  color: isFocused ? colors.primary : colors.textSecondary,
+                  color: isFocused ? themeColors.primary : themeColors.textSecondary,
                   size: 24,
                 })}
               </TouchableOpacity>

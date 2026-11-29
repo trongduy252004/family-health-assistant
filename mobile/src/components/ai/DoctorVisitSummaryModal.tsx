@@ -16,6 +16,22 @@ import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 import { AppIcon, withIcons } from '../common/AppIcon';
+
+const TIMING_VI_MAP: Record<string, string> = {
+  morning: 'Sáng',
+  noon: 'Trưa',
+  afternoon: 'Chiều',
+  evening: 'Tối',
+  bedtime: 'Trước khi ngủ',
+  night: 'Tối',
+};
+
+const formatTimingVi = (raw?: string): string => {
+  if (!raw) return '';
+  return String(raw)
+    .replace(/\b(morning|noon|afternoon|evening|bedtime|night)\b/gi, (m) => TIMING_VI_MAP[m.toLowerCase()] || m);
+};
+
 interface DoctorVisitSummaryModalProps {
   visible: boolean;
   onClose: () => void;
@@ -72,7 +88,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
       summaryData.currentActiveMedications.forEach((m) => {
         text += `+ Phác đồ: ${m.roadmapTitle} (BS: ${m.doctor || 'BS điều trị'})\n`;
         m.medications.forEach((med) => {
-          text += `  • ${med.name}: ${med.dosage} (${med.timing})\n`;
+          text += `  • ${med.name}: ${med.dosage} (${formatTimingVi(med.timing)})\n`;
         });
       });
       text += `\n`;
@@ -217,7 +233,7 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
                       {item.medications.map((m, mIdx) => (
                         <View key={mIdx} style={styles.medItem}>
                           <Text style={styles.medItemName}>• {withIcons(m.name)}: <Text style={styles.medItemDosage}>{m.dosage}</Text></Text>
-                          <Text style={styles.medItemTiming}>{m.timing} - {m.instructions}</Text>
+                          <Text style={styles.medItemTiming}>{formatTimingVi(m.timing)} - {m.instructions}</Text>
                         </View>
                       ))}
                     </View>

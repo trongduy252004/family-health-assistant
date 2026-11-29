@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle, StyleProp } from 'react-native';
+import { View, Text, StyleSheet, ViewStyle, StyleProp, Platform } from 'react-native';
 import Svg, {
   Path,
   Circle,
@@ -36,7 +36,8 @@ const BMIGaugeChartInner: React.FC<BMIGaugeChartProps> = ({
   weight,
   style,
 }) => {
-  const { isDarkMode, colors: themeColors } = useThemeMode();
+  const { isDarkMode: rawDarkMode, colors: themeColors } = useThemeMode();
+  const isDarkMode = Platform.OS !== 'web' && rawDarkMode;
 
   // Parse or compute BMI
   let numBmi: number | null = null;

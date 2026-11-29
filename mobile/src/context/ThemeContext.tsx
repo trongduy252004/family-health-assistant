@@ -60,14 +60,41 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   };
 
-  const activeColors = isDarkMode ? darkColors : lightColors;
+  // Trên Web, Dark Mode được áp dụng đồng bộ 100% toàn bộ màn hình/modal qua CSS root filter
+  // để tránh hiện tượng đảo màu kép hoặc chỗ sáng chỗ tối không đồng nhất.
+  const activeColors = Platform.OS === 'web' ? lightColors : (isDarkMode ? darkColors : lightColors);
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') {
-      document.documentElement.style.colorScheme = isDarkMode ? 'dark' : 'light';
-      document.body.style.backgroundColor = activeColors.background;
+      const styleId = 'fha-dark-mode-css';
+      let styleEl = document.getElementById(styleId) as HTMLStyleElement | null;
+      if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = styleId;
+        styleEl.textContent = `
+          html.fha-dark {
+            filter: invert(0.91) hue-rotate(180deg);
+            background-color: #0f172a !important;
+          }
+          html.fha-dark img,
+          html.fha-dark video,
+          html.fha-dark canvas,
+          html.fha-dark [data-no-dark-invert="true"] {
+            filter: invert(1) hue-rotate(180deg);
+          }
+        `;
+        document.head.appendChild(styleEl);
+      }
+
+      if (isDarkMode) {
+        document.documentElement.classList.add('fha-dark');
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        document.documentElement.classList.remove('fha-dark');
+        document.documentElement.style.colorScheme = 'light';
+      }
     }
-  }, [isDarkMode, activeColors.background]);
+  }, [isDarkMode]);
 
   return (
     <ThemeContext.Provider value={{ isDarkMode, toggleDarkMode, colors: activeColors }}>

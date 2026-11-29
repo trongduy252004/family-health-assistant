@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { navigationRef, navigate } from './navigationRef';
 import { createUniversalStackNavigator } from './createUniversalStackNavigator';
@@ -18,11 +19,15 @@ export { navigationRef, navigate };
 
 const Stack = createUniversalStackNavigator<RootStackParamList>();
 
+// Giữ nguyên trạng thái màn hình / tab hiện tại khi đổi Dark Mode hoặc Chế độ người cao tuổi
+let savedNavigationState: any = undefined;
+
 export const RootNavigator = () => {
   const { isAuthenticated, isLoading, needsProfileSetup } = useAuth();
   const { isDarkMode, colors: themeColors } = useThemeMode();
 
-  const navTheme = isDarkMode
+  const useNativeDarkTheme = Platform.OS !== 'web' && isDarkMode;
+  const navTheme = useNativeDarkTheme
     ? {
         ...DarkTheme,
         colors: {
@@ -51,7 +56,16 @@ export const RootNavigator = () => {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} theme={navTheme}>
+    <NavigationContainer
+      ref={navigationRef}
+      theme={navTheme}
+      initialState={isAuthenticated && !needsProfileSetup ? savedNavigationState : undefined}
+      onStateChange={(state) => {
+        if (isAuthenticated && !needsProfileSetup) {
+          savedNavigationState = state;
+        }
+      }}
+    >
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <Stack.Screen name="Auth" component={AuthNavigator} />

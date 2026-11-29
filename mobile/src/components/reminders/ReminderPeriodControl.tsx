@@ -20,7 +20,7 @@ const formatShortDate = (date: Date) => {
   const weekday = ['CN', '2', '3', '4', '5', '6', '7'][date.getDay()];
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `Th ${weekday}, ${day}/${month}`;
+  return weekday === 'CN' ? `CN, ${day}/${month}` : `Th ${weekday}, ${day}/${month}`;
 };
 
 export const ReminderPeriodControl: React.FC<Props> = ({

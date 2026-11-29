@@ -6,6 +6,7 @@ import {
   ScrollView,
   TouchableOpacity,
   TextInput,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
@@ -18,7 +19,8 @@ import { AppIcon } from '../../components/common/AppIcon';
 export const UserGuideScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { scaleFont } = useSeniorMode();
-  const { isDarkMode, colors: themeColors } = useThemeMode();
+  const { isDarkMode: rawDarkMode, colors: themeColors } = useThemeMode();
+  const isDarkMode = Platform.OS !== 'web' && rawDarkMode;
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');

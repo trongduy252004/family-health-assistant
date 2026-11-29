@@ -10,6 +10,7 @@ import {
   Image,
   TouchableWithoutFeedback,
   Alert,
+  Platform,
 } from 'react-native';
 import { navigate } from '../../navigation/navigationRef';
 import { useFocusEffect } from '@react-navigation/native';
@@ -818,18 +819,19 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         onClose={() => setShowMedicalIDModal(false)}
         memberName={activeMember?.displayName || user?.full_name || 'Trưởng nhóm'}
         relationship={activeMember?.relationship || activeMember?.role || 'Chủ tài khoản'}
-        bloodType={user?.blood_type || 'O+'}
-        allergies={user?.allergies || 'Không có tiền sử dị ứng thuốc nghiêm trọng'}
-        underlyingConditions={user?.underlying_conditions || 'Theo dõi sức khỏe định kỳ'}
+        bloodType={user?.blood_type || 'Chưa cập nhật'}
+        allergies={user?.allergies || 'Chưa ghi nhận dị ứng'}
+        underlyingConditions={user?.underlying_conditions || 'Chưa ghi nhận'}
         emergencyContactName="Trung tâm Cấp cứu 115"
         emergencyContactPhone="115"
       />
 
-      {/* Nút SOS Khẩn cấp (Hỗ trợ nhấn giữ 2-3s kích hoạt tức thì hoặc chạm nhanh để mở modal) */}
+      {/* Nút SOS Khẩn cấp (Trên Web: click mở ngay hộp thoại SOS; trên Mobile: hỗ trợ nhấn giữ 2-3s hoặc chạm nhanh) */}
       <TouchableOpacity
         activeOpacity={0.85}
-        onPressIn={handleSOSPressIn}
-        onPressOut={handleSOSPressOut}
+        onPress={Platform.OS === 'web' ? () => setShowSOSModal(true) : undefined}
+        onPressIn={Platform.OS === 'web' ? undefined : handleSOSPressIn}
+        onPressOut={Platform.OS === 'web' ? undefined : handleSOSPressOut}
         style={styles.floatingSosBtn}
       >
         <AppIcon color="#FFFFFF" name="alarm-light-outline" style={styles.floatingSosIcon} />
