@@ -269,106 +269,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       });
   }, [memberReminders]);
 
-  // Tính tỷ lệ tuân thủ uống thuốc thực tế
-  const adherenceScore = useMemo(() => {
-    const medReminders = memberReminders.filter(
-      (r) => r.reminder_type === 'medication' && r.is_active !== false
-    );
-    if (medReminders.length === 0) return 100;
-
-    const now = new Date();
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const nowHHmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-
-    let totalDueToday = 0;
-    let totalCompletedToday = 0;
-
-    for (const rem of medReminders) {
-      if (!isReminderActiveOnDate(rem, now)) continue;
-      const times = rem.reminder_times || [];
-      for (const timeStr of times) {
-        const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
-        if (shortTime <= nowHHmm) totalDueToday++;
-        const isCompleted = (rem.recent_logs || []).some((log) => {
-          if (log.status !== 'completed') return false;
-          const logTime = log.scheduled_time || log.action_time || '';
-          return (
-            logTime.includes(todayStr) &&
-            (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))
-          );
-        });
-        if (isCompleted) totalCompletedToday++;
-      }
-    }
-
-    if (totalDueToday > 0) {
-      return Math.min(100, Math.max(0, Math.round((totalCompletedToday / totalDueToday) * 100)));
-    }
-    if (totalCompletedToday > 0) return 100;
-
-    let pastTotal = 0;
-    let pastCompleted = 0;
-    const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    for (const rem of medReminders) {
-      for (const log of rem.recent_logs || []) {
-        const logDate = new Date(log.action_time || log.scheduled_time || '');
-        if (isNaN(logDate.getTime()) || logDate < sevenDaysAgo) continue;
-        pastTotal++;
-        if (log.status === 'completed') pastCompleted++;
-      }
-    }
-    if (pastTotal > 0) {
-      return Math.min(100, Math.max(0, Math.round((pastCompleted / pastTotal) * 100)));
-    }
-    return 100;
-  }, [memberReminders]);
-
-  const vitalsScore = useMemo(() => {
-    if (vitals.length === 0) return 80;
-    let normalCount = 0;
-    let checkedCount = 0;
-    if (latestBP) {
-      checkedCount++;
-      const sys = Number(latestBP.systolic_bp ?? latestBP.systolicBp);
-      const dia = Number(latestBP.diastolic_bp ?? latestBP.diastolicBp);
-      if (sys >= 90 && sys <= 135 && dia >= 60 && dia <= 88) normalCount++;
-    }
-    if (latestGlucose) {
-      checkedCount++;
-      const glu = Number(latestGlucose.blood_glucose ?? latestGlucose.bloodGlucose);
-      if (glu >= 3.9 && glu <= 7.2) normalCount++;
-    }
-    if (latestHeartRate) {
-      checkedCount++;
-      const hr = Number(latestHeartRate.heart_rate ?? latestHeartRate.heartRate);
-      if (hr >= 60 && hr <= 100) normalCount++;
-    }
-    if (latestTemp) {
-      checkedCount++;
-      const temp = Number(latestTemp.temperature);
-      if (temp >= 36.1 && temp <= 37.5) normalCount++;
-    }
-    if (checkedCount === 0) return 85;
-    return Math.round((normalCount / checkedCount) * 25 + 75);
-  }, [vitals, latestBP, latestGlucose, latestHeartRate, latestTemp]);
-
-  const vaccineScore = useMemo(() => {
-    if (upcomingVaccines.length === 0) return 100;
-    const now = new Date();
-    const overdue = upcomingVaccines.some((v) => new Date(v.scheduled_date) < now);
-    return overdue ? 75 : 95;
-  }, [upcomingVaccines]);
-
-  const overallScore = useMemo(() => {
-    return Math.round(vitalsScore * 0.4 + adherenceScore * 0.4 + vaccineScore * 0.2);
-  }, [vitalsScore, adherenceScore, vaccineScore]);
-
-  const healthGrade = useMemo(() => {
-    if (overallScore >= 85) return { label: 'Rất tốt', color: '#059669', bg: '#DCFCE7' };
-    if (overallScore >= 70) return { label: 'Ổn định', color: '#0284C7', bg: '#E0F2FE' };
-    return { label: 'Cần theo dõi', color: '#D97706', bg: '#FEF3C7' };
-  }, [overallScore]);
-
   const bpText = latestBP
     ? `${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`
     : '--/--';
@@ -421,15 +321,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
 
             <View style={styles.overviewBadges}>
               <TouchableOpacity
-                style={[styles.scoreBadge, { backgroundColor: healthGrade.bg }]}
+                style={styles.summaryBadge}
                 onPress={() => setShowDoctorVisitSummaryModal(true)}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.scoreValue, { color: healthGrade.color }]}>
-                  {overallScore}đ • {withIcons(healthGrade.label)}
+                <Text style={styles.summaryBadgeText}>
+                  Tóm tắt khám
                 </Text>
               </TouchableOpacity>
-
             </View>
           </View>
 
@@ -907,14 +806,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 6,
   },
-  scoreBadge: {
+  summaryBadge: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 20,
+    backgroundColor: '#E0F2FE',
   },
-  scoreValue: {
+  summaryBadgeText: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
+    color: '#0284C7',
   },
   metricsRow: {
     flexDirection: 'row',

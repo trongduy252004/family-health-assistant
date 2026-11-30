@@ -55,7 +55,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     steps: [
       {
         title: 'Thẻ Tổng quan Sức khỏe',
-        desc: 'Hiển thị Điểm sức khỏe (thang 100) cùng 3 ô chỉ số: Huyết áp, Nhịp tim/Đường huyết gần nhất và tiến độ Lịch hôm nay. Chạm vào Điểm sức khỏe để xem Tóm tắt lâm sàng cho Bác sĩ.',
+        desc: 'Hiển thị 3 ô chỉ số cốt lõi: Huyết áp, Nhịp tim/Đường huyết gần nhất và tiến độ Lịch hôm nay. Chạm vào nút "Tóm tắt khám" để xem Tóm tắt lâm sàng cho Bác sĩ.',
       },
       {
         title: '3 Thao tác nhanh hợp nhất trên Trang chủ',
@@ -146,7 +146,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
       },
       {
         title: 'Xác nhận Tuân thủ & Báo thức Y tế',
-        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế và gửi thông báo. Bạn có thể ấn "✅ Đã uống / Hoàn thành" hoặc "Bỏ qua". Tỷ lệ tuân thủ được tính trực tiếp vào Điểm sức khỏe.',
+        desc: 'Khi đến giờ, ứng dụng đổ chuông báo thức y tế và gửi thông báo. Bạn có thể ấn "✅ Đã uống / Hoàn thành" hoặc "Bỏ qua". Hệ thống tự động tổng hợp tỷ lệ tuân thủ uống thuốc trong báo cáo 30 ngày.',
       },
       {
         title: 'Vuốt để Hoàn thành nhanh',
