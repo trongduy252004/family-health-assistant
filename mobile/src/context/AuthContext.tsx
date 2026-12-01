@@ -77,23 +77,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  // Không bật isLoading toàn cục ở đây: RootNavigator sẽ gỡ LoginScreen khi isLoading = true,
+  // làm mất hộp thoại khôi phục tài khoản và thông báo lỗi. LoginScreen tự hiển thị trạng thái chờ.
   const login = async (payload: LoginPayload) => {
-    setIsLoading(true);
-    try {
-      const res = await authService.login(payload);
-      if (res.requiresRestore) {
-        return res;
-      }
-      let profile = res.user;
-      if (!profile) {
-        profile = await authService.getProfile();
-      }
-      setUser(profile);
-      await checkNeedsProfileSetup(profile);
+    const res = await authService.login(payload);
+    if (res.requiresRestore) {
       return res;
-    } finally {
-      setIsLoading(false);
     }
+    let profile = res.user;
+    if (!profile) {
+      profile = await authService.getProfile();
+    }
+    await checkNeedsProfileSetup(profile);
+    setUser(profile);
+    return res;
   };
 
   const loginWithResponse = async (authRes: any) => {

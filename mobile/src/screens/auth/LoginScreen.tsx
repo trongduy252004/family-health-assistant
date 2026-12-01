@@ -63,24 +63,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         setRestoreStep('prompt');
         setShowRestoreModal(true);
 
-        Alert.alert(
-          'Tài khoản này đã bị xoá',
-          `Tài khoản "${accTarget}" đã bị xoá trước đó và đang trong thời hạn 30 ngày khôi phục (còn ${daysLeft} ngày).\n\nBạn có muốn khôi phục lại tài khoản không? Hệ thống sẽ gửi mã OTP về để xác nhận.`,
-          [
-            {
-              text: 'Không / Hủy',
-              style: 'cancel',
-              onPress: () => setShowRestoreModal(false),
-            },
-            {
-              text: 'Khôi phục ngay',
-              onPress: () => {
-                setRestoreStep('otp');
-                setShowRestoreModal(true);
-              },
-            },
-          ]
-        );
         return;
       }
       showSuccess('Đăng nhập thành công!');

@@ -165,93 +165,33 @@ export const VitalsScreen: React.FC = () => {
       return null;
     };
 
-    const filtered = vitals.filter((v) => {
-      const hasValue = getVitalValue(v) !== null;
-      if (!hasValue) return false;
+    // Mốc đầu kỳ tính từ đầu ngày, khớp với trục thời gian của biểu đồ
+    const DAY = 24 * 60 * 60 * 1000;
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const rangeDays = timeframe === '7d' ? 7 : timeframe === '1m' ? 30 : timeframe === '1y' ? 365 : 1095;
+    const startTs = timeframe === 'all' ? -Infinity : startOfToday - (rangeDays - 1) * DAY;
 
-      if (timeframe === 'all') return true;
-
-      const dateStr = v.measured_at || v.measuredAt || '';
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return true;
-
-      const diffDays = (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24);
-      if (timeframe === '7d') return diffDays <= 7;
-      if (timeframe === '1m') return diffDays <= 30;
-      if (timeframe === '1y') return diffDays <= 365;
-      if (timeframe === '3y') return diffDays <= 1095;
-
-      return true;
-    });
-
-    const sorted = [...filtered].sort((a, b) => {
-      const da = new Date(a.measured_at || a.measuredAt || 0).getTime();
-      const db = new Date(b.measured_at || b.measuredAt || 0).getTime();
-      return da - db;
-    });
-
-    if (timeframe === 'all' || timeframe === '1y' || timeframe === '3y') {
-      return sorted.map((v) => {
-        const dateStr = v.measured_at || v.measuredAt || '';
+    return vitals
+      .map((v) => ({ v, dateStr: v.measured_at || v.measuredAt || '', value: getVitalValue(v) }))
+      .filter(({ dateStr, value }) => {
+        const ts = new Date(dateStr).getTime();
+        return value !== null && Number.isFinite(ts) && ts >= startTs;
+      })
+      .sort((a, b) => new Date(a.dateStr).getTime() - new Date(b.dateStr).getTime())
+      .map(({ v, dateStr, value }) => {
         const d = new Date(dateStr);
-        const label = isNaN(d.getTime())
-          ? ''
-          : timeframe === 'all'
-            ? `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`
-            : `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear()}`;
-        const detailedDateStr = isNaN(d.getTime())
-          ? ''
-          : `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-
         return {
-          label,
-          value: getVitalValue(v),
+          label: `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`,
+          value,
           secondaryValue:
             selectedVitalType === 'blood_pressure'
               ? Number(v.diastolic_bp ?? v.diastolicBp) || undefined
               : undefined,
-          dateStr: detailedDateStr,
+          dateStr: `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
           measuredAt: dateStr,
           warningLevel: v.warning_level || v.warningLevel || 'normal',
         };
       });
-    }
-
-    const rangeDays = timeframe === '7d' ? 7 : timeframe === '1m' ? 30 : timeframe === '1y' ? 365 : 1095;
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startDate = new Date(startOfToday.getTime() - (rangeDays - 1) * 24 * 60 * 60 * 1000);
-    const dayMap = new Map<number, VitalSign>();
-
-    sorted.forEach((v) => {
-      const dateStr = v.measured_at || v.measuredAt || '';
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return;
-      const dayKey = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-      dayMap.set(dayKey, v);
-    });
-
-    const points: ChartDataPoint[] = [];
-    for (let i = 0; i < rangeDays; i++) {
-      const currentDay = new Date(startDate.getTime() + i * 24 * 60 * 60 * 1000);
-      const dayKey = new Date(currentDay.getFullYear(), currentDay.getMonth(), currentDay.getDate()).getTime();
-      const match = dayMap.get(dayKey);
-
-      points.push({
-        label: `${currentDay.getDate()}/${currentDay.getMonth() + 1}`,
-        value: match ? getVitalValue(match) : null,
-        secondaryValue:
-          match && selectedVitalType === 'blood_pressure'
-            ? Number(match.diastolic_bp ?? match.diastolicBp) || undefined
-            : undefined,
-        dateStr: match
-          ? `${pad(match.measured_at ? new Date(match.measured_at).getHours() : 0)}:${pad(match.measured_at ? new Date(match.measured_at).getMinutes() : 0)} - ${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`
-          : `${pad(currentDay.getDate())}/${pad(currentDay.getMonth() + 1)}/${currentDay.getFullYear()}`,
-        measuredAt: match ? match.measured_at || match.measuredAt : undefined,
-        warningLevel: match ? match.warning_level || match.warningLevel || 'normal' : 'normal',
-      });
-    }
-
-    return points;
   };
 
   // Label hiển thị trên nút lọc theo ngày

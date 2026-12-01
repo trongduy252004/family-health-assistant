@@ -23,17 +23,21 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
   const { user } = useAuth();
   const { families, activeMember, selfMember, setActiveMember, canOperateMember } = useFamily();
 
+  const isSelf = React.useCallback(
+    (m: any) =>
+      Boolean(
+        (user?.id && m.user_id && String(m.user_id).toLowerCase() === String(user.id).toLowerCase()) ||
+          (selfMember?.member_id && m.member_id === selfMember.member_id)
+      ),
+    [user?.id, selfMember?.member_id]
+  );
+
+  // Tài khoản đang đăng nhập luôn đứng đầu, sau đó tới trưởng nhóm, rồi các thành viên còn lại
   const sortedFamilies = React.useMemo(() => {
     if (!families) return [];
-    return [...families].sort((a, b) => {
-      const aIsOwner = a.role === 'owner';
-      const bIsOwner = b.role === 'owner';
-      if (aIsOwner && !bIsOwner) return -1;
-      if (!aIsOwner && bIsOwner) return 1;
-      // Thành viên phụ thuộc ưu tiên hiển thị cạnh người quản lý
-      return 0;
-    });
-  }, [families]);
+    const rank = (m: any) => (isSelf(m) ? 0 : m.role === 'owner' ? 1 : 2);
+    return [...families].sort((a, b) => rank(a) - rank(b));
+  }, [families, isSelf]);
 
   if (!sortedFamilies || sortedFamilies.length === 0) {
     return null;

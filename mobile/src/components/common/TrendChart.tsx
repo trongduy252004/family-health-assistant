@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   LayoutChangeEvent,
+  ScrollView,
 } from 'react-native';
 import Svg, {
   Path,
@@ -69,11 +70,16 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const [chartWidth, setChartWidth] = useState<number>(330);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
-  const chartHeight = 200;
+  const [zoom, setZoom] = useState<number>(1);
+  const scrollRef = useRef<any>(null);
+
+  const chartHeight = 210;
   const paddingLeft = 36;
-  const paddingRight = 20;
+  const paddingRight = 12;
+  const innerPad = 12;
   const paddingTop = 26;
-  const paddingBottom = 32;
+  const paddingBottom = 38;
+  const ZOOM_LEVELS = [1, 2, 4, 8, 16];
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
@@ -85,7 +91,14 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const handleRangeSelect = (range: TimeRange) => {
     setSelectedRange(range);
     setSelectedIndex(null);
+    setZoom(1);
     if (onRangeChange) onRangeChange(range);
+  };
+
+  const changeZoom = (dir: 1 | -1) => {
+    const idx = ZOOM_LEVELS.indexOf(zoom);
+    const next = ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx + dir))];
+    if (next !== zoom) setZoom(next);
   };
 
   // Derive default target ranges if not provided based on unit/title
@@ -110,199 +123,160 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     return undefined;
   })();
 
+  // Chỉ giữ các lần đo có giá trị, sắp theo thời gian
+  const isNum = (v: unknown): v is number => typeof v === 'number' && !isNaN(v);
+  const points = data
+    .map((d) => ({ ...d, ts: d.measuredAt ? new Date(d.measuredAt).getTime() : NaN }))
+    .filter((d) => isNum(d.value) && Number.isFinite(d.ts))
+    .sort((a, b) => a.ts - b.ts);
+
   // Statistical calculations
-  const values = data
-    .map((d) => d.value)
-    .filter((v): v is number => typeof v === 'number' && !isNaN(v));
-  const latestPoint = [...data].reverse().find((d) => typeof d.value === 'number' && !isNaN(d.value)) || null;
-  const avgValue = values.length > 0 ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  const values = points.map((d) => d.value as number);
+  const latestPoint = points.length > 0 ? points[points.length - 1] : null;
+  const avgValue = values.length > 0 ? round1(values.reduce((a, b) => a + b, 0) / values.length) : 0;
   const minValue = values.length > 0 ? Math.min(...values) : 0;
   const maxValue = values.length > 0 ? Math.max(...values) : 0;
 
   // Percentage in safe target range
   const inTargetCount = resolvedTargetRange
-    ? data.filter((d) => typeof d.value === 'number' && !isNaN(d.value) && d.value >= resolvedTargetRange.min && d.value <= resolvedTargetRange.max).length
+    ? points.filter((d) => {
+        const v = d.value as number;
+        const okMain = v >= resolvedTargetRange.min && v <= resolvedTargetRange.max;
+        if (d.secondaryValue === undefined || resolvedTargetRange.secondaryMin === undefined) return okMain;
+        return okMain && d.secondaryValue >= resolvedTargetRange.secondaryMin && d.secondaryValue <= (resolvedTargetRange.secondaryMax ?? Infinity);
+      }).length
     : 0;
-  const targetPct = values.length > 0 ? Math.round((inTargetCount / values.length) * 100) : 100;
+  const targetPct = values.length > 0 ? Math.round((inTargetCount / values.length) * 100) : 0;
 
-  // Compute Scales
+  // ---------- Trục Oy ----------
   const allYValues: number[] = [];
-  data.forEach((d) => {
-    if (typeof d.value === 'number' && !isNaN(d.value)) allYValues.push(d.value);
-    if (d.secondaryValue !== undefined) allYValues.push(d.secondaryValue);
+  points.forEach((d) => {
+    allYValues.push(d.value as number);
+    if (isNum(d.secondaryValue)) allYValues.push(d.secondaryValue);
   });
   if (resolvedTargetRange) {
     allYValues.push(resolvedTargetRange.min, resolvedTargetRange.max);
-    if (resolvedTargetRange.secondaryMin) allYValues.push(resolvedTargetRange.secondaryMin);
-    if (resolvedTargetRange.secondaryMax) allYValues.push(resolvedTargetRange.secondaryMax);
+    if (resolvedTargetRange.secondaryMin !== undefined) allYValues.push(resolvedTargetRange.secondaryMin);
+    if (resolvedTargetRange.secondaryMax !== undefined) allYValues.push(resolvedTargetRange.secondaryMax);
   }
-
   const rawMinY = allYValues.length > 0 ? Math.min(...allYValues) : 0;
   const rawMaxY = allYValues.length > 0 ? Math.max(...allYValues) : 100;
-
-  // Ưu tiên trục OY bám theo vùng an toàn để vùng chuẩn hiển thị rõ và chiếm phần lớn biểu đồ.
-  let minY: number;
-  let maxY: number;
-
-  if (resolvedTargetRange) {
-    const safeSpan = Math.max(resolvedTargetRange.max - resolvedTargetRange.min, 1);
-    const safePad = Math.max(safeSpan * 0.08, 1);
-
-    const preferredMin = resolvedTargetRange.min - safePad;
-    const preferredMax = resolvedTargetRange.max + safePad;
-
-    minY = preferredMin;
-    maxY = preferredMax;
-
-    if (rawMinY < minY) {
-      minY = rawMinY - safePad * 0.6;
-    }
-    if (rawMaxY > maxY) {
-      maxY = rawMaxY + safePad * 0.6;
-    }
-
-    if (resolvedTargetRange.secondaryMin !== undefined) {
-      minY = Math.min(minY, resolvedTargetRange.secondaryMin - safePad * 0.3);
-    }
-    if (resolvedTargetRange.secondaryMax !== undefined) {
-      maxY = Math.max(maxY, resolvedTargetRange.secondaryMax + safePad * 0.3);
-    }
-
-    minY = Math.max(0, Math.floor(minY));
-    maxY = Math.ceil(maxY);
-  } else {
-    const yMargin = Math.max((rawMaxY - rawMinY) * 0.15, 6);
-    minY = Math.max(0, Math.floor(rawMinY - yMargin));
-    maxY = Math.ceil(rawMaxY + yMargin);
-  }
-
+  const rawSpan = Math.max(rawMaxY - rawMinY, 1);
+  const niceStep = (() => {
+    const rough = rawSpan / 4;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const n = rough / mag;
+    return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
+  })();
+  const minY = Math.max(0, Math.floor(rawMinY / niceStep) * niceStep - (rawMinY % niceStep === 0 ? niceStep : 0));
+  const maxY = Math.ceil(rawMaxY / niceStep) * niceStep + (rawMaxY % niceStep === 0 ? niceStep : 0);
   const ySpan = Math.max(maxY - minY, 1);
+  const yTicks: number[] = [];
+  for (let v = minY; v <= maxY + niceStep / 2; v += niceStep) yTicks.push(round1(v));
 
-  const plotWidth = Math.max(chartWidth - paddingLeft - paddingRight, 50);
   const plotHeight = chartHeight - paddingTop - paddingBottom;
-
+  const baselineBottom = paddingTop + plotHeight;
   const getYCoord = (val: number) => {
     const clamped = Math.max(minY, Math.min(maxY, val));
     return paddingTop + plotHeight - ((clamped - minY) / ySpan) * plotHeight;
   };
 
-  const getXCoord = (index: number) => {
-    const timedRange = selectedRange === '1y' || selectedRange === '3y' || selectedRange === 'all';
-    const timestamp = timedRange && data[index]?.measuredAt
-      ? new Date(data[index].measuredAt as string).getTime()
-      : NaN;
+  // ---------- Trục Ox theo thời gian ----------
+  const DAY = 24 * 60 * 60 * 1000;
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const domainEnd = startOfToday + DAY;
+  const rangeDays: Record<TimeRange, number> = { '7d': 7, '1m': 30, '1y': 365, '3y': 1095, all: 0 };
+  let domainStart = startOfToday - (rangeDays[selectedRange] - 1) * DAY;
+  if (selectedRange === 'all') {
+    const first = points.length > 0 ? points[0].ts : domainEnd - 30 * DAY;
+    const firstDay = new Date(first);
+    domainStart = Math.min(new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate()).getTime(), domainEnd - 7 * DAY);
+  }
+  const domainSpan = Math.max(domainEnd - domainStart, DAY);
+  const spanDays = domainSpan / DAY;
 
-    if (timedRange && Number.isFinite(timestamp)) {
-      const timestamps = data
-        .map((point) => point.measuredAt ? new Date(point.measuredAt).getTime() : NaN)
-        .filter((value) => Number.isFinite(value));
+  const viewportWidth = Math.max(chartWidth - paddingLeft, 60);
+  const contentWidth = viewportWidth * zoom;
+  const plotWidth = Math.max(contentWidth - innerPad * 2 - paddingRight, 40);
+  const pxPerDay = plotWidth / spanDays;
+  const getX = (ts: number) => innerPad + ((Math.max(domainStart, Math.min(domainEnd, ts)) - domainStart) / domainSpan) * plotWidth;
 
-      if (timestamps.length > 0) {
-        const domainStart = Math.min(...timestamps);
-        const domainEnd = Math.max(
-          new Date().getTime(),
-          domainStart,
-          ...timestamps
-        );
-        const span = Math.max(domainEnd - domainStart, 1);
-        const ratio = Math.max(0, Math.min(1, (timestamp - domainStart) / span));
-        return paddingLeft + ratio * plotWidth;
-      }
+  // Mốc trên trục Ox: theo ngày khi đủ chỗ, theo tháng khi xem dài, theo năm khi rất dài
+  const MIN_GAP = 46;
+  type Tick = { ts: number; label: string; sub?: string };
+  const xTicks: Tick[] = [];
+  const pad2 = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+  const dayStep = [1, 2, 3, 5, 7, 14].find((k) => k * pxPerDay >= MIN_GAP);
+  const monthStep = [1, 2, 3, 6].find((k) => k * 30.4 * pxPerDay >= MIN_GAP);
+  if (dayStep) {
+    for (let t = domainStart; t < domainEnd; t += dayStep * DAY) {
+      const d = new Date(t);
+      xTicks.push({ ts: t + DAY / 2, label: `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}` });
     }
-
-    if (data.length <= 1) return paddingLeft + plotWidth / 2;
-    return paddingLeft + (index / (data.length - 1)) * plotWidth;
-  };
-
-  const movingAverageWindow = 3;
-  const movingAveragePoints = data.map((d, i) => {
-    if (typeof d.value !== 'number' || isNaN(d.value)) return null;
-    const window = data
-      .slice(Math.max(0, i - movingAverageWindow + 1), i + 1)
-      .map((item) => (typeof item.value === 'number' && !isNaN(item.value) ? item.value : null))
-      .filter((item): item is number => item !== null);
-    const maValue = window.length > 0 ? window.reduce((sum, item) => sum + item, 0) / window.length : d.value;
-    return { x: getXCoord(i), y: getYCoord(maValue) };
-  });
-
-  // Build SVG path strings with smooth curves
-  const makeSmoothPath = (pts: { x: number; y: number }[]) => {
-    if (pts.length === 0) return '';
-    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
-    let d = `M ${pts[0].x} ${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = i > 0 ? pts[i - 1] : pts[i];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = i != pts.length - 2 ? pts[i + 2] : p2;
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
-      d += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p2.x} ${p2.y}`;
+  } else if (monthStep) {
+    const s = new Date(domainStart);
+    let m = new Date(s.getFullYear(), s.getMonth() + (s.getDate() > 1 ? 1 : 0), 1);
+    let lastYear = -1;
+    while (m.getTime() < domainEnd) {
+      if (m.getMonth() % monthStep === 0) {
+        const showYear = m.getFullYear() !== lastYear;
+        xTicks.push({ ts: m.getTime(), label: `T${m.getMonth() + 1}`, sub: showYear ? `${m.getFullYear()}` : undefined });
+        lastYear = m.getFullYear();
+      }
+      m = new Date(m.getFullYear(), m.getMonth() + 1, 1);
     }
-    return d;
-  };
+  } else {
+    const s = new Date(domainStart);
+    for (let y = s.getFullYear() + 1; new Date(y, 0, 1).getTime() < domainEnd; y++) {
+      xTicks.push({ ts: new Date(y, 0, 1).getTime(), label: `${y}` });
+    }
+  }
 
-  const buildSegments = (points: Array<{ x: number; y: number } | null>) => {
-    const segments: string[] = [];
-    let current: { x: number; y: number }[] = [];
+  const coords = points.map((d) => ({
+    x: getX(d.ts),
+    y: getYCoord(d.value as number),
+    y2: isNum(d.secondaryValue) ? getYCoord(d.secondaryValue) : null,
+  }));
 
-    const pushCurrent = () => {
-      if (current.length > 0) {
-        segments.push(makeSmoothPath(current));
-        current = [];
-      }
-    };
+  const buildPath = (pts: { x: number; y: number }[]) =>
+    pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
 
-    points.forEach((point) => {
-      if (point) {
-        current.push(point);
-      } else {
-        pushCurrent();
-      }
-    });
-    pushCurrent();
-
-    return segments;
-  };
-
-  const primaryPoints = data.map((d, i) =>
-    typeof d.value === 'number' && !isNaN(d.value) ? { x: getXCoord(i), y: getYCoord(d.value) } : null
+  const primaryLinePath = buildPath(coords);
+  const secondaryLinePath = buildPath(
+    coords.filter((c) => c.y2 !== null).map((c) => ({ x: c.x, y: c.y2 as number }))
   );
-  const secondaryPoints = data
-    .map((d, i) =>
-      d.secondaryValue !== undefined && typeof d.secondaryValue === 'number' && !isNaN(d.secondaryValue)
-        ? { x: getXCoord(i), y: getYCoord(d.secondaryValue) }
-        : null
-    );
+  const primaryAreaPath =
+    coords.length > 1
+      ? `${primaryLinePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baselineBottom} L ${coords[0].x.toFixed(1)} ${baselineBottom} Z`
+      : '';
 
-  // Nối liên tục các lần đo hợp lệ gần nhất, không ngắt đoạn vì các điểm rỗng.
-  const validPrimaryPoints = primaryPoints.filter((p): p is { x: number; y: number } => p !== null);
-  const validSecondaryPoints = secondaryPoints.filter((p): p is { x: number; y: number } => p !== null);
+  // Đường trung bình động 3 lần đo cho biểu đồ cột
+  const movingAverageLineD = buildPath(
+    points.map((_, i) => {
+      const win = values.slice(Math.max(0, i - 2), i + 1);
+      return { x: coords[i].x, y: getYCoord(win.reduce((a, b) => a + b, 0) / win.length) };
+    })
+  );
 
-  const primaryLinePath = makeSmoothPath(validPrimaryPoints);
-  const secondaryLinePath = makeSmoothPath(validSecondaryPoints);
-  const primaryLineSegments = primaryLinePath ? [primaryLinePath] : [];
-  const secondaryLineSegments = secondaryLinePath ? [secondaryLinePath] : [];
-  const movingAverageLineD = makeSmoothPath(movingAveragePoints.filter((p): p is { x: number; y: number } => p !== null));
+  const minGapPx = coords.reduce(
+    (g, c, i) => (i === 0 ? g : Math.min(g, c.x - coords[i - 1].x || g)),
+    plotWidth
+  );
+  const barW = Math.max(3, Math.min(14, minGapPx * 0.6, pxPerDay * 0.8 || 14));
 
-  const baselineBottom = paddingTop + plotHeight;
-  const primaryAreaSegments = primaryLineSegments.map((lineD) => {
-    if (validPrimaryPoints.length === 0) return '';
-    const last = validPrimaryPoints[validPrimaryPoints.length - 1];
-    const first = validPrimaryPoints[0];
-    return `${lineD} L ${last.x} ${baselineBottom} L ${first.x} ${baselineBottom} Z`;
-  });
+  // Khi đổi kỳ hoặc phóng to: cuộn về cuối để thấy lần đo mới nhất
+  useEffect(() => {
+    const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 30);
+    return () => clearTimeout(t);
+  }, [zoom, selectedRange, chartWidth, points.length]);
 
   // Currently focused point for interactive tooltip
-  const activePoint =
-    selectedIndex !== null && data[selectedIndex] && typeof data[selectedIndex].value === 'number' && !isNaN(data[selectedIndex].value)
-      ? data[selectedIndex]
-      : null;
+  const activePoint = selectedIndex !== null && points[selectedIndex] ? points[selectedIndex] : null;
 
   return (
-    <View style={styles.container} onLayout={handleLayout}>
+    <View style={styles.container}>
       {/* Header section */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
@@ -361,7 +335,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       </View>
 
       {/* KPI Summary Chips */}
-      {data.length > 0 && (
+      {points.length > 0 && (
         <View style={styles.statsSummary}>
           <View style={styles.statChip}>
             <Text style={styles.statLabel}>Gần nhất</Text>
@@ -442,138 +416,192 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       )}
 
       {/* SVG Canvas Area */}
-      {data.length === 0 ? (
+      {points.length === 0 ? (
         <View style={styles.emptyChart}>
           <AppIcon name="trending-down" style={styles.emptyIcon} standalone />
-          <Text style={styles.emptyText}>Chưa có đủ dữ liệu để vẽ biểu đồ xu hướng</Text>
-          <Text style={styles.emptySubText}>Hãy nhập kết quả đo mới để bắt đầu theo dõi</Text>
+          <Text style={styles.emptyText}>Chưa có số đo trong khoảng thời gian này</Text>
+          <Text style={styles.emptySubText}>Chọn khoảng dài hơn hoặc nhập kết quả đo mới để theo dõi</Text>
         </View>
       ) : (
-        <View style={styles.chartWrapper}>
-          <Svg width={chartWidth} height={chartHeight}>
-            <Defs>
-              <LinearGradient id="primaryAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0%" stopColor={primaryColor} stopOpacity="0.28" />
-                <Stop offset="100%" stopColor={primaryColor} stopOpacity="0.02" />
-              </LinearGradient>
-              <LinearGradient id="secondaryAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0%" stopColor={secondaryColor} stopOpacity="0.2" />
-                <Stop offset="100%" stopColor={secondaryColor} stopOpacity="0.01" />
-              </LinearGradient>
-            </Defs>
+        <View>
+          <View style={styles.zoomRow} onLayout={handleLayout}>
+            <Text style={styles.zoomHint}>
+              {zoom > 1 ? 'Vuốt ngang để xem các mốc khác' : 'Phóng to để xem chi tiết theo ngày'}
+            </Text>
+            <View style={styles.zoomControls}>
+              <TouchableOpacity
+                style={[styles.zoomBtn, zoom === ZOOM_LEVELS[0] && styles.zoomBtnDisabled]}
+                onPress={() => changeZoom(-1)}
+                disabled={zoom === ZOOM_LEVELS[0]}
+                accessibilityLabel="Thu nhỏ biểu đồ"
+              >
+                <AppIcon name="magnify-minus-outline" standalone style={styles.zoomIcon} />
+              </TouchableOpacity>
+              <Text style={styles.zoomLevel}>x{zoom}</Text>
+              <TouchableOpacity
+                style={[styles.zoomBtn, zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1] && styles.zoomBtnDisabled]}
+                onPress={() => changeZoom(1)}
+                disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
+                accessibilityLabel="Phóng to biểu đồ"
+              >
+                <AppIcon name="magnify-plus-outline" standalone style={styles.zoomIcon} />
+              </TouchableOpacity>
+            </View>
+          </View>
 
-            {/* Target Range Shaded Area (Safe Zone) */}
-            {resolvedTargetRange && (
-              <G>
-                {(() => {
-                  const targetTop = getYCoord(resolvedTargetRange.max);
-                  const targetBottom = getYCoord(resolvedTargetRange.min);
-                  const h = Math.max(targetBottom - targetTop, 2);
-                  return (
-                    <G>
-                      <Rect
-                        x={paddingLeft}
-                        y={targetTop}
-                        width={plotWidth}
-                        height={h}
-                        fill="#10B981"
-                        fillOpacity="0.10"
-                        rx="4"
-                      />
-                      <Line
-                        x1={paddingLeft}
-                        y1={targetTop}
-                        x2={paddingLeft + plotWidth}
-                        y2={targetTop}
-                        stroke="#10B981"
-                        strokeDasharray="4,4"
-                        strokeWidth="1.2"
-                        strokeOpacity="0.8"
-                      />
-                      <Line
-                        x1={paddingLeft}
-                        y1={targetBottom}
-                        x2={paddingLeft + plotWidth}
-                        y2={targetBottom}
-                        stroke="#10B981"
-                        strokeDasharray="4,4"
-                        strokeWidth="1.2"
-                        strokeOpacity="0.8"
-                      />
-                    </G>
-                  );
-                })()}
-              </G>
-            )}
+          <View style={styles.chartWrapper}>
+            {/* Trục Oy cố định bên trái */}
+            <Svg width={paddingLeft} height={chartHeight}>
+              {yTicks.map((yVal) => (
+                <SvgText
+                  key={`ylabel-${yVal}`}
+                  x={paddingLeft - 6}
+                  y={getYCoord(yVal) + 3}
+                  fill="#64748B"
+                  fontSize="9"
+                  fontWeight="500"
+                  textAnchor="end"
+                >
+                  {yVal}
+                </SvgText>
+              ))}
+            </Svg>
 
-            {/* Horizontal Grid lines and Y labels */}
-            {[0, 0.33, 0.66, 1].map((pct, idx) => {
-              const yVal = Math.round(minY + pct * ySpan);
-              const yPos = getYCoord(yVal);
-              return (
-                <G key={`grid-${idx}`}>
+            <ScrollView
+              ref={scrollRef}
+              horizontal
+              scrollEnabled={zoom > 1}
+              showsHorizontalScrollIndicator={zoom > 1}
+              style={{ width: viewportWidth, flexGrow: 0 }}
+            >
+              <Svg width={contentWidth} height={chartHeight}>
+                <Defs>
+                  <LinearGradient id="primaryAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor={primaryColor} stopOpacity="0.22" />
+                    <Stop offset="100%" stopColor={primaryColor} stopOpacity="0.02" />
+                  </LinearGradient>
+                </Defs>
+
+                {/* Lưới ngang */}
+                {yTicks.map((yVal) => (
                   <Line
-                    x1={paddingLeft}
-                    y1={yPos}
-                    x2={paddingLeft + plotWidth}
-                    y2={yPos}
+                    key={`grid-${yVal}`}
+                    x1={0}
+                    y1={getYCoord(yVal)}
+                    x2={contentWidth}
+                    y2={getYCoord(yVal)}
                     stroke="#E2E8F0"
                     strokeWidth="1"
                     strokeDasharray="2,3"
                   />
-                  <SvgText
-                    x={paddingLeft - 6}
-                    y={yPos + 3}
-                    fill="#64748B"
-                    fontSize="9"
-                    fontWeight="500"
-                    textAnchor="end"
-                  >
-                    {yVal}
-                  </SvgText>
-                </G>
-              );
-            })}
-
-            {/* Render Line Chart */}
-            {chartMode === 'line' ? (
-              <G>
-                {/* Primary Area Fill */}
-                {primaryAreaSegments.map((areaD, idx) => (
-                  <Path key={`area-${idx}`} d={areaD} fill="url(#primaryAreaGrad)" />
                 ))}
 
-                {/* Secondary Line (e.g. Diastolic) */}
-                {secondaryLineSegments.map((segmentD, idx) => (
-                  <Path
-                    key={`secondary-line-${idx}`}
-                    d={segmentD}
-                    fill="none"
-                    stroke={secondaryColor}
-                    strokeWidth="2.2"
-                    strokeDasharray="5,3"
-                  />
-                ))}
+                {/* Vùng chuẩn */}
+                {resolvedTargetRange && (
+                  <G>
+                    <Rect
+                      x={0}
+                      y={getYCoord(resolvedTargetRange.max)}
+                      width={contentWidth}
+                      height={Math.max(getYCoord(resolvedTargetRange.min) - getYCoord(resolvedTargetRange.max), 2)}
+                      fill="#10B981"
+                      fillOpacity="0.10"
+                    />
+                    {[resolvedTargetRange.max, resolvedTargetRange.min].map((v) => (
+                      <Line
+                        key={`target-${v}`}
+                        x1={0}
+                        y1={getYCoord(v)}
+                        x2={contentWidth}
+                        y2={getYCoord(v)}
+                        stroke="#10B981"
+                        strokeDasharray="4,4"
+                        strokeWidth="1.2"
+                        strokeOpacity="0.8"
+                      />
+                    ))}
+                  </G>
+                )}
 
-                {/* Primary Line */}
-                {primaryLineSegments.map((segmentD, idx) => (
-                  <Path
-                    key={`primary-line-${idx}`}
-                    d={segmentD}
-                    fill="none"
-                    stroke={primaryColor}
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
+                {/* Lưới dọc và nhãn trục Ox */}
+                {xTicks.map((tk) => {
+                  const x = getX(tk.ts);
+                  return (
+                    <G key={`xtick-${tk.ts}`}>
+                      <Line x1={x} y1={paddingTop} x2={x} y2={baselineBottom} stroke="#F1F5F9" strokeWidth="1" />
+                      <Line x1={x} y1={baselineBottom} x2={x} y2={baselineBottom + 4} stroke="#CBD5E1" strokeWidth="1" />
+                      <SvgText x={x} y={baselineBottom + 15} fill="#64748B" fontSize="9.5" fontWeight="500" textAnchor="middle">
+                        {tk.label}
+                      </SvgText>
+                      {tk.sub && (
+                        <SvgText x={x} y={baselineBottom + 27} fill="#94A3B8" fontSize="8.5" fontWeight="600" textAnchor="middle">
+                          {tk.sub}
+                        </SvgText>
+                      )}
+                    </G>
+                  );
+                })}
+                <Line x1={0} y1={baselineBottom} x2={contentWidth} y2={baselineBottom} stroke="#CBD5E1" strokeWidth="1" />
 
-                {/* Active vertical crosshair */}
-                {selectedIndex !== null && primaryPoints[selectedIndex] && (
+                {chartMode === 'line' ? (
+                  <G>
+                    {primaryAreaPath ? <Path d={primaryAreaPath} fill="url(#primaryAreaGrad)" /> : null}
+                    {secondaryLinePath ? (
+                      <Path d={secondaryLinePath} fill="none" stroke={secondaryColor} strokeWidth="2" strokeDasharray="5,3" />
+                    ) : null}
+                    {primaryLinePath ? (
+                      <Path
+                        d={primaryLinePath}
+                        fill="none"
+                        stroke={primaryColor}
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ) : null}
+                  </G>
+                ) : (
+                  <G>
+                    {points.map((d, i) => {
+                      const c = coords[i];
+                      const isDanger = d.warningLevel === 'danger';
+                      const isWarning = d.warningLevel === 'warning';
+                      const barFill = isDanger ? '#EF4444' : isWarning ? '#F59E0B' : primaryColor;
+                      return (
+                        <Rect
+                          key={`bar-${i}`}
+                          x={c.x - barW / 2}
+                          y={c.y}
+                          width={barW}
+                          height={Math.max(baselineBottom - c.y, 3)}
+                          rx={Math.min(3, barW / 2)}
+                          fill={barFill}
+                          fillOpacity={selectedIndex === i ? 1 : 0.82}
+                          stroke={selectedIndex === i ? '#0F172A' : 'none'}
+                          strokeWidth="1.2"
+                          onPress={() => setSelectedIndex(i)}
+                        />
+                      );
+                    })}
+                    {points.length > 2 && (
+                      <Path
+                        d={movingAverageLineD}
+                        fill="none"
+                        stroke="#334155"
+                        strokeWidth="1"
+                        strokeDasharray="6,4"
+                        strokeOpacity="0.7"
+                      />
+                    )}
+                  </G>
+                )}
+
+                {/* Đường dóng điểm đang chọn */}
+                {activePoint && (
                   <Line
-                    x1={primaryPoints[selectedIndex].x}
+                    x1={coords[selectedIndex as number].x}
                     y1={paddingTop}
-                    x2={primaryPoints[selectedIndex].x}
+                    x2={coords[selectedIndex as number].x}
                     y2={baselineBottom}
                     stroke="#0F766E"
                     strokeWidth="1.5"
@@ -581,151 +609,28 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                   />
                 )}
 
-                {/* Data Points */}
-                {data.map((d, i) => {
-                  const pt = primaryPoints[i];
-                  if (!pt || (typeof d.value !== 'number' && d.value !== null)) {
-                    return null;
-                  }
-
-                  const isSelected = selectedIndex === i;
-                  const isDanger = d.warningLevel === 'danger';
-                  const isWarning = d.warningLevel === 'warning';
-                  const dotColor = isDanger ? '#EF4444' : isWarning ? '#F59E0B' : primaryColor;
-
-                  return (
-                    <G key={`pt-${i}`} onPress={() => setSelectedIndex(i)}>
-                      {/* Interactive Touch Target */}
-                      <Circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r="16"
-                        fill="transparent"
-                        onPress={() => setSelectedIndex(i)}
-                      />
-                      {/* Outer pulse ring for selected */}
-                      {isSelected && (
-                        <Circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r="9"
-                          fill={dotColor}
-                          fillOpacity="0.25"
-                        />
-                      )}
-                      {/* Data Point Dot */}
-                      <Circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isSelected ? 5.5 : 4}
-                        fill="#FFFFFF"
-                        stroke={dotColor}
-                        strokeWidth={isSelected ? 3 : 2.5}
-                      />
-                      {/* Secondary point dot */}
-                      {d.secondaryValue !== undefined && secondaryPoints[i] && (
-                        <Circle
-                          cx={secondaryPoints[i].x}
-                          cy={secondaryPoints[i].y}
-                          r="3"
-                          fill="#FFFFFF"
-                          stroke={secondaryColor}
-                          strokeWidth="2"
-                        />
-                      )}
-                    </G>
-                  );
-                })}
-              </G>
-            ) : (
-              /* Render Bar Chart */
-              <G>
-                {movingAverageLineD && (
-                  <G>
-                    <Path
-                      d={movingAverageLineD}
-                      fill="none"
-                      stroke={primaryColor}
-                      strokeWidth="0.5"
-                      strokeDasharray="6,4"
-                      strokeOpacity="0.9"
-                    />
-                    <SvgText
-                      x={paddingLeft + plotWidth - 4}
-                      y={getYCoord(avgValue) - 6}
-                      fill={primaryColor}
-                      fontSize="9"
-                      fontWeight="700"
-                      textAnchor="end"
-                    >
-                      MA
-                    </SvgText>
-                  </G>
-                )}
-
-                {data.map((d, i) => {
-                  const x = getXCoord(i);
-                  if (d.value === null || typeof d.value !== 'number' || isNaN(d.value)) {
-                    return null;
-                  }
-                  const y = getYCoord(d.value);
-                  const barH = Math.max(baselineBottom - y, 4);
-                  const barW = Math.min(Math.max(plotWidth / (data.length * 10), 3), 10);
-                  const isSelected = selectedIndex === i;
-                  const isDanger = d.warningLevel === 'danger';
-                  const isWarning = d.warningLevel === 'warning';
-                  const barFill = isDanger ? '#EF4444' : isWarning ? '#F59E0B' : primaryColor;
-
-                  return (
-                    <G key={`bar-${i}`} onPress={() => setSelectedIndex(i)}>
-                      <Rect
-                        x={x - barW / 2}
-                        y={y}
-                        width={barW}
-                        height={barH}
-                        rx="3"
-                        fill={barFill}
-                        fillOpacity={isSelected ? 1 : 0.82}
-                        stroke={isSelected ? '#0F172A' : 'none'}
-                        strokeWidth="1.2"
-                      />
-                      <SvgText
-                        x={x}
-                        y={y - 5}
-                        fill="#334155"
-                        fontSize="8"
-                        fontWeight="600"
-                        textAnchor="middle"
-                      >
-                        {d.value}
-                      </SvgText>
-                    </G>
-                  );
-                })}
-              </G>
-            )}
-
-            {/* X Axis Labels */}
-            {data.map((d, i) => {
-              // Label thinning if too many data points
-              const step = Math.ceil(data.length / 7);
-              if (i % step !== 0 && i !== data.length - 1) return null;
-              const x = getXCoord(i);
-              return (
-                <SvgText
-                  key={`xlabel-${i}`}
-                  x={x}
-                  y={chartHeight - 10}
-                  fill={selectedIndex === i ? '#0F766E' : '#64748B'}
-                  fontSize="9.5"
-                  fontWeight={selectedIndex === i ? '700' : '500'}
-                  textAnchor="middle"
-                >
-                  {d.label}
-                </SvgText>
-              );
-            })}
-          </Svg>
+                {/* Điểm đo */}
+                {chartMode === 'line' &&
+                  points.map((d, i) => {
+                    const c = coords[i];
+                    const isSelected = selectedIndex === i;
+                    const dotColor =
+                      d.warningLevel === 'danger' ? '#EF4444' : d.warningLevel === 'warning' ? '#F59E0B' : primaryColor;
+                    const r = isSelected ? 5.5 : points.length > 40 && zoom < 4 ? 2.5 : 3.5;
+                    return (
+                      <G key={`pt-${i}`} onPress={() => setSelectedIndex(i)}>
+                        <Circle cx={c.x} cy={c.y} r="12" fill="transparent" onPress={() => setSelectedIndex(i)} />
+                        {isSelected && <Circle cx={c.x} cy={c.y} r="9" fill={dotColor} fillOpacity="0.25" />}
+                        <Circle cx={c.x} cy={c.y} r={r} fill="#FFFFFF" stroke={dotColor} strokeWidth={isSelected ? 3 : 2} />
+                        {c.y2 !== null && (
+                          <Circle cx={c.x} cy={c.y2} r={Math.max(r - 1, 2)} fill="#FFFFFF" stroke={secondaryColor} strokeWidth="1.8" />
+                        )}
+                      </G>
+                    );
+                  })}
+              </Svg>
+            </ScrollView>
+          </View>
         </View>
       )}
 
@@ -949,9 +854,44 @@ const styles = StyleSheet.create({
     color: '#38BDF8',
   },
   chartWrapper: {
+    flexDirection: 'row',
+    marginTop: 2,
+  },
+  zoomRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 4,
+    justifyContent: 'space-between',
+    marginTop: 6,
+  },
+  zoomHint: {
+    flex: 1,
+    fontSize: 11,
+    color: '#64748B',
+  },
+  zoomControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 16,
+    paddingHorizontal: 2,
+  },
+  zoomBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  zoomBtnDisabled: {
+    opacity: 0.35,
+  },
+  zoomIcon: {
+    fontSize: 18,
+    color: '#0F766E',
+  },
+  zoomLevel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F766E',
+    minWidth: 24,
+    textAlign: 'center',
   },
   emptyChart: {
     height: 160,
