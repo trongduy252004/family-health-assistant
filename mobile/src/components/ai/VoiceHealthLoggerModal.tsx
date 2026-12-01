@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,13 @@ import { vitalsService } from '../../api/vitals.service';
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  readAudioUriAsBase64,
+} from '../../utils/audioRecorder';
 
 import { AppIcon, withIcons } from '../common/AppIcon';
 interface VoiceHealthLoggerModalProps {
@@ -48,6 +55,9 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
   const [analyzing, setAnalyzing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [parsedResult, setParsedResult] = useState<ParsedHealthLogResult | null>(null);
   const inputRef = useRef<any>(null);
 
@@ -56,43 +66,73 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
     handleParseText(prompt);
   };
 
-  const toggleVoiceInput = () => {
-    // 1. Kiểm tra Web Speech API nếu chạy trên Web hoặc trình duyệt hỗ trợ
-    if (typeof window !== 'undefined' && ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition)) {
-      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'vi-VN';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setIsRecording(true);
-      recognition.onresult = (event: any) => {
-        const transcript = event.results?.[0]?.[0]?.transcript;
-        if (transcript) {
-          setInputText(transcript);
-          handleParseText(transcript);
-        }
-        setIsRecording(false);
-      };
-      recognition.onerror = () => setIsRecording(false);
-      recognition.onend = () => setIsRecording(false);
-      recognition.start();
-      return;
+  const clearRecordTimer = () => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
     }
-
-    // 2. Nếu người dùng đã nhập nội dung vào ô -> Phân tích ngay câu đó!
-    if (inputText.trim()) {
-      handleParseText(inputText.trim());
-      return;
-    }
-
-    // 3. Nếu chưa có chữ: Mở bàn phím để người dùng dùng phím Micro của bàn phím nói tiếng Việt
-    inputRef.current?.focus();
-    Alert.alert(
-      '🎙️ Hướng Dẫn Nhập Giọng Nói',
-      'Trên bàn phím điện thoại của bạn (Gboard / Samsung / iPhone), hãy nhấn vào biểu tượng MICRO 🎙️ để nói bằng tiếng Việt tự nhiên.\n\nCâu nói sẽ lập tức chuyển thành văn bản để AI phân tích. Hoặc bạn cũng có thể chọn nhanh các câu gợi ý mẫu bên dưới!',
-      [{ text: 'Đã hiểu' }]
-    );
   };
+
+  // Dừng ghi âm, gửi đoạn ghi âm cho AI vừa chép lời vừa bóc tách chỉ số
+  const stopRecordingAndParse = async () => {
+    clearRecordTimer();
+    setIsRecording(false);
+    setAnalyzing(true);
+    setParsedResult(null);
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+      const audio = recorder.uri ? await readAudioUriAsBase64(recorder.uri) : null;
+      if (!audio) {
+        showError('Không đọc được đoạn ghi âm. Vui lòng thử lại.');
+        return;
+      }
+      const result = await aiAutomationService.parseAudioHealthLog(audio.base64, audio.mimeType, memberId);
+      if (result.transcript) setInputText(result.transcript);
+      setParsedResult(result);
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không nhận diện được giọng nói. Vui lòng thử lại.');
+    } finally {
+      setAnalyzing(false);
+      setRecordSeconds(0);
+    }
+  };
+
+  // Chạm để bắt đầu ghi âm ngay trong ứng dụng, chạm lần nữa để dừng; tự dừng sau 60 giây
+  const toggleVoiceInput = async () => {
+    if (analyzing) return;
+    if (isRecording) {
+      await stopRecordingAndParse();
+      return;
+    }
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Cần quyền micro', 'Vui lòng cho phép ứng dụng dùng micro trong phần cài đặt để nhập chỉ số bằng giọng nói.');
+        return;
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecordSeconds(0);
+      setIsRecording(true);
+      recordTimerRef.current = setInterval(() => setRecordSeconds((sec) => sec + 1), 1000);
+    } catch (err) {
+      console.warn('Không bắt đầu ghi âm được:', err);
+      clearRecordTimer();
+      setIsRecording(false);
+      showError('Không mở được micro. Vui lòng kiểm tra quyền micro của thiết bị.');
+    }
+  };
+
+  useEffect(() => {
+    if (isRecording && recordSeconds >= 60) {
+      stopRecordingAndParse();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordSeconds, isRecording]);
+
+  useEffect(() => () => clearRecordTimer(), []);
 
   const handleParseText = async (textToParse?: string) => {
     const query = (textToParse ?? inputText).trim();
@@ -204,9 +244,14 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
   };
 
   const handleClose = () => {
+    if (isRecording) {
+      clearRecordTimer();
+      recorder.stop().catch(() => undefined);
+    }
     setInputText('');
     setParsedResult(null);
     setIsRecording(false);
+    setRecordSeconds(0);
     onClose();
   };
 
@@ -262,7 +307,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
 
               <View style={styles.voiceTipBanner}>
                 <Text style={styles.voiceTipText}>
-                  <AppIcon name="lightbulb-on-outline" /> <Text style={styles.voiceTipTextBold}>Mẹo nói giọng nói:</Text> Chạm vào ô nhập và bấm biểu tượng <Text style={styles.voiceTipTextBold}>Micro <AppIcon name="microphone-outline" /></Text> trên bàn phím điện thoại để nói tiếng Việt tự nhiên!
+                  <AppIcon name="lightbulb-on-outline" /> <Text style={styles.voiceTipTextBold}>Mẹo nói giọng nói:</Text> Chạm nút <Text style={styles.voiceTipTextBold}>Nói giọng nói</Text>, đọc chỉ số rồi chạm lần nữa để dừng, ví dụ: "Huyết áp 120 trên 80, nhịp tim 75".
                 </Text>
               </View>
 
@@ -270,10 +315,11 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
                 <TouchableOpacity
                   style={[styles.micButton, isRecording && styles.micButtonActive]}
                   onPress={toggleVoiceInput}
+                  disabled={analyzing}
                 >
-                  <Text style={styles.micIcon}>{isRecording ? <AppIcon name="circle" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
+                  <Text style={styles.micIcon}>{isRecording ? <AppIcon name="stop" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
                   <Text style={[styles.micText, isRecording && styles.micTextActive]}>
-                    {isRecording ? 'Đang lắng nghe...' : inputText.trim() ? 'Phân tích câu này' : 'Nói giọng nói'}
+                    {isRecording ? `Đang ghi 0:${String(recordSeconds).padStart(2, '0')} - chạm để dừng` : 'Nói giọng nói'}
                   </Text>
                 </TouchableOpacity>
 

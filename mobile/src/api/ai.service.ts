@@ -1,6 +1,16 @@
 import { apiClient } from './client';
 import { AIChatMessage, OCRResultData } from '../types';
 
+/** Chuyển đoạn ghi âm câu hỏi thành văn bản */
+export const transcribeAudio = async (audioBase64: string, mimeType: string): Promise<string> => {
+  const res = await apiClient.post<{ success: boolean; text: string }>(
+    '/ai/transcribe',
+    { audioBase64, mimeType },
+    { timeout: 60000 }
+  );
+  return res.data?.text || '';
+};
+
 export interface AskAssistantPayload {
   familyMemberId?: string;
   question: string;

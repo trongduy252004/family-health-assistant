@@ -23,7 +23,15 @@ import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
 import { DoctorVisitSummaryModal } from '../../components/ai/DoctorVisitSummaryModal';
 import { useFamily } from '../../context/FamilyContext';
-import { aiService } from '../../api/ai.service';
+import { aiService, transcribeAudio } from '../../api/ai.service';
+import {
+  useAudioRecorder,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  readAudioUriAsBase64,
+} from '../../utils/audioRecorder';
+import { useToast } from '../../context/ToastContext';
 import { AIChatMessage, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -32,10 +40,17 @@ import { AppIcon } from '../../components/common/AppIcon';
 export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
+  const { showError } = useToast();
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
-  const [isListening, setIsListening] = useState(false);
+  // Ghi âm trực tiếp trong ứng dụng: idle → recording → transcribing → idle
+  const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const isListening = voiceState === 'recording';
+  const MAX_RECORD_SECONDS = 60;
 
   // Modals for AI 4.0 Suite
   const [showFamilyModal, setShowFamilyModal] = useState(false);
@@ -70,34 +85,78 @@ export const AIChatScreen: React.FC = () => {
     }, 220);
   }, []);
 
-  const handleVoiceInput = () => {
-    if (
-      Platform.OS === 'web' &&
-      typeof window !== 'undefined' &&
-      ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition)
-    ) {
-      const SpeechRecognition = (window as any).webkitSpeechRecognition || (window as any).SpeechRecognition;
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'vi-VN';
-      recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
-      setIsListening(true);
-      recognition.onresult = (event: any) => {
-        const transcript = event.results[0][0].transcript;
-        setInputQuestion(transcript);
-        setIsListening(false);
-      };
-      recognition.onerror = () => setIsListening(false);
-      recognition.onend = () => setIsListening(false);
-      recognition.start();
-    } else {
-      chatInputRef.current?.focus();
-      Alert.alert(
-        '🎙️ Đặt câu hỏi bằng giọng nói',
-        'Hãy chạm vào biểu tượng Micro 🎙️ trên bàn phím điện thoại (Gboard / Samsung / iPhone) để đọc câu hỏi tiếng Việt trực tiếp vào khung trò chuyện.'
-      );
+  const clearRecordTimer = () => {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
     }
   };
+
+  const stopRecordingAndTranscribe = async () => {
+    clearRecordTimer();
+    setVoiceState('transcribing');
+    try {
+      await recorder.stop();
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => undefined);
+      const uri = recorder.uri;
+      const audio = uri ? await readAudioUriAsBase64(uri) : null;
+      if (!audio) {
+        showError('Không đọc được đoạn ghi âm. Vui lòng thử lại.');
+        return;
+      }
+      const text = await transcribeAudio(audio.base64, audio.mimeType);
+      if (!text) {
+        showError('Không nghe rõ nội dung. Vui lòng nói lại gần micro hơn.');
+        return;
+      }
+      setInputQuestion((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      setTimeout(() => chatInputRef.current?.focus(), 50);
+    } catch (err: any) {
+      showError(err?.response?.data?.message || 'Không chuyển được giọng nói thành văn bản. Vui lòng thử lại.');
+    } finally {
+      setVoiceState('idle');
+      setRecordSeconds(0);
+    }
+  };
+
+  // Chạm micro để bắt đầu ghi âm, chạm lần nữa để dừng; tự dừng sau 60 giây
+  const handleVoiceInput = async () => {
+    if (voiceState === 'transcribing') return;
+    if (voiceState === 'recording') {
+      await stopRecordingAndTranscribe();
+      return;
+    }
+    try {
+      const perm = await requestRecordingPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert('Cần quyền micro', 'Vui lòng cho phép ứng dụng dùng micro trong phần cài đặt để đặt câu hỏi bằng giọng nói.');
+        return;
+      }
+      Speech.stop();
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      setRecordSeconds(0);
+      setVoiceState('recording');
+      recordTimerRef.current = setInterval(() => {
+        setRecordSeconds((sec) => sec + 1);
+      }, 1000);
+    } catch (err) {
+      console.warn('Không bắt đầu ghi âm được:', err);
+      clearRecordTimer();
+      setVoiceState('idle');
+      showError('Không mở được micro. Vui lòng kiểm tra quyền micro của thiết bị.');
+    }
+  };
+
+  useEffect(() => {
+    if (voiceState === 'recording' && recordSeconds >= MAX_RECORD_SECONDS) {
+      stopRecordingAndTranscribe();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recordSeconds, voiceState]);
+
+  useEffect(() => () => clearRecordTimer(), []);
 
   const fetchHistory = useCallback(async () => {
     try {
@@ -505,16 +564,28 @@ export const AIChatScreen: React.FC = () => {
         <TouchableOpacity
           style={[styles.voiceBtn, isListening && styles.voiceBtnActive]}
           onPress={handleVoiceInput}
+          disabled={voiceState === 'transcribing'}
+          accessibilityLabel={isListening ? 'Dừng ghi âm' : 'Ghi âm câu hỏi'}
           activeOpacity={0.7}
         >
-          <Text style={styles.voiceIcon}>{isListening ? <AppIcon name="circle" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
+          {voiceState === 'transcribing' ? (
+            <ActivityIndicator size="small" color="#0D9488" />
+          ) : (
+            <Text style={styles.voiceIcon}>{isListening ? <AppIcon name="stop" color="#DC2626" /> : <AppIcon name="microphone-outline" />}</Text>
+          )}
         </TouchableOpacity>
 
         {/* Ô nhập nội dung câu hỏi */}
         <TextInput
           ref={chatInputRef}
           style={[styles.textInput, { fontSize: scaleFont(14) }]}
-          placeholder={isListening ? 'Đang nghe...' : 'Hỏi bác sĩ AI về bệnh, đơn thuốc...'}
+          placeholder={
+            isListening
+              ? `Đang ghi âm 0:${String(recordSeconds).padStart(2, '0')} - chạm ■ để dừng`
+              : voiceState === 'transcribing'
+                ? 'Đang chuyển giọng nói thành chữ...'
+                : 'Hỏi bác sĩ AI về bệnh, đơn thuốc...'
+          }
           placeholderTextColor={isListening ? '#DC2626' : '#94A3B8'}
           value={inputQuestion}
           onChangeText={setInputQuestion}

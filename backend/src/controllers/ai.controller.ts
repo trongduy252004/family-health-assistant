@@ -160,6 +160,28 @@ export const drugInteractionHandler = async (req: AuthRequest, res: Response): P
 // ==============================================================================
 // 4. AUTONOMOUS AI ENDPOINTS (VOICE LOGGER, PROACTIVE BRIEFING & CLINICAL SUMMARY)
 // ==============================================================================
+export const transcribeAudioHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { audioBase64, mimeType } = req.body;
+  if (!audioBase64 || typeof audioBase64 !== 'string') {
+    res.status(400).json({ message: 'Vui lòng gửi kèm đoạn ghi âm.' });
+    return;
+  }
+  try {
+    const { transcribeAudioBase64 } = await import('../services/aiAutomation.service');
+    const text = await transcribeAudioBase64(audioBase64, mimeType || 'audio/mp4');
+    res.status(200).json({ success: true, text });
+  } catch (error) {
+    const msg = (error as Error).message || '';
+    const busy = /429|RESOURCE_EXHAUSTED|quota|503|UNAVAILABLE/i.test(msg);
+    res.status(busy ? 503 : 500).json({
+      message: busy
+        ? 'Trợ lý AI đang quá tải, vui lòng thử lại sau ít phút.'
+        : 'Không chuyển được giọng nói thành văn bản. Vui lòng thử lại.',
+      error: msg,
+    });
+  }
+};
+
 export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): Promise<void> => {
   const { text, audioBase64, mimeType, memberId } = req.body;
 

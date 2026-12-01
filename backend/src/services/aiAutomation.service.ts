@@ -41,6 +41,24 @@ const callGemini = async (contents: any, config?: any) => {
   throw lastError;
 };
 
+/**
+ * Chuyển đoạn ghi âm câu hỏi (tiếng Việt) thành văn bản để điền vào khung trò chuyện với trợ lý AI.
+ * Trả về chuỗi rỗng nếu không nghe được nội dung.
+ */
+export const transcribeAudioBase64 = async (audioBase64: string, mimeType: string = 'audio/mp4'): Promise<string> => {
+  const cleanBase64 = audioBase64.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, '');
+  const response = await callGemini([
+    {
+      text:
+        'Chép lại chính xác lời nói tiếng Việt trong đoạn ghi âm thành văn bản có dấu, đúng chính tả, thêm dấu câu phù hợp. ' +
+        'Chỉ trả về đúng nội dung lời nói, không thêm lời giải thích, không trả lời câu hỏi. ' +
+        'Nếu không nghe được lời nói nào, trả về chuỗi rỗng.',
+    },
+    { inlineData: { mimeType: mimeType || 'audio/mp4', data: cleanBase64 } },
+  ]);
+  return (response.text || '').trim().replace(/^["“]|["”]$/g, '');
+};
+
 // ==============================================================================
 // 1. AI VOICE & NATURAL LANGUAGE HEALTH LOGGER (NHẬP LIỆU GIỌNG NÓI & NGÔN NGỮ TỰ NHIÊN)
 // ==============================================================================
