@@ -253,19 +253,38 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const todayReminders = useMemo(() => {
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const getDateKey = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+    const getClockTime = (date: Date) =>
+      `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
     return memberReminders
       .filter((r) => r.is_active !== false && isReminderActiveOnDate(r, now))
-      .map((r) => {
-        const times = (r.reminder_times || []).map((t) => (t.length >= 5 ? t.substring(0, 5) : t));
-        const isCompletedToday = (r.recent_logs || []).some((log) => {
-          const logTime = log.scheduled_time || log.action_time || '';
-          return log.status === 'completed' && logTime.includes(todayStr);
-        });
-        return {
-          ...r,
-          formattedTimes: times.join(', ') || '08:00',
-          isCompletedToday,
-        };
+      .flatMap((reminder) =>
+        (reminder.reminder_times?.length ? reminder.reminder_times : ['08:00']).map((time) => {
+          const reminderTime = time.match(/\d{1,2}:\d{2}/)?.[0] || '08:00';
+          const log = (reminder.recent_logs || []).find((item) => {
+            const scheduledAt = new Date(item.scheduled_time || item.action_time);
+            return (
+              !isNaN(scheduledAt.getTime()) &&
+              getDateKey(scheduledAt) === todayStr &&
+              getClockTime(scheduledAt) === reminderTime
+            );
+          });
+
+          return {
+            ...reminder,
+            itemKey: `${reminder.id}_${reminderTime}`,
+            reminderTime,
+            isCompletedToday: log?.status === 'completed',
+            isSkippedToday: log?.status === 'skipped',
+          };
+        })
+      )
+      .sort((a, b) => {
+        const aPriority = a.isCompletedToday ? 2 : a.isSkippedToday ? 1 : 0;
+        const bPriority = b.isCompletedToday ? 2 : b.isSkippedToday ? 1 : 0;
+        return aPriority - bPriority || a.reminderTime.localeCompare(b.reminderTime);
       });
   }, [memberReminders]);
 
@@ -522,7 +541,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   : '📌';
               return (
                 <TouchableOpacity
-                  key={rem.id}
+                  key={rem.itemKey}
                   style={styles.todayReminderItem}
                   onPress={() =>
                     rem.reminder_type === 'vaccination'
@@ -537,7 +556,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                       {withIcons(rem.title)}
                     </Text>
                     <Text style={styles.todayReminderTime}>
-                      <AppIcon name="clock-outline" /> {rem.formattedTimes} {rem.notes ? `• ${rem.notes}` : ''}
+                      <AppIcon name="clock-outline" /> {rem.reminderTime} {rem.notes ? `• ${rem.notes}` : ''}
                     </Text>
                   </View>
                   <View
@@ -545,16 +564,28 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                       styles.todayReminderBadge,
                       rem.isCompletedToday
                         ? { backgroundColor: '#DCFCE7' }
+                        : rem.isSkippedToday
+                        ? { backgroundColor: '#F1F5F9' }
                         : { backgroundColor: '#FEF3C7' },
                     ]}
                   >
                     <Text
                       style={[
                         styles.todayReminderBadgeText,
-                        rem.isCompletedToday ? { color: '#15803D' } : { color: '#B45309' },
+                        rem.isCompletedToday
+                          ? { color: '#15803D' }
+                          : rem.isSkippedToday
+                          ? { color: '#64748B' }
+                          : { color: '#B45309' },
                       ]}
                     >
-                      {rem.isCompletedToday ? <><AppIcon name="check" />{" Đã xong"}</> : 'Đến lịch'}
+                      {rem.isCompletedToday ? (
+                        <><AppIcon name="check" />{" Đã xong"}</>
+                      ) : rem.isSkippedToday ? (
+                        'Đã bỏ qua'
+                      ) : (
+                        'Chưa xong'
+                      )}
                     </Text>
                   </View>
                 </TouchableOpacity>

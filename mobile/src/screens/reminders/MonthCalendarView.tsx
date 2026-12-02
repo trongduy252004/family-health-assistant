@@ -168,28 +168,33 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
       </View>
 
       <View style={styles.grid}>
-        {cells.map((d, i) => {
-          if (!d) return <View key={i} style={styles.cell} />;
-          const k = keyOf(d);
-          const evs = eventsByDay[k] || [];
-          const cats = (Object.keys(CATEGORY_META) as Category[]).filter((c) => evs.some((e) => e.category === c));
-          const isSel = k === selectedKey;
-          const isToday = k === todayKey;
-          // Tô nền những ngày có sự kiện một lần quan trọng (khám, xét nghiệm, tiêm)
-          const hasImportant = cats.some((c) => c === 'appointment' || c === 'lab' || c === 'vaccine');
-          return (
-            <TouchableOpacity key={i} style={styles.cell} onPress={() => onSelectDate(d)} activeOpacity={0.7}>
-              <View style={[styles.dayBubble, hasImportant && styles.dayBubbleImportant, isToday && styles.dayBubbleToday, isSel && styles.dayBubbleSelected]}>
-                <Text style={[styles.dayNum, isToday && styles.dayNumToday, isSel && styles.dayNumSelected]}>{d.getDate()}</Text>
-              </View>
-              <View style={styles.dotRow}>
-                {cats.slice(0, 4).map((c) => (
-                  <View key={c} style={[styles.dot, { backgroundColor: CATEGORY_META[c].color }]} />
-                ))}
-              </View>
-            </TouchableOpacity>
-          );
-        })}
+        {Array.from({ length: cells.length / 7 }, (_, weekIndex) => (
+          <View key={weekIndex} style={styles.calendarWeekRow}>
+            {cells.slice(weekIndex * 7, weekIndex * 7 + 7).map((d, dayIndex) => {
+              const cellKey = weekIndex * 7 + dayIndex;
+              if (!d) return <View key={cellKey} style={styles.cell} />;
+              const k = keyOf(d);
+              const evs = eventsByDay[k] || [];
+              const cats = (Object.keys(CATEGORY_META) as Category[]).filter((c) => evs.some((e) => e.category === c));
+              const isSel = k === selectedKey;
+              const isToday = k === todayKey;
+              // Tô nền những ngày có sự kiện một lần quan trọng (khám, xét nghiệm, tiêm)
+              const hasImportant = cats.some((c) => c === 'appointment' || c === 'lab' || c === 'vaccine');
+              return (
+                <TouchableOpacity key={cellKey} style={styles.cell} onPress={() => onSelectDate(d)} activeOpacity={0.7}>
+                  <View style={[styles.dayBubble, hasImportant && styles.dayBubbleImportant, isToday && styles.dayBubbleToday, isSel && styles.dayBubbleSelected]}>
+                    <Text style={[styles.dayNum, isToday && styles.dayNumToday, isSel && styles.dayNumSelected]}>{d.getDate()}</Text>
+                  </View>
+                  <View style={styles.dotRow}>
+                    {cats.slice(0, 4).map((c) => (
+                      <View key={c} style={[styles.dot, { backgroundColor: CATEGORY_META[c].color }]} />
+                    ))}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ))}
       </View>
 
       <View style={styles.legendRow}>
@@ -216,8 +221,9 @@ const styles = StyleSheet.create({
   monthTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
   weekRow: { flexDirection: 'row', marginBottom: 4 },
   weekText: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: '#64748B' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, alignItems: 'center', paddingVertical: 4, minHeight: 48 },
+  grid: { flexDirection: 'column' },
+  calendarWeekRow: { flexDirection: 'row' },
+  cell: { flex: 1, alignItems: 'center', paddingVertical: 4, minHeight: 48 },
   dayBubble: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   dayBubbleImportant: { backgroundColor: '#ECFDF5' },
   dayBubbleToday: { borderWidth: 1.5, borderColor: '#129477' },

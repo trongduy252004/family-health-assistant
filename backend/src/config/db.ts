@@ -559,7 +559,7 @@ export const connectWithRetry = () => {
         reconnectTimeout = null;
       }
       console.log('✅ [PostgreSQL]: ĐÃ KẾT NỐI THÀNH CÔNG VỚI CLOUD POSTGRESQL DATABASE (Railway).');
-      console.log('🛡️ Mọi dữ liệu bạn nhập sẽ được lưu trữ vĩnh viễn và an toàn trên Cloud!');
+      console.log('Mọi dữ liệu sẽ được lưu trữ trên Cloud!');
       if (done) done();
       initDbSchema();
     }

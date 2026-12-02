@@ -56,6 +56,12 @@ const formatTimeHHMM = (timeStr?: string): string => {
   return match ? match[0] : timeStr.substring(0, 5);
 };
 
+const getReminderTimes = (reminder: Reminder): string[] =>
+  reminder.reminder_times?.length ? reminder.reminder_times : ['08:00:00'];
+
+const getClockTime = (date: Date): string =>
+  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
 // Helper format date to DD/MM/YYYY
 const formatDateVN = (dateInput?: string | Date): string => {
   if (!dateInput) return '';
@@ -165,6 +171,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const [menuReminderData, setMenuReminderData] = useState<{
     reminder: Reminder;
     targetDate: Date;
+    scheduledTime: string;
     status: ReminderCardStatus;
   } | null>(null);
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
@@ -380,7 +387,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     const timeClean = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime;
     const fullScheduledTime = `${dateKey}T${timeClean}`;
 
-    const localKey = `${reminderId}_${dateKey}`;
+    const timeKey = formatTimeHHMM(scheduledTime);
+    const localKey = `${reminderId}_${dateKey}_${timeKey}`;
     // 1. Cập nhật ngay localStatuses để realtime thay đổi màu thẻ và số badge mà không refresh trang
     setLocalStatuses((prev) => ({ ...prev, [localKey]: status }));
 
@@ -398,7 +406,10 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         const oldLogs = r.recent_logs || [];
         const filteredLogs = oldLogs.filter((log) => {
           const d = log.scheduled_time || log.action_time;
-          return !d || getDateKey(new Date(d)) !== dateKey;
+          if (!d) return true;
+          const logDate = new Date(d);
+          if (isNaN(logDate.getTime())) return true;
+          return getDateKey(logDate) !== dateKey || getClockTime(logDate) !== timeKey;
         });
         return {
           ...r,
@@ -476,12 +487,14 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     executeCheckIn(reminderId, scheduledTime, status, dateToUse);
   };
 
-  const handleCardMenu = (reminder: Reminder, targetDate?: Date, status?: ReminderCardStatus) => {
+  const handleCardMenu = (reminder: Reminder, targetDate?: Date, scheduledTime?: string) => {
     const dateToUse = targetDate || selectedDate;
-    const statusToUse = status || getReminderCardStatus(reminder, dateToUse);
+    const timeToUse = scheduledTime || getReminderTimes(reminder)[0];
+    const statusToUse = getReminderCardStatus(reminder, dateToUse, timeToUse);
     setMenuReminderData({
       reminder,
       targetDate: dateToUse,
+      scheduledTime: timeToUse,
       status: statusToUse,
     });
   };
@@ -502,10 +515,15 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
   };
 
-  const getReminderCardStatus = (item: Reminder, cardTargetDate?: Date): ReminderCardStatus => {
+  const getReminderCardStatus = (
+    item: Reminder,
+    cardTargetDate?: Date,
+    scheduledTime?: string
+  ): ReminderCardStatus => {
     const targetDate = cardTargetDate || selectedDate;
     const dateKey = getDateKey(targetDate);
-    const localKey = `${item.id}_${dateKey}`;
+    const timeKey = formatTimeHHMM(scheduledTime || getReminderTimes(item)[0]);
+    const localKey = `${item.id}_${dateKey}_${timeKey}`;
     const localStatus = localStatuses[localKey];
     if (localStatus === 'completed') return 'completed';
     if (localStatus === 'skipped') return 'cancelled';
@@ -516,7 +534,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       if (!dateStr) return false;
       const logDate = new Date(dateStr);
       if (isNaN(logDate.getTime())) return false;
-      return getDateKey(logDate) === dateKey;
+      return getDateKey(logDate) === dateKey && getClockTime(logDate) === timeKey;
     });
 
     if (logForDate?.status === 'completed') {
@@ -526,12 +544,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       return 'cancelled';
     }
 
-    const times = item.reminder_times || [];
-    if (times.length === 0) return 'upcoming';
-
-    const firstTimeStr = times[0];
     const now = new Date();
-    const parts = firstTimeStr.split(':');
+    const parts = timeKey.split(':');
     const h = parseInt(parts[0], 10);
     const m = parseInt(parts[1], 10);
 
@@ -588,16 +602,21 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 
   // Đếm số lượng lịch trong ngày hôm đó chưa xác nhận hoàn thành (Lịch ngày)
   const uncompletedDailyCount = useMemo(() => {
-    const uncompletedDaily = dailyReminders.filter((r) => {
-      const status = getReminderCardStatus(r, selectedDate);
-      return status !== 'completed';
-    }).length;
+    const uncompletedDaily = dailyReminders.reduce(
+      (count, reminder) =>
+        count +
+        getReminderTimes(reminder).filter(
+          (time) => getReminderCardStatus(reminder, selectedDate, time) !== 'completed'
+        ).length,
+      0
+    );
 
-    const uncompletedAppointment = appointmentReminders.filter((r) => {
-      const targetDate = getReminderTargetDate(r);
-      const status = getReminderCardStatus(r, targetDate);
-      return status !== 'completed';
-    }).length;
+    const uncompletedAppointment = appointmentReminders.reduce((count, reminder) => {
+      const targetDate = getReminderTargetDate(reminder);
+      return count + getReminderTimes(reminder).filter(
+        (time) => getReminderCardStatus(reminder, targetDate, time) !== 'completed'
+      ).length;
+    }, 0);
 
     return uncompletedDaily + uncompletedAppointment;
   }, [dailyReminders, appointmentReminders, localStatuses, selectedDate]);
@@ -619,45 +638,46 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const formattedMonthLabel = `Tháng ${selectedDate.getMonth() + 1}/${selectedDate.getFullYear()}`;
 
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày
-  const renderTimelineCard = (item: Reminder) => {
-    const cardStatus = getReminderCardStatus(item, selectedDate);
-    const times = item.reminder_times || [];
-
-    return (
-      <ReminderCard
-        key={item.id}
-        item={item}
-        status={cardStatus}
-        selectedDate={selectedDate}
-        onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date) : undefined}
-        onOpenMenu={(r, date) => handleCardMenu(r, date || selectedDate, cardStatus)}
-        onViewDetails={handleViewReminderDetails}
-        onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
-        onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
-      />
-    );
-  };
+  const renderTimelineCards = (item: Reminder) =>
+    getReminderTimes(item).map((time) => {
+      const cardStatus = getReminderCardStatus(item, selectedDate, time);
+      return (
+        <ReminderCard
+          key={`${item.id}_${formatTimeHHMM(time)}`}
+          item={item}
+          reminderTime={time}
+          status={cardStatus}
+          selectedDate={selectedDate}
+          onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, time, st, date) : undefined}
+          onOpenMenu={(r, date, cardTime) => handleCardMenu(r, date || selectedDate, cardTime || time)}
+          onViewDetails={handleViewReminderDetails}
+          onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
+          onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
+        />
+      );
+    });
 
   // Render Card cho Lịch Tiêm Chủng & Tái Khám
-  const renderVaccinationCard = (item: Reminder) => {
+  const renderVaccinationCards = (item: Reminder) => {
     const targetDate = getReminderTargetDate(item);
-    const cardStatus = getReminderCardStatus(item, targetDate);
-    const times = item.reminder_times || [];
-
-    return (
-      <ReminderCard
-        key={item.id}
-        item={item}
-        status={cardStatus}
-        targetDate={targetDate}
-        selectedDate={selectedDate}
-        onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, times[0] || '08:00:00', st, date) : undefined}
-        onOpenMenu={(r, date) => handleCardMenu(r, date || targetDate, cardStatus)}
-        onViewDetails={handleViewReminderDetails}
-        onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
-        onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
-      />
-    );
+    return getReminderTimes(item).map((time) => {
+      const cardStatus = getReminderCardStatus(item, targetDate, time);
+      return (
+        <ReminderCard
+          key={`${item.id}_${formatTimeHHMM(time)}`}
+          item={item}
+          reminderTime={time}
+          status={cardStatus}
+          targetDate={targetDate}
+          selectedDate={selectedDate}
+          onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, time, st, date) : undefined}
+          onOpenMenu={(r, date, cardTime) => handleCardMenu(r, date || targetDate, cardTime || time)}
+          onViewDetails={handleViewReminderDetails}
+          onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
+          onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
+        />
+      );
+    });
   };
 
   return (
@@ -766,7 +786,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
                   </View>
                 ) : (
-                  dailyReminders.map(renderTimelineCard)
+                  dailyReminders.flatMap(renderTimelineCards)
                 )}
               </View>
               <View style={styles.sectionContainer}>
@@ -775,7 +795,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
                 </View>
                 {appointmentReminders.length > 0 ? (
-                  appointmentReminders.map(renderVaccinationCard)
+                  appointmentReminders.flatMap(renderVaccinationCards)
                 ) : (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
@@ -885,7 +905,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
                   </View>
                 ) : (
-                  dailyReminders.map(renderTimelineCard)
+                  dailyReminders.flatMap(renderTimelineCards)
                 )}
 
               </View>
@@ -898,7 +918,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 </View>
 
                 {appointmentReminders.length > 0 ? (
-                  appointmentReminders.map(renderVaccinationCard)
+                  appointmentReminders.flatMap(renderVaccinationCards)
                 ) : (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
@@ -1023,7 +1043,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   {withIcons(menuReminderData?.reminder.title)}
                 </Text>
                 <Text style={[styles.actionMenuSubtitle, { fontSize: scaleFont(13) }]}>
-                  <AppIcon name="alarm" /> {formatTimeHHMM(menuReminderData?.reminder.reminder_times?.[0])}
+                  <AppIcon name="alarm" /> {formatTimeHHMM(menuReminderData?.scheduledTime)}
                   {withIcons((menuReminderData?.reminder.reminder_type === 'checkup' || menuReminderData?.reminder.reminder_type === 'appointment')
                     ? ` · 🗓️ ${formatDateVN(menuReminderData.reminder.start_date || getReminderDateRange(menuReminderData.reminder).startDate || menuReminderData.targetDate)}`
                     : '')}
@@ -1082,7 +1102,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   if (!menuReminderData) return;
                   const item = menuReminderData.reminder;
                   const tDate = menuReminderData.targetDate;
-                  const time = item.reminder_times?.[0] || '08:00:00';
+                  const time = menuReminderData.scheduledTime;
                   setMenuReminderData(null);
                   handleCheckIn(item.id, time, 'completed', tDate);
                 }}
@@ -1114,7 +1134,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   if (!menuReminderData) return;
                   const item = menuReminderData.reminder;
                   const tDate = menuReminderData.targetDate;
-                  const time = item.reminder_times?.[0] || '08:00:00';
+                  const time = menuReminderData.scheduledTime;
                   setMenuReminderData(null);
                   handleCheckIn(item.id, time, 'skipped', tDate);
                 }}

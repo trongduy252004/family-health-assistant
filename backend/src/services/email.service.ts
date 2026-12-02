@@ -239,17 +239,17 @@ export const emailService = {
     type: 'register' | 'forgot_password' | 'delete_account' | 'restore_account' = 'register'
   ): Promise<boolean> {
     const transporter = createTransporter();
-    let subject = '🏥 [Family Health] Mã xác thực OTP';
+    let subject = ' [Family Health] Mã xác thực OTP';
     let heading = 'Xác thực tài khoản';
     let description = 'Vui lòng sử dụng mã OTP bên dưới để tiếp tục:';
-    let warningText = '⏳ Mã OTP có hiệu lực trong vòng <strong>10 phút</strong>. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.';
+    let warningText = ' Mã OTP có hiệu lực trong vòng <strong>10 phút</strong>. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.';
 
     if (type === 'register') {
-      subject = '🏥 [Family Health] Mã xác thực OTP đăng ký tài khoản';
+      subject = ' [Family Health] Mã xác thực OTP đăng ký tài khoản';
       heading = 'Xác thực đăng ký tài khoản mới';
       description = 'Cảm ơn bạn đã đăng ký tài khoản Family Health Assistant. Vui lòng sử dụng mã OTP bên dưới để kích hoạt tài khoản:';
     } else if (type === 'forgot_password') {
-      subject = '🔐 [Family Health] Mã xác thực khôi phục mật khẩu';
+      subject = ' [Family Health] Mã xác thực khôi phục mật khẩu';
       heading = 'Yêu cầu khôi phục mật khẩu';
       description = 'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng sử dụng mã OTP bên dưới để tiếp tục:';
     } else if (type === 'delete_account') {
@@ -258,7 +258,7 @@ export const emailService = {
       description = 'Chúng tôi nhận được yêu cầu XÓA TÀI KHOẢN của bạn. Tài khoản sẽ được chuyển sang trạng thái chờ xóa và bị xóa vĩnh viễn sau 30 ngày. Vui lòng nhập mã OTP bên dưới để xác nhận:';
       warningText = '⚠️ <strong>Cảnh báo:</strong> Sau khi xác nhận, tài khoản sẽ chuyển sang trạng thái chờ xóa và tự động xóa vĩnh viễn sau 30 ngày nếu không đăng nhập để khôi phục.';
     } else if (type === 'restore_account') {
-      subject = '🛡️ [Family Health] Mã xác thực KHÔI PHỤC TÀI KHOẢN';
+      subject = ' [Family Health] Mã xác thực KHÔI PHỤC TÀI KHOẢN';
       heading = 'Xác nhận khôi phục tài khoản';
       description = 'Chào mừng bạn quay trở lại! Tài khoản của bạn đang trong trạng thái chờ xóa. Vui lòng nhập mã OTP bên dưới để hủy lệnh xóa và kích hoạt lại tài khoản:';
     }
@@ -266,7 +266,7 @@ export const emailService = {
     const htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; borderRadius: 12px; background-color: #ffffff;">
         <div style="text-align: center; margin-bottom: 24px;">
-          <h1 style="color: #059669; margin: 0; font-size: 24px;">🏥 Family Health Assistant</h1>
+          <h1 style="color: #059669; margin: 0; font-size: 24px;">Family Health Assistant</h1>
           <p style="color: #475569; font-size: 14px; margin-top: 6px;">Sổ tay Quản lý Sức khỏe & Trợ lý Y tế AI</p>
         </div>
 
@@ -307,9 +307,9 @@ export const emailService = {
     // 2. Fallback sang SMTP trực tiếp (hoạt động ổn định ở local hoặc server cho phép cổng 465/587)
     if (!transporter) {
       console.log(`\n======================================================`);
-      console.log(`📧 [EMAIL OTP SIMULATION] Gửi tới: ${toEmail}`);
-      console.log(`🔑 Mã OTP 6 chữ số: ${otpCode}`);
-      console.log(`ℹ️ Vui lòng cấu hình BREVO_API_KEY / GAS_EMAIL_WEBHOOK_URL (cho Railway) hoặc SMTP_USER/SMTP_PASS.`);
+      console.log(` [EMAIL OTP SIMULATION] Gửi tới: ${toEmail}`);
+      console.log(` Mã OTP 6 chữ số: ${otpCode}`);
+      console.log(` Vui lòng cấu hình BREVO_API_KEY / GAS_EMAIL_WEBHOOK_URL (cho Railway) hoặc SMTP_USER/SMTP_PASS.`);
       console.log(`======================================================\n`);
       return false;
     }
@@ -321,10 +321,10 @@ export const emailService = {
         subject,
         html: htmlContent,
       });
-      console.log(`✅ [EMAIL SENT SUCCESS] Đã gửi email mã OTP thành công tới: ${toEmail}`);
+      console.log(` [EMAIL SENT SUCCESS] Đã gửi email mã OTP thành công tới: ${toEmail}`);
       return true;
     } catch (error) {
-      console.error(`❌ [EMAIL SEND ERROR] Không thể gửi email tới ${toEmail}:`, (error as Error).message);
+      console.error(` [EMAIL SEND ERROR] Không thể gửi email tới ${toEmail}:`, (error as Error).message);
       return false;
     }
   },

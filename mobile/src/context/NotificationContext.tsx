@@ -119,7 +119,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             id: `rem_${found.id}`,
             reminderId: found.id,
             title: found.title,
-            time: found.reminder_times?.[0] || '08:00',
+            time: data.scheduledTime || found.reminder_times?.[0] || '08:00',
             type: found.reminder_type || 'medication',
             dosage: found.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
             memberName: targetFam?.display_name || activeMember?.displayName || 'Thành viên',

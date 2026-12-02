@@ -436,7 +436,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         }
       } else {
         if (selected.getTime() < startDate.getTime()) {
-          showWarning('Ngày kết thúc không được trước ngày bắt đầu.');
+          showWarning('Ngày kết thúc phải sau ngày bắt đầu.');
           return;
         }
         setEndDate(selected);

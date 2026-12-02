@@ -13,11 +13,12 @@ export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late'
 
 interface ReminderCardProps {
   item: Reminder;
+  reminderTime: string;
   status: ReminderCardStatus;
   targetDate?: Date;
   selectedDate?: Date;
   onCheckIn?: (status: 'completed' | 'skipped', date?: Date) => void | Promise<void>;
-  onOpenMenu: (reminder: Reminder, targetDate?: Date) => void;
+  onOpenMenu: (reminder: Reminder, targetDate?: Date, reminderTime?: string) => void;
   onViewDetails?: (reminder: Reminder) => void;
   onEdit?: (reminder: Reminder) => void;
   onDelete?: (reminder: Reminder) => void;
@@ -57,6 +58,7 @@ const isFutureDate = (date: Date): boolean => {
 
 export const ReminderCard: React.FC<ReminderCardProps> = ({
   item,
+  reminderTime,
   status,
   targetDate,
   selectedDate = new Date(),
@@ -67,8 +69,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   onDelete,
 }) => {
   const { scaleFont } = useSeniorMode();
-  const times = item.reminder_times || [];
-  const timeDisplay = formatTimeHHMM(times[0]);
+  const timeDisplay = formatTimeHHMM(reminderTime);
   const cardTargetDate = targetDate || selectedDate;
   const isFuture = isFutureDate(cardTargetDate);
 
@@ -121,7 +122,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
           if (onEdit) {
             onEdit(item);
           } else {
-            onOpenMenu(item);
+            onOpenMenu(item, cardTargetDate, reminderTime);
           }
         }}
       >
@@ -137,7 +138,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
           <View style={styles.row1Right}>
             <TouchableOpacity
               style={styles.threeDotsBtn}
-              onPress={() => onOpenMenu(item)}
+              onPress={() => onOpenMenu(item, cardTargetDate, reminderTime)}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
               <Text style={styles.threeDotsIcon}>⋮</Text>
