@@ -676,7 +676,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   <Text style={styles.subLabel}>Tên loại nhắc tùy chỉnh *</Text>
                   <TextInput
                     style={styles.textInputInline}
-                    placeholder="VD: Tập m физи therapy, Đo oxy..."
+                    placeholder="VD: Tập vật lý trị liệu, Đo nồng độ oxy..."
                     placeholderTextColor="#A0AEC0"
                     value={customTypeLabel}
                     onChangeText={setCustomTypeLabel}

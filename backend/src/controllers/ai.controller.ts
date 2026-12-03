@@ -264,7 +264,7 @@ export const periodicReviewHandler = async (req: AuthRequest, res: Response): Pr
       return;
     }
     const { reviewPeriodicExams } = await import('../services/healthInsights.service');
-    const result = await reviewPeriodicExams(memberId);
+    const result = await reviewPeriodicExams(memberId, Number(req.body?.limit) || 3, req.body?.recordIds);
     if (result.visits === 0) {
       res.status(200).json({ success: true, data: { ...result, summary: null }, message: 'Chưa có lần khám định kỳ hoặc xét nghiệm nào để đối chiếu.' });
       return;

@@ -28,6 +28,8 @@ interface Row {
   cells: (Cell | null)[];
 }
 
+const COUNT_OPTIONS = [2, 3, 4, 5, 6];
+
 const toNum = (v: string): number | null => {
   const m = String(v).replace(',', '.').match(/-?\d+(\.\d+)?/);
   return m ? Number(m[0]) : null;
@@ -76,6 +78,8 @@ const RichText: React.FC<{ text: string }> = ({ text }) => (
  */
 export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, memberId, memberName, records }) => {
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
+  // Số lần khám gần nhất đem ra đối chiếu (mặc định 3)
+  const [compareCount, setCompareCount] = useState(3);
   const [aiText, setAiText] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
@@ -84,8 +88,8 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
     () =>
       [...records]
         .sort((a, b) => (dateKey(a) < dateKey(b) ? -1 : 1))
-        .slice(-6),
-    [records]
+        .slice(-compareCount),
+    [records, compareCount]
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -124,7 +128,11 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await apiClient.post(`/ai/periodic-review/${memberId}`, {}, { timeout: 60000 });
+      const res = await apiClient.post(
+        `/ai/periodic-review/${memberId}`,
+        { limit: visits.length, recordIds: visits.map((v) => v.id).filter(Boolean) },
+        { timeout: 60000 }
+      );
       setAiText(res.data?.data?.summary || res.data?.message || 'Chưa có dữ liệu để đối chiếu.');
     } catch (e: any) {
       setAiError(e?.response?.data?.message || 'Không thể phân tích lúc này, vui lòng thử lại.');
@@ -169,6 +177,25 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
             </Text>
           ) : (
             <>
+              {records.length > 2 ? (
+                <View style={styles.countRow}>
+                  <Text style={styles.countLabel}>Số lần so sánh:</Text>
+                  {COUNT_OPTIONS.filter((n) => n <= Math.max(2, records.length)).map((n) => (
+                    <TouchableOpacity
+                      key={n}
+                      style={[styles.toggle, compareCount === n && styles.countOn]}
+                      onPress={() => {
+                        setCompareCount(n);
+                        setAiText(null);
+                        setAiError(null);
+                      }}
+                      accessibilityLabel={`So sánh ${n} lần gần nhất`}
+                    >
+                      <Text style={[styles.toggleText, compareCount === n && styles.countTextOn]}>{n} lần</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              ) : null}
               <View style={styles.aiCard}>
                 <View style={styles.aiHead}>
                   <AppIcon name="robot-outline" size={20} color="#4F46E5" standalone />
@@ -296,6 +323,10 @@ const styles = StyleSheet.create({
   toggleOn: { backgroundColor: '#FEE2E2', borderColor: '#FCA5A5' },
   toggleText: { fontSize: 12, color: '#475569', fontWeight: '600' },
   toggleTextOn: { color: '#B91C1C' },
+  countRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
+  countLabel: { fontSize: 13, fontWeight: '600', color: '#334155', marginRight: 2 },
+  countOn: { backgroundColor: '#CCFBF1', borderColor: '#0D9488' },
+  countTextOn: { color: '#0F766E' },
   tr: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
   trHead: { backgroundColor: '#F0FDFA' },
   trAlt: { backgroundColor: '#FAFAFA' },

@@ -9,7 +9,7 @@ export interface CreateMedicalRecordPayload {
   preliminaryDiagnosis?: string;
   doctorConclusion?: string;
   documentImageUrl?: string;
-  documentImages?: string[];
+  documentImages?: Array<string | { uri: string; content?: string; conclusion?: string }>;
   examinationDate: string;
   prescription?: {
     prescriptionName?: string;

@@ -43,6 +43,9 @@ if (Platform.OS === 'web') {
 import { installGlobalThemePatch } from './src/utils/globalThemePatch';
 installGlobalThemePatch();
 
+import { installWebAlertPolyfill } from './src/utils/webAlertPolyfill';
+installWebAlertPolyfill();
+
 import App from './App';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

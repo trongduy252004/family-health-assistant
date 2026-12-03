@@ -4,6 +4,35 @@ import { AuthRequest } from '../middlewares/auth.middleware';
 import { calculateBMI, assessVitalWarningLevel } from '../utils/healthCalculator';
 import { checkMemberOperationPermission } from './family.controller';
 
+// Giới hạn hợp lệ của từng chỉ số, khớp với ràng buộc chk_vital_sign_ranges trong cơ sở dữ liệu
+const VITAL_LIMITS: Array<{ keys: string[]; label: string; min: number; max: number; unit: string }> = [
+  { keys: ['systolicBp'], label: 'Huyết áp tâm thu', min: 40, max: 300, unit: 'mmHg' },
+  { keys: ['diastolicBp'], label: 'Huyết áp tâm trương', min: 20, max: 200, unit: 'mmHg' },
+  { keys: ['heartRate'], label: 'Nhịp tim', min: 20, max: 300, unit: 'lần/phút' },
+  { keys: ['temperature'], label: 'Nhiệt độ', min: 25, max: 45, unit: '°C' },
+  { keys: ['spO2', 'spo2'], label: 'SpO2', min: 0, max: 100, unit: '%' },
+  { keys: ['height'], label: 'Chiều cao', min: 30, max: 300, unit: 'cm' },
+  { keys: ['weight'], label: 'Cân nặng', min: 0.5, max: 500, unit: 'kg' },
+  { keys: ['bloodGlucose'], label: 'Đường huyết', min: 0.5, max: 60, unit: 'mmol/L' },
+];
+
+/** Trả về thông báo lỗi nếu có chỉ số không phải số hoặc nằm ngoài giới hạn, ngược lại trả về null. */
+export const validateVitalRanges = (body: Record<string, any>): string | null => {
+  for (const lim of VITAL_LIMITS) {
+    const key = lim.keys.find((k) => body[k] !== undefined && body[k] !== null && body[k] !== '');
+    if (!key) continue;
+    const v = Number(body[key]);
+    if (!Number.isFinite(v)) return `${lim.label} phải là số.`;
+    if (v < lim.min || v > lim.max) return `${lim.label} phải trong khoảng ${lim.min} - ${lim.max} ${lim.unit}.`;
+  }
+  const s = Number(body.systolicBp);
+  const d = Number(body.diastolicBp);
+  if (body.systolicBp != null && body.diastolicBp != null && Number.isFinite(s) && Number.isFinite(d) && d >= s) {
+    return 'Huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu.';
+  }
+  return null;
+};
+
 // 1. Ghi nhận chỉ số sinh hiệu mới
 export const addVitalSign = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
@@ -36,6 +65,12 @@ export const addVitalSign = async (req: AuthRequest, res: Response): Promise<voi
   // Cho phép dung sai 5 phút tránh lệch mili-giây giữa server và client
   if (measuredAt && new Date(measuredAt).getTime() > Date.now() + 5 * 60 * 1000) {
     res.status(400).json({ message: 'Không thể ghi nhận chỉ số sinh hiệu vào thời gian trong tương lai.' });
+    return;
+  }
+
+  const rangeError = validateVitalRanges(req.body);
+  if (rangeError) {
+    res.status(400).json({ message: rangeError });
     return;
   }
 
@@ -165,6 +200,12 @@ export const updateVitalSign = async (req: AuthRequest, res: Response): Promise<
     // Cho phép dung sai 5 phút tránh lệch mili-giây
     if (measuredAt && new Date(measuredAt).getTime() > Date.now() + 5 * 60 * 1000) {
       res.status(400).json({ message: 'Không thể cập nhật chỉ số sinh hiệu vào thời gian trong tương lai.' });
+      return;
+    }
+
+    const rangeError = validateVitalRanges(req.body);
+    if (rangeError) {
+      res.status(400).json({ message: rangeError });
       return;
     }
 

@@ -25,6 +25,9 @@ const toDateOnly = (value?: string | null): string | null => {
   return null;
 };
 
+const REMINDER_TYPES = ['medication', 'lab_test', 'appointment', 'checkup', 'vital_check', 'vaccination', 'buy_medicine', 'other'];
+const FREQUENCY_TYPES = ['none', 'daily', 'weekly', 'monthly', 'custom'];
+
 const normalizeCustomDays = (customDays: unknown): number[] | null => {
   if (!Array.isArray(customDays)) return null;
   const days = customDays
@@ -77,6 +80,11 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
     return;
   }
 
+  if (!REMINDER_TYPES.includes(reminderType) || !FREQUENCY_TYPES.includes(frequencyType)) {
+    res.status(400).json({ message: 'Loại nhắc nhở hoặc tần suất không hợp lệ.' });
+    return;
+  }
+
   if (userId && familyMemberId) {
     const perm = await checkMemberOperationPermission(userId, familyMemberId);
     if (!perm.allowed) {
@@ -88,7 +96,15 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
   try {
     const formattedNotes = buildReminderNotes(notes, customTypeLabel);
     const { start, end } = resolveScheduleDates(frequencyType, startDate, endDate);
+    if (start && end && end < start) {
+      res.status(400).json({ message: 'Ngày kết thúc phải sau hoặc trùng ngày bắt đầu.' });
+      return;
+    }
     const days = frequencyType === 'custom' ? normalizeCustomDays(customDays) : null;
+    if (frequencyType === 'custom' && !days) {
+      res.status(400).json({ message: 'Tần suất tùy chỉnh cần chọn ít nhất 1 ngày trong tuần.' });
+      return;
+    }
 
     const result = await pool.query(
       `INSERT INTO reminders (
@@ -293,8 +309,20 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
 
     const formattedNotes = buildReminderNotes(notes, customTypeLabel);
     const freq = frequencyType;
+    if ((reminderType != null && !REMINDER_TYPES.includes(reminderType)) || (freq !== undefined && freq !== null && !FREQUENCY_TYPES.includes(freq))) {
+      res.status(400).json({ message: 'Loại nhắc nhở hoặc tần suất không hợp lệ.' });
+      return;
+    }
     const { start, end } = resolveScheduleDates(freq || 'daily', startDate, endDate);
+    if (start && end && end < start) {
+      res.status(400).json({ message: 'Ngày kết thúc phải sau hoặc trùng ngày bắt đầu.' });
+      return;
+    }
     const days = freq === 'custom' ? normalizeCustomDays(customDays) : freq ? null : undefined;
+    if (freq === 'custom' && !days) {
+      res.status(400).json({ message: 'Tần suất tùy chỉnh cần chọn ít nhất 1 ngày trong tuần.' });
+      return;
+    }
 
     const result = await pool.query(
       `UPDATE reminders 

@@ -307,6 +307,11 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
   const { administeredDate, administeredLocation, batchNumber, notes, status, vaccineName } = req.body;
   const userId = req.user?.userId;
 
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    res.status(404).json({ message: 'Không tìm thấy mũi tiêm.' });
+    return;
+  }
+
   try {
     // Lấy family_member_id của mũi tiêm để kiểm tra quyền
     const shotRes = await pool.query(
@@ -329,6 +334,11 @@ export const recordVaccineShot = async (req: AuthRequest, res: Response): Promis
     const actualAdministeredDate = newStatus === 'completed'
       ? (administeredDate || new Date().toISOString().slice(0, 10))
       : null;
+    // Ngày tiêm thực tế không được ở tương lai (cho phép lệch múi giờ 1 ngày)
+    if (actualAdministeredDate && new Date(actualAdministeredDate).getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+      res.status(400).json({ message: 'Ngày tiêm thực tế không thể ở tương lai.' });
+      return;
+    }
 
     const result = await pool.query(
       `UPDATE vaccine_schedules SET

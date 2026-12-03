@@ -558,6 +558,34 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       }
     }
 
+    // Kiểm tra giới hạn hợp lệ, khớp với ràng buộc của cơ sở dữ liệu
+    const limits: Array<[string, string, number, number, string]> = [
+      [systolicBp, 'Huyết áp tâm thu', 40, 300, 'mmHg'],
+      [diastolicBp, 'Huyết áp tâm trương', 20, 200, 'mmHg'],
+      [heartRate, 'Nhịp tim', 20, 300, 'lần/phút'],
+      [temperature, 'Nhiệt độ', 25, 45, '°C'],
+      [spo2, 'SpO2', 0, 100, '%'],
+      [vitalType === 'height' ? height : '', 'Chiều cao', 30, 300, 'cm'],
+      [vitalType === 'weight' ? weight : '', 'Cân nặng', 0.5, 500, 'kg'],
+      [bloodGlucose, 'Đường huyết', 0.5, 60, 'mmol/L'],
+    ];
+    for (const [raw, label, min, max, unit] of limits) {
+      if (!raw || !String(raw).trim()) continue;
+      const v = Number(normalizeDecimalInput(String(raw)));
+      if (!Number.isFinite(v)) {
+        Alert.alert('Giá trị không hợp lệ', `${label} phải là số.`);
+        return;
+      }
+      if (v < min || v > max) {
+        Alert.alert('Giá trị không hợp lệ', `${label} phải trong khoảng ${min} - ${max} ${unit}.`);
+        return;
+      }
+    }
+    if (systolicBp && diastolicBp && Number(normalizeDecimalInput(diastolicBp)) >= Number(normalizeDecimalInput(systolicBp))) {
+      Alert.alert('Giá trị không hợp lệ', 'Huyết áp tâm trương phải nhỏ hơn huyết áp tâm thu.');
+      return;
+    }
+
     const now = new Date();
     if (measuredAt.getTime() > now.getTime() + 60000) {
       Alert.alert('Thời gian không hợp lệ', 'Không thể ghi nhận chỉ số sinh hiệu vào ngày giờ trong tương lai.');

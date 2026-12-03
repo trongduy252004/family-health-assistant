@@ -527,8 +527,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       return;
     }
 
-    if (!password || password.length < 6) {
-      setSeparateError('Mật khẩu phải có độ dài ít nhất 6 ký tự.');
+    if (!password || password.length < 8) {
+      setSeparateError('Mật khẩu phải có độ dài ít nhất 8 ký tự.');
       return;
     }
 
@@ -2123,7 +2123,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
                   <InputField
                     label="Mật khẩu đăng nhập (*)"
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder="Tối thiểu 8 ký tự"
                     value={separatePassword}
                     onChangeText={(val) => {
                       setSeparatePassword(val);

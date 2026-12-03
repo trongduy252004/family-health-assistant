@@ -49,7 +49,6 @@ const initDbSchema = async () => {
         weight NUMERIC(5,2),
         allergies TEXT,
         underlying_conditions TEXT,
-        fcm_token TEXT,
         otp_code VARCHAR(10),
         otp_expires_at TIMESTAMP WITH TIME ZONE,
         is_verified BOOLEAN DEFAULT TRUE,
@@ -61,7 +60,6 @@ const initDbSchema = async () => {
       ALTER TABLE users ADD COLUMN IF NOT EXISTS otp_expires_at TIMESTAMP WITH TIME ZONE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_verified BOOLEAN DEFAULT FALSE;
       ALTER TABLE users ALTER COLUMN is_verified SET DEFAULT FALSE;
-      ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT FALSE;
       ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_phone VARCHAR(20);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR(100);
       ALTER TABLE users ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN DEFAULT FALSE;

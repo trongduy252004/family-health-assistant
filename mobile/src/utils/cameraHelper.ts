@@ -288,7 +288,55 @@ export const scanQRFromImageUri = async (imageUri: string, imageBase64?: string)
  * - Chuỗi Data URI đơn lẻ: 'data:image/jpeg;base64,...'
  * - Chuỗi URL đơn lẻ hoặc phân tách bởi dấu phẩy (nếu không phải data URI)
  */
-export const parseDocumentImages = (rawDocs: any): string[] => {
+/** Ảnh giấy tờ đính kèm bệnh án, kèm nội dung và kết luận (không bắt buộc). */
+export interface DocumentAttachment {
+  uri: string;
+  content?: string;
+  conclusion?: string;
+}
+
+const isNonEmptyString = (x: unknown): x is string => typeof x === 'string' && Boolean(x.trim());
+
+const toAttachment = (x: any): DocumentAttachment | null => {
+  if (isNonEmptyString(x)) return { uri: x.trim() };
+  if (x && typeof x === 'object' && isNonEmptyString(x.uri)) {
+    return {
+      uri: x.uri.trim(),
+      content: isNonEmptyString(x.content) ? x.content.trim() : undefined,
+      conclusion: isNonEmptyString(x.conclusion) ? x.conclusion.trim() : undefined,
+    };
+  }
+  return null;
+};
+
+/**
+ * Đọc danh sách ảnh đính kèm: hỗ trợ dữ liệu cũ (chuỗi URL, mảng chuỗi) và dữ liệu mới
+ * (mảng đối tượng gồm uri, content, conclusion).
+ */
+export const parseDocumentAttachments = (rawDocs: any): DocumentAttachment[] => {
+  if (!rawDocs) return [];
+  if (Array.isArray(rawDocs)) {
+    return rawDocs.map(toAttachment).filter((x): x is DocumentAttachment => x !== null);
+  }
+  if (typeof rawDocs === 'string') {
+    const trimmed = rawDocs.trim();
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map(toAttachment).filter((x): x is DocumentAttachment => x !== null);
+        }
+      } catch {}
+    }
+  }
+  return parseLegacyDocumentImages(rawDocs).map((uri) => ({ uri }));
+};
+
+/** Chỉ lấy đường dẫn ảnh. */
+export const parseDocumentImages = (rawDocs: any): string[] =>
+  parseDocumentAttachments(rawDocs).map((a) => a.uri);
+
+const parseLegacyDocumentImages = (rawDocs: any): string[] => {
   if (!rawDocs) return [];
   if (Array.isArray(rawDocs)) {
     return rawDocs.filter((x): x is string => typeof x === 'string' && Boolean(x.trim()));

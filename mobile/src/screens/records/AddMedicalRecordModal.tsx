@@ -26,7 +26,7 @@ import { aiService } from '../../api/ai.service';
 import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType, LabResultItem } from '../../types';
 import { colors, borderRadius, spacing, shadows } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
-import { parseDocumentImages, takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+import { parseDocumentAttachments, takePhotoWithCamera, pickPhotoFromGallery, DocumentAttachment } from '../../utils/cameraHelper';
 import { getReminderDateRange } from '../../utils/datetime';
 import { deriveScheduleFromUsage } from '../../utils/prescriptionUsage';
 import { COMMON_LAB_TESTS, computeLabFlag, labFlagLabel } from '../../utils/labResults';
@@ -135,7 +135,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [doctorConclusion, setDoctorConclusion] = useState('');
 
   // 4. Ảnh / tài liệu đính kèm (Cho phép 1 hoặc nhiều ảnh)
-  const [attachments, setAttachments] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<DocumentAttachment[]>([]);
 
   // 4b. Trường theo giấy tờ y tế Việt Nam
   const [department, setDepartment] = useState('');
@@ -380,8 +380,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         }
 
         const rawDocs = editingRecord.document_images || editingRecord.documentImages || editingRecord.document_image_url || editingRecord.documentImageUrl;
-        const documentImgs = parseDocumentImages(rawDocs);
-        setAttachments(documentImgs);
+        setAttachments(parseDocumentAttachments(rawDocs));
 
         if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
           const rawMeds = editingRecord.prescriptions[0].medications;
@@ -471,7 +470,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setLabResults(
           (initialData.labResults || []).map((r) => ({ ...r, flag: computeLabFlag(r.value, r.referenceRange) }))
         );
-        setAttachments(initialData.scannedImageUri ? [initialData.scannedImageUri] : []);
+        setAttachments(initialData.scannedImageUri ? [{ uri: initialData.scannedImageUri }] : []);
         setShowMoreDetails(Boolean(initialData.department || initialData.doctorName || initialData.visitVitals));
         setAiFilled(filled);
         setMedicalFacility(initialData.medicalFacility || '');
@@ -573,7 +572,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     try {
       const res = await pickPhotoFromGallery();
       if (res && res.uri) {
-        setAttachments((prev) => [...prev, res.uri]);
+        setAttachments((prev) => [...prev, { uri: res.uri }]);
         toast.showSuccess('Đã thêm 1 ảnh tài liệu đính kèm.');
       }
     } catch (e) {
@@ -587,7 +586,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     try {
       const res = await takePhotoWithCamera();
       if (res && res.uri) {
-        setAttachments((prev) => [...prev, res.uri]);
+        setAttachments((prev) => [...prev, { uri: res.uri }]);
         toast.showSuccess('Đã chụp ảnh tài liệu đính kèm.');
       }
     } catch (e) {
@@ -598,6 +597,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   const handleRemoveAttachment = (index: number) => {
     setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Nội dung và kết luận của từng ảnh, không bắt buộc nhập
+  const updateAttachmentNote = (index: number, field: 'content' | 'conclusion', value: string) => {
+    setAttachments((prev) => prev.map((a, i) => (i === index ? { ...a, [field]: value } : a)));
   };
 
   // Quản lý giờ nhắc uống thuốc (Tương tự AddReminderModal)
@@ -743,8 +747,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       // Tự động lưu ảnh chụp đơn thuốc vào tài liệu đính kèm của hồ sơ
       if (photoResult.uri) {
         setAttachments((prev) => {
-          if (!prev.includes(photoResult.uri)) {
-            return [...prev, photoResult.uri];
+          if (!prev.some((a) => a.uri === photoResult.uri)) {
+            return [...prev, { uri: photoResult.uri }];
           }
           return prev;
         });
@@ -1004,7 +1008,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       setFormError('Ngày ra viện không thể trước ngày vào viện.');
       return;
     }
-    if (followUpDate && followUpDate < examDateObj) {
+    const dayKey = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    if (followUpDate && dayKey(followUpDate) <= dayKey(examDateObj)) {
       setFormError('Ngày hẹn tái khám phải sau ngày khám.');
       return;
     }
@@ -1118,8 +1123,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         labResults: recordType === 'lab_test' || cleanLabs.length > 0 ? cleanLabs : [],
         doctorConclusion: doctorConclusion.trim() || undefined,
         examinationDate: examDateStr,
-        documentImageUrl: attachments.length > 0 ? JSON.stringify(attachments) : '',
-        documentImages: attachments,
+        documentImages: attachments.map((a) => ({
+          uri: a.uri,
+          ...(a.content?.trim() ? { content: a.content.trim() } : {}),
+          ...(a.conclusion?.trim() ? { conclusion: a.conclusion.trim() } : {}),
+        })),
         prescription: finalMedications.length > 0
           ? {
             prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
@@ -1758,22 +1766,41 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     <Text style={styles.attachBtnText}>Chụp ảnh</Text>
                   </TouchableOpacity>
                 </View>
-                {attachments.length > 0 ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.previewListScroll}>
-                    {attachments.map((uri, idx) => (
-                      <View key={idx} style={styles.previewThumbContainer}>
-                        <Image source={{ uri }} style={styles.previewThumbImage} />
-                        <TouchableOpacity
-                          style={styles.removeThumbBtn}
-                          onPress={() => handleRemoveAttachment(idx)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        >
-                          <AppIcon name="close" style={styles.removeThumbText} standalone />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </ScrollView>
-                ) : null}
+                {attachments.map((att, idx) => (
+                  <View key={`${att.uri}-${idx}`} style={styles.attachmentNoteRow}>
+                    <View style={styles.previewThumbContainer}>
+                      <Image source={{ uri: att.uri }} style={styles.previewThumbImage} />
+                      <TouchableOpacity
+                        style={styles.removeThumbBtn}
+                        onPress={() => handleRemoveAttachment(idx)}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        accessibilityLabel={`Xóa ảnh ${idx + 1}`}
+                      >
+                        <AppIcon name="close" style={styles.removeThumbText} standalone />
+                      </TouchableOpacity>
+                    </View>
+                    <View style={styles.attachmentNoteFields}>
+                      <TextInput
+                        style={styles.attachmentNoteInput}
+                        placeholder="Nội dung ảnh (không bắt buộc)"
+                        placeholderTextColor="#94A3B8"
+                        value={att.content || ''}
+                        onChangeText={(v) => updateAttachmentNote(idx, 'content', v)}
+                        multiline
+                        maxLength={500}
+                      />
+                      <TextInput
+                        style={styles.attachmentNoteInput}
+                        placeholder="Kết luận (không bắt buộc)"
+                        placeholderTextColor="#94A3B8"
+                        value={att.conclusion || ''}
+                        onChangeText={(v) => updateAttachmentNote(idx, 'conclusion', v)}
+                        multiline
+                        maxLength={500}
+                      />
+                    </View>
+                  </View>
+                ))}
               </View>
             </View>
 
@@ -2973,6 +3000,27 @@ const styles = StyleSheet.create({
   },
   previewListScroll: {
     marginTop: 8,
+  },
+  attachmentNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 10,
+  },
+  attachmentNoteFields: {
+    flex: 1,
+    gap: 6,
+    marginTop: 6,
+  },
+  attachmentNoteInput: {
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    fontSize: 13,
+    color: '#0F172A',
+    backgroundColor: '#FFFFFF',
+    minHeight: 34,
   },
   previewThumbContainer: {
     position: 'relative',

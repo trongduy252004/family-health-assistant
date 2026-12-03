@@ -64,6 +64,11 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
+  if (cleanPhone && !/^\+?[0-9]{8,15}$/.test(cleanPhone)) {
+    res.status(400).json({ message: 'Số điện thoại phải gồm 8 đến 15 chữ số.' });
+    return;
+  }
+
   const domainCheck = await verifyEmailDomainExists(cleanEmail);
   if (!domainCheck.valid) {
     res.status(400).json({ message: domainCheck.reason || 'Địa chỉ Email không tồn tại hoặc không hợp lệ.' });

@@ -2,6 +2,9 @@ import { Response } from 'express';
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { pool } from '../config/db';
+
+// Khớp ràng buộc chk_family_members_date_of_birth trong cơ sở dữ liệu
+const MIN_BIRTH_DATE = new Date('1900-01-01T00:00:00Z');
 import { AuthRequest } from '../middlewares/auth.middleware';
 
 // 1. Tạo gia đình mới (Người tạo mặc định là Trưởng nhóm - Owner)
@@ -420,9 +423,11 @@ export const createDependentProfile = async (req: AuthRequest, res: Response): P
     let validatedDob: string | null = null;
     if (dateOfBirth) {
       const dob = new Date(dateOfBirth);
-      if (!isNaN(dob.getTime()) && dob <= new Date()) {
-        validatedDob = dateOfBirth;
+      if (isNaN(dob.getTime()) || dob > new Date() || dob < MIN_BIRTH_DATE) {
+        res.status(400).json({ message: 'Ngày sinh không hợp lệ: phải từ năm 1900 trở đi và không phải ngày trong tương lai.' });
+        return;
       }
+      validatedDob = dateOfBirth;
     }
 
     // Xử lý danh sách người quản lý được chọn (cho phép 1 hoặc nhiều thành viên có tài khoản)
@@ -1145,10 +1150,10 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
         validatedDob = null;
       } else {
         const dob = new Date(dateOfBirth);
-        if (!isNaN(dob.getTime()) && dob <= new Date()) {
+        if (!isNaN(dob.getTime()) && dob <= new Date() && dob >= MIN_BIRTH_DATE) {
           validatedDob = dateOfBirth;
         } else {
-          res.status(400).json({ message: 'Ngày sinh không hợp lệ hoặc là ngày trong tương lai.' });
+          res.status(400).json({ message: 'Ngày sinh không hợp lệ: phải từ năm 1900 trở đi và không phải ngày trong tương lai.' });
           return;
         }
       }

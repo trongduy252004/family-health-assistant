@@ -19,6 +19,25 @@ const LAB_RESULTS_SQL = `COALESCE((
           FROM lab_results lr WHERE lr.medical_record_id = mr.id
         ), '[]'::json) AS lab_results`;
 
+// Kiểm tra ràng buộc ngày và ghi chú ảnh của bệnh án, trả về thông báo lỗi hoặc null
+export const validateRecordInput = (b: any): string | null => {
+  const day = (v: any) => (v ? String(v).slice(0, 10) : '');
+  const exam = day(b?.examinationDate);
+  const follow = day(b?.followUpDate);
+  const admit = day(b?.admissionDate) || exam;
+  const discharge = day(b?.dischargeDate);
+  if (exam && follow && follow <= exam) return 'Ngày hẹn tái khám phải sau ngày khám.';
+  if (admit && discharge && discharge < admit) return 'Ngày ra viện không thể trước ngày vào viện.';
+  const imgs = Array.isArray(b?.documentImages) ? b.documentImages : [];
+  for (const im of imgs) {
+    if (im && typeof im === 'object') {
+      if (String(im.content ?? '').length > 500) return 'Nội dung của ảnh tối đa 500 ký tự.';
+      if (String(im.conclusion ?? '').length > 500) return 'Kết luận của ảnh tối đa 500 ký tự.';
+    }
+  }
+  return null;
+};
+
 const cleanText = (v: any, max: number): string | null => {
   if (v === undefined || v === null) return null;
   const t = String(v).trim();
@@ -77,6 +96,11 @@ export const createMedicalRecord = async (req: AuthRequest, res: Response): Prom
   maxAllowedDate.setHours(23, 59, 59, 999);
   if (examDate > maxAllowedDate) {
     res.status(400).json({ message: 'Ngày khám bệnh không thể là ngày trong tương lai.' });
+    return;
+  }
+  const inputError = validateRecordInput(req.body);
+  if (inputError) {
+    res.status(400).json({ message: inputError });
     return;
   }
 
@@ -473,6 +497,11 @@ export const updateMedicalRecord = async (req: AuthRequest, res: Response): Prom
       res.status(400).json({ message: 'Ngày khám bệnh không thể là ngày trong tương lai.' });
       return;
     }
+  }
+  const updateInputError = validateRecordInput(req.body);
+  if (updateInputError) {
+    res.status(400).json({ message: updateInputError });
+    return;
   }
 
   const client = await pool.connect();

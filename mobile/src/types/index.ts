@@ -218,8 +218,8 @@ export interface MedicalRecord {
   doctor_conclusion?: string;
   documentImageUrl?: string;
   document_image_url?: string;
-  documentImages?: string[];
-  document_images?: string[];
+  documentImages?: Array<string | { uri: string; content?: string; conclusion?: string }>;
+  document_images?: Array<string | { uri: string; content?: string; conclusion?: string }>;
   examinationDate?: string;
   examination_date?: string;
   prescriptions?: Prescription[];

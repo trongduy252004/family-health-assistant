@@ -839,7 +839,34 @@ export interface PeriodicReviewResult {
  * Gom các lần khám định kỳ và xét nghiệm của thành viên (tối đa 6 lần gần nhất),
  * nhờ AI so sánh để cho biết chỉ số nào cải thiện, chỉ số nào đang có nguy cơ.
  */
-export const reviewPeriodicExams = async (memberId: string): Promise<PeriodicReviewResult> => {
+/** Đọc phần ghi chú của ảnh giấy tờ (nội dung, kết luận) lưu trong cột document_image_url. */
+const attachmentNotes = (raw: unknown): string[] => {
+  if (!raw || typeof raw !== 'string') return [];
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((a: any) => a && typeof a === 'object' && (a.content || a.conclusion))
+      .map(
+        (a: any, i: number) =>
+          `  - Ảnh ${i + 1}: ${[a.content ? `nội dung ${a.content}` : '', a.conclusion ? `kết luận ${a.conclusion}` : '']
+            .filter(Boolean)
+            .join('; ')}`
+      );
+  } catch {
+    return [];
+  }
+};
+
+export const reviewPeriodicExams = async (
+  memberId: string,
+  limit = 3,
+  recordIds: string[] = []
+): Promise<PeriodicReviewResult> => {
+  const visitLimit = Math.min(6, Math.max(2, Math.floor(Number(limit) || 3)));
+  // Ưu tiên đúng các lần khám mà màn hình đang đối chiếu để AI và bảng dùng chung dữ liệu
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const ids = (Array.isArray(recordIds) ? recordIds : []).filter((x) => typeof x === 'string' && uuidRe.test(x)).slice(0, 6);
   const memberRes = await pool.query(
     `SELECT fm.display_name, COALESCE(fm.date_of_birth, u.date_of_birth) AS dob, u.gender
      FROM family_members fm LEFT JOIN users u ON u.id = fm.user_id WHERE fm.id = $1`,
@@ -848,14 +875,17 @@ export const reviewPeriodicExams = async (memberId: string): Promise<PeriodicRev
   const member = memberRes.rows[0];
   const recRes = await pool.query(
     `SELECT id, record_type, examination_date, medical_facility, reason_for_visit,
-            preliminary_diagnosis, doctor_conclusion, details
+            preliminary_diagnosis, doctor_conclusion, details, document_image_url
      FROM medical_records
      WHERE family_member_id = $1
-       AND (record_type IN ('periodic_exam', 'lab_test')
-            OR record_type ILIKE '%định kỳ%' OR record_type ILIKE '%tổng quát%' OR record_type ILIKE '%xét nghiệm%')
+       AND (
+         CASE WHEN cardinality($3::uuid[]) > 0 THEN id = ANY($3::uuid[])
+         ELSE (record_type IN ('periodic_exam', 'lab_test')
+               OR record_type ILIKE '%định kỳ%' OR record_type ILIKE '%tổng quát%' OR record_type ILIKE '%xét nghiệm%')
+         END)
      ORDER BY examination_date DESC
-     LIMIT 6`,
-    [memberId]
+     LIMIT $2`,
+    [memberId, visitLimit, ids]
   );
   const records = recRes.rows.reverse();
   if (records.length === 0) return { visits: 0, summary: null };
@@ -890,6 +920,9 @@ export const reviewPeriodicExams = async (memberId: string): Promise<PeriodicRev
       r.preliminary_diagnosis ? `  Chẩn đoán: ${r.preliminary_diagnosis}` : '',
       r.doctor_conclusion ? `  Kết luận bác sĩ: ${r.doctor_conclusion}` : '',
       labLines.length ? `  Xét nghiệm:\n${labLines.join('\n')}` : '',
+      attachmentNotes(r.document_image_url).length
+        ? `  Ghi chú trên ảnh kết quả khám:\n${attachmentNotes(r.document_image_url).join('\n')}`
+        : '',
     ]
       .filter(Boolean)
       .join('\n');

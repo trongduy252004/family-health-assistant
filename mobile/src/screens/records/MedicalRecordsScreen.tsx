@@ -13,6 +13,7 @@ import {
   Image,
   ActivityIndicator,
   TouchableWithoutFeedback,
+  Dimensions,
 } from 'react-native';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
@@ -28,7 +29,7 @@ import { Button } from '../../components/common/Button';
 import { recordsService } from '../../api/records.service';
 import { MedicalRecord, OCRResultData, RecordType } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
-import { parseDocumentImages } from '../../utils/cameraHelper';
+import { parseDocumentAttachments, DocumentAttachment } from '../../utils/cameraHelper';
 import { PeriodicCompareModal } from './PeriodicCompareModal';
 import { MainTabParamList } from '../../types';
 
@@ -82,7 +83,7 @@ export const MedicalRecordsScreen: React.FC = () => {
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [ocrExtractedData, setOcrExtractedData] = useState<OCRResultData | null>(null);
-  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
+  const [previewAttachment, setPreviewAttachment] = useState<DocumentAttachment | null>(null);
 
   // 3-dots menu & action states
   const [selectedRecordForAction, setSelectedRecordForAction] = useState<MedicalRecord | null>(null);
@@ -311,7 +312,7 @@ export const MedicalRecordsScreen: React.FC = () => {
     const followUp = toLocalDate(item.follow_up_date);
     const discharge = toLocalDate(item.discharge_date);
     const expanded = expandedId === item.id;
-    const documentImgs = parseDocumentImages(
+    const documentImgs = parseDocumentAttachments(
       item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl
     );
     const expList = item.expenses && item.expenses.length > 0 ? item.expenses : item.expense ? [item.expense] : [];
@@ -499,13 +500,34 @@ export const MedicalRecordsScreen: React.FC = () => {
               ) : null}
 
               {documentImgs.length > 0 ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.attachedImagesScroll}>
-                  {documentImgs.map((imgUri, imgIdx) => (
-                    <TouchableOpacity key={imgIdx} onPress={() => setPreviewImageUri(imgUri)} activeOpacity={0.8}>
-                      <Image source={{ uri: imgUri }} style={styles.attachedImageThumb} />
+                <View style={styles.attachedImagesScroll}>
+                  {documentImgs.map((att, imgIdx) => (
+                    <TouchableOpacity
+                      key={imgIdx}
+                      style={styles.attachedImageRow}
+                      onPress={() => setPreviewAttachment(att)}
+                      activeOpacity={0.8}
+                    >
+                      <Image source={{ uri: att.uri }} style={styles.attachedImageThumb} />
+                      {att.content || att.conclusion ? (
+                        <View style={{ flex: 1 }}>
+                          {att.content ? (
+                            <Text style={styles.detailLine}>
+                              <Text style={styles.detailLabel}>Nội dung: </Text>
+                              {att.content}
+                            </Text>
+                          ) : null}
+                          {att.conclusion ? (
+                            <Text style={styles.detailLine}>
+                              <Text style={styles.detailLabel}>Kết luận: </Text>
+                              {att.conclusion}
+                            </Text>
+                          ) : null}
+                        </View>
+                      ) : null}
                     </TouchableOpacity>
                   ))}
-                </ScrollView>
+                </View>
               ) : null}
 
               {canOperateActiveMember ? (
@@ -866,26 +888,38 @@ export const MedicalRecordsScreen: React.FC = () => {
       </Modal>
 
     {/* Modal xem ảnh bệnh án đầy đủ */}
-    <Modal visible={Boolean(previewImageUri)} transparent animationType="fade" onRequestClose={() => setPreviewImageUri(null)}>
+    <Modal visible={Boolean(previewAttachment)} transparent animationType="fade" onRequestClose={() => setPreviewAttachment(null)}>
       <TouchableOpacity
         style={styles.imageViewerOverlay}
         activeOpacity={1}
-        onPress={() => setPreviewImageUri(null)}
+        onPress={() => setPreviewAttachment(null)}
       >
         <TouchableOpacity
           style={styles.imageViewerCloseBtn}
-          onPress={() => setPreviewImageUri(null)}
+          onPress={() => setPreviewAttachment(null)}
           hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
         >
           <Text style={styles.imageViewerCloseText}><AppIcon name="close" /> Đóng</Text>
         </TouchableOpacity>
-        {previewImageUri ? (
+        {previewAttachment ? (
           <TouchableWithoutFeedback>
-            <Image
-              source={{ uri: previewImageUri }}
-              style={styles.imageViewerFull}
-              resizeMode="contain"
-            />
+            <View style={{ width: '100%', alignItems: 'center' }}>
+              <Image
+                source={{ uri: previewAttachment.uri }}
+                style={[styles.imageViewerFull, { height: Dimensions.get('window').height * 0.6 }]}
+                resizeMode="contain"
+              />
+              {previewAttachment.content || previewAttachment.conclusion ? (
+                <View style={styles.imageViewerNotes}>
+                  {previewAttachment.content ? (
+                    <Text style={styles.imageViewerNoteText}>Nội dung: {previewAttachment.content}</Text>
+                  ) : null}
+                  {previewAttachment.conclusion ? (
+                    <Text style={styles.imageViewerNoteText}>Kết luận: {previewAttachment.conclusion}</Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </View>
           </TouchableWithoutFeedback>
         ) : null}
       </TouchableOpacity>
@@ -895,6 +929,25 @@ export const MedicalRecordsScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  attachedImageRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 8,
+  },
+  imageViewerNotes: {
+    marginTop: 12,
+    marginHorizontal: 16,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+    alignSelf: 'stretch',
+  },
+  imageViewerNoteText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    lineHeight: 20,
+  },
   compareBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1258,7 +1311,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   attachedImagesScroll: {
-    flexDirection: 'row',
+    marginTop: 6,
   },
   attachedImageThumb: {
     width: 60,
