@@ -170,8 +170,49 @@ npm run eval:retrieval      # đánh giá truy xuất tri thức trên 40 câu h
 
 ## Đóng gói và triển khai
 
-- **Backend:** `npm run build` tạo `backend/dist/`. Railway build bằng `Dockerfile` ở thư mục gốc và tự triển khai khi đẩy nhánh `develop`.
-- **Bản web:** build từ `mobile/` bằng Expo Web rồi chép vào `backend/public/mobile/`; backend phục vụ cùng địa chỉ với API.
+### Chạy toàn bộ bằng Docker trên máy local
+
+Yêu cầu: Docker Desktop hoặc Docker Engine và Docker Compose.
+
+```bash
+docker compose up --build
+```
+
+Compose khởi động ba dịch vụ: backend tại `http://localhost:5001`, PostgreSQL tại `localhost:5432` và embedding service tại `http://localhost:8001`. Dữ liệu PostgreSQL được giữ trong volume `pgdata` khi container được tạo lại. Các thông tin đăng nhập trong `docker-compose.yml` chỉ dành cho local/demo; không dùng chúng trên môi trường production.
+
+Để dừng các dịch vụ:
+
+```bash
+docker compose down
+```
+
+Lệnh trên giữ nguyên dữ liệu trong volume. Chỉ khi muốn xóa cả dữ liệu local mới dùng `docker compose down -v`.
+
+### Triển khai backend và PostgreSQL trên Railway
+
+1. Đẩy code lên GitHub và tạo project Railway từ repository. Chọn đúng nhánh triển khai trong cấu hình dịch vụ; repo hiện dự kiến dùng `develop`. Railway sẽ build bằng [Dockerfile](./Dockerfile) ở thư mục gốc theo [railway.json](./railway.json).
+2. Thêm một dịch vụ **PostgreSQL** trong cùng Railway project. Không cần thêm database vào Dockerfile: Railway quản lý database như một dịch vụ riêng.
+3. Trong **Variables** của dịch vụ backend, thêm các biến sau:
+
+   | Biến | Giá trị |
+   | :--- | :--- |
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` — thay `Postgres` bằng đúng tên dịch vụ database nếu tên khác |
+   | `JWT_SECRET` | Chuỗi bí mật ngẫu nhiên, dài và riêng cho production |
+   | `GEMINI_API_KEY` | API key của Google Gemini, cần cho tính năng AI |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Cấu hình SMTP nếu cần gửi email OTP |
+   | `NODE_ENV` | `production` |
+
+   Backend ưu tiên `DATABASE_URL`; không cần đặt thêm `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` hoặc `DB_NAME`. Railway tự cấp biến `PORT`, backend sẽ lắng nghe trên cổng này. Không commit giá trị bí mật vào Git hoặc README.
+
+4. Deploy dịch vụ backend. Xem **Deploy Logs** để kiểm tra lỗi build và khởi động. Backend tự tạo các bảng còn thiếu khi kết nối database lần đầu.
+5. Tạo public domain cho backend trong Railway, rồi kiểm tra `https://<domain>/api/health`. Endpoint trả về trạng thái kết nối PostgreSQL; cần thấy trạng thái đã kết nối trước khi thử các API khác.
+6. Nếu phát hành ứng dụng mobile, cấu hình `EXPO_PUBLIC_API_URL=https://<domain>/api` trong môi trường build Expo rồi build lại ứng dụng. Biến này được đọc lúc build, không thay đổi bằng Railway Variables của backend.
+
+Railway hiện chỉ chạy Dockerfile backend, **không chạy dịch vụ embedding trong `docker-compose.yml`**. Để dùng AI trên Railway, cấu hình `GEMINI_API_KEY`; nếu muốn dùng embedding tự host, cần deploy dịch vụ embedding riêng và đặt `EMBEDDING_SERVICE_URL` trỏ tới địa chỉ nội bộ của dịch vụ đó.
+
+### Bản web và Android
+
+- **Bản web:** build/export mobile bằng Expo Web, sau đó đặt các file build trong `backend/public/mobile/` trước khi build Docker image. Backend sẽ phục vụ bản web và API cùng domain. Dockerfile hiện có không tự build ứng dụng Expo.
 - **Android:** `cd mobile && npx eas build -p android --profile preview` để tạo tệp APK.
 
 ---
