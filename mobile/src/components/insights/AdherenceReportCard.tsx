@@ -131,20 +131,6 @@ export const AdherenceReportCard: React.FC<Props> = ({ memberId, refreshKey, com
                 {loading && <ActivityIndicator size="small" color="#129477" style={{ marginLeft: 6 }} />}
               </View>
 
-              {data.weekly.filter((w) => w.rate !== null).length > 1 && (
-                <View style={styles.weekRow}>
-                  {data.weekly.map((w) => (
-                    <View key={w.weekStart} style={styles.weekCol}>
-                      <View style={styles.weekBarTrack}>
-                        <View style={[styles.weekBarFill, { height: `${w.rate ?? 0}%`, backgroundColor: rateColor(w.rate) }]} />
-                      </View>
-                      <Text style={styles.weekLabel}>{w.rate === null ? '–' : `${w.rate}%`}</Text>
-                      <Text style={styles.weekDate}>{fmtDate(w.weekStart)}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-
               {data.medications.map((m) => (
                 <View key={m.reminderId} style={styles.medRow}>
                   <View style={{ flex: 1 }}>

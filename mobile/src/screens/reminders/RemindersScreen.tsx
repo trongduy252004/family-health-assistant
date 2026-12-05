@@ -566,6 +566,14 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     setSelectedDate(next);
   };
 
+  // Chuyển sang tháng trước hoặc tháng sau, giữ ngày trong tháng nếu còn hợp lệ
+  const changeMonth = (delta: number) => {
+    const y = selectedDate.getFullYear();
+    const m = selectedDate.getMonth() + delta;
+    const lastDay = new Date(y, m + 1, 0).getDate();
+    setSelectedDate(new Date(y, m, Math.min(selectedDate.getDate(), lastDay), 12, 0, 0, 0));
+  };
+
   const openDatePicker = () => {
     setShowDatePickerModal(true);
   };
@@ -771,6 +779,27 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           ) : dailyViewMode === 'month' ? (
             <>
               <View style={styles.sectionContainer}>
+              <View style={styles.monthNavRow}>
+                <TouchableOpacity
+                  style={styles.monthNavBtn}
+                  onPress={() => changeMonth(-1)}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Tháng trước"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.monthNavArrow}>‹</Text>
+                </TouchableOpacity>
+                <Text style={styles.monthNavLabel}>{formattedMonthLabel}</Text>
+                <TouchableOpacity
+                  style={styles.monthNavBtn}
+                  onPress={() => changeMonth(1)}
+                  activeOpacity={0.7}
+                  accessibilityLabel="Tháng sau"
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text style={styles.monthNavArrow}>›</Text>
+                </TouchableOpacity>
+              </View>
               <MonthCalendarView
                 memberId={activeMember?.memberId}
                 reminders={reminders}
@@ -1582,6 +1611,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     marginBottom: 10,
     borderWidth: 0,
+  },
+  monthNavRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  monthNavBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  monthNavArrow: {
+    fontSize: 24,
+    lineHeight: 26,
+    color: '#0F766E',
+    fontWeight: '600',
+  },
+  monthNavLabel: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#0F172A',
   },
   weekArrowBtn: {
     width: 24,

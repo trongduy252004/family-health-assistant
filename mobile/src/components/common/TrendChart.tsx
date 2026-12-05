@@ -6,6 +6,8 @@ import {
   TouchableOpacity,
   LayoutChangeEvent,
   ScrollView,
+  Platform,
+  GestureResponderEvent,
 } from 'react-native';
 import Svg, {
   Path,
@@ -66,12 +68,17 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   headerRight,
 }) => {
   const [selectedRange, setSelectedRange] = useState<TimeRange>('7d');
-  const [chartMode, setChartMode] = useState<'line' | 'bar'>(type);
   const [chartWidth, setChartWidth] = useState<number>(330);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const [zoom, setZoom] = useState<number>(1);
+  const [pinching, setPinching] = useState(false);
   const scrollRef = useRef<any>(null);
+  const chartAreaRef = useRef<any>(null);
+  const scrollXRef = useRef(0);
+  const zoomRef = useRef(1);
+  const pendingScrollRef = useRef<number | null>(null);
+  const pinchRef = useRef<{ dist: number; zoom: number; focal: number; areaX: number } | null>(null);
 
   const chartHeight = 210;
   const paddingLeft = 36;
@@ -79,7 +86,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const innerPad = 12;
   const paddingTop = 26;
   const paddingBottom = 38;
-  const ZOOM_LEVELS = [1, 2, 4, 8, 16];
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 16;
 
   const handleLayout = (e: LayoutChangeEvent) => {
     const width = e.nativeEvent.layout.width;
@@ -91,28 +99,105 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const handleRangeSelect = (range: TimeRange) => {
     setSelectedRange(range);
     setSelectedIndex(null);
-    setZoom(1);
+    resetZoom();
     if (onRangeChange) onRangeChange(range);
   };
 
-  const changeZoom = (dir: 1 | -1) => {
-    const idx = ZOOM_LEVELS.indexOf(zoom);
-    const next = ZOOM_LEVELS[Math.max(0, Math.min(ZOOM_LEVELS.length - 1, idx + dir))];
-    if (next !== zoom) setZoom(next);
+  /**
+   * Phóng to hoặc thu nhỏ quanh một điểm (focal: toạ độ x trong khung nhìn của biểu đồ),
+   * giữ nguyên vị trí dưới ngón tay bằng cách cuộn lại sau khi đổi mức phóng.
+   */
+  const applyZoom = (nextRaw: number, focal: number) => {
+    const prev = zoomRef.current;
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextRaw));
+    if (Math.abs(next - prev) < 0.01) return;
+    const ratio = next / prev;
+    const contentX = scrollXRef.current + focal;
+    const maxScroll = Math.max(0, (Math.max(chartWidth - paddingLeft, 60)) * next - Math.max(chartWidth - paddingLeft, 60));
+    pendingScrollRef.current = Math.max(0, Math.min(maxScroll, contentX * ratio - focal));
+    zoomRef.current = next;
+    setZoom(next);
   };
+
+  const resetZoom = () => {
+    pendingScrollRef.current = null;
+    zoomRef.current = 1;
+    setZoom(1);
+  };
+
+  // Chụm hoặc mở hai ngón tay trên biểu đồ để thu nhỏ hoặc phóng to
+  const touchDistance = (t: any[]) => Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
+  const startPinch = (t: any[]) => {
+    const begin = (areaX: number) => {
+      pinchRef.current = {
+        dist: Math.max(touchDistance(t), 1),
+        zoom: zoomRef.current,
+        focal: (t[0].pageX + t[1].pageX) / 2 - areaX - paddingLeft,
+        areaX,
+      };
+    };
+    begin(pinchRef.current?.areaX ?? 0);
+    chartAreaRef.current?.measure?.((_x: number, _y: number, _w: number, _h: number, pageX: number) => {
+      if (pinchRef.current && Number.isFinite(pageX)) {
+        pinchRef.current.areaX = pageX;
+        pinchRef.current.focal = (t[0].pageX + t[1].pageX) / 2 - pageX - paddingLeft;
+      }
+    });
+    setPinching(true);
+  };
+  const onChartTouchStart = (e: GestureResponderEvent) => {
+    const t = e.nativeEvent.touches as any[];
+    if (t && t.length >= 2) startPinch(t);
+  };
+  const onChartTouchMove = (e: GestureResponderEvent) => {
+    const t = e.nativeEvent.touches as any[];
+    if (!t || t.length < 2) return;
+    if (!pinchRef.current) {
+      startPinch(t);
+      return;
+    }
+    const p = pinchRef.current;
+    const focal = Math.max(0, Math.min(Math.max(chartWidth - paddingLeft, 60), p.focal));
+    applyZoom(p.zoom * (touchDistance(t) / p.dist), focal);
+  };
+  const onChartTouchEnd = (e: GestureResponderEvent) => {
+    const t = e.nativeEvent.touches as any[];
+    if (!t || t.length < 2) {
+      pinchRef.current = null;
+      setPinching(false);
+    }
+  };
+
+  // Trên web máy tính: chụm hai ngón trên touchpad hoặc giữ Ctrl rồi lăn chuột để phóng to
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const node: any = chartAreaRef.current;
+    if (!node || typeof node.addEventListener !== 'function') return;
+    const onWheel = (ev: any) => {
+      if (!ev.ctrlKey) return;
+      ev.preventDefault();
+      const rect = node.getBoundingClientRect();
+      applyZoom(zoomRef.current * Math.exp(-ev.deltaY / 400), ev.clientX - rect.left - paddingLeft);
+    };
+    node.addEventListener('wheel', onWheel, { passive: false });
+    return () => node.removeEventListener('wheel', onWheel);
+  });
 
   // Derive default target ranges if not provided based on unit/title
   const resolvedTargetRange: TargetRange | undefined = targetRange || (() => {
     const t = title.toLowerCase();
     const u = unit.toLowerCase();
     if (t.includes('huyết áp') || u.includes('mmhg')) {
-      return { min: 90, max: 120, secondaryMin: 60, secondaryMax: 80, label: 'Chuẩn WHO: 90-120/60-80' };
+      return { min: 90, max: 120, secondaryMin: 60, secondaryMax: 80, label: 'Chuẩn: tâm thu 90-120, tâm trương 60-80 mmHg' };
     }
     if (t.includes('nhịp tim') || u.includes('bpm')) {
       return { min: 60, max: 100, label: 'Chuẩn: 60-100 BPM' };
     }
     if (t.includes('spo2') || u.includes('%')) {
       return { min: 95, max: 100, label: 'Chuẩn: 95-100%' };
+    }
+    if (u.includes('mmol')) {
+      return { min: 3.9, max: 7.2, label: 'Chuẩn lúc đói: 3,9-7,2 mmol/L' };
     }
     if (t.includes('đường huyết') || u.includes('mg/dl')) {
       return { min: 70, max: 130, label: 'Chuẩn đói: 70-130' };
@@ -189,7 +274,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const domainEnd = startOfToday + DAY;
   const rangeDays: Record<TimeRange, number> = { '7d': 7, '1m': 30, '1y': 365, '3y': 1095, all: 0 };
   let domainStart = startOfToday - (rangeDays[selectedRange] - 1) * DAY;
-  if (selectedRange === 'all') {
+  // 1 năm, 3 năm và Tất cả: trục Ox bắt đầu từ lần đo đầu tiên để dữ liệu trải đều toàn biểu đồ
+  if (selectedRange === 'all' || selectedRange === '1y' || selectedRange === '3y') {
     const first = points.length > 0 ? points[0].ts : domainEnd - 30 * DAY;
     const firstDay = new Date(first);
     domainStart = Math.min(new Date(firstDay.getFullYear(), firstDay.getMonth(), firstDay.getDate()).getTime(), domainEnd - 7 * DAY);
@@ -252,25 +338,20 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       ? `${primaryLinePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baselineBottom} L ${coords[0].x.toFixed(1)} ${baselineBottom} Z`
       : '';
 
-  // Đường trung bình động 3 lần đo cho biểu đồ cột
-  const movingAverageLineD = buildPath(
-    points.map((_, i) => {
-      const win = values.slice(Math.max(0, i - 2), i + 1);
-      return { x: coords[i].x, y: getYCoord(win.reduce((a, b) => a + b, 0) / win.length) };
-    })
-  );
-
-  const minGapPx = coords.reduce(
-    (g, c, i) => (i === 0 ? g : Math.min(g, c.x - coords[i - 1].x || g)),
-    plotWidth
-  );
-  const barW = Math.max(3, Math.min(14, minGapPx * 0.6, pxPerDay * 0.8 || 14));
-
-  // Khi đổi kỳ hoặc phóng to: cuộn về cuối để thấy lần đo mới nhất
+  // Khi đổi kỳ hoặc có dữ liệu mới: cuộn về cuối để thấy lần đo mới nhất
   useEffect(() => {
     const t = setTimeout(() => scrollRef.current?.scrollToEnd({ animated: false }), 30);
     return () => clearTimeout(t);
-  }, [zoom, selectedRange, chartWidth, points.length]);
+  }, [selectedRange, chartWidth, points.length]);
+
+  // Sau khi đổi mức phóng: cuộn để điểm dưới ngón tay đứng yên
+  useEffect(() => {
+    if (pendingScrollRef.current === null) return;
+    const x = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    scrollXRef.current = x;
+    scrollRef.current?.scrollTo({ x, animated: false });
+  }, [zoom]);
 
   // Currently focused point for interactive tooltip
   const activePoint = selectedIndex !== null && points[selectedIndex] ? points[selectedIndex] : null;
@@ -316,21 +397,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             })}
           </View>
 
-          {/* Toggle Line / Bar */}
-          <View style={styles.modeToggle}>
-            <TouchableOpacity
-              style={[styles.modeBtn, chartMode === 'line' && styles.modeBtnActive]}
-              onPress={() => setChartMode('line')}
-            >
-              <Text style={[styles.modeText, chartMode === 'line' && styles.modeTextActive]}><AppIcon name="trending-up" /> Đường</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.modeBtn, chartMode === 'bar' && styles.modeBtnActive]}
-              onPress={() => setChartMode('bar')}
-            >
-              <Text style={[styles.modeText, chartMode === 'bar' && styles.modeTextActive]}><AppIcon name="chart-bar" /> Cột</Text>
-            </TouchableOpacity>
-          </View>
         </View>
       </View>
 
@@ -388,7 +454,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           <View style={styles.tooltipBody}>
             <View style={styles.tooltipValueRow}>
               <View style={[styles.tooltipDot, { backgroundColor: primaryColor }]} />
-              <Text style={styles.tooltipLabel}>Chỉ số chính:</Text>
+              <Text style={styles.tooltipLabel}>{activePoint.secondaryValue !== undefined ? 'Tâm thu:' : 'Chỉ số:'}</Text>
               <Text style={styles.tooltipValueBold}>
                 {activePoint.value} {unit}
               </Text>
@@ -426,30 +492,26 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         <View>
           <View style={styles.zoomRow} onLayout={handleLayout}>
             <Text style={styles.zoomHint}>
-              {zoom > 1 ? 'Vuốt ngang để xem các mốc khác' : 'Phóng to để xem chi tiết theo ngày'}
+              {zoom > 1.05
+                ? 'Vuốt ngang để xem mốc khác, chụm hai ngón tay để thu nhỏ'
+                : 'Mở rộng hai ngón tay trên biểu đồ để phóng to'}
             </Text>
-            <View style={styles.zoomControls}>
-              <TouchableOpacity
-                style={[styles.zoomBtn, zoom === ZOOM_LEVELS[0] && styles.zoomBtnDisabled]}
-                onPress={() => changeZoom(-1)}
-                disabled={zoom === ZOOM_LEVELS[0]}
-                accessibilityLabel="Thu nhỏ biểu đồ"
-              >
-                <AppIcon name="magnify-minus-outline" standalone style={styles.zoomIcon} />
+            {zoom > 1.05 ? (
+              <TouchableOpacity style={styles.zoomControls} onPress={resetZoom} accessibilityLabel="Đặt lại mức phóng">
+                <Text style={styles.zoomLevel}>x{zoom < 10 ? zoom.toFixed(1).replace('.', ',') : Math.round(zoom)}</Text>
+                <AppIcon name="restore" standalone style={styles.zoomIcon} />
               </TouchableOpacity>
-              <Text style={styles.zoomLevel}>x{zoom}</Text>
-              <TouchableOpacity
-                style={[styles.zoomBtn, zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1] && styles.zoomBtnDisabled]}
-                onPress={() => changeZoom(1)}
-                disabled={zoom === ZOOM_LEVELS[ZOOM_LEVELS.length - 1]}
-                accessibilityLabel="Phóng to biểu đồ"
-              >
-                <AppIcon name="magnify-plus-outline" standalone style={styles.zoomIcon} />
-              </TouchableOpacity>
-            </View>
+            ) : null}
           </View>
 
-          <View style={styles.chartWrapper}>
+          <View
+            style={styles.chartWrapper}
+            ref={chartAreaRef}
+            onTouchStart={onChartTouchStart}
+            onTouchMove={onChartTouchMove}
+            onTouchEnd={onChartTouchEnd}
+            onTouchCancel={onChartTouchEnd}
+          >
             {/* Trục Oy cố định bên trái */}
             <Svg width={paddingLeft} height={chartHeight}>
               {yTicks.map((yVal) => (
@@ -470,8 +532,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({
             <ScrollView
               ref={scrollRef}
               horizontal
-              scrollEnabled={zoom > 1}
-              showsHorizontalScrollIndicator={zoom > 1}
+              scrollEnabled={zoom > 1.01 && !pinching}
+              showsHorizontalScrollIndicator={zoom > 1.01}
+              scrollEventThrottle={16}
+              onScroll={(e) => {
+                scrollXRef.current = e.nativeEvent.contentOffset.x;
+              }}
               style={{ width: viewportWidth, flexGrow: 0 }}
             >
               <Svg width={contentWidth} height={chartHeight}>
@@ -522,6 +588,32 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                     ))}
                   </G>
                 )}
+                {/* Huyết áp có hai thông số: thêm vùng chuẩn riêng cho tâm trương */}
+                {resolvedTargetRange?.secondaryMin !== undefined && resolvedTargetRange.secondaryMax !== undefined && (
+                  <G>
+                    <Rect
+                      x={0}
+                      y={getYCoord(resolvedTargetRange.secondaryMax)}
+                      width={contentWidth}
+                      height={Math.max(getYCoord(resolvedTargetRange.secondaryMin) - getYCoord(resolvedTargetRange.secondaryMax), 2)}
+                      fill={secondaryColor}
+                      fillOpacity="0.08"
+                    />
+                    {[resolvedTargetRange.secondaryMax, resolvedTargetRange.secondaryMin].map((v) => (
+                      <Line
+                        key={`target2-${v}`}
+                        x1={0}
+                        y1={getYCoord(v)}
+                        x2={contentWidth}
+                        y2={getYCoord(v)}
+                        stroke={secondaryColor}
+                        strokeDasharray="4,4"
+                        strokeWidth="1.2"
+                        strokeOpacity="0.7"
+                      />
+                    ))}
+                  </G>
+                )}
 
                 {/* Lưới dọc và nhãn trục Ox */}
                 {xTicks.map((tk) => {
@@ -543,7 +635,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 })}
                 <Line x1={0} y1={baselineBottom} x2={contentWidth} y2={baselineBottom} stroke="#CBD5E1" strokeWidth="1" />
 
-                {chartMode === 'line' ? (
                   <G>
                     {primaryAreaPath ? <Path d={primaryAreaPath} fill="url(#primaryAreaGrad)" /> : null}
                     {secondaryLinePath ? (
@@ -560,41 +651,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                       />
                     ) : null}
                   </G>
-                ) : (
-                  <G>
-                    {points.map((d, i) => {
-                      const c = coords[i];
-                      const isDanger = d.warningLevel === 'danger';
-                      const isWarning = d.warningLevel === 'warning';
-                      const barFill = isDanger ? '#EF4444' : isWarning ? '#F59E0B' : primaryColor;
-                      return (
-                        <Rect
-                          key={`bar-${i}`}
-                          x={c.x - barW / 2}
-                          y={c.y}
-                          width={barW}
-                          height={Math.max(baselineBottom - c.y, 3)}
-                          rx={Math.min(3, barW / 2)}
-                          fill={barFill}
-                          fillOpacity={selectedIndex === i ? 1 : 0.82}
-                          stroke={selectedIndex === i ? '#0F172A' : 'none'}
-                          strokeWidth="1.2"
-                          onPress={() => setSelectedIndex(i)}
-                        />
-                      );
-                    })}
-                    {points.length > 2 && (
-                      <Path
-                        d={movingAverageLineD}
-                        fill="none"
-                        stroke="#334155"
-                        strokeWidth="1"
-                        strokeDasharray="6,4"
-                        strokeOpacity="0.7"
-                      />
-                    )}
-                  </G>
-                )}
 
                 {/* Đường dóng điểm đang chọn */}
                 {activePoint && (
@@ -610,8 +666,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
                 )}
 
                 {/* Điểm đo */}
-                {chartMode === 'line' &&
-                  points.map((d, i) => {
+                {points.map((d, i) => {
                     const c = coords[i];
                     const isSelected = selectedIndex === i;
                     const dotColor =
@@ -638,7 +693,9 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       <View style={styles.legendContainer}>
         <View style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: primaryColor }]} />
-          <Text style={styles.legendText}>Chỉ số chính ({unit})</Text>
+          <Text style={styles.legendText}>
+            {data.some((d) => d.secondaryValue !== undefined) ? 'Tâm thu' : 'Chỉ số'} ({unit})
+          </Text>
         </View>
         {data.some((d) => d.secondaryValue !== undefined) && (
           <View style={styles.legendItem}>
@@ -648,8 +705,16 @@ export const TrendChart: React.FC<TrendChartProps> = ({
         )}
         <View style={styles.legendItem}>
           <View style={[styles.legendBox, { backgroundColor: '#10B98133', borderColor: '#10B981' }]} />
-          <Text style={styles.legendText}>Vùng chuẩn WHO</Text>
+          <Text style={styles.legendText}>
+            {resolvedTargetRange?.secondaryMin !== undefined ? 'Vùng chuẩn tâm thu' : 'Vùng chuẩn'}
+          </Text>
         </View>
+        {resolvedTargetRange?.secondaryMin !== undefined && (
+          <View style={styles.legendItem}>
+            <View style={[styles.legendBox, { backgroundColor: `${secondaryColor}22`, borderColor: secondaryColor }]} />
+            <Text style={styles.legendText}>Vùng chuẩn tâm trương</Text>
+          </View>
+        )}
       </View>
     </View>
   );
