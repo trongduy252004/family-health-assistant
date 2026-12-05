@@ -56,6 +56,16 @@ export const aiService = {
     return response.data.data;
   },
 
+  /** Xác nhận thao tác xoá mà AI agent đề xuất */
+  async confirmAgentAction(token: string): Promise<AIAgentAction> {
+    try {
+      const response = await apiClient.post<{ success: boolean; data: AIAgentAction }>('/ai/agent/confirm', { token });
+      return response.data.data;
+    } catch (e: any) {
+      return e?.response?.data?.data || { tool: 'delete_item', ok: false, message: e?.response?.data?.message || 'Không thực hiện được thao tác.' };
+    }
+  },
+
   async ocrScanDocument(payload: { imageBase64?: string; imageUrl?: string; documentType?: string }): Promise<OCRResultData> {
     const response = await apiClient.post<{ success: boolean; extractedData: OCRResultData }>('/ai/ocr-scan', payload, {
       timeout: 90000,

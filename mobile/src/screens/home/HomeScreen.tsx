@@ -67,6 +67,8 @@ const HOME_METRICS_KEY = 'fha_home_metrics';
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
   const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember, setActiveMember } = useFamily();
+  const activeMemberIdRef = useRef(activeMember?.memberId);
+  activeMemberIdRef.current = activeMember?.memberId;
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { addAppNotification } = useNotifications();
@@ -193,6 +195,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     setLoading(true);
     try {
       const data = await vitalsService.getMemberVitalSigns(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       setVitals(data);
     } catch (e) {
       console.warn('Lỗi lấy chỉ số sinh hiệu:', e);
@@ -208,6 +212,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }
     try {
       const data = await remindersService.getMemberReminders(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       setMemberReminders(Array.isArray(data) ? data : []);
     } catch (e) {
       console.warn('Lỗi lấy danh sách lịch nhắc trên HomeScreen:', e);

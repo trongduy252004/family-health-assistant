@@ -446,6 +446,11 @@ export interface AIAgentAction {
   /** Màn hình mở khi bấm "Xem" */
   screen?: 'VitalsTab' | 'RemindersTab' | 'RecordsTab' | 'HomeTab' | 'VaccineSchedule';
   memberId?: string;
+  /** Xoá đang chờ người dùng xác nhận */
+  pending?: boolean;
+  confirmToken?: string;
+  /** Trạng thái sau khi người dùng bấm xác nhận hoặc huỷ */
+  resolved?: 'confirmed' | 'cancelled';
 }
 
 export interface AIChatMessage {

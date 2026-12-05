@@ -43,7 +43,6 @@ const FILTERS: { key: FilterKey; label: string; icon: string }[] = [
   { key: 'periodic_exam', label: 'Khám định kỳ', icon: '📅' },
   { key: 'lab_test', label: 'Xét nghiệm', icon: '🧪' },
   { key: 'inpatient', label: 'Nằm viện', icon: '🏥' },
-  { key: 'vaccination', label: 'Tiêm chủng', icon: '💉' },
 ];
 const TYPE_META: Record<RecordType, { icon: string; label: string }> = {
   new_exam: { icon: '🩺', label: 'Khám bệnh' },
@@ -113,11 +112,15 @@ export const MedicalRecordsScreen: React.FC = () => {
     setVisibleCount(PAGE_SIZE);
   }, [activeMember?.memberId, searchQuery, selectedRecordType]);
 
+  // Chỉ nhận kết quả của lần tải mới nhất, tránh hồ sơ của thành viên trước ghi đè khi đổi nhanh
+  const fetchSeqRef = useRef(0);
   const fetchRecords = useCallback(async () => {
     if (!activeMember?.memberId) return;
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
       const data = await recordsService.getMemberRecords(activeMember.memberId);
+      if (seq !== fetchSeqRef.current) return;
       setRecords(Array.isArray(data) ? data : []);
     } catch (e: any) {
       console.warn('Lỗi lấy danh sách hồ sơ khám:', e);
@@ -126,6 +129,11 @@ export const MedicalRecordsScreen: React.FC = () => {
       setLoading(false);
     }
   }, [activeMember, showError]);
+
+  // Đổi thành viên: xoá danh sách cũ ngay để không hiện lịch hẹn của người khác trong lúc tải
+  useEffect(() => {
+    setRecords([]);
+  }, [activeMember?.memberId]);
 
   useEffect(() => {
     fetchRecords();
@@ -276,6 +284,8 @@ export const MedicalRecordsScreen: React.FC = () => {
   // Lịch hẹn tái khám sắp tới (ghim trên đầu danh sách)
   const upcomingFollowUps = useMemo(() => {
     return records
+      // Hẹn mũi tiêm tiếp theo được hiển thị ở trang Sổ tiêm chủng
+      .filter((r) => normalizeRecordType(r.record_type, r.reason_for_visit || r.reasonForVisit, r.preliminary_diagnosis) !== 'vaccination')
       .map((r) => ({ r, d: toLocalDate(r.follow_up_date) }))
       .filter((x) => x.d && daysUntil(x.d as Date) >= 0)
       .sort((a, b) => (a.d as Date).getTime() - (b.d as Date).getTime())
@@ -617,7 +627,8 @@ export const MedicalRecordsScreen: React.FC = () => {
         return (
           <View key={r.id} style={styles.followUpBanner}>
             <Text style={styles.followUpText}>
-              <AppIcon name="bell-outline" /> {normalizeRecordType(r.record_type) === 'vaccination' ? 'Hẹn mũi tiếp' : 'Tái khám'} {r.medical_facility}
+              <AppIcon name="bell-outline" /> Hẹn tái khám
+              {r.medical_facility ? ` tại ${r.medical_facility}` : ''}
               {r.department ? ` · ${r.department}` : ''}
             </Text>
             <Text style={styles.followUpDate}>

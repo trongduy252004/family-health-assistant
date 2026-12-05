@@ -56,6 +56,23 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
+/** Người dùng bấm "Xác nhận xoá" cho thao tác xoá mà AI agent đề xuất. */
+export const confirmAgentActionHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const token = String(req.body?.token || '');
+  if (!userId || !token) {
+    res.status(400).json({ success: false, message: 'Thiếu mã xác nhận.' });
+    return;
+  }
+  try {
+    const { confirmAgentDelete } = await import('../services/aiAgent.service');
+    const action = await confirmAgentDelete(userId, token);
+    res.status(action.ok ? 200 : 400).json({ success: action.ok, data: action, message: action.message });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Không thực hiện được thao tác.', error: (error as Error).message });
+  }
+};
+
 export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<void> => {
   const { imageBase64, imageUrl, documentType } = req.body;
 

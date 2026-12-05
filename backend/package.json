@@ -9,6 +9,7 @@
     "start": "node dist/server.js",
     "seed": "node scripts/seed/seed-demo-family.js",
     "seed:bulk": "node scripts/seed/seed-bulk-demo.js",
+    "seed:compare": "node scripts/seed/seed-periodic-compare.js",
     "test": "node scripts/test/api.test.js",
     "test:embedding": "tsx scripts/test/embedding.test.ts",
     "eval:retrieval": "tsx scripts/eval/eval-retrieval.ts"

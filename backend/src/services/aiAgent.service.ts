@@ -10,10 +10,11 @@ import { Type } from '@google/genai';
 import { pool } from '../config/db';
 import { callGemini } from './ai.service';
 import { vnDatesInText } from '../utils/vnDate';
-import { addVitalSign } from '../controllers/vitalSign.controller';
-import { createReminder } from '../controllers/reminder.controller';
-import { addMedicalExpense } from '../controllers/expense.controller';
-import { createMedicalRecord } from '../controllers/medicalRecord.controller';
+import jwt from 'jsonwebtoken';
+import { addVitalSign, updateVitalSign, deleteVitalSign } from '../controllers/vitalSign.controller';
+import { createReminder, updateReminder, deleteReminder } from '../controllers/reminder.controller';
+import { addMedicalExpense, deleteMedicalExpense } from '../controllers/expense.controller';
+import { createMedicalRecord, updateMedicalRecord, deleteMedicalRecord } from '../controllers/medicalRecord.controller';
 import { recordVaccineShot } from '../controllers/vaccine.controller';
 import { assignRole, checkMemberOperationPermission, createDependentProfile } from '../controllers/family.controller';
 
@@ -24,6 +25,9 @@ export interface AgentAction {
   /** Tab trong app để người dùng mở xem kết quả */
   screen?: 'VitalsTab' | 'RemindersTab' | 'RecordsTab' | 'HomeTab' | 'VaccineSchedule';
   memberId?: string;
+  /** Thao tác xoá chờ người dùng bấm xác nhận trong chat */
+  pending?: boolean;
+  confirmToken?: string;
 }
 
 export interface AgentResult {
@@ -45,11 +49,11 @@ type MemberRow = {
 };
 
 const ACTION_PATTERN =
-  /(thêm|ghi|lưu|cập nhật|nhập|tạo|đặt|nhắc|hẹn|đo được|vừa đo|mới đo|đo lúc|đã tiêm|vừa tiêm|tiêm xong|chi phí|tốn|mất \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|hết \d|trả \d|mua thuốc hết|phân quyền|chỉ định|làm phó nhóm|hồ sơ phụ thuộc|(huyết áp|đường huyết|nhịp tim|nhiệt độ|spo2|cân nặng|chiều cao)[^0-9?]{0,25}\d|\d{2,3}\s*\/\s*\d{2,3})/i;
+  /(sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt|nhắc|hẹn|đo được|vừa đo|mới đo|đo lúc|đã tiêm|vừa tiêm|tiêm xong|chi phí|tốn|mất \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|hết \d|trả \d|mua thuốc hết|phân quyền|chỉ định|làm phó nhóm|hồ sơ phụ thuộc|(huyết áp|đường huyết|nhịp tim|nhiệt độ|spo2|cân nặng|chiều cao)[^0-9?]{0,25}\d|\d{2,3}\s*\/\s*\d{2,3})/i;
 
 /** Chỉ gọi agent khi câu nói có dấu hiệu yêu cầu thao tác, câu hỏi thông thường đi thẳng tới trợ lý tư vấn. */
 const EXPLICIT_ACTION =
-  /(thêm|ghi|lưu|cập nhật|nhập|tạo|đặt lịch|nhắc|hẹn|đánh dấu|vừa đo|mới đo|đo được|đo lúc|đo sáng|đo tối|(^|\s)đo\s|đã tiêm|vừa tiêm|tiêm xong|tốn|mất \d|hết \d|trả \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|phân quyền|chỉ định)/i;
+  /(sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt lịch|nhắc|hẹn|đánh dấu|vừa đo|mới đo|đo được|đo lúc|đo sáng|đo tối|(^|\s)đo\s|đã tiêm|vừa tiêm|tiêm xong|tốn|mất \d|hết \d|trả \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|phân quyền|chỉ định)/i;
 const QUESTION_ONLY =
   /(có (cao|thấp|sao|ổn|nguy hiểm|bình thường|bị)[^?]*không|là (gì|sao|bao nhiêu)|(như )?thế nào|có nên|nên làm gì|bao nhiêu là|\?\s*$)/i;
 
@@ -238,6 +242,107 @@ const TOOL_DECLS: Record<string, any> = {
       required: ['display_name'],
     },
   },
+  find_items: {
+    name: 'find_items',
+    description:
+      'Tìm dữ liệu đã lưu để xem hoặc để lấy id trước khi sửa, xoá. Luôn gọi công cụ này trước update_* hoặc delete_item nếu chưa biết id.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        kind: S('vital (sinh hiệu) | reminder (lịch nhắc) | expense (chi phí) | record (bệnh án)'),
+        member_id: MEMBER_ID,
+        keyword: S('Từ khoá lọc theo tiêu đề, tên thuốc, nơi khám, ghi chú (không bắt buộc)'),
+        from_date: S('YYYY-MM-DD (không bắt buộc)'),
+        to_date: S('YYYY-MM-DD (không bắt buộc)'),
+        limit: N('Số dòng tối đa, mặc định 8'),
+      },
+      required: ['kind'],
+    },
+  },
+  update_vital_sign: {
+    name: 'update_vital_sign',
+    description: 'Sửa một lần đo sinh hiệu đã lưu (id lấy từ find_items). Chỉ điền các giá trị cần đổi.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        id: S('id lần đo'),
+        blood_pressure: S('Huyết áp mới dạng "tâm thu/tâm trương"'),
+        heart_rate: N('Nhịp tim mới'),
+        blood_glucose: N('Đường huyết mới, mmol/L'),
+        temperature: N('Nhiệt độ mới'),
+        spo2: N('SpO2 mới'),
+        weight: N('Cân nặng mới'),
+        height: N('Chiều cao mới'),
+        measured_at: S('Thời điểm đo mới YYYY-MM-DDTHH:mm'),
+        notes: S('Ghi chú mới'),
+      },
+      required: ['id'],
+    },
+  },
+  update_reminder: {
+    name: 'update_reminder',
+    description: 'Sửa lịch nhắc đã lưu: đổi giờ, tiêu đề, tần suất, ngày; tạm dừng (is_active=false) hoặc bật lại (is_active=true).',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        id: S('id lịch nhắc'),
+        title: S('Tiêu đề mới'),
+        reminder_times: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Giờ nhắc mới dạng HH:mm' },
+        frequency_type: S('none | daily | weekly | monthly | custom'),
+        start_date: S('YYYY-MM-DD'),
+        end_date: S('YYYY-MM-DD'),
+        notes: S('Ghi chú mới'),
+        is_active: { type: Type.BOOLEAN, description: 'false để tạm dừng, true để bật lại' },
+      },
+      required: ['id'],
+    },
+  },
+  update_medical_expense: {
+    name: 'update_medical_expense',
+    description: 'Sửa một khoản chi phí đã lưu.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        id: S('id khoản chi'),
+        amount: N('Số tiền mới, VND'),
+        category: S('Khám bệnh | Mua thuốc | Xét nghiệm | Khác'),
+        expense_date: S('YYYY-MM-DD'),
+        notes: S('Ghi chú mới'),
+      },
+      required: ['id'],
+    },
+  },
+  update_medical_record: {
+    name: 'update_medical_record',
+    description: 'Sửa thông tin một lần khám đã lưu.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        id: S('id bệnh án'),
+        medical_facility: S('Nơi khám'),
+        reason_for_visit: S('Lý do khám'),
+        examination_date: S('YYYY-MM-DD'),
+        department: S('Khoa'),
+        doctor_name: S('Bác sĩ'),
+        preliminary_diagnosis: S('Chẩn đoán'),
+        doctor_conclusion: S('Kết luận'),
+        follow_up_date: S('Ngày tái khám YYYY-MM-DD'),
+      },
+      required: ['id'],
+    },
+  },
+  delete_item: {
+    name: 'delete_item',
+    description: 'Yêu cầu xoá một mục đã lưu. Hệ thống sẽ hỏi người dùng xác nhận trước khi xoá thật.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        kind: S('vital | reminder | expense | record'),
+        id: S('id mục cần xoá (lấy từ find_items)'),
+      },
+      required: ['kind', 'id'],
+    },
+  },
   assign_role: {
     name: 'assign_role',
     description: 'Chỉ định một thành viên có tài khoản làm Phó nhóm hoặc đưa về Thành viên. Chỉ Trưởng nhóm được dùng.',
@@ -260,6 +365,12 @@ const TOOL_LABEL: Record<string, string> = {
   record_vaccination: 'Ghi nhận mũi tiêm',
   create_dependent_profile: 'Tạo hồ sơ phụ thuộc',
   assign_role: 'Phân quyền',
+  find_items: 'Tìm dữ liệu',
+  update_vital_sign: 'Sửa sinh hiệu',
+  update_reminder: 'Sửa lịch nhắc',
+  update_medical_expense: 'Sửa chi phí',
+  update_medical_record: 'Sửa bệnh án',
+  delete_item: 'Xoá dữ liệu',
 };
 
 const SCREEN: Record<string, AgentAction['screen']> = {
@@ -270,6 +381,10 @@ const SCREEN: Record<string, AgentAction['screen']> = {
   record_vaccination: 'VaccineSchedule',
   create_dependent_profile: undefined,
   assign_role: undefined,
+  update_vital_sign: 'VitalsTab',
+  update_reminder: 'RemindersTab',
+  update_medical_expense: 'HomeTab',
+  update_medical_record: 'RecordsTab',
 };
 
 /** Công cụ theo vai trò: chỉ Trưởng nhóm thấy công cụ phân quyền. */
@@ -281,6 +396,119 @@ const toolsForRole = (role: string | null) =>
   });
 
 const fmtNum = (n: unknown) => Number(n).toLocaleString('vi-VN');
+
+// ---------------------------------------------------------------------------
+// Xem, sửa, xoá dữ liệu đã lưu
+// ---------------------------------------------------------------------------
+type ItemKind = 'vital' | 'reminder' | 'expense' | 'record';
+const KIND_TABLE: Record<ItemKind, string> = {
+  vital: 'vital_signs',
+  reminder: 'reminders',
+  expense: 'medical_expenses',
+  record: 'medical_records',
+};
+const KIND_VI: Record<ItemKind, string> = { vital: 'lần đo sinh hiệu', reminder: 'lịch nhắc', expense: 'khoản chi phí', record: 'lần khám' };
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const AGENT_CONFIRM_SECRET = () => `${process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt'}:agent-confirm`;
+
+const vnDateTime = (v: any, withTime = true) => {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  return new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    ...(withTime ? { hour: '2-digit', minute: '2-digit', hour12: false } : {}),
+  }).format(d);
+};
+
+/** Mô tả ngắn một dòng dữ liệu để hiện cho người dùng và cho model. */
+const describeItem = (kind: ItemKind, r: any): string => {
+  if (kind === 'vital') {
+    const parts: string[] = [];
+    if (r.systolic_bp && r.diastolic_bp) parts.push(`huyết áp ${r.systolic_bp}/${r.diastolic_bp}`);
+    if (r.heart_rate) parts.push(`nhịp tim ${r.heart_rate}`);
+    if (r.blood_glucose) parts.push(`đường huyết ${Number(r.blood_glucose)}`);
+    if (r.temperature) parts.push(`nhiệt độ ${Number(r.temperature)}`);
+    if (r.spo2) parts.push(`SpO2 ${r.spo2}%`);
+    if (r.weight) parts.push(`cân nặng ${Number(r.weight)} kg`);
+    if (r.height) parts.push(`chiều cao ${Number(r.height)} cm`);
+    if (r.custom_vital_name) parts.push(`${r.custom_vital_name} ${r.custom_vital_value || ''}`.trim());
+    return `${parts.join(', ') || 'lần đo'} lúc ${vnDateTime(r.measured_at)}`;
+  }
+  if (kind === 'reminder') {
+    const times = Array.isArray(r.reminder_times) ? r.reminder_times.map((t: string) => String(t).slice(0, 5)).join(', ') : '';
+    const freq: Record<string, string> = { none: 'một lần', daily: 'hằng ngày', weekly: 'hằng tuần', monthly: 'hằng tháng', custom: 'theo ngày chọn' };
+    return `"${r.title}" lúc ${times || '—'} (${freq[r.frequency_type] || r.frequency_type}${r.is_active === false ? ', đang tạm dừng' : ''})`;
+  }
+  if (kind === 'expense') {
+    return `${r.category || 'Chi phí'} ${fmtNum(r.total_amount)} đ ngày ${vnDateTime(r.expense_date, false)}${r.notes ? ` (${r.notes})` : ''}`;
+  }
+  return `khám tại ${r.medical_facility} ngày ${vnDateTime(r.examination_date, false)}: ${r.reason_for_visit || ''}${
+    r.preliminary_diagnosis ? `, chẩn đoán ${r.preliminary_diagnosis}` : ''
+  }${r.follow_up_date ? `, tái khám ${vnDateTime(r.follow_up_date, false)}` : ''}`;
+};
+
+const loadItem = async (kind: ItemKind, id: string) => {
+  if (!UUID_RE.test(id)) return null;
+  const r = await pool.query(`SELECT * FROM ${KIND_TABLE[kind]} WHERE id = $1`, [id]);
+  return r.rows[0] || null;
+};
+
+const findItems = async (args: Record<string, any>, member: MemberRow): Promise<{ id: string; text: string }[]> => {
+  const kind = String(args.kind) as ItemKind;
+  if (!KIND_TABLE[kind]) return [];
+  const limit = Math.max(1, Math.min(Number(args.limit) || 8, 20));
+  const dateCol = { vital: 'measured_at', reminder: 'start_date', expense: 'expense_date', record: 'examination_date' }[kind];
+  const textCols = {
+    vital: "COALESCE(notes,'') || ' ' || COALESCE(custom_vital_name,'')",
+    reminder: "COALESCE(title,'') || ' ' || COALESCE(notes,'')",
+    expense: "COALESCE(category,'') || ' ' || COALESCE(notes,'')",
+    record: "COALESCE(medical_facility,'') || ' ' || COALESCE(reason_for_visit,'') || ' ' || COALESCE(preliminary_diagnosis,'')",
+  }[kind];
+  const params: any[] = [member.member_id];
+  let where = 'family_member_id = $1';
+  if (args.keyword) {
+    params.push(`%${String(args.keyword).trim()}%`);
+    where += ` AND (${textCols}) ILIKE $${params.length}`;
+  }
+  if (args.from_date) {
+    params.push(args.from_date);
+    where += ` AND ${dateCol}::date >= $${params.length}::date`;
+  }
+  if (args.to_date) {
+    params.push(args.to_date);
+    where += ` AND ${dateCol}::date <= $${params.length}::date`;
+  }
+  params.push(limit);
+  const order = kind === 'reminder' ? 'created_at DESC' : `${dateCol} DESC`;
+  const r = await pool.query(`SELECT * FROM ${KIND_TABLE[kind]} WHERE ${where} ORDER BY ${order} LIMIT $${params.length}`, params);
+  return r.rows.map((row: any) => ({ id: row.id, text: describeItem(kind, row) }));
+};
+
+/** Thực hiện xoá sau khi người dùng bấm xác nhận trong chat. */
+export const confirmAgentDelete = async (userId: string, token: string): Promise<AgentAction> => {
+  let payload: any;
+  try {
+    payload = jwt.verify(token, AGENT_CONFIRM_SECRET());
+  } catch {
+    return { tool: 'delete_item', ok: false, message: 'Yêu cầu xoá đã hết hạn, hãy nhờ trợ lý tạo lại.' };
+  }
+  if (!payload || payload.uid !== userId) {
+    return { tool: 'delete_item', ok: false, message: 'Yêu cầu xoá không thuộc tài khoản của bạn.' };
+  }
+  const kind = payload.kind as ItemKind;
+  const fn = { vital: deleteVitalSign, reminder: deleteReminder, expense: deleteMedicalExpense, record: deleteMedicalRecord }[kind];
+  if (!fn) return { tool: 'delete_item', ok: false, message: 'Loại dữ liệu không hợp lệ.' };
+  const params: Record<string, string> = kind === 'reminder' ? { reminderId: String(payload.id) } : { id: String(payload.id) };
+  const r = await runController(fn, userId, {}, params);
+  const ok = r.status >= 200 && r.status < 300;
+  const message = ok ? `Đã xoá ${KIND_VI[kind]}: ${payload.label}.` : `Không xoá được: ${String(r.data?.message || 'lỗi không xác định').replace(/\.+$/, '')}.`;
+  await saveTurn(userId, 'Xác nhận xoá', `${ok ? '🗑️' : '⚠️'} ${message}`, false);
+  return { tool: 'delete_item', ok, message };
+};
 
 // ---------------------------------------------------------------------------
 // Thực thi từng lời gọi công cụ
@@ -309,6 +537,118 @@ const executeTool = async (
     const want = String(id || ctx.defaultMemberId || '');
     return ctx.members.find((m) => m.member_id === want) || ctx.members.find((m) => m.user_id === ctx.userId);
   };
+
+  // ----- Sửa, xoá: lấy bản ghi, kiểm tra thuộc nhóm và quyền trên thành viên sở hữu -----
+  const editKinds: Record<string, ItemKind> = {
+    update_vital_sign: 'vital',
+    update_reminder: 'reminder',
+    update_medical_expense: 'expense',
+    update_medical_record: 'record',
+  };
+  if (editKinds[name] || name === 'delete_item') {
+    const kind = (editKinds[name] || String(args.kind)) as ItemKind;
+    if (!KIND_TABLE[kind]) return fail('loại dữ liệu không hợp lệ.');
+    const row = await loadItem(kind, String(args.id || ''));
+    const owner = row && ctx.members.find((m) => m.member_id === row.family_member_id);
+    if (!row || !owner) return fail(`không tìm thấy ${KIND_VI[kind]} cần thao tác.`);
+    const perm = await checkMemberOperationPermission(ctx.userId, owner.member_id);
+    if (!perm.allowed) return fail(perm.reason || `bạn không có quyền thay đổi dữ liệu của ${owner.display_name}.`, owner.member_id);
+    const ownerName = owner.user_id === ctx.userId ? 'bạn' : owner.display_name;
+    const before = describeItem(kind, row);
+    const done = async (r: { status: number; data: any }) => {
+      if (r.status < 200 || r.status >= 300) return fail(r.data?.message || 'không thực hiện được.', owner.member_id);
+      const after = await loadItem(kind, row.id);
+      return {
+        tool: name,
+        ok: true,
+        message: `Đã sửa ${KIND_VI[kind]} của ${ownerName}: ${after ? describeItem(kind, after) : before}.`,
+        screen: SCREEN[name],
+        memberId: owner.member_id,
+      } as AgentAction;
+    };
+
+    if (name === 'delete_item') {
+      const confirmToken = jwt.sign({ uid: ctx.userId, kind, id: row.id, label: before }, AGENT_CONFIRM_SECRET(), { expiresIn: '10m' });
+      return {
+        tool: name,
+        ok: true,
+        pending: true,
+        confirmToken,
+        message: `Xoá ${KIND_VI[kind]} của ${ownerName}: ${before}? Bấm "Xác nhận xoá" để xoá, thao tác này không hoàn tác được.`,
+        memberId: owner.member_id,
+      };
+    }
+    if (name === 'update_vital_sign') {
+      // API sửa sinh hiệu ghi đè toàn bộ dòng: gộp giá trị cũ với phần thay đổi
+      const bp = parseBp(args.blood_pressure);
+      const pick = (v: any, old: any) => (v !== undefined && v !== null && v !== '' ? v : old);
+      const body = {
+        systolicBp: bp ? bp.sys : row.systolic_bp,
+        diastolicBp: bp ? bp.dia : row.diastolic_bp,
+        heartRate: pick(args.heart_rate, row.heart_rate),
+        bloodGlucose: pick(args.blood_glucose, row.blood_glucose),
+        glucoseState: row.glucose_state,
+        temperature: pick(args.temperature, row.temperature),
+        spO2: pick(args.spo2, row.spo2),
+        weight: pick(args.weight, row.weight),
+        height: pick(args.height, row.height),
+        customVitalName: row.custom_vital_name,
+        customVitalValue: row.custom_vital_value,
+        notes: pick(args.notes, row.notes),
+        measuredAt: args.measured_at ? toVnIso(args.measured_at) : row.measured_at,
+      };
+      return done(await runController(updateVitalSign, ctx.userId, body, { id: row.id }));
+    }
+    if (name === 'update_reminder') {
+      const times = Array.isArray(args.reminder_times)
+        ? args.reminder_times.map((t: string) => String(t).trim()).filter((t: string) => /^\d{1,2}:\d{2}$/.test(t)).map((t: string) => t.padStart(5, '0'))
+        : undefined;
+      const body = {
+        title: args.title,
+        notes: args.notes,
+        frequencyType: args.frequency_type,
+        reminderTimes: times && times.length ? times : undefined,
+        startDate: args.start_date,
+        endDate: args.end_date,
+        isActive: typeof args.is_active === 'boolean' ? args.is_active : undefined,
+      };
+      return done(await runController(updateReminder, ctx.userId, body, { reminderId: row.id }));
+    }
+    if (name === 'update_medical_expense') {
+      // Chưa có API sửa chi phí: cập nhật trực tiếp sau khi đã kiểm tra quyền ở trên
+      const amount = args.amount !== undefined ? Math.round(Number(args.amount)) : null;
+      if (amount !== null && !(amount > 0)) return fail('số tiền không hợp lệ.', owner.member_id);
+      await pool.query(
+        `UPDATE medical_expenses SET total_amount = COALESCE($1, total_amount), category = COALESCE($2, category),
+           expense_date = COALESCE($3::date, expense_date), notes = COALESCE($4, notes) WHERE id = $5`,
+        [amount, args.category || null, args.expense_date || null, args.notes || null, row.id]
+      );
+      return done({ status: 200, data: {} });
+    }
+    // update_medical_record: API ghi đè chẩn đoán, kết luận và các trường mở rộng nên phải gộp với giá trị cũ
+    const ymd = (v: any) => {
+      if (!v) return null;
+      const d = new Date(v);
+      return isNaN(d.getTime()) ? null : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
+    };
+    const keep = (v: any, old: any) => (v !== undefined && v !== null && v !== '' ? v : old);
+    const body = {
+      medicalFacility: keep(args.medical_facility, row.medical_facility),
+      recordType: row.record_type,
+      reasonForVisit: keep(args.reason_for_visit, row.reason_for_visit),
+      examinationDate: keep(args.examination_date, ymd(row.examination_date)),
+      preliminaryDiagnosis: keep(args.preliminary_diagnosis, row.preliminary_diagnosis),
+      doctorConclusion: keep(args.doctor_conclusion, row.doctor_conclusion),
+      department: keep(args.department, row.department),
+      doctorName: keep(args.doctor_name, row.doctor_name),
+      icdCode: row.icd_code,
+      followUpDate: keep(args.follow_up_date, ymd(row.follow_up_date)),
+      admissionDate: ymd(row.admission_date),
+      dischargeDate: ymd(row.discharge_date),
+      details: row.details,
+    };
+    return done(await runController(updateMedicalRecord, ctx.userId, body, { id: row.id }));
+  }
 
   // Công cụ thao tác trên hồ sơ một thành viên: kiểm tra quyền trước để báo lỗi rõ ràng
   const memberScoped = ['add_vital_sign', 'create_reminder', 'add_medical_expense', 'create_medical_record', 'record_vaccination'];
@@ -553,7 +893,8 @@ Quy tắc:
 1. Khi người dùng kể một số đo của bản thân hoặc người thân ("tôi đo được 130/85", "bố sáng nay đường huyết 7.2") hoặc yêu cầu thêm/ghi/tạo/nhắc/đánh dấu, hãy gọi công cụ phù hợp. Có thể gọi nhiều công cụ cùng lúc. Huyết áp luôn điền vào blood_pressure dạng "tâm thu/tâm trương".
 2. "Tôi/mình/em" là NGƯỜI ĐANG CHAT. Người thân được nhắc theo tên hoặc mối quan hệ thì đối chiếu với DANH SÁCH THÀNH VIÊN để lấy member_id. Không nhắc ai thì dùng hồ sơ đang chọn.
 3. Thiếu thông tin bắt buộc hoặc không chắc là ai thì KHÔNG gọi công cụ, hãy hỏi lại ngắn gọn bằng tiếng Việt.
-4. Không bao giờ bịa số liệu. Không có công cụ xoá; nếu người dùng muốn xoá hãy hướng dẫn họ thao tác trong app.
+4. Không bao giờ bịa số liệu. Muốn sửa hoặc xoá thì gọi find_items để lấy đúng id trước; nếu có nhiều mục khớp và không rõ mục nào thì liệt kê ra và hỏi lại. Xoá luôn dùng delete_item, hệ thống sẽ hỏi người dùng xác nhận.
+4b. Khi người dùng chỉ muốn xem hoặc liệt kê dữ liệu, gọi find_items rồi trả lời bằng danh sách ngắn gọn, dễ đọc, không hiển thị id.
 5. Nếu yêu cầu vượt quá quyền của vai trò hoặc không có công cụ phù hợp, trả lời ngắn gọn lý do bằng tiếng Việt, không trả NO_ACTION.
 6. Nếu người dùng chỉ hỏi kiến thức hoặc xin lời khuyên mà không yêu cầu lưu gì, trả lời đúng một từ: NO_ACTION.`;
 
@@ -569,38 +910,70 @@ Quy tắc:
       .map((m: any) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 800) }] }));
   } catch {}
 
-  const response: any = await callGemini([...history, { role: 'user', parts: [{ text: question }] }], {
+  // Vòng gọi công cụ: model có thể tìm dữ liệu trước (find_items) rồi mới sửa, xoá.
+  // Sau khi đã có thao tác thay đổi dữ liệu thì dừng, không gọi model thêm để tránh làm lặp.
+  const toolConfig = {
     systemInstruction,
     temperature: 0.1,
     tools: [{ functionDeclarations: allowedTools.map((n) => TOOL_DECLS[n]) }],
-  });
+  };
+  const contents: any[] = [...history, { role: 'user', parts: [{ text: question }] }];
+  const actions: AgentAction[] = [];
+  const calls: { name: string; args: Record<string, any> }[] = [];
+  let modelText = '';
+  const ctx = { userId, members, defaultMemberId, familyId, role, today: now.date, question };
 
-  const calls: { name: string; args: Record<string, any> }[] = (response?.functionCalls || []).map((c: any) => ({
-    name: c.name,
-    args: c.args || {},
-  }));
-  const modelText = String(response?.text || '').trim();
+  for (let step = 0; step < 4; step++) {
+    const response: any = await callGemini(contents, toolConfig);
+    const stepCalls: { name: string; args: Record<string, any> }[] = (response?.functionCalls || []).map((c: any) => ({
+      name: c.name,
+      args: c.args || {},
+    }));
+    if (!stepCalls.length) {
+      modelText = String(response?.text || '').trim();
+      break;
+    }
+    const modelParts = response?.candidates?.[0]?.content?.parts || stepCalls.map((c) => ({ functionCall: c }));
+    contents.push({ role: 'model', parts: modelParts });
+    const responseParts: any[] = [];
+    let mutated = false;
+    for (const c of stepCalls.slice(0, 5)) {
+      calls.push(c);
+      if (c.name === 'find_items') {
+        const member = (c.args.member_id && members.find((m) => m.member_id === c.args.member_id)) || members.find((m) => m.member_id === defaultMemberId);
+        let result: any = { items: [] };
+        if (member) {
+          const { canViewMember } = await import('../controllers/insights.controller');
+          result = (await canViewMember(member.member_id, userId))
+            ? { member: member.display_name, items: await findItems(c.args, member) }
+            : { error: `Bạn không có quyền xem hồ sơ của ${member.display_name}.` };
+        }
+        responseParts.push({ functionResponse: { name: c.name, response: result } });
+        continue;
+      }
+      mutated = true;
+      let action: AgentAction;
+      try {
+        action = await executeTool(c.name, c.args, ctx);
+      } catch (e) {
+        action = { tool: c.name, ok: false, message: `${TOOL_LABEL[c.name] || c.name}: ${(e as Error).message}` };
+      }
+      actions.push(action);
+      responseParts.push({ functionResponse: { name: c.name, response: { ok: action.ok, message: action.message } } });
+    }
+    if (mutated) break;
+    contents.push({ role: 'user', parts: responseParts });
+  }
 
-  if (!calls.length) {
-    // Không có thao tác: nếu model đang hỏi lại thông tin thì trả lời luôn, còn lại để trợ lý tư vấn xử lý
+  if (!actions.length) {
+    // Không có thao tác: nếu model đang trả lời (danh sách, hỏi lại) thì trả về, còn lại để trợ lý tư vấn xử lý
     if (!modelText || /NO_ACTION/i.test(modelText)) return null;
     const answer = vnDatesInText(modelText);
     await saveTurn(userId, question, answer);
     return { answer, intent: 'agent_action', isAiGenerated: true, actions: [], sources: ['Trợ lý thao tác'] };
   }
 
-  const actions: AgentAction[] = [];
-  for (const c of calls.slice(0, 5)) {
-    try {
-      actions.push(
-        await executeTool(c.name, c.args, { userId, members, defaultMemberId, familyId, role, today: now.date, question })
-      );
-    } catch (e) {
-      actions.push({ tool: c.name, ok: false, message: `${TOOL_LABEL[c.name] || c.name}: ${(e as Error).message}` });
-    }
-  }
-
-  const lines = actions.map((a) => `${a.ok ? '✅' : '⚠️'} ${a.message}`);
+  const lines = actions.map((a) => `${a.pending ? '🗑️' : a.ok ? '✅' : '⚠️'} ${a.message}`);
   // Nhắc nhẹ khi chỉ số vừa ghi vượt ngưỡng
   const vital = calls.find((c) => c.name === 'add_vital_sign')?.args;
   if (vital && actions.some((a) => a.tool === 'add_vital_sign' && a.ok)) {
@@ -614,8 +987,15 @@ Quy tắc:
   return { answer, intent: 'agent_action', isAiGenerated: true, actions, sources: ['Trợ lý thao tác'] };
 };
 
-const saveTurn = async (userId: string, question: string, answer: string) => {
+async function saveTurn(userId: string, question: string, answer: string, withQuestion = true) {
   try {
+    if (!withQuestion) {
+      await pool.query(
+        `INSERT INTO ai_conversations (user_id, role, content, intent, created_at) VALUES ($1, 'assistant', $2, 'agent_action', clock_timestamp())`,
+        [userId, answer.slice(0, 2000)]
+      );
+      return;
+    }
     await pool.query(
       `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
        VALUES ($1, 'user', $2, 'agent_action', clock_timestamp()),
@@ -623,4 +1003,4 @@ const saveTurn = async (userId: string, question: string, answer: string) => {
       [userId, question.slice(0, 2000), answer.slice(0, 2000)]
     );
   } catch {}
-};
+}

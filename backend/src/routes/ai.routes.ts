@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   askAssistant,
+  confirmAgentActionHandler,
   ocrScanDocument,
   prescriptionScanHandler,
   getConversationHistory,
@@ -20,6 +21,7 @@ router.use(authenticateToken);
 
 // Hỏi đáp và lịch sử hội thoại
 router.post('/chat', askAssistant);
+router.post('/agent/confirm', confirmAgentActionHandler);
 router.post('/transcribe', transcribeAudioHandler);
 router.get('/history', getConversationHistory);
 

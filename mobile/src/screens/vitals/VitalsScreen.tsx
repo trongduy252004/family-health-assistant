@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -53,6 +53,8 @@ const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon
 
 export const VitalsScreen: React.FC = () => {
   const { activeMember, canOperateActiveMember } = useFamily();
+  const activeMemberIdRef = useRef(activeMember?.memberId);
+  activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
@@ -88,6 +90,8 @@ export const VitalsScreen: React.FC = () => {
     setLoading(true);
     try {
       const data = await vitalsService.getMemberVitalSigns(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       setVitals(data);
     } catch (e) {
       console.warn('Lỗi lấy danh sách sinh hiệu:', e);

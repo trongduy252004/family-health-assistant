@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -46,7 +46,8 @@ const showAppAlert = (title: string, message: string) => {
 
 import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';
 import { familyService } from '../../api/family.service';
-import { VaccineScheduleItem, RootStackParamList } from '../../types';
+import { recordsService } from '../../api/records.service';
+import { VaccineScheduleItem, RootStackParamList, MedicalRecord } from '../../types';
 import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
 import { VaccineTrackingModal, TrackingDisease } from './VaccineTrackingModal';
@@ -269,6 +270,28 @@ const AGE_FILTER_OPTIONS = [
   { id: 'senior', label: 'Trên 50 tuổi' },
 ];
 
+/** Ngày "2026-11-05" hoặc ISO → Date theo giờ địa phương */
+const toLocalDay = (v?: string | null): Date | null => {
+  if (!v) return null;
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m && String(v).length <= 10) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+const daysFromToday = (d: Date) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((d.getTime() - today.getTime()) / 86400000);
+};
+const fmtDay = (d: Date) =>
+  `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+const isVaccinationRecord = (r: MedicalRecord) => {
+  if (r.record_type === 'vaccination') return true;
+  const s = `${r.record_type || ''} ${r.reason_for_visit || r.reasonForVisit || ''}`.toLowerCase();
+  return s.includes('vaccin') || s.includes('tiêm');
+};
+
 export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   memberId,
   memberName,
@@ -287,6 +310,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [showTrackingModal, setShowTrackingModal] = useState(false);
   const [trackingFirstSetup, setTrackingFirstSetup] = useState(false);
   const [diseaseInfoMap, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
+  // Hẹn mũi tiêm tiếp theo lấy từ bệnh án tiêm chủng (chuyển từ trang Bệnh án sang)
+  const [nextDoseAppointments, setNextDoseAppointments] = useState<{ id: string; date: Date; facility?: string; department?: string }[]>([]);
+  const memberIdRef = useRef(memberId);
+  memberIdRef.current = memberId;
 
   // Filter & Accordion states
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
@@ -862,9 +889,34 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   }, [memberId, memberName, schedules.length]);
 
+  const fetchNextDoseAppointments = useCallback(async () => {
+    if (!memberId) return;
+    const requestedId = memberId;
+    try {
+      const records = await recordsService.getMemberRecords(requestedId);
+      if (memberIdRef.current !== requestedId) return;
+      type NextDose = { id: string; date: Date; facility?: string; department?: string };
+      const list: NextDose[] = [];
+      for (const r of records || []) {
+        if (!isVaccinationRecord(r)) continue;
+        const date = toLocalDay(r.follow_up_date);
+        if (!date || daysFromToday(date) < 0) continue;
+        list.push({ id: r.id, date, facility: r.medical_facility || undefined, department: r.department || undefined });
+      }
+      list.sort((a, b) => a.date.getTime() - b.date.getTime());
+      list.splice(2);
+      setNextDoseAppointments(list);
+    } catch {
+      if (memberIdRef.current === requestedId) setNextDoseAppointments([]);
+    }
+  }, [memberId]);
+
+  useEffect(() => { setNextDoseAppointments([]); }, [memberId]);
+
   useFocusEffect(useCallback(() => {
     fetchVaccines(true);
-  }, [fetchVaccines]));
+    fetchNextDoseAppointments();
+  }, [fetchVaccines, fetchNextDoseAppointments]));
 
   const handleBirthDateConfirm = async (birthDate: string) => {
     setGenerating(true);
@@ -1367,6 +1419,21 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {nextDoseAppointments.map((a) => {
+          const n = daysFromToday(a.date);
+          return (
+            <View key={a.id} style={styles.nextDoseBanner}>
+              <Text style={styles.nextDoseText}>
+                <AppIcon name="bell-outline" /> Hẹn mũi tiêm tiếp theo
+                {a.facility ? ` tại ${a.facility}` : ''}
+                {a.department ? ` · ${a.department}` : ''}
+              </Text>
+              <Text style={styles.nextDoseDate}>
+                {fmtDay(a.date)} · {n === 0 ? 'hôm nay' : n === 1 ? 'ngày mai' : `còn ${n} ngày`}
+              </Text>
+            </View>
+          );
+        })}
         {/* ========================================================================= */}
         {/* KHI CHƯA CÓ HỒ SƠ TIÊM CHỦNG: HIỆN NÚT TẠO HỒ SƠ THAY VÌ DANH SÁCH MŨI TIÊM */}
         {/* ========================================================================= */}
@@ -2313,6 +2380,17 @@ const styles = StyleSheet.create({
   },
   container: { flex: 1 },
   scrollContent: { paddingBottom: 32 },
+  nextDoseBanner: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: '#FFF7E0',
+    borderWidth: 1,
+    borderColor: '#F5D48A',
+  },
+  nextDoseText: { fontSize: 13, fontWeight: '700', color: '#8A5A00' },
+  nextDoseDate: { fontSize: 12, color: '#A06A00', marginTop: 2 },
   loadingBox: {
     flex: 1, alignItems: 'center', justifyContent: 'center', paddingTop: 60,
   },

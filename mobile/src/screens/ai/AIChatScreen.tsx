@@ -33,7 +33,7 @@ import {
   readAudioUriAsBase64,
 } from '../../utils/audioRecorder';
 import { useToast } from '../../context/ToastContext';
-import { AIChatMessage, OCRResultData } from '../../types';
+import { AIAgentAction, AIChatMessage, OCRResultData } from '../../types';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
@@ -290,7 +290,28 @@ export const AIChatScreen: React.FC = () => {
     }
   };
 
-  const handleApplyOCRData = (ocrData: OCRResultData) => {
+  // Xác nhận hoặc huỷ thao tác xoá AI đề xuất
+  const handleResolveAction = async (messageId: string | undefined, index: number, confirm: boolean) => {
+    const update = (patch: Partial<AIAgentAction>) =>
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId && m.actions
+            ? { ...m, actions: m.actions.map((a, j) => (j === index ? { ...a, ...patch } : a)) }
+            : m
+        )
+      );
+    const target = messages.find((m) => m.id === messageId)?.actions?.[index];
+    if (!target?.confirmToken) return;
+    if (!confirm) {
+      update({ resolved: 'cancelled', message: 'Đã huỷ, dữ liệu được giữ nguyên.' });
+      return;
+    }
+    update({ resolved: 'confirmed', message: 'Đang xoá...' });
+    const result = await aiService.confirmAgentAction(target.confirmToken);
+    update({ resolved: 'confirmed', ok: result.ok, message: result.message });
+  };
+
+    const handleApplyOCRData = (ocrData: OCRResultData) => {
     const textPrompt = `Vừa quét OCR tài liệu y tế: Cơ sở ${ocrData.medicalFacility || ''}, chẩn đoán ${
       ocrData.preliminaryDiagnosis || ''
     }. Hãy phân tích và đưa ra lời khuyên y tế.`;
@@ -344,7 +365,7 @@ export const AIChatScreen: React.FC = () => {
       !isUser && item.actions && item.actions.length > 0
         ? item.content
             .split('\n')
-            .filter((l) => !/^(✅|⚠️)/.test(l.trim()))
+            .filter((l) => !/^(✅|⚠️|🗑️)/.test(l.trim()))
             .join('\n')
             .trim()
         : item.content;
@@ -393,17 +414,30 @@ export const AIChatScreen: React.FC = () => {
           {!isUser && item.actions && item.actions.length > 0 && (
             <View style={styles.actionsWrap}>
               {item.actions.map((a, i) => (
-                <View key={`${a.tool}-${i}`} style={[styles.actionChip, !a.ok && styles.actionChipFail]}>
+                <View
+                  key={`${a.tool}-${i}`}
+                  style={[styles.actionChip, !a.ok && styles.actionChipFail, a.pending && styles.actionChipPending]}
+                >
                   <AppIcon
-                    name={a.ok ? 'check-circle' : 'alert-circle'}
+                    name={a.pending ? (a.resolved === 'cancelled' ? 'close-circle' : 'delete-alert') : a.ok ? 'check-circle' : 'alert-circle'}
                     size={16}
-                    color={a.ok ? '#0D9488' : '#D97706'}
+                    color={a.pending ? '#DC2626' : a.ok ? '#0D9488' : '#D97706'}
                     standalone
                   />
                   <Text style={styles.actionChipText} numberOfLines={3}>
                     {a.message}
                   </Text>
-                  {a.ok && a.screen ? (
+                  {a.pending && !a.resolved && a.confirmToken ? (
+                    <View style={styles.confirmBtns}>
+                      <TouchableOpacity style={styles.confirmDeleteBtn} onPress={() => handleResolveAction(item.id, i, true)}>
+                        <Text style={styles.actionViewText}>Xác nhận xoá</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={styles.cancelDeleteBtn} onPress={() => handleResolveAction(item.id, i, false)}>
+                        <Text style={styles.cancelDeleteText}>Huỷ</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
+                  {a.ok && !a.pending && a.screen ? (
                     <TouchableOpacity
                       style={styles.actionViewBtn}
                       onPress={() =>
@@ -814,6 +848,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
   },
   actionChipFail: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  actionChipPending: { backgroundColor: '#FEF2F2', borderColor: '#FECACA', flexWrap: 'wrap' },
+  confirmBtns: { flexDirection: 'row', gap: 6 },
+  confirmDeleteBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, backgroundColor: '#DC2626' },
+  cancelDeleteBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8, borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#FFFFFF' },
+  cancelDeleteText: { color: '#334155', fontSize: 12, fontWeight: '700' },
   actionChipText: { flex: 1, fontSize: 13, color: '#0F172A', lineHeight: 18 },
   actionViewBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: '#0D9488' },
   actionViewText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },

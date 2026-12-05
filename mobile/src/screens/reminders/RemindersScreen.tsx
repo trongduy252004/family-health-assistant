@@ -148,6 +148,8 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
 
 export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const { activeMember, canOperateActiveMember } = useFamily();
+  const activeMemberIdRef = useRef(activeMember?.memberId);
+  activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
   const { refreshNotifications } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
@@ -207,6 +209,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     setLoading(true);
     try {
       const data = await remindersService.getMemberReminders(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       setReminders(data);
     } catch (e) {
       console.warn('Lỗi lấy danh sách nhắc nhở:', e);
@@ -223,6 +227,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
     try {
       const roadmaps = await treatmentService.getMemberRoadmaps(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       const dateKey = getDateKey(selectedDateRef.current);
       let count = 0;
 
@@ -266,6 +272,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
     try {
       const response = await vaccineService.getMemberSchedule(activeMember.memberId);
+      // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
+      if (activeMemberIdRef.current !== activeMember.memberId) return;
       const dateKey = getDateKey(selectedDateRef.current);
       const vaccines = response.vaccines || [];
       const count = vaccines.filter((v: any) => {
