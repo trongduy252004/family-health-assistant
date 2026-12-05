@@ -33,6 +33,7 @@ interface MemberSummary {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
+const DAY_NAMES = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 const dateKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const clockOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
@@ -77,7 +78,8 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
   const { scaleFont } = useSeniorMode();
   const [data, setData] = useState<Record<string, Reminder[]>>({});
   const [loading, setLoading] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  // Chỉ mở chi tiết của một thành viên được chọn để thẻ gọn gàng
+  const [openMemberId, setOpenMemberId] = useState<string | null>(null);
 
   const memberIds = useMemo(() => Array.from(new Set(members.map((m) => m.member_id))).join(','), [members]);
 
@@ -124,41 +126,75 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
   const total = summaries.reduce((n, s) => n + s.slots.length, 0);
   const done = summaries.reduce((n, s) => n + s.done, 0);
   const lateCount = summaries.reduce((n, s) => n + s.slots.filter((x) => x.status === 'late').length, 0);
+  const upcomingCount = summaries.reduce((n, s) => n + s.slots.filter((x) => x.status === 'upcoming').length, 0);
   const rate = total > 0 ? Math.round((done / total) * 100) : null;
   const color = rateColor(rate);
+  const now = new Date();
+  const dayLabel = `${DAY_NAMES[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
 
   if (members.length === 0) return null;
 
   return (
     <View style={styles.card}>
-      <TouchableOpacity style={styles.header} onPress={() => setExpanded((v) => !v)} activeOpacity={0.8}>
-        <View style={[styles.ring, { borderColor: color }]}>
-          <Text style={[styles.ringText, { color }]}>{total > 0 ? `${done}/${total}` : '0'}</Text>
+      {/* Tiêu đề: tên thẻ, ngày hôm nay và tổng số lượt đã xong */}
+      <View style={styles.header}>
+        <View style={styles.headerIcon}>
+          <AppIcon name="account-group-outline" size={20} color="#0F766E" standalone />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>
-            <AppIcon name="account-group-outline" /> Lịch nhắc hôm nay của cả nhà
-          </Text>
-          <Text style={[styles.sub, { color }]}>
-            {total === 0
-              ? 'Hôm nay chưa có lịch nhắc nào'
-              : `${done}/${total} lượt đã hoàn thành${lateCount > 0 ? ` · ${lateCount} lượt quá giờ` : ''}`}
-          </Text>
+          <Text style={[styles.title, { fontSize: scaleFont(15) }]}>Lịch nhắc hôm nay</Text>
+          <Text style={styles.headerSub}>Cả nhà · {dayLabel}</Text>
         </View>
-        {loading && <ActivityIndicator size="small" color="#129477" />}
-      </TouchableOpacity>
+        {loading ? (
+          <ActivityIndicator size="small" color="#129477" />
+        ) : (
+          <View style={styles.headerCount}>
+            <Text style={[styles.headerCountNum, { color }]}>
+              {done}
+              <Text style={styles.headerCountTotal}>/{total}</Text>
+            </Text>
+            <Text style={styles.headerCountLabel}>đã xong</Text>
+          </View>
+        )}
+      </View>
+
+      {total > 0 ? (
+        <>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${rate ?? 0}%`, backgroundColor: color }]} />
+          </View>
+          <View style={styles.statRow}>
+            <View style={[styles.statChip, { backgroundColor: STATUS_META.done.bg }]}>
+              <Text style={[styles.statText, { color: STATUS_META.done.color }]}>{done} đã xong</Text>
+            </View>
+            {lateCount > 0 && (
+              <View style={[styles.statChip, { backgroundColor: STATUS_META.late.bg }]}>
+                <Text style={[styles.statText, { color: STATUS_META.late.color }]}>{lateCount} quá giờ</Text>
+              </View>
+            )}
+            {upcomingCount > 0 && (
+              <View style={[styles.statChip, { backgroundColor: STATUS_META.upcoming.bg }]}>
+                <Text style={[styles.statText, { color: STATUS_META.upcoming.color }]}>{upcomingCount} sắp tới</Text>
+              </View>
+            )}
+          </View>
+        </>
+      ) : (
+        <Text style={styles.emptyText}>Hôm nay cả nhà chưa có lịch nhắc nào.</Text>
+      )}
 
       {summaries.map((s) => {
         const memberRate = s.slots.length > 0 ? Math.round((s.done / s.slots.length) * 100) : null;
         const avatar = avatarFor?.(s.member);
         const name = labelFor ? labelFor(s.member) : s.member.display_name;
+        const isOpen = openMemberId === s.member.member_id;
         return (
           <View key={s.member.member_id}>
             <TouchableOpacity
-              style={styles.memberRow}
+              style={[styles.memberRow, isOpen && styles.memberRowOpen]}
               activeOpacity={0.7}
-              onPress={() => onOpenMember?.(s.member.member_id)}
-              disabled={!onOpenMember}
+              onPress={() => setOpenMemberId(isOpen ? null : s.member.member_id)}
+              disabled={s.slots.length === 0}
             >
               <View style={styles.avatar}>
                 {avatar ? (
@@ -183,9 +219,10 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
                 </View>
                 <Text style={[styles.barRate, { color: rateColor(memberRate) }]}>{memberRate === null ? '—' : `${memberRate}%`}</Text>
               </View>
+              {s.slots.length > 0 && <Text style={styles.chevron}>{isOpen ? '▴' : '▾'}</Text>}
             </TouchableOpacity>
 
-            {expanded && s.slots.length > 0 && (
+            {isOpen && s.slots.length > 0 && (
               <View style={styles.slotList}>
                 {s.slots.map((slot) => {
                   const meta = STATUS_META[slot.status];
@@ -200,29 +237,44 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
                     </View>
                   );
                 })}
+                {onOpenMember && (
+                  <TouchableOpacity onPress={() => onOpenMember(s.member.member_id)} style={styles.openLinkBtn}>
+                    <Text style={styles.openLink}>Mở lịch nhắc của {name} ›</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )}
           </View>
         );
       })}
 
-      {total > 0 && (
-        <TouchableOpacity onPress={() => setExpanded((v) => !v)}>
-          <Text style={styles.toggleText}>{expanded ? 'Thu gọn ▲' : 'Xem chi tiết từng thành viên ▼'}</Text>
-        </TouchableOpacity>
-      )}
+      {total > 0 && !openMemberId && <Text style={styles.hintText}>Chạm vào một thành viên để xem chi tiết</Text>}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#E2E8F0', padding: 14, marginBottom: 14 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 8 },
-  ring: { width: 58, height: 58, borderRadius: 29, borderWidth: 5, alignItems: 'center', justifyContent: 'center' },
-  ringText: { fontSize: 14, fontWeight: '800' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#E0F2F1', alignItems: 'center', justifyContent: 'center' },
   title: { fontWeight: '800', color: '#0F172A' },
-  sub: { fontSize: 12, fontWeight: '700', marginTop: 2 },
+  headerSub: { fontSize: 12, color: '#64748B', marginTop: 1 },
+  headerCount: { alignItems: 'flex-end' },
+  headerCountNum: { fontSize: 20, fontWeight: '800' },
+  headerCountTotal: { fontSize: 14, fontWeight: '700', color: '#94A3B8' },
+  headerCountLabel: { fontSize: 11, color: '#64748B' },
+  progressTrack: { height: 6, backgroundColor: '#F1F5F9', borderRadius: 3, overflow: 'hidden', marginTop: 12 },
+  progressFill: { height: '100%', borderRadius: 3 },
+  statRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8, marginBottom: 6 },
+  statChip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
+  statText: { fontSize: 11.5, fontWeight: '700' },
+  emptyText: { fontSize: 12.5, color: '#64748B', marginTop: 10, marginBottom: 4 },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#F1F5F9' },
+  memberRowOpen: { backgroundColor: '#F8FAFC', borderRadius: 10, paddingHorizontal: 6, marginHorizontal: -6 },
+  chevron: { fontSize: 14, color: '#94A3B8', width: 14, textAlign: 'center' },
+  openLinkBtn: { alignSelf: 'flex-start', marginTop: 4 },
+  openLink: { fontSize: 12, fontWeight: '700', color: '#129477' },
+  hintText: { fontSize: 11.5, color: '#94A3B8', marginTop: 6, textAlign: 'center' },
   avatar: {
     width: 32,
     height: 32,
@@ -247,5 +299,4 @@ const styles = StyleSheet.create({
   slotTitle: { flex: 1, fontSize: 12, color: '#0F172A' },
   slotChip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999 },
   slotChipText: { fontSize: 10.5, fontWeight: '700' },
-  toggleText: { fontSize: 12, fontWeight: '700', color: '#129477', marginTop: 6, textAlign: 'center' },
 });
