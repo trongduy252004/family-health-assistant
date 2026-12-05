@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
+import { FamilyModal } from '../family/FamilyModal';
 import { LoadingState } from '../../components/common/LoadingState';
 import { useFamily } from '../../context/FamilyContext';
 import { reportsService, FamilySummaryReport } from '../../api/reports.service';
@@ -53,6 +54,7 @@ export const ReportsScreen: React.FC = () => {
   const navigation = useNavigation<any>();
   const { activeMember } = useFamily();
   const [months, setMonths] = useState(6);
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [report, setReport] = useState<FamilySummaryReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +86,12 @@ export const ReportsScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
-      <Header title="Báo cáo & thống kê" showBack onBackPress={() => navigation.goBack()} />
+      <Header
+        title="Báo cáo & thống kê"
+        showBack
+        onBackPress={() => navigation.goBack()}
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
+      />
 
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={false} onRefresh={load} />}>
         <View style={styles.periodRow}>
@@ -260,6 +267,7 @@ export const ReportsScreen: React.FC = () => {
           </>
         ) : null}
       </ScrollView>
+      <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
     </View>
   );
 };

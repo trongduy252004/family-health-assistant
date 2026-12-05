@@ -13,6 +13,7 @@ import { Modal } from '../../components/common/SafeModal';
 import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
 import { AddExpenseModal } from './AddExpenseModal';
+import { FamilyModal } from '../family/FamilyModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { expensesService } from '../../api/expenses.service';
@@ -64,6 +65,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [showFamilyModal, setShowFamilyModal] = useState(false);
   const [memberFilter, setMemberFilter] = useState<string>('all');
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState<number | null>(now.getMonth());
@@ -229,6 +231,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
         title="Chi phí y tế"
         showBack={!!onClose}
         onBackPress={onClose}
+        onMemberSelectorPress={() => setShowFamilyModal(true)}
         rightAction={
           canOperateActiveMember ? (
             <TouchableOpacity style={styles.addIconBtn} onPress={() => setShowAdd(true)} activeOpacity={0.7}>
@@ -531,6 +534,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
           </TouchableWithoutFeedback>
         </TouchableOpacity>
       </Modal>
+      <FamilyModal visible={showFamilyModal} onClose={() => setShowFamilyModal(false)} />
     </View>
   );
 };
