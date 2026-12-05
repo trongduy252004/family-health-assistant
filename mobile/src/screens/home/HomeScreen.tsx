@@ -43,7 +43,8 @@ import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
 import { isReminderActiveOnDate } from '../../utils/datetime';
 import { getPref, setPref } from '../../utils/prefs';
-import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
+import { FamilyTodayRemindersCard } from '../../components/reminders/FamilyTodayRemindersCard';
+import { memberDisplayName } from '../../utils/memberLabel';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
@@ -226,10 +227,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }
   }, [activeMember?.memberId]);
 
+  // Tải lại lịch nhắc của cả nhà mỗi khi quay lại trang chủ hoặc kéo làm mới
+  const [familyRemindersKey, setFamilyRemindersKey] = useState(0);
+
   useFocusEffect(
     useCallback(() => {
       fetchLatestVitals();
       fetchMemberReminders();
+      setFamilyRemindersKey((k) => k + 1);
     }, [fetchLatestVitals, fetchMemberReminders])
   );
 
@@ -253,6 +258,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       fetchLatestVitals(),
       fetchMemberReminders(),
     ]);
+    setFamilyRemindersKey((k) => k + 1);
     setRefreshing(false);
   };
 
@@ -671,11 +677,39 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         )}
 
-        {/* 4b. Báo cáo tuân thủ uống thuốc (phân tích chỉ số sinh hiệu chỉ hiển thị ở trang Sinh hiệu) */}
-        {activeMember?.memberId && (
-          <View style={{ marginHorizontal: 0 }}>
-            <AdherenceReportCard memberId={activeMember.memberId} compact />
-          </View>
+        {/* 4b. Lịch nhắc hôm nay của tất cả thành viên (báo cáo tuân thủ thuốc chỉ còn ở trang Lịch nhắc) */}
+        {families.length > 0 && (
+          <FamilyTodayRemindersCard
+            members={families}
+            refreshKey={familyRemindersKey}
+            labelFor={(m) => {
+              const isSelf = Boolean((user?.id && m.user_id === user.id) || selfMember?.member_id === m.member_id);
+              return memberDisplayName(m.display_name, isSelf);
+            }}
+            avatarFor={(m) => {
+              const isSelf = Boolean((user?.id && m.user_id === user.id) || selfMember?.member_id === m.member_id);
+              return m.avatar_url || (isSelf ? user?.avatarUrl : null);
+            }}
+            onOpenMember={(memberId) => {
+              const m = families.find((f) => f.member_id === memberId);
+              if (m && m.member_id !== activeMember?.memberId) {
+                setActiveMember({
+                  memberId: m.member_id,
+                  displayName: m.display_name,
+                  familyId: m.family_id,
+                  familyName: m.family_name,
+                  role: m.role,
+                  relationship: m.relationship,
+                  userId: m.user_id,
+                  dateOfBirth: m.date_of_birth,
+                  isDependent: m.is_dependent,
+                  managedBy: m.managed_by,
+                  managerIds: m.manager_ids || m.managerIds,
+                });
+              }
+              navigation.navigate('RemindersTab', { stream: 'daily' });
+            }}
+          />
         )}
 
         {/* 5. Thông báo gọn nếu có mũi tiêm sắp đến hạn */}

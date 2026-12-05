@@ -441,7 +441,8 @@ const describeItem = (kind: ItemKind, r: any): string => {
   if (kind === 'reminder') {
     const times = Array.isArray(r.reminder_times) ? r.reminder_times.map((t: string) => String(t).slice(0, 5)).join(', ') : '';
     const freq: Record<string, string> = { none: 'một lần', daily: 'hằng ngày', weekly: 'hằng tuần', monthly: 'hằng tháng', custom: 'theo ngày chọn' };
-    return `"${r.title}" lúc ${times || '—'} (${freq[r.frequency_type] || r.frequency_type}${r.is_active === false ? ', đang tạm dừng' : ''})`;
+    const until = r.end_date && r.frequency_type !== 'none' ? `, đến hết ngày ${vnDateTime(r.end_date, false)}` : '';
+    return `"${r.title}" lúc ${times || '—'} (${freq[r.frequency_type] || r.frequency_type}${until}${r.is_active === false ? ', đang tạm dừng' : ''})`;
   }
   if (kind === 'expense') {
     return `${r.category || 'Chi phí'} ${fmtNum(r.total_amount)} đ ngày ${vnDateTime(r.expense_date, false)}${r.notes ? ` (${r.notes})` : ''}`;
