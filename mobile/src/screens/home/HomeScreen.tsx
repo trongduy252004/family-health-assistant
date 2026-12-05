@@ -43,7 +43,6 @@ import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
 import { isReminderActiveOnDate } from '../../utils/datetime';
 import { getPref, setPref } from '../../utils/prefs';
-import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
@@ -69,6 +68,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember, setActiveMember } = useFamily();
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
+  const activeFamilyRow = families.find((f) => f.member_id === activeMember?.memberId);
+  const activeIsSelf = Boolean(
+    (activeMember?.userId && user?.id && activeMember.userId === user.id) ||
+      (selfMember?.member_id && selfMember.member_id === activeMember?.memberId)
+  );
+  const activeAvatarUri = activeFamilyRow?.avatar_url || (activeIsSelf ? user?.avatarUrl : null) || null;
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { addAppNotification } = useNotifications();
@@ -383,9 +388,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         <View style={styles.overviewCard}>
           <View style={styles.overviewTopRow}>
             <View style={styles.overviewMemberAvatarCircle}>
-              {((activeMember as any)?.avatar_url || (user as any)?.avatar_url) ? (
+              {activeAvatarUri ? (
                 <Image
-                  source={{ uri: (activeMember as any)?.avatar_url || (user as any)?.avatar_url }}
+                  source={{ uri: activeAvatarUri }}
                   style={styles.overviewMemberAvatarImg}
                 />
               ) : (
@@ -666,10 +671,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           </View>
         )}
 
-        {/* 4b. AI chủ động: xu hướng sinh hiệu & tuân thủ uống thuốc của thành viên đang chọn */}
+        {/* 4b. Báo cáo tuân thủ uống thuốc (phân tích chỉ số sinh hiệu chỉ hiển thị ở trang Sinh hiệu) */}
         {activeMember?.memberId && (
           <View style={{ marginHorizontal: 0 }}>
-            <VitalsTrendInsightCard memberId={activeMember.memberId} refreshKey={vitals[0]?.id || vitals.length} compact />
             <AdherenceReportCard memberId={activeMember.memberId} compact />
           </View>
         )}

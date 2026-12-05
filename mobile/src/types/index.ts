@@ -87,6 +87,7 @@ export interface FamilyMember {
   relationship?: string;
   date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
   joined_at?: string;
+  avatar_url?: string | null;
 }
 
 export interface MyFamilyItem {
@@ -105,6 +106,7 @@ export interface MyFamilyItem {
   manager_name?: string;
   date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
   joined_at?: string;
+  avatar_url?: string | null;
 }
 
 export interface VitalSign {

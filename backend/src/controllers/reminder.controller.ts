@@ -165,6 +165,15 @@ export const getMemberReminders = async (req: AuthRequest, res: Response): Promi
 };
 
 // 3. Ghi nhận nhật ký tuân thủ uống thuốc/khám bệnh (Log Action)
+const parseScheduledTimestamp = (scheduledTime: unknown): Date => {
+  if (typeof scheduledTime === 'string' && (scheduledTime.includes('T') || scheduledTime.includes('-'))) {
+    return new Date(scheduledTime);
+  }
+  const todayStr = new Date().toISOString().split('T')[0];
+  const timeClean = typeof scheduledTime === 'string' ? scheduledTime.substring(0, 8) : '00:00:00';
+  return new Date(`${todayStr}T${timeClean}`);
+};
+
 export const logReminderAction = async (req: AuthRequest, res: Response): Promise<void> => {
   const { reminderId } = req.params;
   const { scheduledTime, status } = req.body; // status: 'completed' | 'skipped'
@@ -189,15 +198,7 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
       }
     }
 
-    let timestamp: Date;
-    if (typeof scheduledTime === 'string' && (scheduledTime.includes('T') || scheduledTime.includes('-'))) {
-      timestamp = new Date(scheduledTime);
-    } else {
-      const todayStr = new Date().toISOString().split('T')[0];
-      const timeClean = typeof scheduledTime === 'string' ? scheduledTime.substring(0, 8) : '00:00:00';
-      timestamp = new Date(`${todayStr}T${timeClean}`);
-    }
-
+    let timestamp = parseScheduledTimestamp(scheduledTime);
     if (isNaN(timestamp.getTime())) {
       timestamp = new Date();
     }
@@ -237,6 +238,36 @@ export const logReminderAction = async (req: AuthRequest, res: Response): Promis
   } catch (error) {
     console.error('Error logging reminder action:', error);
     res.status(500).json({ message: 'Lỗi khi ghi nhận nhật ký nhắc nhở.', error: (error as Error).message });
+  }
+};
+
+// 3b. Hoàn tác một lần xác nhận (xoá nhật ký hoàn thành / bỏ qua của đúng mốc giờ)
+export const undoReminderLog = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { reminderId } = req.params;
+  const { scheduledTime } = req.body || {};
+  const timestamp = parseScheduledTimestamp(scheduledTime);
+  if (!scheduledTime || isNaN(timestamp.getTime())) {
+    res.status(400).json({ message: 'Vui lòng cung cấp mốc giờ cần hoàn tác.' });
+    return;
+  }
+  try {
+    const userId = req.user?.userId;
+    const existing = await pool.query('SELECT family_member_id FROM reminders WHERE id = $1', [reminderId]);
+    if (existing.rows.length === 0) {
+      res.status(404).json({ message: 'Không tìm thấy lịch nhắc nhở.' });
+      return;
+    }
+    if (userId) {
+      const perm = await checkMemberOperationPermission(userId, existing.rows[0].family_member_id);
+      if (!perm.allowed) {
+        res.status(403).json({ message: perm.reason || 'Bạn không có quyền thao tác lịch nhắc của thành viên này.' });
+        return;
+      }
+    }
+    await pool.query('DELETE FROM reminder_logs WHERE reminder_id = $1 AND scheduled_time = $2', [reminderId, timestamp]);
+    res.status(200).json({ message: 'Đã hoàn tác xác nhận lịch nhắc.' });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi hoàn tác xác nhận lịch nhắc.', error: (error as Error).message });
   }
 };
 
@@ -355,7 +386,8 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
         isActive,
         start,
         end,
-        Boolean(freq && freq !== 'none' && !endDate),
+        // endDate: null gửi tường minh để xoá ngày kết thúc (dùng cho hoàn tác "kết thúc lịch nhắc")
+        Boolean((freq && freq !== 'none' && !endDate) || (endDate === null && freq !== 'none')),
         days,
         reminderId,
       ]

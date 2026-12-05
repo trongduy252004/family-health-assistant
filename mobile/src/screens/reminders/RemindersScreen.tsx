@@ -146,6 +146,19 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   return dots;
 };
 
+type UndoEntry = {
+  id: number;
+  message: string;
+  undo: () => void | Promise<void>;
+  /** Việc cần chốt khi hết thời gian hoàn tác (ví dụ xoá thật) */
+  commit?: () => void | Promise<void>;
+};
+const UNDO_TIMEOUT_MS = 8000;
+const clockMinutes = (t: string) => {
+  const [h, m] = String(t || '').split(':').map((x) => parseInt(x, 10));
+  return (isNaN(h) ? 0 : h) * 60 + (isNaN(m) ? 0 : m);
+};
+
 export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const { activeMember, canOperateActiveMember } = useFamily();
   const activeMemberIdRef = useRef(activeMember?.memberId);
@@ -180,6 +193,12 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
   const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
   const selectedDateRef = useRef(selectedDate);
+  // Hoàn tác: chỉ giữ 1 thao tác gần nhất, tự ẩn sau 6 giây
+  const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
+  const undoEntryRef = useRef<UndoEntry | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Lịch nhắc đang chờ xoá thật (còn trong thời gian hoàn tác) không được hiện lại khi tải lại danh sách
+  const pendingDeleteIdsRef = useRef<Set<string>>(new Set());
 
   const routeStream = route.params?.stream;
   const routeSelectedDate = route.params?.selectedDate;
@@ -211,7 +230,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       const data = await remindersService.getMemberReminders(activeMember.memberId);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
       if (activeMemberIdRef.current !== activeMember.memberId) return;
-      setReminders(data);
+      setReminders(data.filter((r) => !pendingDeleteIdsRef.current.has(r.id)));
     } catch (e) {
       console.warn('Lỗi lấy danh sách nhắc nhở:', e);
     } finally {
@@ -317,6 +336,44 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     setRefreshing(false);
   };
 
+  // Chốt thao tác đang chờ (ví dụ xoá thật trên máy chủ) và ẩn thanh hoàn tác
+  const finalizeUndo = useCallback(() => {
+    const entry = undoEntryRef.current;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
+    undoEntryRef.current = null;
+    setUndoEntry(null);
+    entry?.commit?.();
+  }, []);
+
+  const showUndo = (message: string, undo: UndoEntry['undo'], commit?: UndoEntry['commit']) => {
+    finalizeUndo();
+    const entry: UndoEntry = { id: Date.now(), message, undo, commit };
+    undoEntryRef.current = entry;
+    setUndoEntry(entry);
+    undoTimerRef.current = setTimeout(finalizeUndo, UNDO_TIMEOUT_MS);
+  };
+
+  const handleUndoPress = async () => {
+    const entry = undoEntryRef.current;
+    if (!entry) return;
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoTimerRef.current = null;
+    undoEntryRef.current = null;
+    setUndoEntry(null);
+    try {
+      await entry.undo();
+      refreshNotifications();
+    } catch (e) {
+      console.warn('Lỗi hoàn tác:', e);
+      Alert.alert('Lỗi', 'Không thể hoàn tác thao tác này.');
+      fetchReminders();
+    }
+  };
+
+  // Rời màn hình thì chốt luôn thao tác đang chờ
+  useEffect(() => () => finalizeUndo(), [finalizeUndo]);
+
   const handleEditReminder = (reminder: Reminder) => {
     setEditingReminder(reminder);
     setShowAddModal(true);
@@ -337,16 +394,29 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     confirmDialog(
       'Xác nhận xóa',
       `Bạn có chắc muốn xóa lịch nhắc "${reminder.title}"?`,
-      async () => {
+      () => {
+        // Ẩn ngay trên giao diện, chỉ xoá thật trên máy chủ khi hết thời gian hoàn tác
+        pendingDeleteIdsRef.current.add(reminder.id);
         setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
-        try {
-          await remindersService.deleteReminder(reminder.id);
-          refreshNotifications();
-        } catch (e: any) {
-          console.error('Lỗi khi xóa lịch nhắc:', e);
-          Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
-          fetchReminders();
-        }
+        showUndo(
+          `Đã xoá "${reminder.title}"`,
+          () => {
+            pendingDeleteIdsRef.current.delete(reminder.id);
+            setReminders((prev) => (prev.some((r) => r.id === reminder.id) ? prev : [...prev, reminder]));
+          },
+          async () => {
+            try {
+              await remindersService.deleteReminder(reminder.id);
+              refreshNotifications();
+            } catch (e: any) {
+              console.error('Lỗi khi xóa lịch nhắc:', e);
+              Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
+              fetchReminders();
+            } finally {
+              pendingDeleteIdsRef.current.delete(reminder.id);
+            }
+          }
+        );
       },
       'Xóa'
     );
@@ -358,6 +428,10 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       'Xác nhận kết thúc lịch nhắc',
       `Bạn có muốn kết thúc lịch nhắc "${reminder.title}" từ hôm nay?\n\nLịch nhắc sẽ dừng ở ngày hiện tại và không xuất hiện ở các ngày trong tương lai. Lịch sử nhắc trong quá khứ vẫn được lưu giữ đầy đủ.`,
       async () => {
+        const prevEndRaw = reminder.end_date || (reminder as any).endDate || null;
+        const prevEndKey = prevEndRaw
+          ? String(prevEndRaw).length <= 10 ? String(prevEndRaw) : getDateKey(new Date(prevEndRaw))
+          : null;
         // Cập nhật endDate thành ngày hiện tại trong state cục bộ (giữ nguyên hôm nay và quá khứ, ẩn tương lai)
         setReminders((prev) =>
           prev.map((r) => {
@@ -374,6 +448,12 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             endDate: todayKey,
           });
           refreshNotifications();
+          showUndo(`Đã kết thúc "${reminder.title}"`, async () => {
+            setReminders((prev) =>
+              prev.map((r) => (r.id === reminder.id ? { ...r, end_date: prevEndRaw || undefined, endDate: prevEndRaw || undefined } : r))
+            );
+            await remindersService.updateReminder(reminder.id, { endDate: prevEndKey });
+          });
         } catch (e: any) {
           console.error('Lỗi khi kết thúc lịch nhắc:', e);
           Alert.alert('Lỗi', 'Không thể kết thúc lịch nhắc.');
@@ -397,6 +477,13 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 
     const timeKey = formatTimeHHMM(scheduledTime);
     const localKey = `${reminderId}_${dateKey}_${timeKey}`;
+    // Lưu trạng thái cũ để hoàn tác
+    const reminderBefore = reminders.find((r) => r.id === reminderId);
+    const prevLocal = localStatuses[localKey];
+    const prevLogs = reminderBefore?.recent_logs;
+    const prevCardStatus = reminderBefore ? getReminderCardStatus(reminderBefore, dateToUse, scheduledTime) : undefined;
+    const prevServerStatus: 'completed' | 'skipped' | null =
+      prevCardStatus === 'completed' ? 'completed' : prevCardStatus === 'cancelled' ? 'skipped' : null;
     // 1. Cập nhật ngay localStatuses để realtime thay đổi màu thẻ và số badge mà không refresh trang
     setLocalStatuses((prev) => ({ ...prev, [localKey]: status }));
 
@@ -430,6 +517,24 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     try {
       await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
       refreshNotifications();
+      const title = reminderBefore?.title || 'lịch nhắc';
+      showUndo(
+        status === 'completed' ? `Đã hoàn thành "${title}" lúc ${timeKey}` : `Đã bỏ qua "${title}" lúc ${timeKey}`,
+        async () => {
+          setLocalStatuses((prev) => {
+            const next = { ...prev };
+            if (prevLocal) next[localKey] = prevLocal;
+            else delete next[localKey];
+            return next;
+          });
+          setReminders((prev) => prev.map((r) => (r.id === reminderId ? { ...r, recent_logs: prevLogs } : r)));
+          if (prevServerStatus) {
+            await remindersService.logReminderAction(reminderId, fullScheduledTime, prevServerStatus);
+          } else {
+            await remindersService.undoReminderLog(reminderId, fullScheduledTime);
+          }
+        }
+      );
     } catch (e: any) {
       console.warn('Lỗi ghi nhận trạng thái nhắc nhở:', e);
       Alert.alert('Lỗi', 'Không thể ghi nhận trạng thái nhắc nhở.');
@@ -512,12 +617,15 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     const newActive = !currentActive;
     try {
       await remindersService.updateReminder(reminder.id, { isActive: newActive });
-      Alert.alert(
-        'Thành công',
-        newActive ? 'Đã bật thông báo cho lịch nhắc này.' : 'Đã tắt thông báo cho lịch nhắc này.'
-      );
       fetchReminders();
       refreshNotifications();
+      showUndo(
+        newActive ? `Đã bật thông báo "${reminder.title}"` : `Đã tắt thông báo "${reminder.title}"`,
+        async () => {
+          await remindersService.updateReminder(reminder.id, { isActive: currentActive });
+          fetchReminders();
+        }
+      );
     } catch (err: any) {
       Alert.alert('Lỗi', 'Không thể thay đổi cài đặt thông báo.');
     }
@@ -616,6 +724,28 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     return isReminderActiveOnDate(r, selectedDate);
   });
 
+  // Sắp xếp theo thời gian: lịch trong ngày theo giờ nhắc, lịch khám theo ngày rồi giờ
+  const dailySlots = useMemo(
+    () =>
+      dailyReminders
+        .flatMap((item) => getReminderTimes(item).map((time) => ({ item, time })))
+        .sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time) || (a.item.title || '').localeCompare(b.item.title || '')),
+    [dailyReminders]
+  );
+  const appointmentSlots = useMemo(
+    () =>
+      appointmentReminders
+        .flatMap((item) => {
+          const targetDate = getReminderTargetDate(item);
+          return getReminderTimes(item).map((time) => ({ item, time, targetDate }));
+        })
+        .sort(
+          (a, b) =>
+            getDateKey(a.targetDate).localeCompare(getDateKey(b.targetDate)) || clockMinutes(a.time) - clockMinutes(b.time)
+        ),
+    [appointmentReminders]
+  );
+
   // Đếm số lượng lịch trong ngày hôm đó chưa xác nhận hoàn thành (Lịch ngày)
   const uncompletedDailyCount = useMemo(() => {
     const uncompletedDaily = dailyReminders.reduce(
@@ -654,8 +784,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const formattedMonthLabel = `Tháng ${selectedDate.getMonth() + 1}/${selectedDate.getFullYear()}`;
 
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày
-  const renderTimelineCards = (item: Reminder) =>
-    getReminderTimes(item).map((time) => {
+  const renderTimelineCard = ({ item, time }: { item: Reminder; time: string }) => {
       const cardStatus = getReminderCardStatus(item, selectedDate, time);
       return (
         <ReminderCard
@@ -671,12 +800,10 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
         />
       );
-    });
+  };
 
   // Render Card cho Lịch Tiêm Chủng & Tái Khám
-  const renderVaccinationCards = (item: Reminder) => {
-    const targetDate = getReminderTargetDate(item);
-    return getReminderTimes(item).map((time) => {
+  const renderVaccinationCard = ({ item, time, targetDate }: { item: Reminder; time: string; targetDate: Date }) => {
       const cardStatus = getReminderCardStatus(item, targetDate, time);
       return (
         <ReminderCard
@@ -693,7 +820,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
         />
       );
-    });
   };
 
   return (
@@ -823,7 +949,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
                   </View>
                 ) : (
-                  dailyReminders.flatMap(renderTimelineCards)
+                  dailySlots.map(renderTimelineCard)
                 )}
               </View>
               <View style={styles.sectionContainer}>
@@ -832,7 +958,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
                 </View>
                 {appointmentReminders.length > 0 ? (
-                  appointmentReminders.flatMap(renderVaccinationCards)
+                  appointmentSlots.map(renderVaccinationCard)
                 ) : (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
@@ -942,7 +1068,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     <Text style={styles.emptyCardText}>Không có lịch dùng thuốc & đo chỉ số trong ngày {formattedDayMonth}.</Text>
                   </View>
                 ) : (
-                  dailyReminders.flatMap(renderTimelineCards)
+                  dailySlots.map(renderTimelineCard)
                 )}
 
               </View>
@@ -955,7 +1081,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 </View>
 
                 {appointmentReminders.length > 0 ? (
-                  appointmentReminders.flatMap(renderVaccinationCards)
+                  appointmentSlots.map(renderVaccinationCard)
                 ) : (
                   <View style={styles.emptyCard}>
                     <Text style={styles.emptyCardText}>Không có lịch khám bệnh nào sắp tới.</Text>
@@ -1296,6 +1422,17 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           </View>
         </TouchableOpacity>
       </Modal>
+
+      {undoEntry && (
+        <View style={styles.undoBar} pointerEvents="box-none">
+          <View style={styles.undoBarInner}>
+            <Text style={styles.undoText} numberOfLines={2}>{undoEntry.message}</Text>
+            <TouchableOpacity onPress={handleUndoPress} activeOpacity={0.7} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+              <Text style={styles.undoAction}>Hoàn tác</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </View>
   );
 };
@@ -1367,6 +1504,31 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  undoBar: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 16,
+    alignItems: 'center',
+  },
+  undoBarInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: '#1F2937',
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 6,
+  },
+  undoText: { flex: 1, color: '#F9FAFB', fontSize: 13 },
+  undoAction: { color: '#5EEAD4', fontSize: 14, fontWeight: '700' },
   addIconBtn: {
     width: 36,
     height: 36,

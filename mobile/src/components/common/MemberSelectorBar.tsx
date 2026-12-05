@@ -58,13 +58,13 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;
-          const avatarUri = (m as any).avatar_url || (m as any).avatarUrl || (m as any).avatar;
           const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
           const isSelfMember = Boolean(
             (user?.id && (m as any).user_id && String((m as any).user_id).toLowerCase() === String(user.id).toLowerCase()) ||
             (selfMember?.member_id && m.member_id === selfMember.member_id)
           );
+          const avatarUri = m.avatar_url || (isSelfMember ? user?.avatarUrl : null) || null;
 
           const roleOrRel = memberLabel(m, isSelfMember);
 

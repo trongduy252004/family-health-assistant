@@ -32,6 +32,7 @@ import { deriveScheduleFromUsage } from '../../utils/prescriptionUsage';
 import { COMMON_LAB_TESTS, computeLabFlag, labFlagLabel } from '../../utils/labResults';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { VIETNAM_HOSPITALS, VIETNAM_VACCINE_CENTERS, searchFacilities, normalizeVi } from '../../data/vietnamHospitals';
 export interface MedicalExpenseInputItem {
   id: string;
   category: string;
@@ -126,7 +127,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
   // 2. Cơ sở y tế & Loại khám & Ngày khám
   const [medicalFacility, setMedicalFacility] = useState('');
+  const [facilityFocused, setFacilityFocused] = useState(false);
   const [recordType, setRecordType] = useState<RecordType>('new_exam');
+  // Gợi ý nhanh bệnh viện lớn (hoặc nơi tiêm chủng) theo từ khoá đang gõ, không phân biệt dấu
+  const facilitySuggestions = useMemo(() => {
+    const list = recordType === 'vaccination' ? VIETNAM_VACCINE_CENTERS : VIETNAM_HOSPITALS;
+    const results = searchFacilities(medicalFacility, list, 6);
+    // Đã chọn đúng một gợi ý thì không hiện lại danh sách
+    if (results.length === 1 && normalizeVi(results[0].name) === normalizeVi(medicalFacility)) return [];
+    return results;
+  }, [medicalFacility, recordType]);
   const [examDateObj, setExamDateObj] = useState<Date>(new Date());
 
   // 3. Lý do, chẩn đoán, kết luận
@@ -1369,6 +1379,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             style={styles.scrollBody}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
           >
             {formError ? (
               <View style={styles.formErrorBanner} accessibilityRole="alert">
@@ -1466,7 +1477,29 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   placeholderTextColor="#A0AEC0"
                   value={medicalFacility}
                   onChangeText={setMedicalFacility}
+                  onFocus={() => setFacilityFocused(true)}
+                  // Trễ một chút để kịp nhận lần chạm vào gợi ý trước khi ẩn danh sách
+                  onBlur={() => setTimeout(() => setFacilityFocused(false), 200)}
                 />
+                {facilityFocused && facilitySuggestions.length > 0 ? (
+                  <View style={styles.facilitySuggestBox}>
+                    {facilitySuggestions.map((f) => (
+                      <TouchableOpacity
+                        key={f.name}
+                        style={styles.facilitySuggestItem}
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          setMedicalFacility(f.name);
+                          setFacilityFocused(false);
+                        }}
+                      >
+                        <AppIcon name={recordType === 'vaccination' ? 'needle' : 'hospital-building'} size={16} color="#0F766E" standalone />
+                        <Text style={styles.facilitySuggestName} numberOfLines={1}>{f.name}</Text>
+                        <Text style={styles.facilitySuggestCity} numberOfLines={1}>{f.city}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ) : null}
               </View>
               <View style={styles.divider} />
 
@@ -2958,6 +2991,25 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
+  facilitySuggestBox: {
+    marginTop: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 10,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  facilitySuggestItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+  },
+  facilitySuggestName: { flex: 1, fontSize: 14, color: '#0F172A' },
+  facilitySuggestCity: { fontSize: 12, color: '#64748B', maxWidth: 110 },
   textInputFull: {
     fontSize: 16,
     color: '#000000',

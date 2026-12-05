@@ -1134,9 +1134,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           <View
                             style={styles.avatar}
                           >
-                            <Text style={styles.avatarText}>
-                              {fam.display_name ? fam.display_name.trim().charAt(0).toUpperCase() : '?'}
-                            </Text>
+                            {fam.avatar_url || (isSelfFam && user?.avatarUrl) ? (
+                              <Image source={{ uri: (fam.avatar_url || user?.avatarUrl) as string }} style={styles.avatarImage} />
+                            ) : (
+                              <Text style={styles.avatarText}>
+                                {fam.display_name ? fam.display_name.trim().charAt(0).toUpperCase() : '?'}
+                              </Text>
+                            )}
                           </View>
 
                           <View style={styles.memberMeta}>
@@ -1619,9 +1623,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                                         isSelected && styles.managerAvatarSmallSelected,
                                       ]}
                                     >
-                                      <Text style={styles.managerAvatarSmallText}>
-                                        {mgr.role === 'owner' ? <AppIcon name="crown-outline" /> : mgr.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
-                                      </Text>
+                                      {(mgr as any).avatar_url || (isSelf && user?.avatarUrl) ? (
+                                        <Image source={{ uri: ((mgr as any).avatar_url || user?.avatarUrl) as string }} style={styles.managerAvatarImage} />
+                                      ) : (
+                                        <Text style={styles.managerAvatarSmallText}>
+                                          {mgr.role === 'owner' ? <AppIcon name="crown-outline" /> : mgr.role === 'deputy' ? <AppIcon name="star-outline" /> : <AppIcon name="account-outline" />}
+                                        </Text>
+                                      )}
                                     </View>
                                     <View style={{ flex: 1 }}>
                                       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
@@ -2726,6 +2734,8 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#D97706',
   },
+  avatarImage: { width: 42, height: 42, borderRadius: 21 },
+  managerAvatarImage: { width: 34, height: 34, borderRadius: 17 },
   avatarText: {
     color: colors.textInverted,
     fontWeight: '700',

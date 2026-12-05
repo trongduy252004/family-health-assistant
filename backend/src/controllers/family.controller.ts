@@ -250,6 +250,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
           ELSE '{}'::uuid[]
         END AS manager_ids,
         COALESCE(fm.date_of_birth, u_self.date_of_birth) AS date_of_birth,
+        u_self.avatar_url AS avatar_url,
         COALESCE(fm_mgr.display_name, u.full_name, 'Trưởng nhóm') AS manager_name
       FROM family_members fm
       JOIN families f ON fm.family_id = f.id
@@ -285,6 +286,7 @@ export const getMyFamilies = async (req: AuthRequest, res: Response): Promise<vo
            COALESCE(fm.manager_ids, '{}'::uuid[]) AS manager_ids,
            fm.joined_at,
            COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
+           u.avatar_url AS avatar_url,
            NULL AS manager_name
          FROM family_members fm
          JOIN users u ON fm.user_id = u.id
@@ -379,6 +381,7 @@ export const getFamilyMembers = async (req: AuthRequest, res: Response): Promise
         fm.relationship,
         fm.joined_at,
         COALESCE(fm.date_of_birth, u.date_of_birth) AS date_of_birth,
+        u.avatar_url AS avatar_url,
         COALESCE(fm_mgr.display_name, u.full_name, 'Trưởng nhóm') AS manager_name
        FROM family_members fm
        LEFT JOIN users u ON fm.user_id = u.id
