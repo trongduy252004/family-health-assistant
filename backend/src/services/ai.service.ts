@@ -315,6 +315,95 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
   return { answer: vnDatesInText(replyText), intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
 };
 
+/**
+ * Tư vấn y tế từ ảnh người dùng chụp hoặc gửi (vết thương, da, thuốc, phiếu xét nghiệm, đơn thuốc...).
+ * Gemini đọc ảnh kèm hồ sơ sức khoẻ của thành viên để đưa ra khuyến nghị cá nhân hoá.
+ */
+export const generateImageHealthAdvice = async ({
+  userId,
+  familyMemberId,
+  question,
+  imageBase64,
+}: {
+  userId: string;
+  familyMemberId?: string;
+  question?: string;
+  imageBase64: string;
+}): Promise<AskAssistantResult> => {
+  const intent = 'image_advice';
+  const userQuestion = (question || '').trim() || 'Hãy xem ảnh này và tư vấn giúp tôi.';
+
+  let healthContext = 'Người dùng chưa chọn thành viên — chưa có dữ liệu hồ sơ cá nhân.';
+  let memberName: string | undefined;
+  const sources: string[] = ['Ảnh người dùng gửi'];
+  if (familyMemberId) {
+    try {
+      const { buildMemberHealthContext } = await import('./healthInsights.service');
+      const ctx = await buildMemberHealthContext(familyMemberId);
+      healthContext = ctx.text;
+      memberName = ctx.memberName;
+      sources.push(...ctx.sources);
+    } catch (e) {
+      console.warn('Không lấy được ngữ cảnh sức khỏe:', (e as Error).message);
+    }
+  }
+
+  const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+  const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+  const data = imageBase64.replace(/^data:[^;]+;base64,/, '');
+
+  let replyText = '';
+  let isAiGenerated = false;
+  if (getAiClient()) {
+    const systemInstruction = `
+Bạn là Trợ lý Sức khỏe Gia đình AI. Người dùng gửi một bức ảnh liên quan đến sức khỏe để xin khuyến nghị và tư vấn.
+
+QUY TẮC BẮT BUỘC:
+1. Mô tả ngắn những gì quan sát được trong ảnh liên quan đến sức khỏe (ví dụ vết thương, mẩn da, sưng, vỏ hộp thuốc, đơn thuốc, phiếu xét nghiệm, chỉ số máy đo, món ăn).
+2. Nếu là đơn thuốc, hộp thuốc: nêu tên thuốc, công dụng chính, lưu ý khi dùng; đối chiếu với THUỐC ĐANG DÙNG và DỊ ỨNG trong hồ sơ để cảnh báo trùng hoạt chất hoặc dị ứng.
+3. Nếu là phiếu xét nghiệm, máy đo: đọc các chỉ số, so với ngưỡng bình thường, giải thích chỉ số bất thường.
+4. Nếu là triệu chứng trên cơ thể: nêu các khả năng thường gặp (không khẳng định chẩn đoán), cách chăm sóc tại nhà an toàn, và DẤU HIỆU CẦN ĐI KHÁM NGAY; gợi ý chuyên khoa phù hợp.
+5. Nếu ảnh cho thấy tình huống nguy cấp (chảy máu nhiều, bỏng rộng, vết thương sâu, phản vệ, tím tái...) thì câu đầu tiên phải khuyên gọi 115 hoặc đến cấp cứu ngay.
+6. Ảnh mờ, không rõ hoặc không liên quan sức khỏe: nói rõ và đề nghị chụp lại (đủ sáng, cận cảnh, rõ chữ).
+7. Cá nhân hoá theo HỒ SƠ SỨC KHỎE (tuổi, bệnh nền, dị ứng, thuốc). Không bịa thông tin không thấy trong ảnh hay hồ sơ. Không kê đơn hay đổi liều.
+8. Trình bày tiếng Việt, ngắn gọn (tối đa ~220 từ), dùng gạch đầu dòng "•", không dùng tiêu đề markdown (#) hay bảng. Xưng "tôi", gọi người dùng là "bạn".
+9. Kết thúc bằng: "⚠️ Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ."
+10. ${VN_DATE_RULE}
+`;
+    const prompt = [`HỒ SƠ SỨC KHỎE${memberName ? ` CỦA ${memberName}` : ''}:\n${healthContext}`, `CÂU HỎI KÈM ẢNH: "${userQuestion}"`].join('\n\n');
+    try {
+      const response = await callGemini(
+        [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType, data } }] }],
+        { systemInstruction, temperature: 0.3 }
+      );
+      replyText = (response.text || '').trim();
+      isAiGenerated = Boolean(replyText);
+    } catch (error) {
+      console.warn('Lỗi Gemini khi phân tích ảnh:', (error as Error).message);
+    }
+  }
+
+  if (!replyText) {
+    replyText = [
+      'Hiện tôi chưa phân tích được bức ảnh này do Trợ lý AI tạm thời không kết nối được. Bạn vui lòng thử lại sau ít phút.',
+      '• Nếu có chảy máu nhiều, khó thở, sưng mặt môi, sốt cao hoặc đau dữ dội, hãy đến cơ sở y tế hoặc gọi 115 ngay.',
+      '\n⚠️ Thông tin chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ.',
+    ].join('\n');
+  }
+  const isEmergency = /115|cấp cứu ngay/i.test(replyText.slice(0, 160));
+
+  try {
+    await pool.query(
+      `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
+       VALUES ($1, 'user', $2, $3, clock_timestamp()),
+              ($1, 'assistant', $4, $3, clock_timestamp() + INTERVAL '1 millisecond')`,
+      [userId, `📷 Ảnh: ${userQuestion}`.slice(0, 2000), intent, vnDatesInText(replyText).slice(0, 2000)]
+    );
+  } catch (e) {}
+
+  return { answer: vnDatesInText(replyText), intent, isAiGenerated, sources, memberName, isEmergency };
+};
+
 // OCR Vision Multimodal: nhận diện LOẠI giấy tờ y tế rồi chỉ bóc tách nhóm trường của loại đó
 export interface OCRScanParams {
   imageBase64?: string;

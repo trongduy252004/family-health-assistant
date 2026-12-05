@@ -163,6 +163,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [labResults, setLabResults] = useState<LabResultItem[]>([]);
   const [showLabPresets, setShowLabPresets] = useState(false);
   const [showMoreDetails, setShowMoreDetails] = useState(false);
+  // Đơn thuốc đính kèm được thu gọn mặc định, giống phần "Thêm chi tiết"
+  const [showPrescription, setShowPrescription] = useState(false);
   /** Các ô do AI điền sẵn (tô màu để người dùng soát lại) */
   const [aiFilled, setAiFilled] = useState<Set<string>>(new Set());
   const [aiDocLabel, setAiDocLabel] = useState<string | null>(null);
@@ -183,6 +185,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setLabResults([]);
     setShowLabPresets(false);
     setShowMoreDetails(false);
+    setShowPrescription(false);
     setAiFilled(new Set());
     setAiDocLabel(null);
   };
@@ -215,6 +218,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [tempMedHour, setTempMedHour] = useState('08');
   const [tempMedMinute, setTempMedMinute] = useState('00');
   const [medications, setMedications] = useState<MedicationItem[]>([]);
+  // Đã có thuốc (sửa bệnh án, quét đơn, AI điền) thì tự mở phần đơn thuốc
+  useEffect(() => {
+    if (medications.length > 0) setShowPrescription(true);
+  }, [medications.length]);
   const [scanningPrescription, setScanningPrescription] = useState<boolean>(false);
   const [prescriptionInteraction, setPrescriptionInteraction] = useState<{
     hasInteraction: boolean;
@@ -1840,15 +1847,20 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             {/* GROUP 4: ĐƠN THUỐC KÈM THEO */}
             {isExamType(recordType) || recordType === 'inpatient' || medications.length > 0 ? (
             <>
-            <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>
+            <TouchableOpacity style={styles.moreToggle} onPress={() => setShowPrescription((v) => !v)} activeOpacity={0.8}>
+              <Text style={styles.moreToggleText}>
+                {showPrescription ? '▾' : '▸'}{' '}
                 {recordType === 'vaccination'
-                  ? 'THUỐC HẠ SỐT / THUỐC KÈM THEO'
+                  ? 'Thuốc hạ sốt / thuốc kèm theo'
                   : recordType === 'lab_test'
-                    ? 'THUỐC CHỈ ĐỊNH / KÈM THEO'
-                    : 'ĐƠN THUỐC ĐÍNH KÈM'}
+                    ? 'Thuốc chỉ định / kèm theo'
+                    : 'Đơn thuốc đính kèm'}
               </Text>
-            </View>
+              <Text style={styles.moreToggleSub} numberOfLines={1}>
+                Quét đơn thuốc bằng AI, thêm thuốc và lịch nhắc uống ({medications.length})
+              </Text>
+            </TouchableOpacity>
+            {showPrescription ? (
             <View style={styles.cardGroup}>
               <View style={styles.prescriptionSectionCard}>
                 {/* BANNER SCAN ĐƠN THUỐC BẰNG AI */}
@@ -2212,6 +2224,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 </View>
               </View>
             </View>
+            ) : null}
 
             </>
             ) : null}

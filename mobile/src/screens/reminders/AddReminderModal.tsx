@@ -335,11 +335,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
       return;
     }
 
-    // 2. Check title
-    if (!title.trim()) {
-      showWarning('Vui lòng nhập Tiêu đề lịch nhắc *');
-      return;
-    }
 
     // 3. Check custom type label if "Khác"
     if (reminderType === 'other' && !customTypeLabel.trim()) {
@@ -361,7 +356,8 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
       const payload = {
         familyMemberId: selectedMember.memberId,
         reminderType,
-        title: title.trim(),
+        // Tiêu đề không bắt buộc: bỏ trống thì đặt theo loại nhắc
+        title: title.trim() || (reminderType === 'other' ? customTypeLabel.trim() : '') || `Nhắc ${selectedTypeOption.label.toLowerCase()}`,
         notes: notes.trim() || undefined,
         frequencyType,
         reminderTimes: formattedTimes,
@@ -683,17 +679,16 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   />
                 </View>
               )}
-            </View>
 
-            {/* GROUP 2: Tiêu đề & Nội dung */}
-            <View style={styles.cardGroup}>
+              <View style={styles.divider} />
+
               <View style={styles.inputGroupRow}>
                 <Text style={styles.rowLabel}>
-                  Tiêu đề <Text style={styles.asterisk}>*</Text>
+                  Tiêu đề <Text style={styles.optionalHint}>(không bắt buộc)</Text>
                 </Text>
                 <TextInput
                   style={styles.textInputFull}
-                  placeholder="Uống thuốc huyết áp, Tái khám..."
+                  placeholder={`Bỏ trống sẽ đặt là "Nhắc ${selectedTypeOption.label.toLowerCase()}"`}
                   placeholderTextColor="#A0AEC0"
                   value={title}
                   onChangeText={setTitle}
@@ -857,13 +852,9 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   </Text>
                 </View>
               )}
-            </View>
 
-            {/* GROUP 4: GIỜ NHẮC TRONG NGÀY */}
-            <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>GIỜ NHẮC TRONG NGÀY</Text>
-            </View>
-            <View style={styles.cardGroup}>
+              {/* Giờ nhắc trong ngày */}
+              <View style={styles.divider} />
               <View style={styles.timeSectionHeader}>
                 <Text style={styles.rowLabel}>Khung giờ nhắc</Text>
                 <TouchableOpacity onPress={handleAddTime} style={styles.addTimeChip}>
@@ -894,13 +885,9 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   </View>
                 ))}
               </View>
-            </View>
 
-            {/* GROUP 5: THÔNG BÁO NHẮC NHỞ */}
-            <View style={styles.groupHeaderContainer}>
-              <Text style={styles.groupHeaderText}>THÔNG BÁO NHẮC NHỞ</Text>
-            </View>
-            <View style={styles.cardGroup}>
+              {/* Thông báo nhắc nhở */}
+              <View style={styles.divider} />
               <View style={styles.switchRow}>
                 <View>
                   <Text style={styles.rowLabel}>Bật thông báo & Chuông báo</Text>
@@ -1168,6 +1155,7 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: '#000000',
   },
+  optionalHint: { color: '#94A3B8', fontWeight: '400', fontSize: 13 },
   asterisk: {
     color: '#FF3B30',
     fontWeight: '600',

@@ -13,6 +13,7 @@ import {
   ScrollView,
   Alert,
   TouchableWithoutFeedback,
+  Image,
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
@@ -39,6 +40,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 
 import { AppIcon } from '../../components/common/AppIcon';
 import { navigate } from '../../navigation/navigationRef';
+import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
@@ -48,6 +50,9 @@ export const AIChatScreen: React.FC = () => {
   const keyboardOffset = 90 + (safeInsets?.top ?? 0) + (safeInsets?.bottom ?? 0);
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [inputQuestion, setInputQuestion] = useState('');
+  // Ảnh đính kèm để AI khuyến nghị, tư vấn y tế
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const [showImageSourceSheet, setShowImageSourceSheet] = useState(false);
   const [loading, setLoading] = useState(false);
   // Ghi âm trực tiếp trong ứng dụng: idle → recording → transcribing → idle
   const [voiceState, setVoiceState] = useState<'idle' | 'recording' | 'transcribing'>('idle');
@@ -290,6 +295,77 @@ export const AIChatScreen: React.FC = () => {
     }
   };
 
+  const handlePickImage = async (source: 'camera' | 'gallery') => {
+    setShowImageSourceSheet(false);
+    try {
+      const result = source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+      if (!result) return;
+      const dataUri = result.uri?.startsWith('data:')
+        ? result.uri
+        : result.base64
+          ? `data:image/jpeg;base64,${result.base64}`
+          : null;
+      if (!dataUri) {
+        showError('Không đọc được ảnh, vui lòng thử ảnh khác.');
+        return;
+      }
+      setAttachedImage(dataUri);
+      setTimeout(() => chatInputRef.current?.focus(), 100);
+    } catch {
+      showError('Không mở được ảnh, vui lòng thử lại.');
+    }
+  };
+
+  // Gửi ảnh kèm câu hỏi để AI khuyến nghị, tư vấn y tế
+  const handleSendImage = async (questionText: string) => {
+    if (!attachedImage || loading) return;
+    const image = attachedImage;
+    const question = questionText.trim();
+    setShowToolsMenuModal(false);
+    setMessages((prev) => [
+      ...prev,
+      { id: Date.now().toString(), role: 'user', content: question || 'Hãy xem ảnh này và tư vấn giúp tôi.', imageUri: image },
+    ]);
+    setAttachedImage(null);
+    setInputQuestion('');
+    setLoading(true);
+    setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+    try {
+      const res = await aiService.imageAdvice({
+        imageBase64: image,
+        question: question || undefined,
+        familyMemberId: activeMember?.memberId,
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: res.answer,
+          intent: res.intent,
+          sources: res.sources,
+          memberName: res.memberName,
+          isEmergency: res.isEmergency,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          content: 'Rất tiếc, chưa phân tích được ảnh. Vui lòng kiểm tra mạng hoặc thử lại với ảnh rõ hơn.',
+        },
+      ]);
+    } finally {
+      setLoading(false);
+      setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 100);
+    }
+  };
+
+  const canSend = Boolean(inputQuestion.trim() || attachedImage) && !loading;
+  const handleSendPress = () => (attachedImage ? handleSendImage(inputQuestion) : handleSendPrompt(inputQuestion));
+
   // Xác nhận hoặc huỷ thao tác xoá AI đề xuất
   const handleResolveAction = async (messageId: string | undefined, index: number, confirm: boolean) => {
     const update = (patch: Partial<AIAgentAction>) =>
@@ -400,6 +476,9 @@ export const AIChatScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           )}
+          {isUser && item.imageUri ? (
+            <Image source={{ uri: item.imageUri }} style={styles.messageImage} resizeMode="cover" />
+          ) : null}
           {displayContent ? (
             <Text
               style={[
@@ -629,6 +708,19 @@ export const AIChatScreen: React.FC = () => {
         )}
       </View>
 
+      {/* Ảnh đính kèm đang chờ gửi */}
+      {attachedImage ? (
+        <View style={styles.attachPreviewRow}>
+          <Image source={{ uri: attachedImage }} style={styles.attachPreviewImg} />
+          <Text style={styles.attachPreviewText} numberOfLines={2}>
+            Nhập câu hỏi về ảnh (không bắt buộc) rồi bấm gửi để AI khuyến nghị, tư vấn
+          </Text>
+          <TouchableOpacity onPress={() => setAttachedImage(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityLabel="Bỏ ảnh">
+            <AppIcon name="close-circle" size={22} color="#64748B" standalone />
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       {/* KHUNG NHẬP LIỆU CHAT TIÊU CHUẨN (GỌN GÀNG, KHÔNG BỊ CHE KHUẤT) */}
       <View style={styles.inputBar}>
         {/* Nút menu "+" mở tiện ích y tế */}
@@ -655,6 +747,17 @@ export const AIChatScreen: React.FC = () => {
           )}
         </TouchableOpacity>
 
+        {/* Gửi ảnh để AI tư vấn */}
+        <TouchableOpacity
+          style={styles.voiceBtn}
+          onPress={() => setShowImageSourceSheet(true)}
+          disabled={loading}
+          accessibilityLabel="Gửi ảnh để AI tư vấn"
+          activeOpacity={0.7}
+        >
+          <AppIcon name="image-plus" size={20} color="#0D9488" standalone />
+        </TouchableOpacity>
+
         {/* Ô nhập nội dung câu hỏi */}
         <TextInput
           ref={chatInputRef}
@@ -664,7 +767,9 @@ export const AIChatScreen: React.FC = () => {
               ? `Đang ghi âm 0:${String(recordSeconds).padStart(2, '0')} - chạm ■ để dừng`
               : voiceState === 'transcribing'
                 ? 'Đang chuyển giọng nói thành chữ...'
-                : 'Hỏi bác sĩ AI về bệnh, đơn thuốc...'
+                : attachedImage
+                  ? 'Ảnh này bị sao, có nguy hiểm không?'
+                  : 'Hỏi bác sĩ AI về bệnh, đơn thuốc...'
           }
           placeholderTextColor={isListening ? '#DC2626' : '#94A3B8'}
           value={inputQuestion}
@@ -675,14 +780,49 @@ export const AIChatScreen: React.FC = () => {
 
         {/* Nút gửi */}
         <TouchableOpacity
-          style={[styles.sendButton, (!inputQuestion.trim() || loading) && styles.sendButtonDisabled]}
-          onPress={() => handleSendPrompt(inputQuestion)}
-          disabled={!inputQuestion.trim() || loading}
+          style={[styles.sendButton, !canSend && styles.sendButtonDisabled]}
+          onPress={handleSendPress}
+          disabled={!canSend}
           activeOpacity={0.8}
         >
           <Text style={styles.sendIcon}>➔</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Chọn nguồn ảnh: chụp mới hoặc chọn từ thư viện */}
+      <Modal visible={showImageSourceSheet} transparent animationType="fade" onRequestClose={() => setShowImageSourceSheet(false)}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowImageSourceSheet(false)}>
+          <TouchableWithoutFeedback>
+            <View style={styles.toolsMenuCard}>
+              <View style={styles.toolsMenuHeader}>
+                <Text style={styles.toolsMenuTitle}>Tư vấn y tế từ ảnh</Text>
+                <TouchableOpacity onPress={() => setShowImageSourceSheet(false)}>
+                  <AppIcon name="close" style={styles.toolsMenuClose} standalone />
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.imageSheetHint}>
+                Gửi ảnh vết thương, vùng da, hộp thuốc, đơn thuốc, phiếu xét nghiệm hoặc màn hình máy đo để AI khuyến nghị dựa trên hồ sơ của {activeMember?.displayName || 'thành viên'}.
+              </Text>
+              <View style={styles.toolsMenuGrid}>
+                <TouchableOpacity style={styles.toolsMenuItem} onPress={() => handlePickImage('camera')}>
+                  <View style={[styles.toolsMenuIconBg, { backgroundColor: '#E0F2F1' }]}>
+                    <AppIcon name="camera-outline" style={styles.toolsMenuEmoji} standalone />
+                  </View>
+                  <Text style={styles.toolsMenuItemTitle}>Chụp ảnh</Text>
+                  <Text style={styles.toolsMenuItemSub}>Dùng camera</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.toolsMenuItem} onPress={() => handlePickImage('gallery')}>
+                  <View style={[styles.toolsMenuIconBg, { backgroundColor: '#EEF2FF' }]}>
+                    <AppIcon name="image-multiple-outline" style={styles.toolsMenuEmoji} standalone />
+                  </View>
+                  <Text style={styles.toolsMenuItemTitle}>Chọn ảnh</Text>
+                  <Text style={styles.toolsMenuItemSub}>Từ thư viện</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </TouchableWithoutFeedback>
+        </TouchableOpacity>
+      </Modal>
 
       {/* MENU TIỆN ÍCH AI KHI BẤM NÚT "+" DƯỚI THANH CHAT */}
       <Modal visible={showToolsMenuModal} transparent animationType="fade" onRequestClose={() => setShowToolsMenuModal(false)}>
@@ -697,6 +837,20 @@ export const AIChatScreen: React.FC = () => {
               </View>
 
               <View style={styles.toolsMenuGrid}>
+                <TouchableOpacity
+                  style={styles.toolsMenuItem}
+                  onPress={() => {
+                    setShowToolsMenuModal(false);
+                    setShowImageSourceSheet(true);
+                  }}
+                >
+                  <View style={[styles.toolsMenuIconBg, { backgroundColor: '#E0F2F1' }]}>
+                    <AppIcon name="image-search-outline" style={styles.toolsMenuEmoji} standalone />
+                  </View>
+                  <Text style={styles.toolsMenuItemTitle}>Tư vấn từ ảnh</Text>
+                  <Text style={styles.toolsMenuItemSub}>Chụp hoặc gửi ảnh</Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                   style={styles.toolsMenuItem}
                   onPress={() => {
@@ -832,9 +986,24 @@ const INTENT_LABELS: Record<string, string> = {
   emergency: '🚨 Khẩn cấp',
   guardrail_refused: 'Ngoài phạm vi',
   agent_action: 'Thao tác',
+  image_advice: 'Tư vấn từ ảnh',
 };
 
 const styles = StyleSheet.create({
+  messageImage: { width: 200, height: 200, borderRadius: 10, marginBottom: 6, backgroundColor: '#E2E8F0' },
+  attachPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#F0FDFA',
+    borderTopWidth: 1,
+    borderTopColor: '#CCFBF1',
+  },
+  attachPreviewImg: { width: 52, height: 52, borderRadius: 8, backgroundColor: '#E2E8F0' },
+  attachPreviewText: { flex: 1, fontSize: 12, color: '#0F766E' },
+  imageSheetHint: { fontSize: 13, color: '#475569', lineHeight: 19, marginBottom: 12 },
   actionsWrap: { marginTop: 8, gap: 6 },
   actionChip: {
     flexDirection: 'row',

@@ -56,6 +56,14 @@ export const aiService = {
     return response.data.data;
   },
 
+  /** Tư vấn y tế từ ảnh người dùng chụp hoặc gửi */
+  async imageAdvice(payload: { imageBase64: string; question?: string; familyMemberId?: string }): Promise<AskAssistantResponseData> {
+    const response = await apiClient.post<{ success: boolean; data: AskAssistantResponseData }>('/ai/image-advice', payload, {
+      timeout: 90000,
+    });
+    return response.data.data;
+  },
+
   /** Xác nhận thao tác xoá mà AI agent đề xuất */
   async confirmAgentAction(token: string): Promise<AIAgentAction> {
     try {

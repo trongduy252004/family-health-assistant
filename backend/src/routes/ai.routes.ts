@@ -12,6 +12,7 @@ import {
   meterImageParseHandler,
   doctorVisitSummaryHandler,
   periodicReviewHandler,
+  imageAdviceHandler,
 } from '../controllers/ai.controller';
 import { authenticateToken } from '../middlewares/auth.middleware';
 
@@ -21,6 +22,7 @@ router.use(authenticateToken);
 
 // Hỏi đáp và lịch sử hội thoại
 router.post('/chat', askAssistant);
+router.post('/image-advice', imageAdviceHandler);
 router.post('/agent/confirm', confirmAgentActionHandler);
 router.post('/transcribe', transcribeAudioHandler);
 router.get('/history', getConversationHistory);

@@ -467,6 +467,8 @@ export interface AIChatMessage {
   isEmergency?: boolean;
   /** Các thao tác AI agent đã thực hiện trong app */
   actions?: AIAgentAction[];
+  /** Ảnh người dùng gửi kèm để AI tư vấn (chỉ giữ trong phiên chat hiện tại) */
+  imageUri?: string;
 }
 
 export interface AIChatResponse {

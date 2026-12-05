@@ -311,3 +311,32 @@ export const periodicReviewHandler = async (req: AuthRequest, res: Response): Pr
     res.status(500).json({ message: 'Lỗi khi đối chiếu kết quả khám định kỳ.', error: (error as Error).message });
   }
 };
+
+/** Tư vấn y tế từ ảnh người dùng chụp hoặc gửi trong khung chat. */
+export const imageAdviceHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const userId = req.user?.userId;
+  const { imageBase64, question, familyMemberId } = req.body || {};
+  if (!userId || !imageBase64 || typeof imageBase64 !== 'string') {
+    res.status(400).json({ message: 'Vui lòng gửi kèm ảnh cần tư vấn.' });
+    return;
+  }
+  // Giới hạn khoảng 8MB dữ liệu ảnh sau mã hoá
+  if (imageBase64.length > 11_000_000) {
+    res.status(413).json({ message: 'Ảnh quá lớn, vui lòng chọn ảnh nhỏ hơn.' });
+    return;
+  }
+  try {
+    const { canViewMember } = await import('./insights.controller');
+    const allowedMemberId = familyMemberId && (await canViewMember(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
+    const { generateImageHealthAdvice } = await import('../services/ai.service');
+    const result = await generateImageHealthAdvice({
+      userId,
+      familyMemberId: allowedMemberId,
+      question: typeof question === 'string' ? question : undefined,
+      imageBase64,
+    });
+    res.status(200).json({ success: true, data: result });
+  } catch (error) {
+    res.status(500).json({ message: 'Lỗi khi phân tích ảnh bằng AI.', error: (error as Error).message });
+  }
+};
