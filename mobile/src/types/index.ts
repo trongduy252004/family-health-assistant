@@ -439,6 +439,15 @@ export interface OCRResultData {
   isSample?: boolean;
 }
 
+export interface AIAgentAction {
+  tool: string;
+  ok: boolean;
+  message: string;
+  /** Màn hình mở khi bấm "Xem" */
+  screen?: 'VitalsTab' | 'RemindersTab' | 'RecordsTab' | 'HomeTab' | 'VaccineSchedule';
+  memberId?: string;
+}
+
 export interface AIChatMessage {
   id?: string;
   role: 'user' | 'model' | 'assistant';
@@ -449,6 +458,8 @@ export interface AIChatMessage {
   sources?: string[];
   memberName?: string;
   isEmergency?: boolean;
+  /** Các thao tác AI agent đã thực hiện trong app */
+  actions?: AIAgentAction[];
 }
 
 export interface AIChatResponse {

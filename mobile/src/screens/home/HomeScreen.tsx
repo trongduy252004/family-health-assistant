@@ -42,11 +42,27 @@ import { EmergencyMedicalIDModal } from '../../components/common/EmergencyMedica
 import { vaccineService } from '../../api/vaccine.service';
 import { remindersService } from '../../api/reminders.service';
 import { isReminderActiveOnDate } from '../../utils/datetime';
+import { getPref, setPref } from '../../utils/prefs';
 import { VitalsTrendInsightCard } from '../../components/insights/VitalsTrendInsightCard';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
 type Props = BottomTabScreenProps<MainTabParamList, 'HomeTab'>;
+
+type HomeMetricKey = 'bp' | 'hr' | 'glucose' | 'spo2' | 'temp' | 'weight' | 'bmi' | 'today';
+const HOME_METRIC_OPTIONS: Record<HomeMetricKey, string> = {
+  bp: 'Huyết áp',
+  hr: 'Nhịp tim',
+  glucose: 'Đường huyết',
+  spo2: 'Nồng độ oxy trong máu (SpO2)',
+  temp: 'Nhiệt độ',
+  weight: 'Cân nặng',
+  bmi: 'Chỉ số khối cơ thể (BMI)',
+  today: 'Lịch nhắc hôm nay',
+};
+const DEFAULT_HOME_METRICS: HomeMetricKey[] = ['bp', 'hr', 'today'];
+const MAX_HOME_METRICS = 4;
+const HOME_METRICS_KEY = 'fha_home_metrics';
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
@@ -62,6 +78,25 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const [showAddExpenseModal, setShowAddExpenseModal] = useState(false);
   const [showExpensesModal, setShowExpensesModal] = useState(false);
   const [editingVital, setEditingVital] = useState<VitalSign | null>(null);
+  const [homeMetrics, setHomeMetrics] = useState<HomeMetricKey[]>(DEFAULT_HOME_METRICS);
+  const [draftMetrics, setDraftMetrics] = useState<HomeMetricKey[]>(DEFAULT_HOME_METRICS);
+  const [showMetricPicker, setShowMetricPicker] = useState(false);
+
+  useEffect(() => {
+    getPref(HOME_METRICS_KEY).then((raw) => {
+      try {
+        const arr = JSON.parse(raw || '[]').filter((k: string) => k in HOME_METRIC_OPTIONS);
+        if (arr.length) setHomeMetrics(arr.slice(0, MAX_HOME_METRICS));
+      } catch {}
+    });
+  }, []);
+
+  const saveHomeMetrics = () => {
+    const next = draftMetrics.length ? draftMetrics : DEFAULT_HOME_METRICS;
+    setHomeMetrics(next);
+    setPref(HOME_METRICS_KEY, JSON.stringify(next));
+    setShowMetricPicker(false);
+  };
 
   // Tiện ích chuyên sâu (Mở theo nhu cầu, không bày tràn lan trên trang chủ)
   const [showSymptomModal, setShowSymptomModal] = useState(false);
@@ -298,6 +333,30 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     : '--';
   const completedTodayCount = todayReminders.filter((r) => r.isCompletedToday).length;
 
+  // Chỉ số tùy chỉnh trên thẻ "Hồ sơ đang theo dõi"
+  const pick = (getter: (v: VitalSign) => number | null | undefined) => {
+    const found = vitals.find((v) => {
+      const x = getter(v);
+      return x != null && Number(x) > 0;
+    });
+    return found ? Number(getter(found)) : null;
+  };
+  const fmt = (n: number | null, digits = 0) => (n == null ? '--' : digits ? n.toFixed(digits).replace('.', ',') : String(Math.round(n)));
+  const metricData: Record<HomeMetricKey, { label: string; value: string; unit: string }> = {
+    bp: { label: 'Huyết áp', value: bpText, unit: 'mmHg' },
+    hr: { label: 'Nhịp tim', value: fmt(pick((v) => v.heart_rate ?? v.heartRate)), unit: 'lần/phút' },
+    glucose: { label: 'Đường huyết', value: fmt(pick((v) => v.blood_glucose ?? v.bloodGlucose), 1), unit: 'mmol/L' },
+    spo2: { label: 'SpO2', value: fmt(pick((v) => v.spo2 ?? v.spO2)), unit: '%' },
+    temp: { label: 'Nhiệt độ', value: fmt(pick((v) => v.temperature), 1), unit: '°C' },
+    weight: { label: 'Cân nặng', value: fmt(pick((v) => v.weight), 1), unit: 'kg' },
+    bmi: { label: 'BMI', value: fmt(pick((v) => v.bmi), 1), unit: 'kg/m²' },
+    today: {
+      label: 'Lịch hôm nay',
+      value: todayReminders.length > 0 ? `${completedTodayCount}/${todayReminders.length}` : '0',
+      unit: 'Đã hoàn thành',
+    },
+  };
+
   return (
     <View style={styles.container}>
       <Header
@@ -351,43 +410,50 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             </View>
           </View>
 
-          {/* 3 chỉ số cốt lõi trên 1 hàng */}
+          {/* Các chỉ số người dùng chọn hiển thị (tùy chỉnh bằng nút bánh răng) */}
+          <View style={styles.metricsHeaderRow}>
+            <Text style={styles.metricsHeaderText}>Chỉ số theo dõi</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setDraftMetrics(homeMetrics);
+                setShowMetricPicker(true);
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Tùy chỉnh chỉ số hiển thị"
+              style={styles.metricsCustomizeBtn}
+            >
+              <AppIcon name="tune-variant" size={14} color="#0D9488" standalone />
+              <Text style={styles.metricsCustomizeText}>Tùy chỉnh</Text>
+            </TouchableOpacity>
+          </View>
           <View style={styles.metricsRow}>
-            <TouchableOpacity
-              style={styles.metricBox}
-              onPress={() => navigation.navigate('VitalsTab')}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.metricLabel}>Huyết áp</Text>
-              <Text style={[styles.metricValue, { fontSize: scaleFont(15) }]}>{bpText}</Text>
-              <Text style={styles.metricUnit}>mmHg</Text>
-            </TouchableOpacity>
-
-            <View style={styles.metricDivider} />
-
-            <TouchableOpacity
-              style={styles.metricBox}
-              onPress={() => navigation.navigate('VitalsTab')}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.metricLabel}>{latestHeartRate ? 'Nhịp tim' : 'Đường huyết'}</Text>
-              <Text style={[styles.metricValue, { fontSize: scaleFont(15) }]}>{hrOrGluText}</Text>
-              <Text style={styles.metricUnit}>Gần nhất</Text>
-            </TouchableOpacity>
-
-            <View style={styles.metricDivider} />
-
-            <TouchableOpacity
-              style={styles.metricBox}
-              onPress={() => navigation.navigate('RemindersTab', { stream: 'daily' })}
-              activeOpacity={0.75}
-            >
-              <Text style={styles.metricLabel}>Lịch hôm nay</Text>
-              <Text style={[styles.metricValue, { fontSize: scaleFont(15), color: '#0D9488' }]}>
-                {todayReminders.length > 0 ? `${completedTodayCount}/${todayReminders.length}` : '0'}
-              </Text>
-              <Text style={styles.metricUnit}>Đã hoàn thành</Text>
-            </TouchableOpacity>
+            {homeMetrics.map((key, idx) => {
+              const md = metricData[key];
+              if (!md) return null;
+              return (
+                <React.Fragment key={key}>
+                  {idx > 0 ? <View style={styles.metricDivider} /> : null}
+                  <TouchableOpacity
+                    style={styles.metricBox}
+                    onPress={() =>
+                      key === 'today'
+                        ? navigation.navigate('RemindersTab', { stream: 'daily' })
+                        : navigation.navigate('VitalsTab')
+                    }
+                    activeOpacity={0.75}
+                  >
+                    <Text style={styles.metricLabel} numberOfLines={1}>{md.label}</Text>
+                    <Text
+                      style={[styles.metricValue, { fontSize: scaleFont(15) }, key === 'today' && { color: '#0D9488' }]}
+                      numberOfLines={1}
+                    >
+                      {md.value}
+                    </Text>
+                    <Text style={styles.metricUnit} numberOfLines={1}>{md.unit}</Text>
+                  </TouchableOpacity>
+                </React.Fragment>
+              );
+            })}
           </View>
 
           {/* Chỉ hiện cảnh báo gọn khi chỉ số gần nhất có dấu hiệu bất thường */}
@@ -675,6 +741,47 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         }}
       />
 
+      <Modal visible={showMetricPicker} transparent animationType="slide" onRequestClose={() => setShowMetricPicker(false)}>
+        <TouchableOpacity style={styles.pickerOverlay} activeOpacity={1} onPress={() => setShowMetricPicker(false)}>
+          <TouchableOpacity activeOpacity={1} style={styles.pickerSheet} onPress={() => {}}>
+            <Text style={styles.pickerTitle}>Chọn chỉ số hiển thị</Text>
+            <Text style={styles.pickerHint}>Chọn từ 1 đến {MAX_HOME_METRICS} chỉ số, thứ tự hiển thị theo thứ tự bạn chọn.</Text>
+            {(Object.keys(HOME_METRIC_OPTIONS) as HomeMetricKey[]).map((key) => {
+              const idx = draftMetrics.indexOf(key);
+              const on = idx >= 0;
+              const full = !on && draftMetrics.length >= MAX_HOME_METRICS;
+              return (
+                <TouchableOpacity
+                  key={key}
+                  style={[styles.pickerRow, full && { opacity: 0.45 }]}
+                  disabled={full}
+                  onPress={() =>
+                    setDraftMetrics((cur) => (on ? cur.filter((k) => k !== key) : [...cur, key]))
+                  }
+                >
+                  <View style={[styles.pickerCheck, on && styles.pickerCheckOn]}>
+                    {on ? <Text style={styles.pickerCheckText}>{idx + 1}</Text> : null}
+                  </View>
+                  <Text style={styles.pickerRowText}>{HOME_METRIC_OPTIONS[key]}</Text>
+                </TouchableOpacity>
+              );
+            })}
+            <View style={styles.pickerActions}>
+              <TouchableOpacity style={styles.pickerBtnGhost} onPress={() => setDraftMetrics(DEFAULT_HOME_METRICS)}>
+                <Text style={styles.pickerBtnGhostText}>Mặc định</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.pickerBtn, draftMetrics.length === 0 && { opacity: 0.5 }]}
+                disabled={draftMetrics.length === 0}
+                onPress={saveHomeMetrics}
+              >
+                <Text style={styles.pickerBtnText}>Lưu</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
+      </Modal>
+
       <AddExpenseModal
         visible={showAddExpenseModal}
         onClose={() => setShowAddExpenseModal(false)}
@@ -850,6 +957,49 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0284C7',
   },
+  metricsHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  metricsHeaderText: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  metricsCustomizeBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metricsCustomizeText: { fontSize: 12, fontWeight: '700', color: '#0D9488' },
+  pickerOverlay: { flex: 1, backgroundColor: 'rgba(15, 23, 42, 0.45)', justifyContent: 'flex-end' },
+  pickerSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 18,
+  },
+  pickerTitle: { fontSize: 17, fontWeight: '800', color: '#0F172A' },
+  pickerHint: { fontSize: 12.5, color: '#64748B', marginTop: 4, marginBottom: 10 },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 12 },
+  pickerCheck: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickerCheckOn: { backgroundColor: '#0D9488', borderColor: '#0D9488' },
+  pickerCheckText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  pickerRowText: { fontSize: 15, color: '#0F172A', flex: 1 },
+  pickerActions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  pickerBtnGhost: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+  },
+  pickerBtnGhostText: { fontSize: 15, fontWeight: '700', color: '#334155' },
+  pickerBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, backgroundColor: '#0D9488', alignItems: 'center' },
+  pickerBtnText: { fontSize: 15, fontWeight: '700', color: '#FFFFFF' },
   metricsRow: {
     flexDirection: 'row',
     alignItems: 'center',

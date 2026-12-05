@@ -12,7 +12,9 @@ import {
   Share,
   KeyboardAvoidingView,
   Platform,
+  Dimensions,
 } from 'react-native';
+import { memberDisplayName, memberLabel } from '../../utils/memberLabel';
 import { Modal } from '../../components/common/SafeModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useAuth } from '../../context/AuthContext';
@@ -1100,16 +1102,16 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             ? 'Phụ thuộc'
                             : 'Thành viên';
 
-                      const relText = fam.relationship || (isOwner ? 'Trưởng nhóm' : isDeputy ? 'Phó nhóm' : 'Thành viên');
+                      const isSelfFam = Boolean(
+                        (user?.id && fam.user_id && String(fam.user_id).toLowerCase() === String(user.id).toLowerCase()) ||
+                          (selfMember?.member_id && fam.member_id === selfMember.member_id)
+                      );
+                      const relText = memberLabel(fam, isSelfFam);
 
                       return (
                         <TouchableOpacity
                           key={fam.member_id}
-                          style={[
-                            styles.memberCard,
-                            isDependent && styles.memberCardDependent,
-                            isSelected && (isDependent ? styles.memberCardDependentSelected : styles.memberCardSelected),
-                          ]}
+                          style={[styles.memberCard, isSelected && styles.memberCardSelected]}
                           onPress={() => {
                             setActiveMember({
                               memberId: fam.member_id,
@@ -1130,12 +1132,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                         >
                           {/* Avatar */}
                           <View
-                            style={[
-                              styles.avatar,
-                              isDependent && styles.avatarDependent,
-                              isOwner && styles.avatarOwner,
-                              isDeputy && styles.avatarDeputy,
-                            ]}
+                            style={styles.avatar}
                           >
                             <Text style={styles.avatarText}>
                               {fam.display_name ? fam.display_name.trim().charAt(0).toUpperCase() : '?'}
@@ -1145,47 +1142,22 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                           <View style={styles.memberMeta}>
                             <View style={styles.memberNameRow}>
                               <Text
-                                style={[
-                                  styles.memberTitle,
-                                  isDependent && styles.memberTitleDependent,
-                                ]}
+                                style={styles.memberTitle}
                                 numberOfLines={1}
                               >
-                                {titleText}
+                                {memberDisplayName(titleText, isSelfFam)}
                               </Text>
 
-                              {isOwner && (
-                                <View style={styles.badgeOwner}>
-                                  <Text style={styles.badgeOwnerText}>Trưởng nhóm</Text>
-                                </View>
-                              )}
-                              {isDeputy && (
-                                <View style={styles.badgeDeputy}>
-                                  <Text style={styles.badgeDeputyText}>Phó nhóm</Text>
-                                </View>
-                              )}
-                              {isDependent && (
-                                <View style={styles.badgeDependentHighlight}>
-                                  <Text style={styles.badgeDependentHighlightText}>
-                                    Phụ thuộc
-                                  </Text>
-                                </View>
-                              )}
                               {isDependent && myManagedDependents.some((d) => d.member_id === fam.member_id) && (
                                 <View style={styles.badgeYouManage}>
                                   <Text style={styles.badgeYouManageText}><AppIcon name="shield-check-outline" /> Bạn quản lý</Text>
-                                </View>
-                              )}
-                              {!isOwner && !isDeputy && !isDependent && (
-                                <View style={styles.badgeIndependent}>
-                                  <Text style={styles.badgeIndependentText}>Thành viên</Text>
                                 </View>
                               )}
                             </View>
 
                             <View style={styles.memberSubRow}>
                               <Text style={styles.memberSub}>
-                                Mối quan hệ: <Text style={{ fontWeight: '600', color: colors.textPrimary }}>{relText}</Text>
+                                <Text style={{ fontWeight: '600', color: colors.textPrimary }}>{relText}</Text>
                                 {isDependent && fam.manager_name ? (
                                   <Text style={{ color: colors.textSecondary }}> • QL: {fam.manager_name}</Text>
                                 ) : null}
@@ -1193,35 +1165,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             </View>
                           </View>
 
-                          {/* Nút thao tác nhanh Tạo tài khoản riêng + 3 chấm tùy chọn & phân quyền thành viên */}
+                          {/* Nút 3 chấm: tùy chọn, phân quyền và tạo tài khoản riêng cho hồ sơ phụ thuộc */}
                           {canOperateMember(fam) ? (
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                              {isDependent && (
-                                <TouchableOpacity
-                                  style={{
-                                    backgroundColor: '#DBEAFE',
-                                    borderColor: '#60A5FA',
-                                    borderWidth: 1,
-                                    paddingHorizontal: 8,
-                                    paddingVertical: 5,
-                                    borderRadius: 8,
-                                  }}
-                                  onPress={(e) => {
-                                    e.stopPropagation();
-                                    setSeparateDependentTarget(fam);
-                                    setSeparateFullName(fam.display_name || '');
-                                    setSeparateAccount('');
-                                    setSeparatePassword('');
-                                    setSeparateConfirmPassword('');
-                                    setSeparateError('');
-                                  }}
-                                  hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
-                                >
-                                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#1D4ED8' }}>
-                                    <AppIcon name="rocket-launch-outline" /> Tạo TK
-                                  </Text>
-                                </TouchableOpacity>
-                              )}
                               <TouchableOpacity
                                 style={styles.settingsRoleBtn}
                                 onPress={(e) => {
@@ -2033,7 +1979,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                               {m.display_name} {isCurrentManager ? '(Đang chăm sóc)' : ''}
                             </Text>
                             <Text style={styles.roleActionBtnDesc}>
-                              {m.role === 'owner' ? 'Trưởng nhóm' : m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'} • {m.relationship || 'Thành viên'}
+                              {memberLabel(m, Boolean(user?.id && m.user_id && String(m.user_id).toLowerCase() === String(user.id).toLowerCase()))}
                             </Text>
                           </View>
                         </TouchableOpacity>
@@ -2298,7 +2244,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                             {m.display_name} {m.role === 'deputy' ? '(Phó nhóm)' : ''}
                           </Text>
                           <Text style={styles.roleActionBtnDesc}>
-                            {m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'} • {m.relationship || 'Thành viên'}
+                            {memberLabel(m, Boolean(user?.id && m.user_id && String(m.user_id).toLowerCase() === String(user.id).toLowerCase()))}
                           </Text>
                         </View>
                         <Text style={{ fontSize: 16, color: colors.primary, fontWeight: '700' }}>→</Text>
@@ -2689,8 +2635,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
   },
+  // Chiều cao cố định cho mọi thẻ (Thành viên, Mã QR nhóm, Người phụ thuộc...) để khung không nhảy khi đổi thẻ
   content: {
-    maxHeight: 460,
+    height: Math.min(460, Math.round(Dimensions.get('window').height * 0.5)),
   },
   section: {
     marginBottom: spacing.lg,

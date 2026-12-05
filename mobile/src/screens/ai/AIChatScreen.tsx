@@ -38,6 +38,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
 import { AppIcon } from '../../components/common/AppIcon';
+import { navigate } from '../../navigation/navigationRef';
 export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
@@ -273,6 +274,7 @@ export const AIChatScreen: React.FC = () => {
         sources: res.sources,
         memberName: res.memberName,
         isEmergency: res.isEmergency,
+        actions: res.actions,
       };
       setMessages((prev) => [...prev, aiMsg]);
     } catch (e: any) {
@@ -337,6 +339,15 @@ export const AIChatScreen: React.FC = () => {
     const isUser = item.role === 'user';
     const isSpeaking = speakingMsgId === item.id;
 
+    // Kết quả thao tác của agent đã hiện thành thẻ bên dưới, chỉ giữ phần lời nhắc thêm để tránh lặp
+    const displayContent =
+      !isUser && item.actions && item.actions.length > 0
+        ? item.content
+            .split('\n')
+            .filter((l) => !/^(✅|⚠️)/.test(l.trim()))
+            .join('\n')
+            .trim()
+        : item.content;
     return (
       <View style={[styles.messageRow, isUser ? styles.userRow : styles.aiRow]}>
         {!isUser && (
@@ -368,15 +379,46 @@ export const AIChatScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           )}
-          <Text
-            style={[
-              styles.messageContent,
-              isUser ? styles.userText : styles.aiText,
-              { fontSize: scaleFont(14), lineHeight: scaleFont(22) },
-            ]}
-          >
-            {item.content}
-          </Text>
+          {displayContent ? (
+            <Text
+              style={[
+                styles.messageContent,
+                isUser ? styles.userText : styles.aiText,
+                { fontSize: scaleFont(14), lineHeight: scaleFont(22) },
+              ]}
+            >
+              {displayContent}
+            </Text>
+          ) : null}
+          {!isUser && item.actions && item.actions.length > 0 && (
+            <View style={styles.actionsWrap}>
+              {item.actions.map((a, i) => (
+                <View key={`${a.tool}-${i}`} style={[styles.actionChip, !a.ok && styles.actionChipFail]}>
+                  <AppIcon
+                    name={a.ok ? 'check-circle' : 'alert-circle'}
+                    size={16}
+                    color={a.ok ? '#0D9488' : '#D97706'}
+                    standalone
+                  />
+                  <Text style={styles.actionChipText} numberOfLines={3}>
+                    {a.message}
+                  </Text>
+                  {a.ok && a.screen ? (
+                    <TouchableOpacity
+                      style={styles.actionViewBtn}
+                      onPress={() =>
+                        a.screen === 'VaccineSchedule'
+                          ? navigate('VaccineSchedule')
+                          : navigate('Main', { screen: a.screen })
+                      }
+                    >
+                      <Text style={styles.actionViewText}>Xem</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
           {!isUser && item.sources && item.sources.length > 0 && (
             <View style={styles.sourcesWrap}>
               <Text style={styles.sourcesLabel}>
@@ -755,9 +797,26 @@ const INTENT_LABELS: Record<string, string> = {
   symptom_check: 'Triệu chứng',
   emergency: '🚨 Khẩn cấp',
   guardrail_refused: 'Ngoài phạm vi',
+  agent_action: 'Thao tác',
 };
 
 const styles = StyleSheet.create({
+  actionsWrap: { marginTop: 8, gap: 6 },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  actionChipFail: { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+  actionChipText: { flex: 1, fontSize: 13, color: '#0F172A', lineHeight: 18 },
+  actionViewBtn: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8, backgroundColor: '#0D9488' },
+  actionViewText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
   emergencyBubble: { borderWidth: 1.5, borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' },
   sourcesWrap: { marginTop: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: 'rgba(0,0,0,0.06)' },
   sourcesLabel: { fontSize: 11, color: '#64748B', marginBottom: 4 },

@@ -24,7 +24,7 @@ const getAiClient = () => {
 
 const GEMINI_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
 
-const callGemini = async (contents: any, config?: any) => {
+export const callGemini = async (contents: any, config?: any) => {
   const client = getAiClient();
   if (!client) throw new Error('AI client not initialized');
   let lastError: any = null;

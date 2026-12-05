@@ -1,3 +1,4 @@
+import type { AIAgentAction } from '../types';
 import { apiClient } from './client';
 import { AIChatMessage, OCRResultData } from '../types';
 
@@ -25,6 +26,7 @@ export interface AskAssistantResponseData {
   sources?: string[];
   memberName?: string;
   isEmergency?: boolean;
+  actions?: AIAgentAction[];
 }
 
 /** Quét đơn thuốc chỉ trả đúng 3 trường cho mỗi thuốc */

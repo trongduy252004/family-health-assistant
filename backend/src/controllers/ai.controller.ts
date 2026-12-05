@@ -27,6 +27,22 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
     // Chỉ dùng hồ sơ của thành viên mà người dùng được phép xem
     const { canViewMember } = await import('./insights.controller');
     const allowedMemberId = familyMemberId && (await canViewMember(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
+
+    // AI agent: câu yêu cầu thao tác ("tôi vừa đo 130/85", "nhắc bố uống thuốc 8h") được thực hiện luôn,
+    // giới hạn theo vai trò trong nhóm. Lỗi agent thì quay về trợ lý tư vấn như cũ.
+    if (!presetIntent) {
+      try {
+        const { runHealthAgent } = await import('../services/aiAgent.service');
+        const agentResult = await runHealthAgent({ userId, question: String(question), familyMemberId: allowedMemberId });
+        if (agentResult) {
+          res.status(200).json({ success: true, data: agentResult });
+          return;
+        }
+      } catch (agentError) {
+        console.warn('[ai-agent] fallback to advice:', (agentError as Error).message);
+      }
+    }
+
     const result = await generateHealthAdvice({ userId, familyMemberId: allowedMemberId, question, presetIntent });
     res.status(200).json({
       success: true,

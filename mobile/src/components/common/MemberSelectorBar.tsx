@@ -11,7 +11,7 @@ import {
 import { useFamily } from '../../context/FamilyContext';
 import { useAuth } from '../../context/AuthContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
-import { formatAgeAndDob } from '../../utils/datetime';
+import { memberDisplayName, memberLabel } from '../../utils/memberLabel';
 
 import { AppIcon } from './AppIcon';
 interface MemberSelectorBarProps {
@@ -58,7 +58,6 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;
-          const ageInfo = formatAgeAndDob(m.date_of_birth);
           const avatarUri = (m as any).avatar_url || (m as any).avatarUrl || (m as any).avatar;
           const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
@@ -67,13 +66,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
             (selfMember?.member_id && m.member_id === selfMember.member_id)
           );
 
-          let roleOrRel = isSelfMember
-            ? 'Bạn'
-            : m.role === 'owner'
-              ? (m.relationship || 'Trưởng nhóm')
-              : (m.relationship && m.relationship !== 'Thành viên'
-                ? m.relationship
-                : (m.role === 'deputy' ? 'Phó nhóm' : 'Thành viên'));
+          const roleOrRel = memberLabel(m, isSelfMember);
 
           return (
             <TouchableOpacity
@@ -135,7 +128,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                     ]}
                     numberOfLines={1}
                   >
-                    {displayNameText}
+                    {memberDisplayName(displayNameText, isSelfMember)}
                   </Text>
                   {isReadOnly ? (
                     <View style={styles.readOnlyTag}>
@@ -153,8 +146,6 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                     numberOfLines={1}
                   >
                     {roleOrRel}
-                    {isDependent ? ' (Phụ thuộc)' : ''}
-                    {ageInfo ? ` • ${ageInfo.ageText}` : ''}
                   </Text>
                 </View>
               </View>
