@@ -49,11 +49,11 @@ type MemberRow = {
 };
 
 const ACTION_PATTERN =
-  /(sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt|nhắc|hẹn|đo được|vừa đo|mới đo|đo lúc|đã tiêm|vừa tiêm|tiêm xong|chi phí|tốn|mất \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|hết \d|trả \d|mua thuốc hết|phân quyền|chỉ định|làm phó nhóm|hồ sơ phụ thuộc|(huyết áp|đường huyết|nhịp tim|nhiệt độ|spo2|cân nặng|chiều cao)[^0-9?]{0,25}\d|\d{2,3}\s*\/\s*\d{2,3})/i;
+  /(xem (lại )?(chi tiết|bệnh án|đơn thuốc|lần khám)|chi tiết (lần khám|bệnh án)|sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt|nhắc|hẹn|đo được|vừa đo|mới đo|đo lúc|đã tiêm|vừa tiêm|tiêm xong|chi phí|tốn|mất \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|hết \d|trả \d|mua thuốc hết|phân quyền|chỉ định|làm phó nhóm|hồ sơ phụ thuộc|(huyết áp|đường huyết|nhịp tim|nhiệt độ|spo2|cân nặng|chiều cao)[^0-9?]{0,25}\d|\d{2,3}\s*\/\s*\d{2,3})/i;
 
 /** Chỉ gọi agent khi câu nói có dấu hiệu yêu cầu thao tác, câu hỏi thông thường đi thẳng tới trợ lý tư vấn. */
 const EXPLICIT_ACTION =
-  /(sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt lịch|nhắc|hẹn|đánh dấu|vừa đo|mới đo|đo được|đo lúc|đo sáng|đo tối|(^|\s)đo\s|đã tiêm|vừa tiêm|tiêm xong|tốn|mất \d|hết \d|trả \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|phân quyền|chỉ định)/i;
+  /(xem (lại )?(chi tiết|bệnh án|đơn thuốc|lần khám)|chi tiết (lần khám|bệnh án)|sửa|chỉnh|đổi|xoá|xóa|huỷ|hủy|tạm dừng|dừng nhắc|tắt nhắc|bật lại|liệt kê|danh sách|thêm|ghi|lưu|cập nhật|nhập|tạo|đặt lịch|nhắc|hẹn|đánh dấu|vừa đo|mới đo|đo được|đo lúc|đo sáng|đo tối|(^|\s)đo\s|đã tiêm|vừa tiêm|tiêm xong|tốn|mất \d|hết \d|trả \d|\d+\s*(k|nghìn|ngàn|triệu|đồng|vnđ)\b|phân quyền|chỉ định)/i;
 const QUESTION_ONLY =
   /(có (cao|thấp|sao|ổn|nguy hiểm|bình thường|bị)[^?]*không|là (gì|sao|bao nhiêu)|(như )?thế nào|có nên|nên làm gì|bao nhiêu là|\?\s*$)/i;
 
@@ -137,6 +137,37 @@ const runController = (
 const S = (description: string) => ({ type: Type.STRING, description });
 const N = (description: string) => ({ type: Type.NUMBER, description });
 const MEMBER_ID = S('member_id của thành viên trong DANH SÁCH THÀNH VIÊN. Bỏ trống nếu là hồ sơ đang chọn.');
+const MEDICATION_LIST = (description: string) => ({
+  type: Type.ARRAY,
+  description,
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      name: S('Tên thuốc kèm hàm lượng, ví dụ "Omeprazole 20mg"'),
+      dosage: S('Liều mỗi lần, ví dụ "1 viên"'),
+      times: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Buổi uống: sáng | trưa | tối' },
+      instructions: S('before_meal (trước ăn) | after_meal (sau ăn) | with_meal (trong bữa ăn)'),
+      days: N('Số ngày dùng nếu biết'),
+      quantity: S('Tổng số lượng kê, ví dụ "28 viên"'),
+      usage: S('Cách dùng ghi trong đơn'),
+    },
+    required: ['name'],
+  },
+});
+const LAB_LIST = {
+  type: Type.ARRAY,
+  description: 'Chỉ số xét nghiệm (nếu người dùng cung cấp)',
+  items: {
+    type: Type.OBJECT,
+    properties: {
+      test_name: S('Tên chỉ số, ví dụ "Glucose"'),
+      value: S('Giá trị'),
+      unit: S('Đơn vị'),
+      reference_range: S('Khoảng tham chiếu, ví dụ "3.9-6.4"'),
+    },
+    required: ['test_name', 'value'],
+  },
+};
 
 const TOOL_DECLS: Record<string, any> = {
   add_vital_sign: {
@@ -211,6 +242,8 @@ const TOOL_DECLS: Record<string, any> = {
         preliminary_diagnosis: S('Chẩn đoán'),
         doctor_conclusion: S('Kết luận hoặc dặn dò của bác sĩ'),
         follow_up_date: S('Ngày tái khám YYYY-MM-DD'),
+        medications: MEDICATION_LIST('Đơn thuốc bác sĩ kê trong lần khám này'),
+        lab_results: LAB_LIST,
       },
       required: ['medical_facility', 'reason_for_visit'],
     },
@@ -257,6 +290,15 @@ const TOOL_DECLS: Record<string, any> = {
         limit: N('Số dòng tối đa, mặc định 8'),
       },
       required: ['kind'],
+    },
+  },
+  view_medical_record: {
+    name: 'view_medical_record',
+    description: 'Xem chi tiết đầy đủ một lần khám (id lấy từ find_items kind=record): chẩn đoán, kết luận, đơn thuốc, chỉ số xét nghiệm, chi phí, ngày tái khám.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: { id: S('id bệnh án') },
+      required: ['id'],
     },
   },
   update_vital_sign: {
@@ -314,11 +356,14 @@ const TOOL_DECLS: Record<string, any> = {
   },
   update_medical_record: {
     name: 'update_medical_record',
-    description: 'Sửa thông tin một lần khám đã lưu.',
+    description: 'Sửa thông tin một lần khám đã lưu, kể cả thêm hoặc bớt thuốc trong đơn. Chỉ điền các trường cần đổi.',
     parameters: {
       type: Type.OBJECT,
       properties: {
         id: S('id bệnh án'),
+        record_type: S('new_exam | re_exam | periodic_exam | lab_test | inpatient'),
+        add_medications: MEDICATION_LIST('Thuốc cần thêm vào đơn (thuốc cùng tên sẽ được thay bằng thông tin mới)'),
+        remove_medications: { type: Type.ARRAY, items: { type: Type.STRING }, description: 'Tên các thuốc cần bỏ khỏi đơn' },
         medical_facility: S('Nơi khám'),
         reason_for_visit: S('Lý do khám'),
         examination_date: S('YYYY-MM-DD'),
@@ -366,6 +411,7 @@ const TOOL_LABEL: Record<string, string> = {
   create_dependent_profile: 'Tạo hồ sơ phụ thuộc',
   assign_role: 'Phân quyền',
   find_items: 'Tìm dữ liệu',
+  view_medical_record: 'Xem bệnh án',
   update_vital_sign: 'Sửa sinh hiệu',
   update_reminder: 'Sửa lịch nhắc',
   update_medical_expense: 'Sửa chi phí',
@@ -456,6 +502,94 @@ const loadItem = async (kind: ItemKind, id: string) => {
   if (!UUID_RE.test(id)) return null;
   const r = await pool.query(`SELECT * FROM ${KIND_TABLE[kind]} WHERE id = $1`, [id]);
   return r.rows[0] || null;
+};
+
+const TIMES_MAP: Record<string, 'morning' | 'noon' | 'evening'> = { sáng: 'morning', trưa: 'noon', chiều: 'evening', tối: 'evening' };
+
+/** Chuyển thuốc do model gửi sang định dạng của API bệnh án */
+const toMedicationPayload = (m: any, startDate: string) => {
+  const times: string[] = Array.isArray(m?.times) ? m.times.map((t: any) => String(t).toLowerCase().trim()) : [];
+  const timing = { morning: false, noon: false, evening: false };
+  times.forEach((t) => {
+    const key = Object.keys(TIMES_MAP).find((k) => t.includes(k));
+    if (key) timing[TIMES_MAP[key]] = true;
+  });
+  if (!timing.morning && !timing.noon && !timing.evening) {
+    timing.morning = true;
+    timing.evening = true;
+  }
+  const perDay = Number(timing.morning) + Number(timing.noon) + Number(timing.evening);
+  const days = Number(m?.days);
+  let endDate: string | null = null;
+  if (days > 0) {
+    const d = new Date(`${startDate}T00:00:00`);
+    d.setDate(d.getDate() + Math.round(days) - 1);
+    endDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  return {
+    name: String(m?.name || '').trim().slice(0, 200),
+    dosage: String(m?.dosage || '1 viên').slice(0, 50),
+    frequency: `${perDay} lần/ngày`,
+    timing,
+    instructions: ['before_meal', 'after_meal', 'with_meal'].includes(m?.instructions) ? m.instructions : 'after_meal',
+    startDate,
+    endDate,
+    quantity: m?.quantity ? String(m.quantity) : undefined,
+    usage: m?.usage ? String(m.usage) : undefined,
+  };
+};
+
+const normName = (s: string) =>
+  String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+
+const loadRecordMedications = async (recordId: string) =>
+  (
+    await pool.query(
+      `SELECT m.* FROM medications m JOIN prescriptions p ON p.id = m.prescription_id
+       WHERE p.medical_record_id = $1 ORDER BY m.start_date ASC NULLS LAST, m.name ASC`,
+      [recordId]
+    )
+  ).rows;
+
+/** Chi tiết đầy đủ một lần khám để trợ lý trả lời khi người dùng muốn xem */
+const recordDetail = async (row: any) => {
+  const meds = await loadRecordMedications(row.id);
+  const labs = (
+    await pool.query(
+      `SELECT test_name, result_value, unit, reference_range, flag FROM lab_results WHERE medical_record_id = $1 ORDER BY sort_order ASC NULLS LAST`,
+      [row.id]
+    )
+  ).rows;
+  const exp = (
+    await pool.query(`SELECT COALESCE(SUM(total_amount), 0) AS total, COUNT(*) AS n FROM medical_expenses WHERE medical_record_id = $1`, [row.id])
+  ).rows[0];
+  const timingVi = (t: any) => {
+    const o = typeof t === 'string' ? (() => { try { return JSON.parse(t); } catch { return {}; } })() : t || {};
+    return [o.morning && 'sáng', o.noon && 'trưa', o.evening && 'tối'].filter(Boolean).join(', ');
+  };
+  const instrVi: Record<string, string> = { before_meal: 'trước ăn', after_meal: 'sau ăn', with_meal: 'trong bữa ăn' };
+  return {
+    loai: row.record_type,
+    noi_kham: row.medical_facility,
+    ngay_kham: vnDateTime(row.examination_date, false),
+    khoa: row.department || undefined,
+    bac_si: row.doctor_name || undefined,
+    ly_do: row.reason_for_visit || undefined,
+    chan_doan: row.preliminary_diagnosis || undefined,
+    ket_luan: row.doctor_conclusion || undefined,
+    tai_kham: row.follow_up_date ? vnDateTime(row.follow_up_date, false) : undefined,
+    don_thuoc: meds.map((m: any) =>
+      [m.name, m.dosage, timingVi(m.timing), instrVi[m.instructions] || '', m.total_quantity ? `tổng ${m.total_quantity}` : '', m.usage_instructions || '']
+        .filter(Boolean)
+        .join(' · ')
+    ),
+    xet_nghiem: labs.map((l: any) =>
+      `${l.test_name}: ${l.result_value}${l.unit ? ` ${l.unit}` : ''}${l.reference_range ? ` (tham chiếu ${l.reference_range})` : ''}${
+        l.flag === 'high' ? ' – cao' : l.flag === 'low' ? ' – thấp' : ''
+      }`
+    ),
+    chi_phi: Number(exp.n) > 0 ? `${fmtNum(exp.total)} đ (${exp.n} khoản)` : undefined,
+  };
 };
 
 const findItems = async (args: Record<string, any>, member: MemberRow): Promise<{ id: string; text: string }[]> => {
@@ -556,13 +690,13 @@ const executeTool = async (
     if (!perm.allowed) return fail(perm.reason || `bạn không có quyền thay đổi dữ liệu của ${owner.display_name}.`, owner.member_id);
     const ownerName = owner.user_id === ctx.userId ? 'bạn' : owner.display_name;
     const before = describeItem(kind, row);
-    const done = async (r: { status: number; data: any }) => {
+    const done = async (r: { status: number; data: any }, note = '') => {
       if (r.status < 200 || r.status >= 300) return fail(r.data?.message || 'không thực hiện được.', owner.member_id);
       const after = await loadItem(kind, row.id);
       return {
         tool: name,
         ok: true,
-        message: `Đã sửa ${KIND_VI[kind]} của ${ownerName}: ${after ? describeItem(kind, after) : before}.`,
+        message: `Đã sửa ${KIND_VI[kind]} của ${ownerName}: ${after ? describeItem(kind, after) : before}.${note}`,
         screen: SCREEN[name],
         memberId: owner.member_id,
       } as AgentAction;
@@ -633,9 +767,9 @@ const executeTool = async (
       return isNaN(d.getTime()) ? null : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(d);
     };
     const keep = (v: any, old: any) => (v !== undefined && v !== null && v !== '' ? v : old);
-    const body = {
+    const body: Record<string, any> = {
       medicalFacility: keep(args.medical_facility, row.medical_facility),
-      recordType: row.record_type,
+      recordType: keep(args.record_type, row.record_type),
       reasonForVisit: keep(args.reason_for_visit, row.reason_for_visit),
       examinationDate: keep(args.examination_date, ymd(row.examination_date)),
       preliminaryDiagnosis: keep(args.preliminary_diagnosis, row.preliminary_diagnosis),
@@ -648,7 +782,43 @@ const executeTool = async (
       dischargeDate: ymd(row.discharge_date),
       details: row.details,
     };
-    return done(await runController(updateMedicalRecord, ctx.userId, body, { id: row.id }));
+    let medNote = '';
+    // Thêm, bớt thuốc: gộp với đơn hiện có rồi gửi lại cả đơn (API thay toàn bộ danh sách thuốc)
+    const addMeds = Array.isArray(args.add_medications) ? args.add_medications : [];
+    const removeNames = (Array.isArray(args.remove_medications) ? args.remove_medications : []).map((n: any) => normName(n)).filter(Boolean);
+    if (addMeds.length || removeNames.length) {
+      const startDate = body.examinationDate || ctx.today;
+      const added = addMeds.map((m: any) => toMedicationPayload(m, startDate)).filter((m: any) => m.name);
+      const addedKeys = added.map((m: any) => normName(m.name));
+      const current = (await loadRecordMedications(row.id))
+        .filter((m: any) => {
+          const n = normName(m.name);
+          const hit = (k: string) => n.includes(k) || k.includes(n);
+          return !removeNames.some(hit) && !addedKeys.some(hit);
+        })
+        .map((m: any) => ({
+          name: m.name,
+          dosage: m.dosage,
+          frequency: m.frequency,
+          timing: m.timing,
+          instructions: m.instructions,
+          startDate: ymd(m.start_date),
+          endDate: ymd(m.end_date),
+          quantity: m.total_quantity,
+          usage: m.usage_instructions,
+        }));
+      body.prescription = { prescriptionName: `Đơn thuốc ngày ${startDate}`, medications: [...current, ...added] };
+      const before = await loadRecordMedications(row.id);
+      const removed = before
+        .filter((m: any) => !current.some((c: any) => c.name === m.name) && !added.some((a: any) => normName(a.name) === normName(m.name)))
+        .map((m: any) => m.name);
+      medNote = [
+        added.length ? ` Thêm thuốc: ${added.map((m: any) => m.name).join(', ')}.` : '',
+        removed.length ? ` Bỏ thuốc: ${removed.join(', ')}.` : '',
+        ` Đơn hiện có ${current.length + added.length} thuốc.`,
+      ].join('');
+    }
+    return done(await runController(updateMedicalRecord, ctx.userId, body, { id: row.id }), medNote);
   }
 
   // Công cụ thao tác trên hồ sơ một thành viên: kiểm tra quyền trước để báo lỗi rõ ràng
@@ -759,10 +929,27 @@ const executeTool = async (
         preliminaryDiagnosis: args.preliminary_diagnosis,
         doctorConclusion: args.doctor_conclusion,
         followUpDate: args.follow_up_date,
+        prescription: undefined as any,
+        labResults: undefined as any,
       };
+      const meds = (Array.isArray(args.medications) ? args.medications : [])
+        .map((m: any) => toMedicationPayload(m, body.examinationDate))
+        .filter((m: any) => m.name);
+      if (meds.length) body.prescription = { prescriptionName: `Đơn thuốc ngày ${body.examinationDate}`, medications: meds };
+      if (Array.isArray(args.lab_results) && args.lab_results.length) {
+        body.labResults = args.lab_results.map((l: any) => ({
+          testName: l.test_name,
+          value: l.value,
+          unit: l.unit,
+          referenceRange: l.reference_range,
+        }));
+      }
+      const extra = [meds.length ? `${meds.length} thuốc` : '', body.labResults ? `${body.labResults.length} chỉ số xét nghiệm` : '']
+        .filter(Boolean)
+        .join(', ');
       return finish(
         await runController(createMedicalRecord, ctx.userId, body),
-        `Đã thêm lần khám tại ${args.medical_facility} cho ${who}.`
+        `Đã thêm lần khám tại ${args.medical_facility} cho ${who}${extra ? ` kèm ${extra}` : ''}.`
       );
     }
     case 'record_vaccination': {
@@ -896,6 +1083,7 @@ Quy tắc:
 3. Thiếu thông tin bắt buộc hoặc không chắc là ai thì KHÔNG gọi công cụ, hãy hỏi lại ngắn gọn bằng tiếng Việt.
 4. Không bao giờ bịa số liệu. Muốn sửa hoặc xoá thì gọi find_items để lấy đúng id trước; nếu có nhiều mục khớp và không rõ mục nào thì liệt kê ra và hỏi lại. Xoá luôn dùng delete_item, hệ thống sẽ hỏi người dùng xác nhận.
 4b. Khi người dùng chỉ muốn xem hoặc liệt kê dữ liệu, gọi find_items rồi trả lời bằng danh sách ngắn gọn, dễ đọc, không hiển thị id.
+4c. Bệnh án: thêm lần khám dùng create_medical_record (ghi luôn đơn thuốc vào medications nếu người dùng kể). Muốn xem chi tiết một lần khám thì gọi find_items kind=record để lấy id rồi gọi view_medical_record và trình bày gọn: nơi khám, ngày, chẩn đoán, đơn thuốc, xét nghiệm, tái khám, chỉ dùng đúng dữ liệu view_medical_record trả về (không lấy từ các tin nhắn trước). Nếu find_items trả về nhiều lần khám, chọn lần khớp nhất với mô tả (bác sĩ, ngày, khoa) hoặc hỏi lại. Thêm hoặc bỏ thuốc trong đơn dùng update_medical_record với add_medications hoặc remove_medications.
 5. Nếu yêu cầu vượt quá quyền của vai trò hoặc không có công cụ phù hợp, trả lời ngắn gọn lý do bằng tiếng Việt, không trả NO_ACTION.
 6. Nếu người dùng chỉ hỏi kiến thức hoặc xin lời khuyên mà không yêu cầu lưu gì, trả lời đúng một từ: NO_ACTION.`;
 
@@ -948,6 +1136,19 @@ Quy tắc:
           result = (await canViewMember(member.member_id, userId))
             ? { member: member.display_name, items: await findItems(c.args, member) }
             : { error: `Bạn không có quyền xem hồ sơ của ${member.display_name}.` };
+        }
+        responseParts.push({ functionResponse: { name: c.name, response: result } });
+        continue;
+      }
+      if (c.name === 'view_medical_record') {
+        let result: any = { error: 'Không tìm thấy bệnh án.' };
+        const row = await loadItem('record', String(c.args.id || ''));
+        const owner = row && members.find((m) => m.member_id === row.family_member_id);
+        if (row && owner) {
+          const { canViewMember } = await import('../controllers/insights.controller');
+          result = (await canViewMember(owner.member_id, userId))
+            ? { member: owner.display_name, record: await recordDetail(row) }
+            : { error: `Bạn không có quyền xem hồ sơ của ${owner.display_name}.` };
         }
         responseParts.push({ functionResponse: { name: c.name, response: result } });
         continue;

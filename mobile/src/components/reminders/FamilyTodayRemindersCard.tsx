@@ -209,15 +209,15 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
                   {s.slots.length === 0
                     ? 'Không có lịch nhắc hôm nay'
                     : s.next
-                      ? <>{s.done}/{s.slots.length} đã xong · <AppIcon name="alarm" /> {s.next.time} {withIcons(s.next.title)}</>
-                      : `${s.done}/${s.slots.length} đã xong · đã xử lý hết`}
+                      ? <>Tiếp theo <AppIcon name="alarm" /> {s.next.time} · {withIcons(s.next.title)}</>
+                      : 'Đã xử lý hết lịch hôm nay'}
                 </Text>
               </View>
               <View style={styles.barWrap}>
                 <View style={styles.barTrack}>
                   <View style={[styles.barFill, { width: `${memberRate ?? 0}%`, backgroundColor: rateColor(memberRate) }]} />
                 </View>
-                <Text style={[styles.barRate, { color: rateColor(memberRate) }]}>{memberRate === null ? '—' : `${memberRate}%`}</Text>
+                <Text style={[styles.barRate, { color: rateColor(memberRate) }]}>{s.slots.length === 0 ? '—' : `${s.done}/${s.slots.length}`}</Text>
               </View>
               {s.slots.length > 0 && <Text style={styles.chevron}>{isOpen ? '▴' : '▾'}</Text>}
             </TouchableOpacity>

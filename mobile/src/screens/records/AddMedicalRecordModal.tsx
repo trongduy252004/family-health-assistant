@@ -1500,7 +1500,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           setFacilityFocused(false);
                         }}
                       >
-                        <AppIcon name={recordType === 'vaccination' ? 'needle' : 'hospital-building'} size={16} color="#0F766E" standalone />
                         <Text style={styles.facilitySuggestName} numberOfLines={1}>{f.name}</Text>
                         <Text style={styles.facilitySuggestCity} numberOfLines={1}>{f.city}</Text>
                       </TouchableOpacity>
