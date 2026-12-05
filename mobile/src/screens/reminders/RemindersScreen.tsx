@@ -7,9 +7,9 @@ import {
   RefreshControl,
   TouchableOpacity,
   Alert,
-  Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Header } from '../../components/common/Header';

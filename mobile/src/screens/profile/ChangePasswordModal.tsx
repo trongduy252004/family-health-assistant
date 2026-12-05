@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from '../../components/common/Button';
 import { InputField } from '../../components/common/InputField';

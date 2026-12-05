@@ -7,9 +7,9 @@ import {
   KeyboardAvoidingView,
   Platform,
   TouchableOpacity,
-  Modal,
   TextInput,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { authService } from '../../api/auth.service';

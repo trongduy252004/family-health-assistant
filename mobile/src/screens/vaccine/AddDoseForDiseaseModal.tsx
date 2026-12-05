@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
   TextInput,
@@ -13,6 +12,7 @@ import {
   Platform,
   Switch,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { vaccineService } from '../../api/vaccine.service';
 import { confirmDialog } from '../../utils/confirmDialog';
@@ -1081,7 +1081,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '92%',
-    paddingBottom: Platform.OS === 'ios' ? 34 : 16,
+    paddingBottom: 16,
   },
   modalHeader: {
     flexDirection: 'row',

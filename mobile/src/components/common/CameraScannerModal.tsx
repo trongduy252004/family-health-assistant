@@ -1,19 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   TextInput,
   Alert,
-  SafeAreaView,
   ActivityIndicator,
   Image,
   Animated,
   Easing,
   Platform,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
@@ -284,7 +283,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <SafeAreaView style={styles.container}>
+      <View style={styles.container}>
         {/* Header Bar */}
         <View style={styles.header}>
           <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -341,7 +340,7 @@ export const CameraScannerModal: React.FC<CameraScannerModalProps> = ({
             />
           </View>
         )}
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };

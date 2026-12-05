@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TouchableWithoutFeedback,
   Alert,
@@ -12,6 +11,7 @@ import {
   Platform,
   ScrollView,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 import { AppIcon } from '../../components/common/AppIcon';

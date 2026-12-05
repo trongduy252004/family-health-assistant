@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import * as Speech from 'expo-speech';
 import {
   View,
@@ -12,9 +12,10 @@ import {
   ActivityIndicator,
   ScrollView,
   Alert,
-  Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { FamilyModal } from '../family/FamilyModal';
@@ -41,6 +42,9 @@ export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const { showError } = useToast();
+  // Màn hình nằm trong vùng an toàn nên cộng phần chừa trên và dưới để ô nhập giữ nguyên vị trí trên bàn phím
+  const safeInsets = useContext(SafeAreaInsetsContext);
+  const keyboardOffset = 90 + (safeInsets?.top ?? 0) + (safeInsets?.bottom ?? 0);
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
@@ -422,7 +426,7 @@ export const AIChatScreen: React.FC = () => {
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? keyboardOffset : 0}
     >
       {/* HEADER CHUẨN ĐỒNG BỘ TOÀN HỆ THỐNG */}
       <Header
@@ -1071,7 +1075,7 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     padding: 16,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 20,
+    paddingBottom: 20,
   },
   toolsMenuHeader: {
     flexDirection: 'row',

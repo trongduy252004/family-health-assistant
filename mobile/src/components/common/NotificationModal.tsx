@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
   Linking,
   Platform,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import { useNotifications, NotificationCategory, AppNotification } from '../../context/NotificationContext';
 import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';

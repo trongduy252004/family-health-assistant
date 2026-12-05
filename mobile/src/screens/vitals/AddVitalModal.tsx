@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -14,6 +13,7 @@ import {
   Image,
   ActivityIndicator,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import {
   useAudioRecorder,
   RecordingPresets,

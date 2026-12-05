@@ -1,13 +1,12 @@
 import React, { useEffect, useState, useRef } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   Animated,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { soundManager } from '../../utils/soundHelper';
 
@@ -144,7 +143,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleDismiss}>
       <View style={styles.overlay}>
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
           {/* Top Mute Toggle Bar */}
           <View style={styles.topBar}>
             <View style={[styles.typeBadge, { backgroundColor: badge.color + '20', borderColor: badge.color }]}>
@@ -228,7 +227,7 @@ export const MedicalAlarmModal: React.FC<MedicalAlarmModalProps> = ({
               </TouchableOpacity>
             </View>
           </View>
-        </SafeAreaView>
+        </View>
       </View>
     </Modal>
   );

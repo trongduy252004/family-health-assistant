@@ -6,12 +6,12 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
-  Modal,
   ScrollView,
   Alert,
   ActivityIndicator,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { Header } from '../../components/common/Header';
 import { WarningBadge } from '../../components/common/WarningBadge';
 import { TrendChart, ChartDataPoint, TimeRange } from '../../components/common/TrendChart';

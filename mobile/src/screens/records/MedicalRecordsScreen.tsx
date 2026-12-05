@@ -8,13 +8,13 @@ import {
   RefreshControl,
   TouchableOpacity,
   TextInput,
-  Modal,
   ScrollView,
   Image,
   ActivityIndicator,
   TouchableWithoutFeedback,
   Dimensions,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { Header } from '../../components/common/Header';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';

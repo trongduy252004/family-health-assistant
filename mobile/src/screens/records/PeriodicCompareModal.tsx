@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { AppIcon } from '../../components/common/AppIcon';
 import { apiClient } from '../../api/client';
 import { MedicalRecord } from '../../types';

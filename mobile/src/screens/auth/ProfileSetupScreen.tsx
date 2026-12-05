@@ -8,9 +8,9 @@ import {
   Platform,
   TouchableOpacity,
   TextInput,
-  Modal,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: spacing.md,
-    paddingTop: Platform.OS === 'ios' ? 50 : 36,
+    paddingTop: 24,
   },
   headerCard: {
     backgroundColor: '#FFFFFF',

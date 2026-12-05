@@ -1,16 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  SafeAreaView,
   Image,
   ScrollView,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
@@ -125,7 +124,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
-      <SafeAreaView style={styles.safeContainer}>
+      <View style={styles.safeContainer}>
         {/* Top Header */}
         <View style={styles.topHeader}>
           <TouchableOpacity
@@ -241,7 +240,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
             </View>
           ) : null}
         </View>
-      </SafeAreaView>
+      </View>
     </Modal>
   );
 };

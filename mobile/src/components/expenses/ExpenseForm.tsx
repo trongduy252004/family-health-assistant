@@ -8,11 +8,11 @@ import {
   TextInput,
   ScrollView,
   Image,
-  Modal,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
 } from 'react-native';
+import { Modal } from '../common/SafeModal';
 import * as ImagePicker from 'expo-image-picker';
 import { CalendarPicker } from '../common/CalendarPicker';
 import { useFamily } from '../../context/FamilyContext';
@@ -620,7 +620,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: Platform.OS === 'ios' ? 44 : 20,
+    paddingTop: 16,
     paddingBottom: 40,
   },
   headerRow: {

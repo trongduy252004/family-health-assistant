@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -15,6 +14,7 @@ import {
   TouchableWithoutFeedback,
   ActivityIndicator,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';

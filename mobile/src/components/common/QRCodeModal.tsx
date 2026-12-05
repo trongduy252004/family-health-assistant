@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Modal,
   View,
   Text,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   Share,
   Platform,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import * as Clipboard from 'expo-clipboard';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { Button } from './Button';

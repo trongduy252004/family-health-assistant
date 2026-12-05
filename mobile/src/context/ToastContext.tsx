@@ -6,8 +6,8 @@ import {
   Animated,
   TouchableOpacity,
   Platform,
-  SafeAreaView,
 } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { colors, typography, spacing, borderRadius, shadows } from '../theme';
 
 import { AppIcon } from '../components/common/AppIcon';
@@ -33,6 +33,8 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     message: string;
     type: ToastType;
   } | null>(null);
+  const insets = useContext(SafeAreaInsetsContext);
+  const toastTop = Platform.OS === 'web' ? 20 : (insets?.top ?? 24) + 8;
 
   const translateY = useRef(new Animated.Value(-100)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -132,7 +134,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <ToastContext.Provider value={{ showToast, showSuccess, showError, showWarning, showInfo }}>
       {children}
       {toast && (
-        <SafeAreaView pointerEvents="box-none" style={styles.toastContainer}>
+        <View pointerEvents="box-none" style={[styles.toastContainer, { top: toastTop }]}>
           <Animated.View
             style={[
               styles.toastBanner,
@@ -163,7 +165,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               <AppIcon name="close" style={styles.closeBtn} standalone />
             </TouchableOpacity>
           </Animated.View>
-        </SafeAreaView>
+        </View>
       )}
     </ToastContext.Provider>
   );
@@ -180,7 +182,6 @@ export const useToast = () => {
 const styles = StyleSheet.create({
   toastContainer: {
     position: 'absolute',
-    top: Platform.OS === 'web' ? 20 : 40,
     left: 0,
     right: 0,
     zIndex: 99999,

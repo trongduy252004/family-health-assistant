@@ -4,11 +4,11 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  Modal,
   ScrollView,
   StyleProp,
   ViewStyle,
 } from 'react-native';
+import { Modal } from './SafeModal';
 
 export interface CalendarPickerProps {
   value?: string; // Format: "YYYY-MM-DD"

@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
@@ -11,6 +10,7 @@ import {
   Alert,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../common/SafeModal';
 import { aiAutomationService, DoctorVisitSummaryData } from '../../api/aiAutomation.service';
 import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';

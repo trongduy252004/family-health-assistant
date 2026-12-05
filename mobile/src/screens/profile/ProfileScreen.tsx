@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   TextInput,
   ActivityIndicator,
-  Modal,
   TouchableWithoutFeedback,
   Image,
   Switch,
@@ -15,6 +14,7 @@ import {
   Platform,
   Alert,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';

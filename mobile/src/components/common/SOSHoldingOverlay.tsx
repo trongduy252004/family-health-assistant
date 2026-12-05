@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Modal, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { Modal } from './SafeModal';
 
 import { AppIcon } from './AppIcon';
 interface SOSHoldingOverlayProps {

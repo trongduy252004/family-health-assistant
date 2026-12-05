@@ -6,10 +6,10 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Modal,
   Image,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { Header } from '../../components/common/Header';
 import { LoadingState } from '../../components/common/LoadingState';
 import { AddExpenseModal } from './AddExpenseModal';

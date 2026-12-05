@@ -7,10 +7,10 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   TextInput,
-  Modal,
   Alert,
   ActivityIndicator,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { treatmentService } from '../../api/treatment.service';
 import { TreatmentRoadmap, TreatmentMedication, CycleStatus } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';

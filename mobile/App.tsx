@@ -7,7 +7,7 @@ if (Platform.OS === 'web') {
 }
 
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/context/AuthContext';
 import { FamilyProvider } from './src/context/FamilyContext';
 import { ToastProvider } from './src/context/ToastContext';
@@ -39,6 +39,17 @@ function GlobalAlarmOverlay() {
   );
 }
 
+// Chừa vùng an toàn cho toàn bộ màn hình chính: thanh trạng thái, tai thỏ, Dynamic Island và vạch vuốt.
+// Trên web không có các vùng này nên giữ nguyên bố cục.
+function SafeEdges({ background, children }: { background: string; children: React.ReactNode }) {
+  if (Platform.OS === 'web') return <>{children}</>;
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: background }} edges={['top', 'bottom', 'left', 'right']}>
+      {children}
+    </SafeAreaView>
+  );
+}
+
 function AppFrame() {
   const { isDarkMode, colors: themeColors } = useThemeMode();
   const { isSeniorMode } = useSeniorMode();
@@ -51,6 +62,7 @@ function AppFrame() {
         { backgroundColor: themeColors.background }
       ]}
     >
+      <SafeEdges background={themeColors.surface}>
       <ErrorBoundary fallbackTitle="Đã xảy ra sự cố trong phiên làm việc">
         <AuthProvider>
           <FamilyProvider>
@@ -63,6 +75,7 @@ function AppFrame() {
           </FamilyProvider>
         </AuthProvider>
       </ErrorBoundary>
+      </SafeEdges>
     </View>
   );
 }

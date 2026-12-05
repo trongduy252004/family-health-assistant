@@ -6,12 +6,12 @@ import {
   ScrollView,
   RefreshControl,
   TouchableOpacity,
-  Modal,
   Image,
   TouchableWithoutFeedback,
   Alert,
   Platform,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { navigate } from '../../navigation/navigationRef';
 import { useFocusEffect } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
@@ -687,6 +687,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         presentationStyle="fullScreen"
         onRequestClose={() => setShowExpensesModal(false)}
       >
+        <View style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
         <ExpensesScreen
           onClose={() => setShowExpensesModal(false)}
           onOpenRecord={(recordId, memberId) => {
@@ -711,6 +712,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             navigation.navigate('RecordsTab', { focusRecordId: recordId });
           }}
         />
+        </View>
       </Modal>
 
       <SymptomCheckerModal

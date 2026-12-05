@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Linking,
-  Modal,
   ScrollView,
   StyleSheet,
   Switch,
@@ -13,6 +12,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';

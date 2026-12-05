@@ -9,11 +9,11 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   TextInput,
-  Modal,
   Alert,
   ActivityIndicator,
   Platform,
 } from 'react-native';
+import { Modal } from '../../components/common/SafeModal';
 
 // Helper tính ngày dự kiến từ ngày mốc
 const calcDateFromBase = (baseDateStr: string, months: number, days = 0) => {

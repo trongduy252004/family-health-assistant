@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   ScrollView,
   Share,
@@ -11,6 +10,7 @@ import {
   Linking,
   TouchableWithoutFeedback,
 } from 'react-native';
+import { Modal } from './SafeModal';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useFamily } from '../../context/FamilyContext';
