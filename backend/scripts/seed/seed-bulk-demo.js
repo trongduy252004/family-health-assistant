@@ -21,6 +21,7 @@
  * Chạy:  cd backend && npm run seed:bulk
  */
 
+const { insertSplitVital } = require('./vitalSplit');
 const { Client } = require('pg');
 const dotenv = require('dotenv');
 const path = require('path');
@@ -62,15 +63,6 @@ const vnDate = (daysOffset) => {
   return new Date(Date.UTC(nowVn.getUTCFullYear(), nowVn.getUTCMonth(), nowVn.getUTCDate() + daysOffset))
     .toISOString()
     .slice(0, 10);
-};
-
-const warningLevel = (v) => {
-  if ((v.sys && (v.sys >= 180 || v.sys < 85)) || (v.dia && v.dia >= 120) || (v.spo2 && v.spo2 < 92) ||
-      (v.glu && (v.glu < 70 || v.glu >= 250)) || (v.temp && v.temp >= 39.5)) return 'danger';
-  if ((v.sys && v.sys >= 140) || (v.dia && v.dia >= 90) || (v.spo2 && v.spo2 < 95) ||
-      (v.glu && ((v.state === 'fasting' && v.glu >= 126) || v.glu >= 180)) || (v.temp && v.temp >= 37.6) ||
-      (v.hr && (v.hr > 100 || v.hr < 50))) return 'warning';
-  return 'normal';
 };
 
 // Cờ Cao/Thấp từ khoảng tham chiếu ("3.9 - 6.4", "< 3.4", "> 1.0") — cùng quy tắc với backend
@@ -204,23 +196,24 @@ async function main() {
       if (d % 14 === 0) push(be, dadId, d, 18, 0, { weight: around(46 + 0.5 * t, 0.15, 1), height: 158 }, 'Cân & đo chiều cao');
     }
 
+    // Mỗi lần đo được tách thành các bản ghi một loại chỉ số, giống cách nhập trên ứng dụng
+    let vitalRows = 0;
+    const lastHeight = new Map();
     for (const r of vitals) {
-      const v = r.v;
-      const clamp = (x, lo, hi) => (x === undefined ? null : Math.min(hi, Math.max(lo, x)));
-      const spo2 = v.spo2 !== undefined ? clamp(Math.round(v.spo2), 80, 100) : null;
-      const bmi = v.weight && v.height ? Math.round((v.weight / (v.height / 100) ** 2) * 100) / 100 : null;
-      await client.query(
-        `INSERT INTO vital_signs (family_member_id, recorded_by, systolic_bp, diastolic_bp, heart_rate, blood_glucose, glucose_state,
-                                  temperature, spo2, height, weight, bmi, warning_level, notes, measured_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
-        [
-          r.mem, r.rec, clamp(v.sys, 70, 220), clamp(v.dia, 40, 140), clamp(v.hr, 40, 180),
-          v.glu ?? null, v.glu ? v.state || 'random' : null, v.temp ?? null, spo2, v.height ?? null, v.weight ?? null, bmi,
-          warningLevel({ ...v, spo2 }), r.note.slice(0, 255), r.at,
-        ]
-      ).then((res) => track('vital_signs', res.rows[0].id));
+      const v = { ...r.v };
+      const clamp = (x, lo, hi) => (x === undefined ? undefined : Math.min(hi, Math.max(lo, x)));
+      v.sys = clamp(v.sys, 70, 220);
+      v.dia = clamp(v.dia, 40, 140);
+      v.hr = clamp(v.hr, 40, 180);
+      if (v.spo2 !== undefined) v.spo2 = clamp(Math.round(v.spo2), 80, 100);
+      // Chiều cao chỉ ghi khi thay đổi so với lần ghi trước của thành viên đó
+      const includeHeight = v.height !== undefined && lastHeight.get(r.mem) !== v.height;
+      if (includeHeight) lastHeight.set(r.mem, v.height);
+      const ids = await insertSplitVital(client, { mem: r.mem, rec: r.rec, note: r.note, at: r.at, v, includeHeight });
+      for (const id of ids) await track('vital_signs', id);
+      vitalRows += ids.length;
     }
-    console.log(`   → ${vitals.length} bản ghi sinh hiệu`);
+    console.log(`   → ${vitals.length} lần đo, ${vitalRows} bản ghi sinh hiệu (mỗi bản ghi một loại chỉ số)`);
 
     // ================================================================ 2. LỊCH UỐNG THUỐC + NHẬT KÝ TUÂN THỦ
     console.log('2. Nạp lịch uống thuốc & nhật ký tuân thủ 60 ngày...');

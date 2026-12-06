@@ -5,6 +5,7 @@
  * Không có tài khoản Admin thừa.
  */
 
+const { insertSplitVital } = require('./vitalSplit');
 const { Client } = require('pg');
 const dotenv = require('dotenv');
 const path = require('path');
@@ -208,7 +209,6 @@ async function seedMaster() {
     // 4. CHỈ SỐ SINH HIỆU QUY MÔ LỚN (120+ BẢN GHI TRẢI DÀI 12 THÁNG CHO CẢ 6 THÀNH VIÊN)
     console.log('4. Nạp hơn 120 bản ghi chỉ số sinh hiệu 12 tháng cho 6 thành viên...');
     const now = new Date();
-    const calcBmi = (w, h) => Number((w / ((h / 100) * (h / 100))).toFixed(2));
 
     const vitalsDataset = [
       // --- 4.1. Ông ngoại Hoàng Văn Tuân (72 tuổi - Tăng huyết áp độ 2 & ĐTĐ Type 2 - 28 mốc đo trong 360 ngày) ---
@@ -299,17 +299,25 @@ async function seedMaster() {
       { mem: daughterMemId, rec: dadId, sys: 101, dia: 63, hr: 80, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 44.2, h: 156, lvl: 'normal', note: 'Kiểm tra sức khỏe đầu năm (tăng trưởng tốt)', daysAgo: 345 },
     ];
 
-    for (const v of vitalsDataset) {
+    // Mỗi lần đo được tách thành các bản ghi một loại chỉ số, giống cách nhập trên ứng dụng;
+    // chiều cao chỉ ghi ở lần đo cũ nhất hoặc khi thay đổi
+    const lastHeight = new Map();
+    let vitalRows = 0;
+    for (const v of [...vitalsDataset].sort((x, y) => y.daysAgo - x.daysAgo)) {
       const mDate = new Date(now.getTime() - v.daysAgo * 86400000 - (v.daysAgo % 3) * 3600000);
-      const bmi = calcBmi(v.w, v.h);
-      await client.query(
-        `INSERT INTO vital_signs (
-          family_member_id, recorded_by, systolic_bp, diastolic_bp, heart_rate,
-          blood_glucose, glucose_state, temperature, spo2, weight, height, bmi, warning_level, notes, measured_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15);`,
-        [v.mem, v.rec, v.sys, v.dia, v.hr, v.glu, v.gState, v.temp, v.spo2, v.w, v.h, bmi, v.lvl, v.note, mDate]
-      );
+      const includeHeight = lastHeight.get(v.mem) !== v.h;
+      if (includeHeight) lastHeight.set(v.mem, v.h);
+      const ids = await insertSplitVital(client, {
+        mem: v.mem,
+        rec: v.rec,
+        note: v.note,
+        at: mDate,
+        v: { sys: v.sys, dia: v.dia, hr: v.hr, glu: v.glu, state: v.gState, temp: v.temp, spo2: v.spo2, weight: v.w, height: v.h },
+        includeHeight,
+      });
+      vitalRows += ids.length;
     }
+    console.log(`   → ${vitalsDataset.length} lần đo, ${vitalRows} bản ghi sinh hiệu (mỗi bản ghi một loại chỉ số)`);
 
     // 5. HỒ SƠ BỆNH ÁN, ĐƠN THUỐC & CHI PHÍ Y TẾ LIÊN KẾT (18 BỆNH ÁN QUA CÁC THÁNG)
     console.log('5. Nạp 18 hồ sơ khám bệnh, đơn thuốc và hóa đơn viện phí liên kết...');
