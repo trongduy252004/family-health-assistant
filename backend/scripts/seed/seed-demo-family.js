@@ -14,6 +14,128 @@ const bcrypt = require('bcrypt');
 dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
 const connectionString = process.env.DATABASE_URL;
 
+/** Nạp sinh hiệu 12 tháng của 6 thành viên (dùng chung cho chạy đầy đủ và --vitals-only) */
+async function seedBaselineVitals(client, { grandpaId, grandmaId, dadMemId, momMemId, sonMemId, daughterMemId, dadId, momId, sonId }) {
+  const now = new Date();
+    // 4. CHỈ SỐ SINH HIỆU QUY MÔ LỚN (120+ BẢN GHI TRẢI DÀI 12 THÁNG CHO CẢ 6 THÀNH VIÊN)
+    console.log('4. Nạp hơn 120 bản ghi chỉ số sinh hiệu 12 tháng cho 6 thành viên...');
+
+    const vitalsDataset = [
+      // --- 4.1. Ông ngoại Hoàng Văn Tuân (72 tuổi - Tăng huyết áp độ 2 & ĐTĐ Type 2 - 28 mốc đo trong 360 ngày) ---
+      { mem: grandpaId, rec: dadId, sys: 132, dia: 82, hr: 73, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đo sau uống thuốc Amlodipine 1 giờ, huyết áp ổn định', daysAgo: 0 },
+      { mem: grandpaId, rec: dadId, sys: 135, dia: 84, hr: 75, glu: 6.3, gState: 'fasting', temp: 36.7, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đo sáng sớm lúc đói', daysAgo: 1 },
+      { mem: grandpaId, rec: momId, sys: 128, dia: 79, hr: 72, glu: 5.8, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.1, h: 165, lvl: 'normal', note: 'Ngủ ngon giấc, huyết áp rất tốt', daysAgo: 2 },
+      { mem: grandpaId, rec: dadId, sys: 142, dia: 88, hr: 78, glu: 6.8, gState: 'after_meal', temp: 36.7, spo2: 96, w: 62.1, h: 165, lvl: 'warning', note: 'Huyết áp hơi tăng nhẹ sau đi bộ buổi chiều', daysAgo: 3 },
+      { mem: grandpaId, rec: dadId, sys: 136, dia: 85, hr: 74, glu: 6.2, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ buổi sáng', daysAgo: 4 },
+      { mem: grandpaId, rec: momId, sys: 130, dia: 80, hr: 71, glu: 5.9, gState: 'fasting', temp: 36.5, spo2: 98, w: 62.2, h: 165, lvl: 'warning', note: 'Sau ăn sáng nhẹ nhàng', daysAgo: 5 },
+      { mem: grandpaId, rec: dadId, sys: 168, dia: 102, hr: 90, glu: 9.8, gState: 'fasting', temp: 36.9, spo2: 95, w: 62.3, h: 165, lvl: 'danger', note: 'Cơn tăng huyết áp kèm hoa mắt chóng mặt, đã uống thuốc hạ áp và nghỉ ngơi', daysAgo: 7 },
+      { mem: grandpaId, rec: dadId, sys: 145, dia: 90, hr: 80, glu: 7.4, gState: 'after_meal', temp: 36.7, spo2: 96, w: 62.3, h: 165, lvl: 'warning', note: 'Theo dõi sát sau đợt tăng áp hôm qua', daysAgo: 10 },
+      { mem: grandpaId, rec: momId, sys: 134, dia: 83, hr: 74, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.1, h: 165, lvl: 'warning', note: 'Huyết áp đã về mức kiểm soát', daysAgo: 14 },
+      { mem: grandpaId, rec: dadId, sys: 129, dia: 78, hr: 72, glu: 5.7, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.0, h: 165, lvl: 'normal', note: 'Chỉ số đẹp, duy trì ăn nhạt', daysAgo: 20 },
+      { mem: grandpaId, rec: dadId, sys: 138, dia: 86, hr: 76, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ 1 tháng trước', daysAgo: 30 },
+      { mem: grandpaId, rec: momId, sys: 133, dia: 82, hr: 73, glu: 6.0, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.3, h: 165, lvl: 'warning', note: 'Đo kiểm tra giữa tháng', daysAgo: 45 },
+      { mem: grandpaId, rec: dadId, sys: 140, dia: 88, hr: 77, glu: 7.1, gState: 'fasting', temp: 36.7, spo2: 96, w: 62.4, h: 165, lvl: 'danger', note: 'Tái khám định kỳ 2 tháng trước tại BV Tim Tâm Đức', daysAgo: 60 },
+      { mem: grandpaId, rec: dadId, sys: 132, dia: 84, hr: 72, glu: 6.3, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.1, h: 165, lvl: 'warning', note: 'Chỉ số đo sáng 3 tháng trước', daysAgo: 90 },
+      { mem: grandpaId, rec: dadId, sys: 162, dia: 96, hr: 85, glu: 8.6, gState: 'fasting', temp: 36.8, spo2: 96, w: 62.5, h: 165, lvl: 'danger', note: 'Trời trở lạnh đột ngột, huyết áp tăng cao ban đêm', daysAgo: 120 },
+      { mem: grandpaId, rec: momId, sys: 136, dia: 84, hr: 75, glu: 6.4, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.3, h: 165, lvl: 'warning', note: 'Đo định kỳ 5 tháng trước', daysAgo: 150 },
+      { mem: grandpaId, rec: dadId, sys: 134, dia: 85, hr: 74, glu: 6.4, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ 6 tháng trước', daysAgo: 180 },
+      { mem: grandpaId, rec: dadId, sys: 139, dia: 87, hr: 76, glu: 6.7, gState: 'fasting', temp: 36.7, spo2: 97, w: 62.4, h: 165, lvl: 'warning', note: 'Kiểm tra sức khỏe mùa hè', daysAgo: 210 },
+      { mem: grandpaId, rec: momId, sys: 131, dia: 81, hr: 72, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.1, h: 165, lvl: 'warning', note: 'Sức khỏe ổn định 8 tháng trước', daysAgo: 240 },
+      { mem: grandpaId, rec: dadId, sys: 137, dia: 85, hr: 75, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Tái khám 10 tháng trước', daysAgo: 300 },
+      { mem: grandpaId, rec: dadId, sys: 135, dia: 85, hr: 74, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đợt đo đầu năm tại BV Thống Nhất', daysAgo: 355 },
+
+      // --- 4.2. Bà ngoại Nguyễn Thị Len (69 tuổi - Thoái hóa khớp gối & Loãng xương - 18 mốc đo) ---
+      { mem: grandmaId, rec: momId, sys: 124, dia: 78, hr: 71, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.5, h: 155, lvl: 'normal', note: 'Huyết áp tốt, khớp gối bớt mỏi sau khi tập vật lý trị liệu', daysAgo: 0 },
+      { mem: grandmaId, rec: dadId, sys: 126, dia: 79, hr: 72, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.5, h: 155, lvl: 'normal', note: 'Đo sau khi uống Calci D3 và đi bộ nhẹ', daysAgo: 2 },
+      { mem: grandmaId, rec: momId, sys: 122, dia: 76, hr: 70, glu: 5.2, gState: 'fasting', temp: 36.5, spo2: 99, w: 54.6, h: 155, lvl: 'normal', note: 'Ngủ sâu giấc, tinh thần thoải mái', daysAgo: 4 },
+      { mem: grandmaId, rec: dadId, sys: 132, dia: 83, hr: 75, glu: 5.6, gState: 'after_meal', temp: 36.7, spo2: 98, w: 54.7, h: 155, lvl: 'warning', note: 'Đau mỏi gối nhẹ khi mưa lạnh', daysAgo: 6 },
+      { mem: grandmaId, rec: momId, sys: 125, dia: 78, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.8, h: 155, lvl: 'normal', note: 'Đo kiểm tra tuần trước', daysAgo: 12 },
+      { mem: grandmaId, rec: dadId, sys: 135, dia: 85, hr: 76, glu: 5.7, gState: 'fasting', temp: 36.7, spo2: 97, w: 55.0, h: 155, lvl: 'warning', note: 'Khớp gối hơi sưng đau khi trời lạnh', daysAgo: 20 },
+      { mem: grandmaId, rec: dadId, sys: 128, dia: 80, hr: 73, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.0, h: 155, lvl: 'warning', note: 'Kiểm tra định kỳ 1 tháng trước', daysAgo: 30 },
+      { mem: grandmaId, rec: momId, sys: 126, dia: 78, hr: 71, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.1, h: 155, lvl: 'normal', note: 'Đo định kỳ 2 tháng trước', daysAgo: 60 },
+      { mem: grandmaId, rec: dadId, sys: 140, dia: 88, hr: 78, glu: 5.8, gState: 'fasting', temp: 36.7, spo2: 97, w: 55.2, h: 155, lvl: 'warning', note: 'Đau khớp gối khi trở trời 3 tháng trước', daysAgo: 90 },
+      { mem: grandmaId, rec: momId, sys: 127, dia: 79, hr: 73, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.4, h: 155, lvl: 'normal', note: 'Đo định kỳ 5 tháng trước', daysAgo: 150 },
+      { mem: grandmaId, rec: dadId, sys: 128, dia: 82, hr: 74, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.5, h: 155, lvl: 'warning', note: 'Tái khám 6 tháng trước tại BV Chấn thương Chỉnh hình', daysAgo: 180 },
+      { mem: grandmaId, rec: dadId, sys: 125, dia: 78, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.8, h: 155, lvl: 'normal', note: 'Kiểm tra sức khỏe 9 tháng trước', daysAgo: 270 },
+      { mem: grandmaId, rec: dadId, sys: 129, dia: 80, hr: 74, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 56.0, h: 155, lvl: 'warning', note: 'Khám định kỳ đầu năm', daysAgo: 350 },
+
+      // --- 4.3. Ba Đào Trọng Khương (46 tuổi - Trưởng nhóm - Rối loạn mỡ máu & Gout - 20 mốc đo) ---
+      { mem: dadMemId, rec: dadId, sys: 122, dia: 78, hr: 70, glu: 5.2, gState: 'fasting', temp: 36.6, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Đo sau chạy bộ buổi sáng 5km, duy trì ăn giảm đạm purin', daysAgo: 0 },
+      { mem: dadMemId, rec: dadId, sys: 124, dia: 79, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.7, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Chỉ số buổi sáng trước khi đi làm', daysAgo: 1 },
+      { mem: dadMemId, rec: dadId, sys: 126, dia: 80, hr: 74, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 74.1, h: 172, lvl: 'warning', note: 'Hơi căng thẳng công việc cuối tuần', daysAgo: 3 },
+      { mem: dadMemId, rec: dadId, sys: 120, dia: 76, hr: 68, glu: 5.1, gState: 'fasting', temp: 36.6, spo2: 99, w: 74.2, h: 172, lvl: 'normal', note: 'Thể lực rất tốt sau tập thể thao', daysAgo: 5 },
+      { mem: dadMemId, rec: dadId, sys: 125, dia: 79, hr: 71, glu: 5.3, gState: 'fasting', temp: 36.7, spo2: 99, w: 74.3, h: 172, lvl: 'normal', note: 'Đo kiểm tra tuần trước', daysAgo: 7 },
+      { mem: dadMemId, rec: dadId, sys: 128, dia: 82, hr: 75, glu: 5.5, gState: 'fasting', temp: 36.7, spo2: 98, w: 74.4, h: 172, lvl: 'warning', note: 'Đo định kỳ 2 tuần trước', daysAgo: 14 },
+      { mem: dadMemId, rec: dadId, sys: 127, dia: 81, hr: 74, glu: 5.6, gState: 'fasting', temp: 36.8, spo2: 98, w: 74.5, h: 172, lvl: 'warning', note: 'Kiểm tra sức khỏe định kỳ tháng trước', daysAgo: 30 },
+      { mem: dadMemId, rec: dadId, sys: 129, dia: 83, hr: 76, glu: 5.7, gState: 'fasting', temp: 36.7, spo2: 98, w: 75.0, h: 172, lvl: 'warning', note: 'Đo trước đợt tái khám mỡ máu BV ĐHYD', daysAgo: 60 },
+      { mem: dadMemId, rec: dadId, sys: 131, dia: 84, hr: 78, glu: 5.8, gState: 'fasting', temp: 36.7, spo2: 98, w: 75.4, h: 172, lvl: 'warning', note: 'Đo 3 tháng trước, bắt đầu giảm cân', daysAgo: 90 },
+      { mem: dadMemId, rec: dadId, sys: 132, dia: 86, hr: 80, glu: 6.0, gState: 'fasting', temp: 36.8, spo2: 98, w: 76.0, h: 172, lvl: 'warning', note: 'Huyết áp hơi tăng sau đợt công tác, Acid Uric 480 umol/L', daysAgo: 180 },
+      { mem: dadMemId, rec: dadId, sys: 134, dia: 87, hr: 81, glu: 6.0, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.2, h: 172, lvl: 'warning', note: 'Kiểm tra 9 tháng trước', daysAgo: 270 },
+      { mem: dadMemId, rec: dadId, sys: 135, dia: 88, hr: 82, glu: 6.1, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.5, h: 172, lvl: 'warning', note: 'Đợt khám phát hiện rối loạn lipid máu 1 năm trước', daysAgo: 360 },
+
+      // --- 4.4. Mẹ Hoàng Thanh Tâm (43 tuổi - Phó nhóm - Viêm dạ dày & Thiếu máu nhẹ - 18 mốc đo) ---
+      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 70, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Sinh hiệu bình thường, dạ dày êm sau đợt uống thuốc', daysAgo: 0 },
+      { mem: momMemId, rec: momId, sys: 110, dia: 70, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Đo sau bữa sáng, bổ sung viên sắt Fumafer', daysAgo: 2 },
+      { mem: momMemId, rec: momId, sys: 114, dia: 73, hr: 71, glu: 5.1, gState: 'fasting', temp: 36.5, spo2: 99, w: 53.1, h: 161, lvl: 'normal', note: 'Sức khỏe tốt, tập Yoga 45 phút', daysAgo: 4 },
+      { mem: momMemId, rec: momId, sys: 108, dia: 68, hr: 76, glu: 4.8, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.9, h: 161, lvl: 'normal', note: 'Hơi mệt nhẹ do thức khuya làm việc', daysAgo: 7 },
+      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 74, glu: 5.1, gState: 'fasting', temp: 36.7, spo2: 99, w: 53.2, h: 161, lvl: 'normal', note: 'Đo định kỳ 2 tuần trước', daysAgo: 15 },
+      { mem: momMemId, rec: momId, sys: 111, dia: 71, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Đo định kỳ 1 tháng trước', daysAgo: 30 },
+      { mem: momMemId, rec: momId, sys: 106, dia: 67, hr: 78, glu: 4.7, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.6, h: 161, lvl: 'normal', note: 'Đợt đau thượng vị trước khi khám BV Gia Định', daysAgo: 45 },
+      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 73, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.8, h: 161, lvl: 'normal', note: 'Đo định kỳ 2 tháng trước', daysAgo: 60 },
+      { mem: momMemId, rec: momId, sys: 113, dia: 74, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.7, h: 161, lvl: 'normal', note: 'Đo định kỳ 3 tháng trước', daysAgo: 90 },
+      { mem: momMemId, rec: momId, sys: 108, dia: 68, hr: 78, glu: 4.8, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.0, h: 161, lvl: 'normal', note: 'Kiểm tra sức khỏe 6 tháng trước', daysAgo: 180 },
+      { mem: momMemId, rec: momId, sys: 110, dia: 70, hr: 74, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.5, h: 161, lvl: 'normal', note: 'Khám sức khỏe đầu năm', daysAgo: 340 },
+
+      // --- 4.5. Con trai Đào Trọng Duy (22 tuổi - Thành viên - Viêm mũi dị ứng - 16 mốc đo) ---
+      { mem: sonMemId, rec: sonId, sys: 116, dia: 74, hr: 66, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Thể lực rất tốt sau buổi bơi lội 1000m', daysAgo: 0 },
+      { mem: sonMemId, rec: sonId, sys: 118, dia: 75, hr: 68, glu: 4.9, gState: 'fasting', temp: 36.7, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Đo sau tập gym buổi chiều', daysAgo: 2 },
+      { mem: sonMemId, rec: sonId, sys: 115, dia: 73, hr: 67, glu: 4.8, gState: 'fasting', temp: 36.6, spo2: 99, w: 66.1, h: 176, lvl: 'normal', note: 'Bình thường, không còn nghẹt mũi', daysAgo: 5 },
+      { mem: sonMemId, rec: sonId, sys: 120, dia: 78, hr: 82, glu: 5.0, gState: 'fasting', temp: 38.1, spo2: 98, w: 66.2, h: 176, lvl: 'warning', note: 'Sốt nhẹ 38.1°C kèm viêm mũi dị ứng chuyển mùa', daysAgo: 10 },
+      { mem: sonMemId, rec: sonId, sys: 117, dia: 74, hr: 69, glu: 4.9, gState: 'fasting', temp: 36.7, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Đo kiểm tra 3 tuần trước', daysAgo: 21 },
+      { mem: sonMemId, rec: sonId, sys: 115, dia: 72, hr: 72, glu: 5.0, gState: 'fasting', temp: 37.2, spo2: 99, w: 65.5, h: 176, lvl: 'normal', note: 'Hắt hơi sổ mũi do ngồi phòng máy lạnh, đã xịt Fluticasone', daysAgo: 45 },
+      { mem: sonMemId, rec: sonId, sys: 116, dia: 74, hr: 68, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.8, h: 176, lvl: 'normal', note: 'Khám sức khỏe sinh viên 3 tháng trước', daysAgo: 90 },
+      { mem: sonMemId, rec: sonId, sys: 118, dia: 75, hr: 70, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.2, h: 176, lvl: 'normal', note: 'Đo định kỳ 6 tháng trước', daysAgo: 180 },
+      { mem: sonMemId, rec: sonId, sys: 117, dia: 74, hr: 69, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.0, h: 176, lvl: 'normal', note: 'Đo đầu năm học', daysAgo: 330 },
+
+      // --- 4.6. Con gái út Đào Quỳnh Anh (16 tuổi - Phụ thuộc - Hen phế quản nhẹ - 18 mốc đo) ---
+      { mem: daughterMemId, rec: dadId, sys: 104, dia: 66, hr: 76, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 46.0, h: 158, lvl: 'normal', note: 'Thở êm, SpO2 99%, không khò khè', daysAgo: 0 },
+      { mem: daughterMemId, rec: momId, sys: 105, dia: 65, hr: 78, glu: 4.8, gState: 'fasting', temp: 36.7, spo2: 99, w: 46.0, h: 158, lvl: 'normal', note: 'Kiểm tra sức khỏe trước khi đi học', daysAgo: 3 },
+      { mem: daughterMemId, rec: dadId, sys: 103, dia: 64, hr: 77, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.9, h: 158, lvl: 'normal', note: 'Duy trì xịt dự phòng Seretide đều đặn', daysAgo: 6 },
+      { mem: daughterMemId, rec: momId, sys: 106, dia: 67, hr: 80, glu: 4.8, gState: 'fasting', temp: 36.7, spo2: 98, w: 45.8, h: 158, lvl: 'normal', note: 'Đo kiểm tra 2 tuần trước', daysAgo: 14 },
+      { mem: daughterMemId, rec: dadId, sys: 108, dia: 68, hr: 96, glu: 5.0, gState: 'fasting', temp: 37.8, spo2: 94, w: 45.8, h: 158, lvl: 'warning', note: 'Cơn khò khè nhẹ lúc giao mùa, SpO2 94%, đã xịt cắt cơn Ventolin', daysAgo: 22 },
+      { mem: daughterMemId, rec: momId, sys: 104, dia: 65, hr: 79, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.6, h: 158, lvl: 'normal', note: 'Hô hấp ổn định trở lại sau 3 ngày', daysAgo: 35 },
+      { mem: daughterMemId, rec: dadId, sys: 102, dia: 65, hr: 80, glu: 4.8, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.5, h: 158, lvl: 'normal', note: 'Tái khám định kỳ tại BV Nhi Đồng 2, phổi thông khí tốt', daysAgo: 90 },
+      { mem: daughterMemId, rec: momId, sys: 103, dia: 64, hr: 78, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.0, h: 157, lvl: 'normal', note: 'Kiểm tra sức khỏe học kỳ trước (tăng 1cm chiều cao)', daysAgo: 180 },
+      { mem: daughterMemId, rec: dadId, sys: 101, dia: 63, hr: 80, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 44.2, h: 156, lvl: 'normal', note: 'Kiểm tra sức khỏe đầu năm (tăng trưởng tốt)', daysAgo: 345 },
+    ];
+
+    // Mỗi người chỉ theo dõi thường xuyên MỘT chỉ số chính theo bệnh nền, mỗi lần đo chỉ một loại:
+    // Ông Tuân (THA + ĐTĐ): huyết áp và đường huyết; Bé Quỳnh Anh (hen): SpO2; những người còn lại: huyết áp.
+    // Cân nặng ghi thưa (1/4 số lần đo), nhiệt độ chỉ ghi khi sốt, chiều cao ghi lần đầu hoặc khi thay đổi.
+    const PRIMARY = { [grandpaId]: ['bp', 'glu'], [daughterMemId]: ['spo2'] };
+    const lastHeight = new Map();
+    const countByMember = new Map();
+    let vitalRows = 0;
+    for (const v of [...vitalsDataset].sort((x, y) => y.daysAgo - x.daysAgo)) {
+      const mDate = new Date(now.getTime() - v.daysAgo * 86400000 - (v.daysAgo % 3) * 3600000);
+      const kinds = PRIMARY[v.mem] || ['bp'];
+      const idx = countByMember.get(v.mem) || 0;
+      countByMember.set(v.mem, idx + 1);
+      const m = {};
+      if (kinds.includes('bp')) Object.assign(m, { sys: v.sys, dia: v.dia });
+      if (kinds.includes('glu')) Object.assign(m, { glu: v.glu, state: v.gState });
+      if (kinds.includes('spo2')) m.spo2 = v.spo2;
+      if (v.temp >= 37.5) m.temp = v.temp;
+      if (idx % 4 === 0) m.weight = v.w;
+      const includeHeight = lastHeight.get(v.mem) !== v.h;
+      if (includeHeight) { lastHeight.set(v.mem, v.h); m.height = v.h; }
+      const ids = await insertSplitVital(client, { mem: v.mem, rec: v.rec, note: v.note, at: mDate, v: m, includeHeight });
+      vitalRows += ids.length;
+    }
+    console.log(`   → ${vitalsDataset.length} lần đo, ${vitalRows} bản ghi sinh hiệu (mỗi bản ghi một loại chỉ số)`);
+
+}
+
 async function seedMaster() {
   console.log('🚀 Bắt đầu nạp MASTER DATA quy mô lớn (12 tháng) cho gia đình 3 thế hệ...');
   const client = new Client({
@@ -206,118 +328,8 @@ async function seedMaster() {
     await client.query('DELETE FROM vaccine_schedules WHERE family_member_id = ANY($1::uuid[])', [officialMemberIds]);
     await client.query('DELETE FROM ai_conversations WHERE user_id = ANY($1::uuid[])', [[dadId, momId, sonId]]);
 
-    // 4. CHỈ SỐ SINH HIỆU QUY MÔ LỚN (120+ BẢN GHI TRẢI DÀI 12 THÁNG CHO CẢ 6 THÀNH VIÊN)
-    console.log('4. Nạp hơn 120 bản ghi chỉ số sinh hiệu 12 tháng cho 6 thành viên...');
+    await seedBaselineVitals(client, { grandpaId, grandmaId, dadMemId, momMemId, sonMemId, daughterMemId, dadId, momId, sonId });
     const now = new Date();
-
-    const vitalsDataset = [
-      // --- 4.1. Ông ngoại Hoàng Văn Tuân (72 tuổi - Tăng huyết áp độ 2 & ĐTĐ Type 2 - 28 mốc đo trong 360 ngày) ---
-      { mem: grandpaId, rec: dadId, sys: 132, dia: 82, hr: 73, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đo sau uống thuốc Amlodipine 1 giờ, huyết áp ổn định', daysAgo: 0 },
-      { mem: grandpaId, rec: dadId, sys: 135, dia: 84, hr: 75, glu: 6.3, gState: 'fasting', temp: 36.7, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đo sáng sớm lúc đói', daysAgo: 1 },
-      { mem: grandpaId, rec: momId, sys: 128, dia: 79, hr: 72, glu: 5.8, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.1, h: 165, lvl: 'normal', note: 'Ngủ ngon giấc, huyết áp rất tốt', daysAgo: 2 },
-      { mem: grandpaId, rec: dadId, sys: 142, dia: 88, hr: 78, glu: 6.8, gState: 'after_meal', temp: 36.7, spo2: 96, w: 62.1, h: 165, lvl: 'warning', note: 'Huyết áp hơi tăng nhẹ sau đi bộ buổi chiều', daysAgo: 3 },
-      { mem: grandpaId, rec: dadId, sys: 136, dia: 85, hr: 74, glu: 6.2, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ buổi sáng', daysAgo: 4 },
-      { mem: grandpaId, rec: momId, sys: 130, dia: 80, hr: 71, glu: 5.9, gState: 'fasting', temp: 36.5, spo2: 98, w: 62.2, h: 165, lvl: 'warning', note: 'Sau ăn sáng nhẹ nhàng', daysAgo: 5 },
-      { mem: grandpaId, rec: dadId, sys: 168, dia: 102, hr: 90, glu: 9.8, gState: 'fasting', temp: 36.9, spo2: 95, w: 62.3, h: 165, lvl: 'danger', note: 'Cơn tăng huyết áp kèm hoa mắt chóng mặt, đã uống thuốc hạ áp và nghỉ ngơi', daysAgo: 7 },
-      { mem: grandpaId, rec: dadId, sys: 145, dia: 90, hr: 80, glu: 7.4, gState: 'after_meal', temp: 36.7, spo2: 96, w: 62.3, h: 165, lvl: 'warning', note: 'Theo dõi sát sau đợt tăng áp hôm qua', daysAgo: 10 },
-      { mem: grandpaId, rec: momId, sys: 134, dia: 83, hr: 74, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.1, h: 165, lvl: 'warning', note: 'Huyết áp đã về mức kiểm soát', daysAgo: 14 },
-      { mem: grandpaId, rec: dadId, sys: 129, dia: 78, hr: 72, glu: 5.7, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.0, h: 165, lvl: 'normal', note: 'Chỉ số đẹp, duy trì ăn nhạt', daysAgo: 20 },
-      { mem: grandpaId, rec: dadId, sys: 138, dia: 86, hr: 76, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ 1 tháng trước', daysAgo: 30 },
-      { mem: grandpaId, rec: momId, sys: 133, dia: 82, hr: 73, glu: 6.0, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.3, h: 165, lvl: 'warning', note: 'Đo kiểm tra giữa tháng', daysAgo: 45 },
-      { mem: grandpaId, rec: dadId, sys: 140, dia: 88, hr: 77, glu: 7.1, gState: 'fasting', temp: 36.7, spo2: 96, w: 62.4, h: 165, lvl: 'danger', note: 'Tái khám định kỳ 2 tháng trước tại BV Tim Tâm Đức', daysAgo: 60 },
-      { mem: grandpaId, rec: dadId, sys: 132, dia: 84, hr: 72, glu: 6.3, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.1, h: 165, lvl: 'warning', note: 'Chỉ số đo sáng 3 tháng trước', daysAgo: 90 },
-      { mem: grandpaId, rec: dadId, sys: 162, dia: 96, hr: 85, glu: 8.6, gState: 'fasting', temp: 36.8, spo2: 96, w: 62.5, h: 165, lvl: 'danger', note: 'Trời trở lạnh đột ngột, huyết áp tăng cao ban đêm', daysAgo: 120 },
-      { mem: grandpaId, rec: momId, sys: 136, dia: 84, hr: 75, glu: 6.4, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.3, h: 165, lvl: 'warning', note: 'Đo định kỳ 5 tháng trước', daysAgo: 150 },
-      { mem: grandpaId, rec: dadId, sys: 134, dia: 85, hr: 74, glu: 6.4, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.2, h: 165, lvl: 'warning', note: 'Đo định kỳ 6 tháng trước', daysAgo: 180 },
-      { mem: grandpaId, rec: dadId, sys: 139, dia: 87, hr: 76, glu: 6.7, gState: 'fasting', temp: 36.7, spo2: 97, w: 62.4, h: 165, lvl: 'warning', note: 'Kiểm tra sức khỏe mùa hè', daysAgo: 210 },
-      { mem: grandpaId, rec: momId, sys: 131, dia: 81, hr: 72, glu: 6.1, gState: 'fasting', temp: 36.6, spo2: 98, w: 62.1, h: 165, lvl: 'warning', note: 'Sức khỏe ổn định 8 tháng trước', daysAgo: 240 },
-      { mem: grandpaId, rec: dadId, sys: 137, dia: 85, hr: 75, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Tái khám 10 tháng trước', daysAgo: 300 },
-      { mem: grandpaId, rec: dadId, sys: 135, dia: 85, hr: 74, glu: 6.5, gState: 'fasting', temp: 36.6, spo2: 97, w: 62.0, h: 165, lvl: 'warning', note: 'Đợt đo đầu năm tại BV Thống Nhất', daysAgo: 355 },
-
-      // --- 4.2. Bà ngoại Nguyễn Thị Len (69 tuổi - Thoái hóa khớp gối & Loãng xương - 18 mốc đo) ---
-      { mem: grandmaId, rec: momId, sys: 124, dia: 78, hr: 71, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.5, h: 155, lvl: 'normal', note: 'Huyết áp tốt, khớp gối bớt mỏi sau khi tập vật lý trị liệu', daysAgo: 0 },
-      { mem: grandmaId, rec: dadId, sys: 126, dia: 79, hr: 72, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.5, h: 155, lvl: 'normal', note: 'Đo sau khi uống Calci D3 và đi bộ nhẹ', daysAgo: 2 },
-      { mem: grandmaId, rec: momId, sys: 122, dia: 76, hr: 70, glu: 5.2, gState: 'fasting', temp: 36.5, spo2: 99, w: 54.6, h: 155, lvl: 'normal', note: 'Ngủ sâu giấc, tinh thần thoải mái', daysAgo: 4 },
-      { mem: grandmaId, rec: dadId, sys: 132, dia: 83, hr: 75, glu: 5.6, gState: 'after_meal', temp: 36.7, spo2: 98, w: 54.7, h: 155, lvl: 'warning', note: 'Đau mỏi gối nhẹ khi mưa lạnh', daysAgo: 6 },
-      { mem: grandmaId, rec: momId, sys: 125, dia: 78, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 54.8, h: 155, lvl: 'normal', note: 'Đo kiểm tra tuần trước', daysAgo: 12 },
-      { mem: grandmaId, rec: dadId, sys: 135, dia: 85, hr: 76, glu: 5.7, gState: 'fasting', temp: 36.7, spo2: 97, w: 55.0, h: 155, lvl: 'warning', note: 'Khớp gối hơi sưng đau khi trời lạnh', daysAgo: 20 },
-      { mem: grandmaId, rec: dadId, sys: 128, dia: 80, hr: 73, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.0, h: 155, lvl: 'warning', note: 'Kiểm tra định kỳ 1 tháng trước', daysAgo: 30 },
-      { mem: grandmaId, rec: momId, sys: 126, dia: 78, hr: 71, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.1, h: 155, lvl: 'normal', note: 'Đo định kỳ 2 tháng trước', daysAgo: 60 },
-      { mem: grandmaId, rec: dadId, sys: 140, dia: 88, hr: 78, glu: 5.8, gState: 'fasting', temp: 36.7, spo2: 97, w: 55.2, h: 155, lvl: 'warning', note: 'Đau khớp gối khi trở trời 3 tháng trước', daysAgo: 90 },
-      { mem: grandmaId, rec: momId, sys: 127, dia: 79, hr: 73, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.4, h: 155, lvl: 'normal', note: 'Đo định kỳ 5 tháng trước', daysAgo: 150 },
-      { mem: grandmaId, rec: dadId, sys: 128, dia: 82, hr: 74, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.5, h: 155, lvl: 'warning', note: 'Tái khám 6 tháng trước tại BV Chấn thương Chỉnh hình', daysAgo: 180 },
-      { mem: grandmaId, rec: dadId, sys: 125, dia: 78, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.6, spo2: 98, w: 55.8, h: 155, lvl: 'normal', note: 'Kiểm tra sức khỏe 9 tháng trước', daysAgo: 270 },
-      { mem: grandmaId, rec: dadId, sys: 129, dia: 80, hr: 74, glu: 5.5, gState: 'fasting', temp: 36.6, spo2: 98, w: 56.0, h: 155, lvl: 'warning', note: 'Khám định kỳ đầu năm', daysAgo: 350 },
-
-      // --- 4.3. Ba Đào Trọng Khương (46 tuổi - Trưởng nhóm - Rối loạn mỡ máu & Gout - 20 mốc đo) ---
-      { mem: dadMemId, rec: dadId, sys: 122, dia: 78, hr: 70, glu: 5.2, gState: 'fasting', temp: 36.6, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Đo sau chạy bộ buổi sáng 5km, duy trì ăn giảm đạm purin', daysAgo: 0 },
-      { mem: dadMemId, rec: dadId, sys: 124, dia: 79, hr: 72, glu: 5.3, gState: 'fasting', temp: 36.7, spo2: 99, w: 74.0, h: 172, lvl: 'normal', note: 'Chỉ số buổi sáng trước khi đi làm', daysAgo: 1 },
-      { mem: dadMemId, rec: dadId, sys: 126, dia: 80, hr: 74, glu: 5.4, gState: 'fasting', temp: 36.6, spo2: 98, w: 74.1, h: 172, lvl: 'warning', note: 'Hơi căng thẳng công việc cuối tuần', daysAgo: 3 },
-      { mem: dadMemId, rec: dadId, sys: 120, dia: 76, hr: 68, glu: 5.1, gState: 'fasting', temp: 36.6, spo2: 99, w: 74.2, h: 172, lvl: 'normal', note: 'Thể lực rất tốt sau tập thể thao', daysAgo: 5 },
-      { mem: dadMemId, rec: dadId, sys: 125, dia: 79, hr: 71, glu: 5.3, gState: 'fasting', temp: 36.7, spo2: 99, w: 74.3, h: 172, lvl: 'normal', note: 'Đo kiểm tra tuần trước', daysAgo: 7 },
-      { mem: dadMemId, rec: dadId, sys: 128, dia: 82, hr: 75, glu: 5.5, gState: 'fasting', temp: 36.7, spo2: 98, w: 74.4, h: 172, lvl: 'warning', note: 'Đo định kỳ 2 tuần trước', daysAgo: 14 },
-      { mem: dadMemId, rec: dadId, sys: 127, dia: 81, hr: 74, glu: 5.6, gState: 'fasting', temp: 36.8, spo2: 98, w: 74.5, h: 172, lvl: 'warning', note: 'Kiểm tra sức khỏe định kỳ tháng trước', daysAgo: 30 },
-      { mem: dadMemId, rec: dadId, sys: 129, dia: 83, hr: 76, glu: 5.7, gState: 'fasting', temp: 36.7, spo2: 98, w: 75.0, h: 172, lvl: 'warning', note: 'Đo trước đợt tái khám mỡ máu BV ĐHYD', daysAgo: 60 },
-      { mem: dadMemId, rec: dadId, sys: 131, dia: 84, hr: 78, glu: 5.8, gState: 'fasting', temp: 36.7, spo2: 98, w: 75.4, h: 172, lvl: 'warning', note: 'Đo 3 tháng trước, bắt đầu giảm cân', daysAgo: 90 },
-      { mem: dadMemId, rec: dadId, sys: 132, dia: 86, hr: 80, glu: 6.0, gState: 'fasting', temp: 36.8, spo2: 98, w: 76.0, h: 172, lvl: 'warning', note: 'Huyết áp hơi tăng sau đợt công tác, Acid Uric 480 umol/L', daysAgo: 180 },
-      { mem: dadMemId, rec: dadId, sys: 134, dia: 87, hr: 81, glu: 6.0, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.2, h: 172, lvl: 'warning', note: 'Kiểm tra 9 tháng trước', daysAgo: 270 },
-      { mem: dadMemId, rec: dadId, sys: 135, dia: 88, hr: 82, glu: 6.1, gState: 'fasting', temp: 36.7, spo2: 98, w: 76.5, h: 172, lvl: 'warning', note: 'Đợt khám phát hiện rối loạn lipid máu 1 năm trước', daysAgo: 360 },
-
-      // --- 4.4. Mẹ Hoàng Thanh Tâm (43 tuổi - Phó nhóm - Viêm dạ dày & Thiếu máu nhẹ - 18 mốc đo) ---
-      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 70, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Sinh hiệu bình thường, dạ dày êm sau đợt uống thuốc', daysAgo: 0 },
-      { mem: momMemId, rec: momId, sys: 110, dia: 70, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Đo sau bữa sáng, bổ sung viên sắt Fumafer', daysAgo: 2 },
-      { mem: momMemId, rec: momId, sys: 114, dia: 73, hr: 71, glu: 5.1, gState: 'fasting', temp: 36.5, spo2: 99, w: 53.1, h: 161, lvl: 'normal', note: 'Sức khỏe tốt, tập Yoga 45 phút', daysAgo: 4 },
-      { mem: momMemId, rec: momId, sys: 108, dia: 68, hr: 76, glu: 4.8, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.9, h: 161, lvl: 'normal', note: 'Hơi mệt nhẹ do thức khuya làm việc', daysAgo: 7 },
-      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 74, glu: 5.1, gState: 'fasting', temp: 36.7, spo2: 99, w: 53.2, h: 161, lvl: 'normal', note: 'Đo định kỳ 2 tuần trước', daysAgo: 15 },
-      { mem: momMemId, rec: momId, sys: 111, dia: 71, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 53.0, h: 161, lvl: 'normal', note: 'Đo định kỳ 1 tháng trước', daysAgo: 30 },
-      { mem: momMemId, rec: momId, sys: 106, dia: 67, hr: 78, glu: 4.7, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.6, h: 161, lvl: 'normal', note: 'Đợt đau thượng vị trước khi khám BV Gia Định', daysAgo: 45 },
-      { mem: momMemId, rec: momId, sys: 112, dia: 72, hr: 73, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.8, h: 161, lvl: 'normal', note: 'Đo định kỳ 2 tháng trước', daysAgo: 60 },
-      { mem: momMemId, rec: momId, sys: 113, dia: 74, hr: 72, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.7, h: 161, lvl: 'normal', note: 'Đo định kỳ 3 tháng trước', daysAgo: 90 },
-      { mem: momMemId, rec: momId, sys: 108, dia: 68, hr: 78, glu: 4.8, gState: 'fasting', temp: 36.5, spo2: 98, w: 52.0, h: 161, lvl: 'normal', note: 'Kiểm tra sức khỏe 6 tháng trước', daysAgo: 180 },
-      { mem: momMemId, rec: momId, sys: 110, dia: 70, hr: 74, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 52.5, h: 161, lvl: 'normal', note: 'Khám sức khỏe đầu năm', daysAgo: 340 },
-
-      // --- 4.5. Con trai Đào Trọng Duy (22 tuổi - Thành viên - Viêm mũi dị ứng - 16 mốc đo) ---
-      { mem: sonMemId, rec: sonId, sys: 116, dia: 74, hr: 66, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Thể lực rất tốt sau buổi bơi lội 1000m', daysAgo: 0 },
-      { mem: sonMemId, rec: sonId, sys: 118, dia: 75, hr: 68, glu: 4.9, gState: 'fasting', temp: 36.7, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Đo sau tập gym buổi chiều', daysAgo: 2 },
-      { mem: sonMemId, rec: sonId, sys: 115, dia: 73, hr: 67, glu: 4.8, gState: 'fasting', temp: 36.6, spo2: 99, w: 66.1, h: 176, lvl: 'normal', note: 'Bình thường, không còn nghẹt mũi', daysAgo: 5 },
-      { mem: sonMemId, rec: sonId, sys: 120, dia: 78, hr: 82, glu: 5.0, gState: 'fasting', temp: 38.1, spo2: 98, w: 66.2, h: 176, lvl: 'warning', note: 'Sốt nhẹ 38.1°C kèm viêm mũi dị ứng chuyển mùa', daysAgo: 10 },
-      { mem: sonMemId, rec: sonId, sys: 117, dia: 74, hr: 69, glu: 4.9, gState: 'fasting', temp: 36.7, spo2: 99, w: 66.0, h: 176, lvl: 'normal', note: 'Đo kiểm tra 3 tuần trước', daysAgo: 21 },
-      { mem: sonMemId, rec: sonId, sys: 115, dia: 72, hr: 72, glu: 5.0, gState: 'fasting', temp: 37.2, spo2: 99, w: 65.5, h: 176, lvl: 'normal', note: 'Hắt hơi sổ mũi do ngồi phòng máy lạnh, đã xịt Fluticasone', daysAgo: 45 },
-      { mem: sonMemId, rec: sonId, sys: 116, dia: 74, hr: 68, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.8, h: 176, lvl: 'normal', note: 'Khám sức khỏe sinh viên 3 tháng trước', daysAgo: 90 },
-      { mem: sonMemId, rec: sonId, sys: 118, dia: 75, hr: 70, glu: 5.0, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.2, h: 176, lvl: 'normal', note: 'Đo định kỳ 6 tháng trước', daysAgo: 180 },
-      { mem: sonMemId, rec: sonId, sys: 117, dia: 74, hr: 69, glu: 4.9, gState: 'fasting', temp: 36.6, spo2: 99, w: 65.0, h: 176, lvl: 'normal', note: 'Đo đầu năm học', daysAgo: 330 },
-
-      // --- 4.6. Con gái út Đào Quỳnh Anh (16 tuổi - Phụ thuộc - Hen phế quản nhẹ - 18 mốc đo) ---
-      { mem: daughterMemId, rec: dadId, sys: 104, dia: 66, hr: 76, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 46.0, h: 158, lvl: 'normal', note: 'Thở êm, SpO2 99%, không khò khè', daysAgo: 0 },
-      { mem: daughterMemId, rec: momId, sys: 105, dia: 65, hr: 78, glu: 4.8, gState: 'fasting', temp: 36.7, spo2: 99, w: 46.0, h: 158, lvl: 'normal', note: 'Kiểm tra sức khỏe trước khi đi học', daysAgo: 3 },
-      { mem: daughterMemId, rec: dadId, sys: 103, dia: 64, hr: 77, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.9, h: 158, lvl: 'normal', note: 'Duy trì xịt dự phòng Seretide đều đặn', daysAgo: 6 },
-      { mem: daughterMemId, rec: momId, sys: 106, dia: 67, hr: 80, glu: 4.8, gState: 'fasting', temp: 36.7, spo2: 98, w: 45.8, h: 158, lvl: 'normal', note: 'Đo kiểm tra 2 tuần trước', daysAgo: 14 },
-      { mem: daughterMemId, rec: dadId, sys: 108, dia: 68, hr: 96, glu: 5.0, gState: 'fasting', temp: 37.8, spo2: 94, w: 45.8, h: 158, lvl: 'warning', note: 'Cơn khò khè nhẹ lúc giao mùa, SpO2 94%, đã xịt cắt cơn Ventolin', daysAgo: 22 },
-      { mem: daughterMemId, rec: momId, sys: 104, dia: 65, hr: 79, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.6, h: 158, lvl: 'normal', note: 'Hô hấp ổn định trở lại sau 3 ngày', daysAgo: 35 },
-      { mem: daughterMemId, rec: dadId, sys: 102, dia: 65, hr: 80, glu: 4.8, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.5, h: 158, lvl: 'normal', note: 'Tái khám định kỳ tại BV Nhi Đồng 2, phổi thông khí tốt', daysAgo: 90 },
-      { mem: daughterMemId, rec: momId, sys: 103, dia: 64, hr: 78, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 45.0, h: 157, lvl: 'normal', note: 'Kiểm tra sức khỏe học kỳ trước (tăng 1cm chiều cao)', daysAgo: 180 },
-      { mem: daughterMemId, rec: dadId, sys: 101, dia: 63, hr: 80, glu: 4.7, gState: 'fasting', temp: 36.6, spo2: 99, w: 44.2, h: 156, lvl: 'normal', note: 'Kiểm tra sức khỏe đầu năm (tăng trưởng tốt)', daysAgo: 345 },
-    ];
-
-    // Mỗi lần đo được tách thành các bản ghi một loại chỉ số, giống cách nhập trên ứng dụng;
-    // chiều cao chỉ ghi ở lần đo cũ nhất hoặc khi thay đổi
-    const lastHeight = new Map();
-    let vitalRows = 0;
-    for (const v of [...vitalsDataset].sort((x, y) => y.daysAgo - x.daysAgo)) {
-      const mDate = new Date(now.getTime() - v.daysAgo * 86400000 - (v.daysAgo % 3) * 3600000);
-      const includeHeight = lastHeight.get(v.mem) !== v.h;
-      if (includeHeight) lastHeight.set(v.mem, v.h);
-      const ids = await insertSplitVital(client, {
-        mem: v.mem,
-        rec: v.rec,
-        note: v.note,
-        at: mDate,
-        v: { sys: v.sys, dia: v.dia, hr: v.hr, glu: v.glu, state: v.gState, temp: v.temp, spo2: v.spo2, weight: v.w, height: v.h },
-        includeHeight,
-      });
-      vitalRows += ids.length;
-    }
-    console.log(`   → ${vitalsDataset.length} lần đo, ${vitalRows} bản ghi sinh hiệu (mỗi bản ghi một loại chỉ số)`);
 
     // 5. HỒ SƠ BỆNH ÁN, ĐƠN THUỐC & CHI PHÍ Y TẾ LIÊN KẾT (18 BỆNH ÁN QUA CÁC THÁNG)
     console.log('5. Nạp 18 hồ sơ khám bệnh, đơn thuốc và hóa đơn viện phí liên kết...');
@@ -936,4 +948,39 @@ async function seedMaster() {
   }
 }
 
-seedMaster();
+/** --vitals-only: chỉ xoá và nạp lại sinh hiệu của 6 thành viên demo, giữ nguyên mọi dữ liệu khác */
+async function seedVitalsOnly() {
+  const client = new Client({ connectionString, ssl: { rejectUnauthorized: false } });
+  try {
+    await client.connect();
+    const U = Object.fromEntries(
+      (await client.query('SELECT id, email FROM users WHERE email = ANY($1)', [['ba.khuong@familyhealth.vn', 'me.tam@familyhealth.vn', 'trongduysv7@gmail.com']])).rows.map((r) => [r.email, r.id])
+    );
+    const fam = (await client.query("SELECT id FROM families WHERE invite_code = 'FH8888'")).rows[0];
+    if (!fam) throw new Error('Chưa có gia đình demo, hãy chạy npm run seed trước.');
+    const M = Object.fromEntries(
+      (await client.query('SELECT id, display_name FROM family_members WHERE family_id = $1', [fam.id])).rows.map((r) => [r.display_name, r.id])
+    );
+    const ids = {
+      grandpaId: M['Hoàng Văn Tuân'], grandmaId: M['Nguyễn Thị Len'], dadMemId: M['Đào Trọng Khương'],
+      momMemId: M['Hoàng Thanh Tâm'], sonMemId: M['Đào Trọng Duy'], daughterMemId: M['Đào Quỳnh Anh'],
+      dadId: U['ba.khuong@familyhealth.vn'], momId: U['me.tam@familyhealth.vn'], sonId: U['trongduysv7@gmail.com'],
+    };
+    for (const [k, v] of Object.entries(ids)) if (!v) throw new Error(`Thiếu ${k} trong dữ liệu demo.`);
+    const memberIds = [ids.grandpaId, ids.grandmaId, ids.dadMemId, ids.momMemId, ids.sonMemId, ids.daughterMemId];
+    await client.query('BEGIN');
+    const del = await client.query('DELETE FROM vital_signs WHERE family_member_id = ANY($1::uuid[])', [memberIds]);
+    console.log(`🧹 Đã xoá ${del.rowCount} bản ghi sinh hiệu cũ của 6 thành viên demo.`);
+    await seedBaselineVitals(client, ids);
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('❌ Lỗi nạp sinh hiệu:', err.message);
+    process.exitCode = 1;
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
+if (process.argv.includes('--vitals-only')) seedVitalsOnly();
+else seedMaster();

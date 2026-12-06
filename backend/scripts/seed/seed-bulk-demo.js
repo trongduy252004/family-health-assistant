@@ -29,6 +29,8 @@ const path = require('path');
 dotenv.config({ path: path.join(__dirname, '..', '..', '.env') });
 
 const TAG = '[DEMO+]';
+// --vitals-only: chỉ nạp lại phần sinh hiệu, giữ nguyên lịch nhắc, mũi tiêm, bệnh án...
+const VITALS_ONLY = process.argv.includes('--vitals-only');
 const DAY = 86400000;
 
 // Bộ sinh số ngẫu nhiên có seed cố định → dữ liệu giống nhau mỗi lần chạy
@@ -124,7 +126,7 @@ async function main() {
       );
     }
     // Dọn dữ liệu demo của lần chạy trước
-    for (const t of ['vital_signs', 'reminders', 'vaccine_schedules']) {
+    for (const t of VITALS_ONLY ? ['vital_signs'] : ['vital_signs', 'reminders', 'vaccine_schedules']) {
       await client.query(`DELETE FROM ${t} WHERE id IN (SELECT row_id FROM demo_seed_rows WHERE table_name = $1)`, [t]);
       await client.query(`DELETE FROM demo_seed_rows WHERE table_name = $1`, [t]);
     }
@@ -145,55 +147,54 @@ async function main() {
     for (let d = DAYS; d >= 0; d--) {
       const t = (DAYS - d) / DAYS; // 0 → 1 theo thời gian
 
-      // --- Ông Tuân: THA + ĐTĐ type 2. 3 tuần gần đây huyết áp tăng dần, đường huyết dao động, 1 lần hạ đường huyết
+      // Mỗi người chỉ theo dõi thường xuyên MỘT chỉ số chính theo bệnh nền; mỗi lần đo chỉ một loại.
+      // Cân nặng ghi thưa (khoảng 4 tuần/lần), chiều cao chỉ ghi lần đầu.
+
+      // --- Ông Tuân: THA + ĐTĐ type 2 → huyết áp (chính) và đường huyết. 3 tuần gần đây huyết áp tăng dần, 1 lần hạ đường huyết
       if (d <= 21) {
         const k = (21 - d) / 21;
-        push(ong, dadId, d, 6, 30, { sys: around(132 + 20 * k, 4), dia: around(82 + 8 * k, 3), hr: around(76 + 4 * k, 3) }, 'Đo sáng ngủ dậy (ông kêu hơi nhức đầu)');
-        push(ong, momId, d, 20, 0, { sys: around(136 + 18 * k, 5), dia: around(84 + 7 * k, 3), hr: around(78, 3) }, 'Đo tối trước khi ngủ');
+        push(ong, dadId, d, 6, 30, { sys: around(132 + 20 * k, 4), dia: around(82 + 8 * k, 3) }, 'Đo sáng ngủ dậy (ông kêu hơi nhức đầu)');
+        push(ong, momId, d, 20, 0, { sys: around(136 + 18 * k, 5), dia: around(84 + 7 * k, 3) }, 'Đo tối trước khi ngủ');
       } else if (chance(0.75)) {
-        push(ong, dadId, d, 6, 30, { sys: around(131, 5), dia: around(81, 3), hr: around(74, 3) }, 'Đo sáng ngủ dậy');
+        push(ong, dadId, d, 6, 30, { sys: around(131, 5), dia: around(81, 3) }, 'Đo sáng ngủ dậy');
       }
       if (d === 9) {
-        push(ong, momId, d, 10, 15, { glu: 64, state: 'random', hr: 96 }, 'Run tay, vã mồ hôi trước bữa trưa — đã cho uống nước đường');
+        push(ong, momId, d, 10, 15, { glu: 64, state: 'random' }, 'Run tay, vã mồ hôi trước bữa trưa — đã cho uống nước đường');
       } else if (chance(0.8)) {
         const base = d <= 30 ? 142 : 128;
         push(ong, dadId, d, 6, 0, { glu: Math.max(75, around(base, d <= 30 ? 26 : 9)), state: 'fasting' }, 'Đường huyết lúc đói');
       }
-      if (d % 4 === 0) push(ong, dadId, d, 21, 0, { glu: around(176, 22), state: 'after_meal' }, 'Đường huyết 2 giờ sau ăn tối');
-      if (d % 3 === 0) push(ong, dadId, d, 7, 0, { spo2: around(96, 0.8), temp: around(36.6, 0.15, 1) }, 'Kiểm tra SpO2 & nhiệt độ');
-      if (d % 7 === 0) push(ong, dadId, d, 7, 15, { weight: around(62.4 - 0.4 * t, 0.15, 1), height: 165 }, 'Cân buổi sáng');
+      if (d % 28 === 0) push(ong, dadId, d, 7, 15, { weight: around(62.4 - 0.4 * t, 0.15, 1), height: 165 }, 'Cân buổi sáng');
 
-      // --- Bà Len: ổn định, huyết áp tốt
-      if (chance(0.6)) push(ba, momId, d, 7, 0, { sys: around(125, 4), dia: around(78, 3), hr: around(72, 3) }, 'Đo sau tập dưỡng sinh');
-      if (d % 3 === 0) push(ba, momId, d, 6, 30, { glu: around(98, 6), state: 'fasting', spo2: around(98, 0.6) }, 'Kiểm tra định kỳ');
-      if (d % 10 === 0) push(ba, dadId, d, 7, 10, { weight: around(55, 0.2, 1), height: 155 }, 'Cân định kỳ');
+      // --- Bà Len: huyết áp ổn định
+      if (chance(0.6)) push(ba, momId, d, 7, 0, { sys: around(125, 4), dia: around(78, 3) }, 'Đo sau tập dưỡng sinh');
+      if (d % 30 === 0) push(ba, dadId, d, 7, 10, { weight: around(55, 0.2, 1), height: 155 }, 'Cân định kỳ');
 
       // --- Ba Khương: huyết áp CẢI THIỆN dần nhờ tập thể dục, giảm cân 76.5 → 73.2 kg
-      if (chance(0.7)) push(cha, dadId, d, 6, 45, { sys: around(136 - 14 * t, 3), dia: around(88 - 9 * t, 2), hr: around(78 - 8 * t, 2) }, 'Đo sau chạy bộ buổi sáng');
-      if (d % 3 === 0) push(cha, dadId, d, 7, 0, { weight: Math.round((76.5 - 3.3 * t + gauss() * 0.15) * 10) / 10, height: 172 }, 'Cân sau chạy bộ');
-      if (d % 5 === 0) push(cha, dadId, d, 6, 30, { glu: around(101, 5), state: 'fasting' }, 'Đường huyết lúc đói');
+      if (chance(0.7)) push(cha, dadId, d, 6, 45, { sys: around(136 - 14 * t, 3), dia: around(88 - 9 * t, 2) }, 'Đo sau chạy bộ buổi sáng');
+      if (d % 28 === 0) push(cha, dadId, d, 7, 0, { weight: Math.round((76.5 - 3.3 * t + gauss() * 0.15) * 10) / 10, height: 172 }, 'Cân sau chạy bộ');
 
-      // --- Mẹ Tâm: huyết áp thấp-bình thường, ĐỢT SỐT 3-5 ngày trước, nhịp tim nhanh khi sốt
+      // --- Mẹ Tâm: huyết áp thấp-bình thường; ĐỢT SỐT 3-5 ngày trước chỉ đo nhiệt độ
       if (d >= 3 && d <= 5) {
-        push(me, momId, d, 8, 0, { temp: around(38.6, 0.3, 1), hr: around(104, 4), sys: around(108, 3), dia: around(68, 2) }, 'Sốt, đau họng, mệt');
-        push(me, momId, d, 20, 0, { temp: around(38.9, 0.3, 1), hr: around(106, 4) }, 'Sốt về chiều');
+        push(me, momId, d, 8, 0, { temp: around(38.6, 0.3, 1) }, 'Sốt, đau họng, mệt');
+        push(me, momId, d, 20, 0, { temp: around(38.9, 0.3, 1) }, 'Sốt về chiều');
       } else if (chance(0.55)) {
-        push(me, momId, d, 7, 30, { sys: around(110, 4), dia: around(70, 3), hr: around(73, 3) }, 'Đo trước khi đi làm');
+        push(me, momId, d, 7, 30, { sys: around(110, 4), dia: around(70, 3) }, 'Đo trước khi đi làm');
       }
-      if (d % 6 === 0) push(me, momId, d, 7, 40, { weight: around(53, 0.2, 1), height: 161, spo2: around(99, 0.4) }, 'Cân & SpO2');
+      if (d % 30 === 0) push(me, momId, d, 7, 40, { weight: around(53, 0.2, 1), height: 161 }, 'Cân buổi sáng');
 
-      // --- Duy: khỏe mạnh, đo thưa
-      if (d % 3 === 0) push(duy, sonId || dadId, d, 21, 30, { sys: around(117, 3), dia: around(74, 2), hr: around(66, 3) }, 'Đo sau tập gym');
-      if (d % 10 === 0) push(duy, sonId || dadId, d, 7, 0, { weight: around(66 + 0.8 * t, 0.2, 1), height: 176 }, 'Cân buổi sáng');
+      // --- Duy: khỏe mạnh, đo huyết áp thưa
+      if (d % 3 === 0) push(duy, sonId || dadId, d, 21, 30, { sys: around(117, 3), dia: around(74, 2) }, 'Đo sau tập gym');
+      if (d % 30 === 0) push(duy, sonId || dadId, d, 7, 0, { weight: around(66 + 0.8 * t, 0.2, 1), height: 176 }, 'Cân buổi sáng');
 
-      // --- Bé Quỳnh Anh: hen phế quản, SpO2 GIẢM DẦN tuần gần đây (giao mùa)
+      // --- Bé Quỳnh Anh: hen phế quản → SpO2, GIẢM DẦN tuần gần đây (giao mùa)
       if (d <= 8) {
-        push(be, momId, d, 7, 0, { spo2: Math.round(98 - (8 - d) * 0.55 + gauss() * 0.4), hr: around(84 + (8 - d) * 1.5, 3) }, 'Ho đêm, thở khò khè nhẹ');
+        push(be, momId, d, 7, 0, { spo2: Math.round(98 - (8 - d) * 0.55 + gauss() * 0.4) }, 'Ho đêm, thở khò khè nhẹ');
         push(be, dadId, d, 21, 0, { spo2: Math.round(97.5 - (8 - d) * 0.6 + gauss() * 0.4) }, 'Đo trước khi ngủ');
       } else if (chance(0.5)) {
-        push(be, momId, d, 7, 0, { spo2: around(98.4, 0.5), hr: around(80, 3) }, 'Thở êm, không khò khè');
+        push(be, momId, d, 7, 0, { spo2: around(98.4, 0.5) }, 'Thở êm, không khò khè');
       }
-      if (d % 14 === 0) push(be, dadId, d, 18, 0, { weight: around(46 + 0.5 * t, 0.15, 1), height: 158 }, 'Cân & đo chiều cao');
+      if (d % 30 === 0) push(be, dadId, d, 18, 0, { weight: around(46 + 0.5 * t, 0.15, 1), height: 158 }, 'Cân & đo chiều cao');
     }
 
     // Mỗi lần đo được tách thành các bản ghi một loại chỉ số, giống cách nhập trên ứng dụng
@@ -214,6 +215,12 @@ async function main() {
       vitalRows += ids.length;
     }
     console.log(`   → ${vitals.length} lần đo, ${vitalRows} bản ghi sinh hiệu (mỗi bản ghi một loại chỉ số)`);
+
+    if (VITALS_ONLY) {
+      await client.query('COMMIT');
+      console.log('🎉 Đã nạp lại sinh hiệu (--vitals-only).');
+      return;
+    }
 
     // ================================================================ 2. LỊCH UỐNG THUỐC + NHẬT KÝ TUÂN THỦ
     console.log('2. Nạp lịch uống thuốc & nhật ký tuân thủ 60 ngày...');
