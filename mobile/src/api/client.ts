@@ -181,11 +181,22 @@ apiClient.interceptors.response.use(
     const isMutatingAuthRequest =
       originalConfig?.url?.includes('/auth/register') ||
       originalConfig?.url?.includes('/auth/verify-register-otp');
+    const isAiRequest = !!originalConfig?.url?.includes('/ai/');
     const isTimeoutError = error.code === 'ECONNABORTED' || /timeout/i.test(error.message || '');
+    // 503 do chính backend trả về (AI quá tải, mất kết nối DB, máy chủ thư bận...) luôn có JSON kèm `message`.
+    // Đó là lỗi nghiệp vụ, máy chủ vẫn sống: không được chuyển sang máy chủ khác, nếu không token đang dùng
+    // sẽ bị máy chủ kia từ chối và mọi màn hình sau đó đều lỗi xác thực.
+    const responseData = error.response?.data as { message?: unknown; request_id?: unknown } | undefined;
+    const isBackendAppError =
+      !!responseData &&
+      typeof responseData === 'object' &&
+      typeof responseData.message === 'string' &&
+      responseData.request_id === undefined;
     const isGatewayOrNetworkError =
-      (!error.response && !(isMutatingAuthRequest && isTimeoutError)) ||
+      // Hết giờ chờ ở lệnh gọi AI nghĩa là máy chủ đang xử lý chậm, không phải mất kết nối.
+      (!error.response && !((isMutatingAuthRequest || isAiRequest) && isTimeoutError)) ||
       status === 502 ||
-      status === 503 ||
+      (status === 503 && !isBackendAppError) ||
       status === 504;
 
     if (originalConfig && (isGatewayOrNetworkError || isRouteMissing404)) {
