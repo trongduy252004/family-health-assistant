@@ -301,7 +301,12 @@ async function seedMaster() {
     // Làm sạch dữ liệu cũ của 6 thành viên để nạp bộ dữ liệu lớn 12 tháng chuẩn xác, không bị trùng lặp
     await client.query('DELETE FROM vital_signs WHERE family_member_id = ANY($1::uuid[])', [officialMemberIds]);
     await client.query('DELETE FROM medical_expenses WHERE family_member_id = ANY($1::uuid[])', [officialMemberIds]);
-    await client.query('DELETE FROM health_insurances WHERE family_member_id = ANY($1::uuid[])', [officialMemberIds]);
+    // Bảng health_insurances đã bỏ khỏi schema; chỉ còn trên CSDL cũ nên kiểm tra trước khi đụng tới.
+    const { rows: [insTable] } = await client.query("SELECT to_regclass('public.health_insurances') AS t");
+    const hasInsuranceTable = insTable.t !== null;
+    if (hasInsuranceTable) {
+      await client.query('DELETE FROM health_insurances WHERE family_member_id = ANY($1::uuid[])', [officialMemberIds]);
+    }
     await client.query(
       'DELETE FROM medications WHERE prescription_id IN (SELECT id FROM prescriptions WHERE medical_record_id IN (SELECT id FROM medical_records WHERE family_member_id = ANY($1::uuid[])))',
       [officialMemberIds]
@@ -642,7 +647,7 @@ async function seedMaster() {
       { mem: daughterMemId, code: 'HS4797921009186', hosp: 'Bệnh viện Nhi Đồng 2 TP.HCM', exp: '2029-12-31' },
     ];
 
-    for (const ins of insurances) {
+    for (const ins of hasInsuranceTable ? insurances : []) {
       await client.query(
         `INSERT INTO health_insurances (family_member_id, card_number, registered_hospital, expiry_date)
          VALUES ($1, $2, $3, $4)
