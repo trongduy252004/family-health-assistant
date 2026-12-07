@@ -79,7 +79,6 @@ const initDbSchema = async () => {
         otp_expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
       );
-      ALTER TABLE family_members ADD COLUMN IF NOT EXISTS vaccine_hidden_diseases TEXT[] NOT NULL DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS families (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -104,6 +103,7 @@ const initDbSchema = async () => {
 
       ALTER TABLE family_members ADD COLUMN IF NOT EXISTS date_of_birth DATE;
       ALTER TABLE family_members ADD COLUMN IF NOT EXISTS manager_ids UUID[] DEFAULT '{}';
+      ALTER TABLE family_members ADD COLUMN IF NOT EXISTS vaccine_hidden_diseases TEXT[] NOT NULL DEFAULT '{}';
 
       CREATE TABLE IF NOT EXISTS vital_signs (
         id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
