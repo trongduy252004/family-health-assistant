@@ -1,4 +1,8 @@
-import { Pool } from 'pg';
+import { Pool, types } from 'pg';
+
+// Cột DATE (OID 1082) giữ nguyên dạng 'YYYY-MM-DD'. Mặc định pg đổi thành nửa đêm theo giờ máy chủ:
+// máy chạy giờ VN sẽ gửi '2004-02-24T17:00:00Z' cho ngày 25/02 và app hiển thị/lưu lùi 1 ngày.
+types.setTypeParser(1082, (value: string) => value);
 import dotenv from 'dotenv';
 import crypto from 'crypto';
 import { vaccineDiseaseInfoSeed } from '../data/vaccineDiseaseInfoSeed';
