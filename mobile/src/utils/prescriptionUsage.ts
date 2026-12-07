@@ -69,15 +69,43 @@ export const deriveScheduleFromUsage = (usage?: string, quantity?: string): Usag
     u.match(/\blan\s*(\d+(?:[.,]\d+)?)/) ||
     u.match(/(?:uong|dung|ngam|nhai)\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)\s*(?:vien|goi|ong)/);
   const perDose = perDoseMatch ? toNumber(perDoseMatch[1]) : 0;
+  // "ngày 1 viên", "ngày uống 2 gói": tổng lượng dùng trong ngày (không nói số lần)
+  const dailyAmountMatch = perDayFromText
+    ? null
+    : u.match(/ngay\s*(?:uong|dung)?\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)\s*(?:vien|goi|ong)\b/);
+  const dailyAmount = dailyAmountMatch ? toNumber(dailyAmountMatch[1]) : 0;
 
-  let timesPerDay = slots.length || perDayFromText || 0;
+  // Giờ ghi rõ trong cách dùng: "lúc 20h", "8h30", "20:00", "8 giờ tối"
+  const clockTimes: string[] = [];
+  const clockRe = /(\d{1,2})\s*(?:h(?![a-z])|gio\b)\s*(\d{1,2})?|(\d{1,2}):(\d{2})/g;
+  let cm: RegExpExecArray | null;
+  while ((cm = clockRe.exec(u)) !== null) {
+    let hour = Number(cm[1] ?? cm[3]);
+    const minute = Number(cm[2] ?? cm[4] ?? 0);
+    const after = u.slice(clockRe.lastIndex, clockRe.lastIndex + 8);
+    // Phần câu đứng trước con số, tính từ dấu phẩy/chấm gần nhất
+    const clause = u.slice(0, cm.index).split(/[,.;]/).pop() || '';
+    // "cách 8h", "mỗi 6 giờ", "cách nhau ít nhất 4 giờ", "trong 24h" là khoảng thời gian, không phải giờ uống;
+    // riêng "lúc 20h", "vào 8 giờ" luôn là giờ uống
+    const isClock = /(?:luc|vao)\s*$/.test(clause);
+    if (!isClock && /\b(?:cach|moi|trong|sau|truoc|it nhat|toi thieu)\b/.test(clause)) continue;
+    if (hour < 12 && /^\s*(?:toi|chieu)/.test(after)) hour += 12;
+    if (hour <= 23 && minute <= 59) {
+      clockTimes.push(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
+    }
+  }
+
+  let timesPerDay = clockTimes.length || slots.length || perDayFromText || 0;
+  if (!timesPerDay && dailyAmount > 0 && dailyAmount <= 1) timesPerDay = 1;
   if (!timesPerDay) timesPerDay = /khi (?:sot|dau|can)/.test(u) ? 1 : 2;
   timesPerDay = Math.min(6, Math.max(1, timesPerDay));
 
   // Giờ nhắc
   const SLOT_TIME: Record<string, string> = { morning: '08:00', noon: '12:00', afternoon: '17:00', evening: '20:00' };
   let reminderTimes: string[];
-  if (slots.length > 0) {
+  if (clockTimes.length > 0) {
+    reminderTimes = clockTimes.slice(0, 6);
+  } else if (slots.length > 0) {
     reminderTimes = slots.map((s) => SLOT_TIME[s.key]);
     if (/truoc (?:khi )?ngu/.test(u) && slots.some((s) => s.key === 'evening')) {
       reminderTimes = reminderTimes.map((t) => (t === '20:00' ? '21:30' : t));
@@ -108,7 +136,15 @@ export const deriveScheduleFromUsage = (usage?: string, quantity?: string): Usag
   const total = parseTotalQuantity(quantity);
   const slotSum = slots.reduce((sum, s) => sum + s.amount, 0);
   const asNeeded = /khi (?:sot|dau|can)/.test(u);
-  const perDayAmount = asNeeded ? 0 : slotSum > 0 ? slotSum : perDose > 0 ? perDose * timesPerDay : 0;
+  const perDayAmount = asNeeded
+    ? 0
+    : slotSum > 0
+      ? slotSum
+      : dailyAmount > 0
+        ? dailyAmount
+        : perDose > 0
+          ? perDose * timesPerDay
+          : 0;
   // Chỉ tính khi đơn vị là viên/gói/ống... (không tính cho chai, lọ, tuýp)
   const countable = quantity ? !/chai|lo\b|tuyp|binh|hop\b/.test(normalize(quantity)) : false;
   if (total && perDayAmount > 0 && countable) {
