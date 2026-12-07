@@ -1,6 +1,7 @@
 import { Vibration, Linking, Platform } from 'react-native';
 import { emergencyService } from '../api/emergency.service';
 import { sendReminderSystemNotification } from './notifications';
+import { webVibrate, cancelVibration } from './vibration';
 import { AppNotification } from '../context/NotificationContext';
 
 let Location: any = null;
@@ -23,14 +24,8 @@ let vibrateInterval: any = null;
 export const startHoldVibration = () => {
   try {
     if (Platform.OS === 'web') {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate([100, 100, 100]);
-        vibrateInterval = setInterval(() => {
-          if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            navigator.vibrate([100, 100, 100]);
-          }
-        }, 300);
-      }
+      webVibrate([100, 100, 100]);
+      vibrateInterval = setInterval(() => webVibrate([100, 100, 100]), 300);
     } else {
       Vibration.vibrate([0, 120, 80, 120], true);
     }
@@ -45,7 +40,7 @@ export const stopHoldVibration = () => {
       clearInterval(vibrateInterval);
       vibrateInterval = null;
     }
-    Vibration.cancel();
+    cancelVibration();
   } catch (e) {
     console.warn('Lỗi dừng rung:', e);
   }
@@ -55,9 +50,7 @@ export const triggerSuccessVibration = () => {
   try {
     stopHoldVibration();
     if (Platform.OS === 'web') {
-      if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate([300, 150, 300]);
-      }
+      webVibrate([300, 150, 300]);
     } else {
       Vibration.vibrate([0, 400, 150, 400]);
     }

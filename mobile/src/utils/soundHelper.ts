@@ -1,4 +1,5 @@
 import { Platform, Vibration } from 'react-native';
+import { webVibrate, cancelVibration } from './vibration';
 
 class SoundPlayer {
   private audioCtx: any = null;
@@ -59,8 +60,8 @@ class SoundPlayer {
 
     // Kích hoạt rung điện thoại
     try {
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate([400, 200, 400, 200, 600]);
+      if (Platform.OS === 'web') {
+        webVibrate([400, 200, 400, 200, 600]);
       } else {
         Vibration.vibrate([0, 400, 200, 400, 200, 600], true);
       }
@@ -73,8 +74,8 @@ class SoundPlayer {
     this.intervalId = setInterval(() => {
       this.playChimeTone();
       try {
-        if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.vibrate) {
-          navigator.vibrate([400, 200, 400]);
+        if (Platform.OS === 'web') {
+          webVibrate([400, 200, 400]);
         }
       } catch {}
     }, 1800);
@@ -91,11 +92,7 @@ class SoundPlayer {
     }
 
     try {
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(0);
-      } else {
-        Vibration.cancel();
-      }
+      cancelVibration();
     } catch {}
   }
 }
