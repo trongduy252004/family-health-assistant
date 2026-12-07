@@ -50,7 +50,8 @@ export const getMemberRoadmaps = async (req: AuthRequest, res: Response): Promis
         cycleStatus.phase = 'not_started';
         cycleStatus.message = `Lộ trình sẽ bắt đầu vào ngày ${formatVNDate(start)}`;
         cycleStatus.isTodayActiveDosing = false;
-      } else if (now > end) {
+      } else if (now.getTime() >= end.getTime() + 24 * 60 * 60 * 1000) {
+        // end_date là 00:00 của ngày kết thúc: vẫn đang điều trị cho tới hết ngày đó
         cycleStatus.phase = 'completed';
         cycleStatus.message = 'Lộ trình điều trị đã hoàn tất';
         cycleStatus.isTodayActiveDosing = false;

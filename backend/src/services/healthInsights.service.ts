@@ -239,7 +239,7 @@ const buildAlerts = (metrics: Record<MetricKey, MetricTrend>, recentDays = 7): T
         level: 'warning',
         metric: 'systolic',
         title: 'Huyết áp có xu hướng tăng',
-        detail: `Tâm thu tăng trung bình ${sys.slopePerWeek} mmHg/tuần (nửa sau kỳ cao hơn ${sys.changeVsPrevious} mmHg).`,
+        detail: `Tâm thu tăng trung bình ${String(Math.round((sys.slopePerWeek ?? 0) * 10) / 10).replace('.', ',')} mmHg/tuần (nửa sau kỳ cao hơn ${String(Math.round((sys.changeVsPrevious ?? 0) * 10) / 10).replace('.', ',')} mmHg).`,
         recommendation: 'Đo đều đặn sáng – tối cùng giờ để theo dõi sát, ghi chú thay đổi thuốc/sinh hoạt gần đây.',
       });
     }
@@ -416,7 +416,7 @@ export const analyzeVitalsTrend = async (memberId: string, periodDays = 30, with
       xuHuongMoiTuan: m.slopePerWeek, vuotNguong: m.outOfRangeCount, danhGia: m.assessment, nguongBinhThuong: m.normalRange,
     }));
     const ai = await generateShortText(
-      `Bạn là bác sĩ gia đình. Viết nhận xét NGẮN (tối đa 4 câu, tiếng Việt, giọng ân cần, không dùng markdown) về xu hướng sinh hiệu ${days} ngày của "${memberName}" dựa CHÍNH XÁC trên số liệu sau, không bịa thêm số:
+      `Bạn là trợ lý sức khỏe AI (không tự xưng là bác sĩ). Viết nhận xét NGẮN (tối đa 4 câu, tiếng Việt, giọng ân cần, không dùng markdown) về xu hướng sinh hiệu ${days} ngày của "${memberName}" dựa CHÍNH XÁC trên số liệu sau, không bịa thêm số:
 ${JSON.stringify(compact)}
 Cảnh báo hệ thống đã phát hiện: ${JSON.stringify(alerts.map((a) => a.title))}.
 Nêu điều đáng chú ý nhất và 1-2 việc nên làm. Không chẩn đoán bệnh. Không mở đầu bằng lời chào, không dùng đại từ xưng hô (chú/bác/anh/chị/ông/bà/em); nhắc tới người bệnh bằng họ tên.`
@@ -929,7 +929,7 @@ export const reviewPeriodicExams = async (
   });
 
   const age = member?.dob ? Math.floor((Date.now() - new Date(member.dob).getTime()) / (365.25 * 86400000)) : null;
-  const prompt = `Bạn là bác sĩ nội khoa đọc kết quả khám sức khỏe định kỳ cho gia đình người Việt.
+  const prompt = `Bạn là trợ lý sức khỏe AI, đọc kết quả khám sức khỏe định kỳ với góc nhìn y khoa nội khoa cho gia đình người Việt. Không tự xưng là bác sĩ, không chào hỏi, đi thẳng vào nội dung.
 Người khám: ${member?.display_name || 'thành viên'}${age !== null ? `, ${age} tuổi` : ''}${member?.gender ? `, giới tính ${member.gender === 'male' ? 'nam' : member.gender === 'female' ? 'nữ' : member.gender}` : ''}.
 Dưới đây là kết quả ${records.length} lần khám định kỳ và xét nghiệm, xếp từ cũ đến mới:
 

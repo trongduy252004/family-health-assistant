@@ -60,7 +60,7 @@ const HOME_METRIC_OPTIONS: Record<HomeMetricKey, string> = {
   bmi: 'Chỉ số khối cơ thể (BMI)',
   today: 'Lịch nhắc hôm nay',
 };
-const DEFAULT_HOME_METRICS: HomeMetricKey[] = ['bp', 'hr', 'today'];
+const DEFAULT_HOME_METRICS: HomeMetricKey[] = ['bp', 'weight', 'today'];
 const MAX_HOME_METRICS = 4;
 const HOME_METRICS_KEY = 'fha_home_metrics';
 
@@ -77,7 +77,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const activeAvatarUri = activeFamilyRow?.avatar_url || (activeIsSelf ? user?.avatarUrl : null) || null;
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
-  const { addAppNotification } = useNotifications();
+  const { addAppNotification, reminderActionVersion } = useNotifications();
   const [vitals, setVitals] = useState<VitalSign[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -238,6 +238,13 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, [fetchLatestVitals, fetchMemberReminders])
   );
 
+  // Xác nhận lịch nhắc từ thông báo/báo thức: cập nhật lại danh sách đang hiển thị
+  useEffect(() => {
+    if (!reminderActionVersion) return;
+    fetchMemberReminders();
+    setFamilyRemindersKey((k) => k + 1);
+  }, [reminderActionVersion]);
+
   useEffect(() => {
     const fetchUpcomingVaccines = async () => {
       if (!activeMember?.familyId) return;
@@ -362,7 +369,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const metricData: Record<HomeMetricKey, { label: string; value: string; unit: string }> = {
     bp: { label: 'Huyết áp', value: bpText, unit: 'mmHg' },
     hr: { label: 'Nhịp tim', value: fmt(pick((v) => v.heart_rate ?? v.heartRate)), unit: 'lần/phút' },
-    glucose: { label: 'Đường huyết', value: fmt(pick((v) => v.blood_glucose ?? v.bloodGlucose), 1), unit: 'mmol/L' },
+    glucose: {
+      label: 'Đường huyết',
+      value: fmt((() => {
+        const g = pick((v) => v.blood_glucose ?? v.bloodGlucose);
+        return g != null && g < 35 ? g * 18 : g;
+      })()),
+      unit: 'mg/dL',
+    },
     spo2: { label: 'SpO2', value: fmt(pick((v) => v.spo2 ?? v.spO2)), unit: '%' },
     temp: { label: 'Nhiệt độ', value: fmt(pick((v) => v.temperature), 1), unit: '°C' },
     weight: { label: 'Cân nặng', value: fmt(pick((v) => v.weight), 1), unit: 'kg' },

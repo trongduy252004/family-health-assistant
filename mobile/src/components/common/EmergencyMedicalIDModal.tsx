@@ -18,6 +18,7 @@ import { emergencyService } from '../../api/emergency.service';
 import { formatDateVN } from '../../utils/datetime';
 
 import { AppIcon } from './AppIcon';
+import { shareText } from '../../utils/shareText';
 interface EmergencyMedicalIDProps {
   visible: boolean;
   onClose: () => void;
@@ -85,14 +86,8 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
 Được đồng bộ an toàn từ Hệ thống Quản lý Sức khỏe Gia đình 4.0.`;
 
     try {
-      if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.share) {
-        await navigator.share({ title: `Thẻ Y Tế - ${memberName}`, text });
-      } else if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        navigator.clipboard.writeText(text);
-        window.alert('Đã sao chép Thẻ Y tế Cấp cứu vào bộ nhớ tạm!');
-      } else {
-        await Share.share({ message: text });
-      }
+      const res = await shareText(`Thẻ Y Tế - ${memberName}`, text);
+      if (res === 'copied' && typeof window !== 'undefined') window.alert('Đã sao chép Thẻ Y tế Cấp cứu vào bộ nhớ tạm!');
     } catch (e) {}
   };
 

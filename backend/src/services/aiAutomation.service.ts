@@ -483,7 +483,7 @@ export interface DoctorVisitSummary {
     name: string;
     relationship: string;
     dob?: string;
-    age: number;
+    age?: number;
     gender?: string;
     bloodType?: string;
     allergies?: string;
@@ -492,12 +492,13 @@ export interface DoctorVisitSummary {
   clinicalHighlights: string[];
   vitals30DaysStats: {
     totalMeasurements: number;
-    bpRange: string;
-    avgBp: string;
-    avgHeartRate: number;
-    avgSpo2: number;
-    maxSysBp: number;
-    minSysBp: number;
+    bpRange: string | null;
+    avgBp: string | null;
+    avgHeartRate: number | null;
+    avgSpo2: number | null;
+    avgGlucose: number | null;
+    maxSysBp: number | null;
+    minSysBp: number | null;
   };
   currentActiveMedications: {
     roadmapTitle: string;
@@ -523,7 +524,7 @@ export const generateDoctorVisitClinicalSummary = async (
   memberId: string
 ): Promise<DoctorVisitSummary> => {
   const memRes = await pool.query(
-    `SELECT fm.display_name, fm.relationship, u.date_of_birth, u.gender, u.blood_type, u.allergies, u.underlying_conditions
+    `SELECT fm.display_name, fm.relationship, COALESCE(u.date_of_birth, fm.date_of_birth) AS date_of_birth, u.gender, u.blood_type, u.allergies, u.underlying_conditions
      FROM family_members fm
      LEFT JOIN users u ON fm.user_id = u.id
      WHERE fm.id = $1`,
@@ -531,7 +532,7 @@ export const generateDoctorVisitClinicalSummary = async (
   );
   const m = memRes.rows[0] || { display_name: 'Bệnh nhân', relationship: 'Thành viên' };
 
-  let age = 45;
+  let age: number | undefined;
   if (m.date_of_birth) {
     const d = new Date(m.date_of_birth);
     if (!isNaN(d.getTime())) {
@@ -539,26 +540,34 @@ export const generateDoctorVisitClinicalSummary = async (
     }
   }
 
+  // Chỉ lấy số đo trong 30 ngày gần nhất; chỉ số nào không có dữ liệu thì để null, không điền số giả
   const vitalsRes = await pool.query(
     `SELECT systolic_bp, diastolic_bp, heart_rate, spo2, blood_glucose, measured_at
      FROM vital_signs
-     WHERE family_member_id = $1
-     ORDER BY measured_at DESC LIMIT 60`,
+     WHERE family_member_id = $1 AND measured_at >= NOW() - INTERVAL '30 days'
+     ORDER BY measured_at DESC`,
     [memberId]
   );
   const vitals = vitalsRes.rows;
 
-  const sysList = vitals.map((v: any) => v.systolic_bp).filter(Boolean);
-  const diaList = vitals.map((v: any) => v.diastolic_bp).filter(Boolean);
-  const hrList = vitals.map((v: any) => v.heart_rate).filter(Boolean);
-  const spo2List = vitals.map((v: any) => v.spo2).filter(Boolean);
+  const nums = (key: string) => vitals.map((v: any) => Number(v[key])).filter((x: number) => Number.isFinite(x) && x > 0);
+  const avg = (list: number[], digits = 0) =>
+    list.length ? Number((list.reduce((a, b) => a + b, 0) / list.length).toFixed(digits)) : null;
+  const sysList = nums('systolic_bp');
+  const diaList = nums('diastolic_bp');
+  const hrList = nums('heart_rate');
+  const spo2List = nums('spo2');
+  // Đường huyết có thể nhập mg/dL hoặc mmol/L (< 35): quy về mg/dL như giao diện ứng dụng
+  const gluList = nums('blood_glucose').map((g) => (g < 35 ? g * 18 : g));
 
-  const minSys = sysList.length > 0 ? Math.min(...sysList) : 110;
-  const maxSys = sysList.length > 0 ? Math.max(...sysList) : 140;
-  const avgSys = sysList.length > 0 ? Math.round(sysList.reduce((a: number, b: number) => a + b, 0) / sysList.length) : 125;
-  const avgDia = diaList.length > 0 ? Math.round(diaList.reduce((a: number, b: number) => a + b, 0) / diaList.length) : 75;
-  const avgHr = hrList.length > 0 ? Math.round(hrList.reduce((a: number, b: number) => a + b, 0) / hrList.length) : 72;
-  const avgSpo2 = spo2List.length > 0 ? Math.round(spo2List.reduce((a: number, b: number) => a + b, 0) / spo2List.length) : 98;
+  const hasBp = sysList.length > 0 && diaList.length > 0;
+  const minSys = hasBp ? Math.min(...sysList) : null;
+  const maxSys = hasBp ? Math.max(...sysList) : null;
+  const avgSys = avg(sysList);
+  const avgDia = avg(diaList);
+  const avgHr = avg(hrList);
+  const avgSpo2 = avg(spo2List);
+  const avgGlu = avg(gluList);
 
   const roadmapsRes = await pool.query(
     `SELECT rm.*, 
@@ -577,7 +586,7 @@ export const generateDoctorVisitClinicalSummary = async (
 
   const currentActiveMedications = roadmapsRes.rows.map((r: any) => ({
     roadmapTitle: r.title,
-    hospital: r.hospital_name || 'Bệnh viện Bạch Mai',
+    hospital: r.hospital_name || '',
     doctor: r.doctor_name || 'Bác sĩ điều trị',
     medications: (r.meds || []).filter((med: any) => med && med.name).map((med: any) => ({
       name: med.name,
@@ -602,6 +611,36 @@ export const generateDoctorVisitClinicalSummary = async (
     doctorConclusion: r.doctor_conclusion || 'Theo dõi tiếp tục',
   }));
 
+  const highlights: string[] = [];
+  if (vitals.length === 0) {
+    highlights.push('Chưa có số đo sinh hiệu nào trong 30 ngày gần nhất.');
+  } else {
+    highlights.push(`Có ${vitals.length} lượt đo sinh hiệu trong 30 ngày gần nhất.`);
+  }
+  if (hasBp) highlights.push(`Huyết áp tâm thu dao động ${minSys}–${maxSys} mmHg (trung bình ${avgSys}/${avgDia} mmHg, ${sysList.length} lần đo).`);
+  if (avgHr != null) highlights.push(`Nhịp tim trung bình ${avgHr} lần/phút (${hrList.length} lần đo).`);
+  if (avgSpo2 != null) highlights.push(`SpO2 trung bình ${avgSpo2}% (${spo2List.length} lần đo).`);
+  if (avgGlu != null) highlights.push(`Đường huyết trung bình ${avgGlu} mg/dL (${gluList.length} lần đo).`);
+  highlights.push(
+    currentActiveMedications.length > 0
+      ? `Đang điều trị theo ${currentActiveMedications.length} phác đồ thuốc.`
+      : 'Chưa có phác đồ điều trị đang áp dụng.'
+  );
+
+  // Ghi chú tổng hợp theo đúng dữ liệu thực tế (ngưỡng giống healthCalculator)
+  const notes: string[] = [];
+  if (avgSys != null && avgDia != null) {
+    if (avgSys >= 140 || avgDia >= 90) notes.push('Huyết áp trung bình ở mức tăng huyết áp, cần bác sĩ đánh giá lại điều trị.');
+    else if (avgSys >= 130 || avgDia >= 80) notes.push('Huyết áp trung bình hơi cao, nên tiếp tục theo dõi định kỳ.');
+    else notes.push('Huyết áp trung bình trong giới hạn bình thường.');
+  }
+  if (avgGlu != null && avgGlu >= 126) notes.push('Đường huyết trung bình cao, nên kiểm tra HbA1c.');
+  if (avgSpo2 != null && avgSpo2 <= 94) notes.push('SpO2 trung bình thấp, cần theo dõi chức năng hô hấp.');
+  if (avgHr != null && (avgHr > 100 || avgHr < 60)) notes.push('Nhịp tim trung bình ngoài khoảng 60–100 lần/phút.');
+  const aiPhysicianNote =
+    'Bản tóm tắt được tổng hợp tự động từ dữ liệu người dùng ghi nhận, chỉ mang tính tham khảo. ' +
+    (notes.length ? notes.join(' ') : 'Chưa đủ dữ liệu sinh hiệu để đưa ra nhận xét.');
+
   return {
     patientInfo: {
       name: m.display_name,
@@ -609,27 +648,23 @@ export const generateDoctorVisitClinicalSummary = async (
       dob: m.date_of_birth ? formatVNDate(m.date_of_birth) : undefined,
       age,
       gender: m.gender === 'male' ? 'Nam' : m.gender === 'female' ? 'Nữ' : 'Khác',
-      bloodType: m.blood_type || 'O+',
-      allergies: m.allergies || 'Chưa ghi nhận dị ứng thuốc',
-      underlyingConditions: m.underlying_conditions || 'Tăng huyết áp, tim mạch',
+      bloodType: m.blood_type || undefined,
+      allergies: m.allergies || 'Chưa ghi nhận',
+      underlyingConditions: m.underlying_conditions || 'Chưa ghi nhận',
     },
-    clinicalHighlights: [
-      `Theo dõi liên tục ${vitals.length} lượt đo sinh hiệu thực tế trong 30 ngày gần nhất.`,
-      `Huyết áp dao động từ ${minSys} đến ${maxSys} mmHg (Trung bình: ${avgSys}/${avgDia} mmHg).`,
-      `Nhịp tim trung bình ổn định ${avgHr} BPM, SpO2 trung bình ${avgSpo2}%.`,
-      `Đang điều trị theo ${currentActiveMedications.length} phác đồ thuốc chuyên khoa.`,
-    ],
+    clinicalHighlights: highlights,
     vitals30DaysStats: {
       totalMeasurements: vitals.length,
-      bpRange: `${minSys}/${diaList.length > 0 ? Math.min(...diaList) : 60} - ${maxSys}/${diaList.length > 0 ? Math.max(...diaList) : 90} mmHg`,
-      avgBp: `${avgSys}/${avgDia} mmHg`,
+      bpRange: hasBp ? `${minSys}/${Math.min(...diaList)} - ${maxSys}/${Math.max(...diaList)}` : null,
+      avgBp: hasBp ? `${avgSys}/${avgDia}` : null,
       avgHeartRate: avgHr,
       avgSpo2: avgSpo2,
+      avgGlucose: avgGlu,
       maxSysBp: maxSys,
       minSysBp: minSys,
     },
     currentActiveMedications,
     recentMedicalRecords: recentRecords,
-    aiPhysicianNote: `Bản tóm tắt lâm sàng được số hóa và chuẩn hóa tự động bởi Trợ lý AI Y Tế Gia Đình. Huyết áp bệnh nhân cơ bản đáp ứng với phác đồ hiện tại nhưng có những đợt tăng dao động vào buổi sáng. Đề xuất bác sĩ thăm khám kiểm tra chức năng thận và điều chỉnh liều phối hợp nếu cần thiết.`,
+    aiPhysicianNote,
   };
 };

@@ -101,7 +101,10 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   segmentedControl: {
-    width: 210,
+    // Co lại trên màn hình hẹp để nút "Tháng" không bị cắt
+    flex: 1,
+    maxWidth: 210,
+    marginLeft: 8,
     height: 32,
     flexDirection: 'row',
     alignItems: 'center',

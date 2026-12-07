@@ -61,6 +61,8 @@ interface NotificationContextType {
   checkInAlarm: (data: any, status?: 'completed' | 'skipped') => Promise<void>;
   skipAlarm: (data: any) => Promise<void>;
   snoozeAlarm: (data: any) => void;
+  /** Tăng mỗi khi một lịch nhắc được xác nhận từ thông báo/báo thức, để các màn hình tải lại */
+  reminderActionVersion: number;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -69,6 +71,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const { user } = useAuth();
   const { activeMember, families, selfMember } = useFamily();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [reminderActionVersion, setReminderActionVersion] = useState(0);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [completedNotifIds, setCompletedNotifIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
@@ -947,6 +950,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       const timeClean = scheduledTimeStr.length === 5 ? `${scheduledTimeStr}:00` : scheduledTimeStr;
       const fullScheduledTime = `${todayYMD}T${timeClean}`;
       await remindersService.logReminderAction(reminderId, fullScheduledTime, status);
+      setReminderActionVersion((v) => v + 1);
     } catch (e) {
       console.warn('Lỗi ghi nhận hành động lịch nhắc từ thông báo:', e);
     }
@@ -990,6 +994,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       try {
         await remindersService.logReminderAction(data.reminderId, fullScheduledTime, status);
+        setReminderActionVersion((v) => v + 1);
       } catch (e) {
         console.warn('Lỗi ghi nhận trạng thái lịch nhắc từ báo thức:', e);
       }
@@ -1073,6 +1078,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         checkInAlarm,
         skipAlarm,
         snoozeAlarm,
+        reminderActionVersion,
       }}
     >
       {children}

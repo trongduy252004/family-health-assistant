@@ -34,6 +34,7 @@ import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, spacing, borderRadius } from '../../theme';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { WheelColumn } from '../../components/common/WheelColumn';
 export type VitalInputMode = 'manual' | 'voice' | 'camera';
 
 interface AddVitalModalProps {
@@ -207,17 +208,19 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         const cName = initialData.custom_vital_name || (initialData as any).customVitalName;
         const cVal = initialData.custom_vital_value || (initialData as any).customVitalValue;
 
+        // Cột NUMERIC trả về dạng "95.00": bỏ số 0 thừa khi điền sẵn vào ô nhập
+        const toInput = (x: any) => (x === undefined || x === null || x === '' ? '' : String(Number(x)));
         setSystolicBp(sys ? String(sys) : '');
         setDiastolicBp(dia ? String(dia) : '');
-        setBloodGlucose(glu !== undefined && glu !== null ? String(glu) : '');
+        setBloodGlucose(toInput(glu));
         if (initialData.glucose_state || initialData.glucoseState) {
           setGlucoseState((initialData.glucose_state || initialData.glucoseState) as GlucoseState);
         }
         setHeartRate(hr !== undefined && hr !== null ? String(hr) : '');
         setSpo2(sp !== undefined && sp !== null ? String(sp) : '');
-        setWeight(w ? String(w) : '');
-        setHeight(h ? String(h) : '');
-        setTemperature(t ? String(t) : '');
+        setWeight(w ? toInput(w) : '');
+        setHeight(h ? toInput(h) : '');
+        setTemperature(t ? toInput(t) : '');
 
         const memId = initialData.family_member_id || (initialData as any).familyMemberId;
         if (memId && families.length > 0) {
@@ -567,7 +570,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       [spo2, 'SpO2', 0, 100, '%'],
       [vitalType === 'height' ? height : '', 'Chiều cao', 30, 300, 'cm'],
       [vitalType === 'weight' ? weight : '', 'Cân nặng', 0.5, 500, 'kg'],
-      [bloodGlucose, 'Đường huyết', 0.5, 60, 'mmol/L'],
+      // Ô nhập ghi mg/dL; vẫn chấp nhận số mmol/L (< 35) vì backend tự quy đổi
+      [bloodGlucose, 'Đường huyết', 1, 600, 'mg/dL'],
     ];
     for (const [raw, label, min, max, unit] of limits) {
       if (!raw || !String(raw).trim()) continue;
@@ -1484,49 +1488,29 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               <View style={styles.alarmWheelBox}>
                 <View style={styles.alarmWheelHighlight} pointerEvents="none" />
                 <View style={styles.alarmWheelColumn}>
-                  <ScrollView
-                    snapToInterval={ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    showsVerticalScrollIndicator={false}
-                    contentOffset={{ y: (parseInt(tempHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-                    onMomentumScrollEnd={(e) => {
-                      const idx = Math.min(23, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ITEM_HEIGHT)));
-                      setTempHour(hoursArray[idx]);
-                    }}
-                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
-                  >
-                    {hoursArray.map((h) => (
-                      <TouchableOpacity key={h} style={styles.alarmWheelItem} onPress={() => setTempHour(h)}>
-                        <Text style={[styles.alarmWheelItemText, tempHour === h && styles.alarmWheelItemTextSelected]}>
-                          {h}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                  <WheelColumn
+                    items={hoursArray}
+                    value={tempHour}
+                    onChange={setTempHour}
+                    itemHeight={ITEM_HEIGHT}
+                    itemStyle={styles.alarmWheelItem}
+                    textStyle={styles.alarmWheelItemText}
+                    selectedTextStyle={styles.alarmWheelItemTextSelected}
+                  />
                 </View>
 
                 <Text style={styles.alarmWheelSeparator}>:</Text>
 
                 <View style={styles.alarmWheelColumn}>
-                  <ScrollView
-                    snapToInterval={ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    showsVerticalScrollIndicator={false}
-                    contentOffset={{ y: (parseInt(tempMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-                    onMomentumScrollEnd={(e) => {
-                      const idx = Math.min(59, Math.max(0, Math.round(e.nativeEvent.contentOffset.y / ITEM_HEIGHT)));
-                      setTempMinute(minutesArray[idx]);
-                    }}
-                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
-                  >
-                    {minutesArray.map((m) => (
-                      <TouchableOpacity key={m} style={styles.alarmWheelItem} onPress={() => setTempMinute(m)}>
-                        <Text style={[styles.alarmWheelItemText, tempMinute === m && styles.alarmWheelItemTextSelected]}>
-                          {m}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </ScrollView>
+                  <WheelColumn
+                    items={minutesArray}
+                    value={tempMinute}
+                    onChange={setTempMinute}
+                    itemHeight={ITEM_HEIGHT}
+                    itemStyle={styles.alarmWheelItem}
+                    textStyle={styles.alarmWheelItemText}
+                    selectedTextStyle={styles.alarmWheelItemTextSelected}
+                  />
                 </View>
               </View>
 

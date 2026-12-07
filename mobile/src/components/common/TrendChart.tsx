@@ -197,7 +197,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       return { min: 95, max: 100, label: 'Chuẩn: 95-100%' };
     }
     if (u.includes('mmol')) {
-      return { min: 3.9, max: 7.2, label: 'Chuẩn lúc đói: 3,9-7,2 mmol/L' };
+      return { min: 70, max: 130, label: 'Chuẩn lúc đói: 70-130 mg/dL' };
     }
     if (t.includes('đường huyết') || u.includes('mg/dl')) {
       return { min: 70, max: 130, label: 'Chuẩn đói: 70-130' };
@@ -222,6 +222,12 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   const avgValue = values.length > 0 ? round1(values.reduce((a, b) => a + b, 0) / values.length) : 0;
   const minValue = values.length > 0 ? Math.min(...values) : 0;
   const maxValue = values.length > 0 ? Math.max(...values) : 0;
+  // Huyết áp (có giá trị phụ = tâm trương): hiển thị trung bình dạng tâm thu/tâm trương, làm tròn số nguyên
+  const secondaryValues = points.map((d) => d.secondaryValue).filter((v): v is number => isNum(v));
+  const fmtStat = (v: number) => String(v).replace('.', ',');
+  const avgText = secondaryValues.length > 0
+    ? `${Math.round(values.reduce((a, b) => a + b, 0) / values.length)}/${Math.round(secondaryValues.reduce((a, b) => a + b, 0) / secondaryValues.length)}`
+    : fmtStat(values.every((v) => Number.isInteger(v)) ? Math.round(avgValue) : avgValue);
 
   // Percentage in safe target range
   const inTargetCount = resolvedTargetRange
@@ -361,7 +367,7 @@ export const TrendChart: React.FC<TrendChartProps> = ({
       {/* Header section */}
       <View style={styles.header}>
         <View style={styles.titleRow}>
-          <View>
+          <View style={styles.titleTextWrap}>
             <Text style={styles.title}>{title}</Text>
             {resolvedTargetRange?.label && (
               <Text style={styles.targetBadge}><AppIcon name="bullseye-arrow" /> {resolvedTargetRange.label}</Text>
@@ -415,14 +421,14 @@ export const TrendChart: React.FC<TrendChartProps> = ({
           <View style={styles.statChip}>
             <Text style={styles.statLabel}>Trung bình</Text>
             <Text style={styles.statValue}>
-              {avgValue} <Text style={styles.statUnit}>{unit}</Text>
+              {avgText} <Text style={styles.statUnit}>{unit}</Text>
             </Text>
           </View>
           <View style={styles.statDivider} />
           <View style={styles.statChip}>
             <Text style={styles.statLabel}>Biên độ</Text>
             <Text style={styles.statValue}>
-              {minValue}-{maxValue}
+              {fmtStat(minValue)}-{fmtStat(maxValue)}
             </Text>
           </View>
           <View style={styles.statDivider} />
@@ -755,8 +761,15 @@ const styles = StyleSheet.create({
     color: '#0D9488',
     marginTop: 2,
   },
+  // Tiêu đề co giãn để nút bên phải (chọn chỉ số) không bị đẩy ra ngoài màn hình hẹp
+  titleTextWrap: {
+    flex: 1,
+    flexShrink: 1,
+    marginRight: 8,
+  },
   headerRightWrap: {
     alignItems: 'flex-end',
+    flexShrink: 0,
   },
   controlRow: {
     flexDirection: 'row',

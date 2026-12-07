@@ -18,10 +18,13 @@ import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
 import { useFamily } from '../../context/FamilyContext';
+import { formatDateVN, toLocalYMD } from '../../utils/datetime';
 // Helper format date sang chuẩn Việt Nam DD/MM/YYYY
 const formatVNDate = (dateStr?: string): string => {
   if (!dateStr) return '';
-  const clean = dateStr.split('T')[0];
+  // Server trả mốc thời gian đầy đủ (VD 2026-12-06T17:00:00Z = 07/12 giờ VN): đổi theo giờ VN
+  if (dateStr.includes('T')) return formatDateVN(dateStr) || dateStr;
+  const clean = dateStr;
   const parts = clean.split('-');
   if (parts.length === 3) {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
@@ -61,11 +64,11 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
   // Form states for adding roadmap
   const [title, setTitle] = useState('');
   const [diagnosis, setDiagnosis] = useState('');
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => toLocalYMD(new Date()));
   const [endDate, setEndDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 30);
-    return d.toISOString().split('T')[0];
+    return toLocalYMD(d);
   });
   const [cycleDaysOn, setCycleDaysOn] = useState('7');
   const [cycleDaysOff, setCycleDaysOff] = useState('3');
@@ -189,7 +192,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
 
   const handleLogDose = async (roadmapId: string, medId: string | undefined, slot: string) => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalYMD(new Date());
       await treatmentService.logDose({
         roadmapId,
         medicationId: medId,
@@ -279,7 +282,17 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
         <ScrollView showsVerticalScrollIndicator={false}>
           {roadmaps.map((rm) => {
             const cycleStatus = rm.cycleStatus;
-            const isOnCycle = cycleStatus ? cycleStatus.phase === 'on' : true;
+            const phase = cycleStatus?.phase;
+            const isOnCycle = cycleStatus ? phase === 'on' || phase === 'regular' : true;
+            // Lộ trình đã kết thúc / chưa bắt đầu không phải giai đoạn "nghỉ"
+            const badge =
+              phase === 'completed'
+                ? { bg: '#F1F5F9', fg: '#475569', icon: 'check-circle', label: ' Đã hoàn tất' }
+                : phase === 'not_started'
+                ? { bg: '#DBEAFE', fg: '#1D4ED8', icon: 'calendar-clock', label: ' Chưa bắt đầu' }
+                : isOnCycle
+                ? { bg: '#DCFCE7', fg: '#15803D', icon: 'circle', label: ' Giai đoạn UỐNG' }
+                : { bg: '#FEF3C7', fg: '#B45309', icon: 'pause', label: ' Giai đoạn NGHỈ' };
             const pct = rm.progressPercent || 0;
 
             return (
@@ -296,16 +309,17 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     <View
                       style={[
                         styles.phaseBadge,
-                        { backgroundColor: isOnCycle ? '#DCFCE7' : '#FEF3C7' },
+                        { backgroundColor: badge.bg },
                       ]}
                     >
                       <Text
                         style={[
                           styles.phaseBadgeText,
-                          { color: isOnCycle ? '#15803D' : '#B45309' },
+                          { color: badge.fg },
                         ]}
                       >
-                        {isOnCycle ? <><AppIcon name="circle" color="#16A34A" />{" Giai đoạn UỐNG"}</> : <><AppIcon name="pause" />{" Giai đoạn NGHỈ"}</>}
+                        <AppIcon name={badge.icon as any} color={badge.fg} />
+                        {badge.label}
                       </Text>
                     </View>
                   </View>

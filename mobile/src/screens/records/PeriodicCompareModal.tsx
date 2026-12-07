@@ -108,7 +108,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
           flag: Number(v.systolicBp) >= 140 || Number(v.diastolicBp) >= 90 ? 'high' : null,
         };
       if (v.pulse) ensure('pulse', 'Mạch (lần/phút)', 'vitals').cells[idx] = { value: String(v.pulse), num: Number(v.pulse) };
-      if (v.weight) ensure('weight', 'Cân nặng (kg)', 'vitals').cells[idx] = { value: String(v.weight), num: Number(v.weight) };
+      if (v.weight) ensure('weight', 'Cân nặng (kg)', 'vitals').cells[idx] = { value: String(Number(v.weight)), num: Number(v.weight) };
       if (v.spo2) ensure('spo2', 'SpO₂ (%)', 'vitals').cells[idx] = { value: String(v.spo2), num: Number(v.spo2) };
       (r.lab_results || []).forEach((l) => {
         const key = `lab:${l.test_name.trim().toLowerCase()}`;

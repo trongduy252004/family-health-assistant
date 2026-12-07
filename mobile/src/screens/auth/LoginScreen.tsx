@@ -154,6 +154,8 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
             value={password}
             onChangeText={setPassword}
             isPassword
+            returnKeyType="go"
+            onSubmitEditing={handleLogin}
           />
 
           <TouchableOpacity

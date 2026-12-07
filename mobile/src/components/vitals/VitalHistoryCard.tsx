@@ -79,6 +79,8 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   };
 
   const metricParts: string[] = [];
+  // Số từ Postgres dạng chuỗi ("73.20"): bỏ số 0 thừa, dùng dấu phẩy thập phân
+  const n = (x: any) => String(Number(x)).replace('.', ',');
 
   if (systolic || diastolic) {
     metricParts.push(`Huyết áp ${systolic}/${diastolic} mmHg`);
@@ -86,7 +88,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
 
   if (glucose) {
     const gUnit = Number(glucose) < 35 ? 'mmol/L' : 'mg/dL';
-    metricParts.push(`Đường huyết ${glucose} ${gUnit} (${formatGlucoseState(glucoseState)})`);
+    metricParts.push(`Đường huyết ${n(glucose)} ${gUnit} (${formatGlucoseState(glucoseState)})`);
   }
 
   if (heartRate) {
@@ -99,19 +101,19 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   }
 
   if (item.weight) {
-    metricParts.push(`Cân nặng ${item.weight} kg`);
+    metricParts.push(`Cân nặng ${n(item.weight)} kg`);
   }
 
   if (item.height) {
-    metricParts.push(`Chiều cao ${item.height} cm`);
+    metricParts.push(`Chiều cao ${n(item.height)} cm`);
   }
 
   if (temperatureVal) {
-    metricParts.push(`Nhiệt độ ${temperatureVal} °C`);
+    metricParts.push(`Nhiệt độ ${n(temperatureVal)} °C`);
   }
 
   if (item.bmi) {
-    metricParts.push(`BMI ${item.bmi} kg/m²`);
+    metricParts.push(`BMI ${n(item.bmi)} kg/m²`);
   }
 
   const customName = item.custom_vital_name || (item as any).customVitalName;

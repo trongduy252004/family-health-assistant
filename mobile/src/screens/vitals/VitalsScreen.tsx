@@ -56,7 +56,17 @@ export const VitalsScreen: React.FC = () => {
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
-  const [vitals, setVitals] = useState<VitalSign[]>([]);
+  const [rawVitals, setVitals] = useState<VitalSign[]>([]);
+  // Chỉ hiển thị bản ghi đúng của thành viên đang chọn: tránh hiện (và xóa nhầm) dữ liệu của người trước
+  // khi người dùng chuyển thành viên liên tục mà kết quả tải về không theo thứ tự
+  const vitals = React.useMemo(
+    () =>
+      rawVitals.filter((v: any) => {
+        const owner = v.family_member_id ?? v.familyMemberId;
+        return !owner || owner === activeMember?.memberId;
+      }),
+    [rawVitals, activeMember?.memberId]
+  );
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -101,6 +111,7 @@ export const VitalsScreen: React.FC = () => {
   }, [activeMember?.memberId]);
 
   useEffect(() => {
+    setVitals([]);
     fetchVitals();
   }, [fetchVitals]);
 
@@ -147,7 +158,9 @@ export const VitalsScreen: React.FC = () => {
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'blood_glucose') {
-        const val = Number(v.blood_glucose ?? v.bloodGlucose ?? 0);
+        const raw = Number(v.blood_glucose ?? v.bloodGlucose ?? 0);
+        // Dữ liệu có thể lưu mmol/L (< 35) hoặc mg/dL: quy hết về mg/dL như nhãn biểu đồ
+        const val = raw > 0 && raw < 35 ? Math.round(raw * 18) : raw;
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'spo2') {

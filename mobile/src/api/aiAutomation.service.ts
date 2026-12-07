@@ -95,7 +95,7 @@ export interface DoctorVisitSummaryData {
     name: string;
     relationship: string;
     dob?: string;
-    age: number;
+    age?: number;
     gender?: string;
     bloodType?: string;
     allergies?: string;
@@ -104,12 +104,13 @@ export interface DoctorVisitSummaryData {
   clinicalHighlights: string[];
   vitals30DaysStats: {
     totalMeasurements: number;
-    bpRange: string;
-    avgBp: string;
-    avgHeartRate: number;
-    avgSpo2: number;
-    maxSysBp: number;
-    minSysBp: number;
+    bpRange: string | null;
+    avgBp: string | null;
+    avgHeartRate: number | null;
+    avgSpo2: number | null;
+    avgGlucose?: number | null;
+    maxSysBp: number | null;
+    minSysBp: number | null;
   };
   currentActiveMedications: {
     roadmapTitle: string;

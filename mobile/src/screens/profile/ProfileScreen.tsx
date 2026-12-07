@@ -103,8 +103,8 @@ export const ProfileScreen: React.FC = () => {
     user?.gender === 'female' ? 'female' : 'male'
   );
   const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'O');
-  const [height, setHeight] = useState(user?.height ? String(user.height) : '');
-  const [weight, setWeight] = useState(user?.weight ? String(user.weight) : '');
+  const [height, setHeight] = useState(user?.height ? String(Number(user.height)) : '');
+  const [weight, setWeight] = useState(user?.weight ? String(Number(user.weight)) : '');
   const [allergies, setAllergies] = useState(user?.allergies || '');
   const [underlyingConditions, setUnderlyingConditions] = useState(
     user?.underlyingConditions || user?.underlying_conditions || ''
@@ -145,8 +145,9 @@ export const ProfileScreen: React.FC = () => {
       }
       setGender(user.gender === 'female' ? 'female' : 'male');
       setBloodType(normalizeBloodType(user.bloodType || user.blood_type));
-      setHeight(user.height ? String(user.height) : '');
-      setWeight(user.weight ? String(user.weight) : '');
+      // Cột NUMERIC trả về "176.00": bỏ số 0 thừa khi điền vào ô nhập
+      setHeight(user.height ? String(Number(user.height)) : '');
+      setWeight(user.weight ? String(Number(user.weight)) : '');
       setAllergies(user.allergies || '');
       setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
       setEmergencyPhone(user.emergencyPhone || user.emergency_phone || '');

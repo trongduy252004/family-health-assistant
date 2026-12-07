@@ -21,6 +21,7 @@ import { colors, borderRadius, spacing } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { WheelColumn } from '../../components/common/WheelColumn';
 interface AddReminderModalProps {
   visible: boolean;
   onClose: () => void;
@@ -499,18 +500,6 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
 
   const renderiOSAlarmWheel = () => {
-    const handleHourScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempHour(hoursArray[idx]);
-    };
-
-    const handleMinuteScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempMinute(minutesArray[idx]);
-    };
-
     const handleConfirm = () => {
       if (editingTimeIndex !== null) {
         handleUpdateTimes(editingTimeIndex, `${tempHour}:${tempMinute}`);
@@ -529,68 +518,30 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
           {/* Hours Column */}
           <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              contentOffset={{ y: (parseInt(tempHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-              onMomentumScrollEnd={handleHourScroll}
-              onScrollEndDrag={handleHourScroll}
-              contentContainerStyle={{
-                paddingVertical: ITEM_HEIGHT * 2,
-              }}
-            >
-              {hoursArray.map((h) => (
-                <TouchableOpacity
-                  key={h}
-                  style={styles.alarmWheelItem}
-                  onPress={() => setTempHour(h)}
-                >
-                  <Text
-                    style={[
-                      styles.alarmWheelItemText,
-                      tempHour === h && styles.alarmWheelItemTextSelected,
-                    ]}
-                  >
-                    {h}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <WheelColumn
+              items={hoursArray}
+              value={tempHour}
+              onChange={setTempHour}
+              itemHeight={ITEM_HEIGHT}
+              itemStyle={styles.alarmWheelItem}
+              textStyle={styles.alarmWheelItemText}
+              selectedTextStyle={styles.alarmWheelItemTextSelected}
+            />
           </View>
 
           <Text style={styles.alarmWheelSeparator}>:</Text>
 
           {/* Minutes Column */}
           <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              contentOffset={{ y: (parseInt(tempMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-              onMomentumScrollEnd={handleMinuteScroll}
-              onScrollEndDrag={handleMinuteScroll}
-              contentContainerStyle={{
-                paddingVertical: ITEM_HEIGHT * 2,
-              }}
-            >
-              {minutesArray.map((m) => (
-                <TouchableOpacity
-                  key={m}
-                  style={styles.alarmWheelItem}
-                  onPress={() => setTempMinute(m)}
-                >
-                  <Text
-                    style={[
-                      styles.alarmWheelItemText,
-                      tempMinute === m && styles.alarmWheelItemTextSelected,
-                    ]}
-                  >
-                    {m}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <WheelColumn
+              items={minutesArray}
+              value={tempMinute}
+              onChange={setTempMinute}
+              itemHeight={ITEM_HEIGHT}
+              itemStyle={styles.alarmWheelItem}
+              textStyle={styles.alarmWheelItemText}
+              selectedTextStyle={styles.alarmWheelItemTextSelected}
+            />
           </View>
         </View>
 
@@ -949,7 +900,15 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                     {pickerModal === 'endDate' && 'Chọn ngày kết thúc'}
                     {pickerModal === 'timePicker' && 'Chọn khung giờ nhắc'}
                   </Text>
-                  <TouchableOpacity onPress={() => setPickerModal(null)}>
+                  <TouchableOpacity
+                    onPress={() => {
+                      // Với bánh xe giờ, "Xong" cũng lưu giờ đang chọn như nút Xác nhận
+                      if (pickerModal === 'timePicker' && editingTimeIndex !== null) {
+                        handleUpdateTimes(editingTimeIndex, `${tempHour}:${tempMinute}`);
+                      }
+                      setPickerModal(null);
+                    }}
+                  >
                     <Text style={styles.pickerDoneText}>Xong</Text>
                   </TouchableOpacity>
                 </View>

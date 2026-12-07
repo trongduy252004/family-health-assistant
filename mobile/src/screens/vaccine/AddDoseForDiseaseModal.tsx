@@ -28,6 +28,7 @@ import {
 } from './vaccineIntervalRules';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { toLocalYMD } from '../../utils/datetime';
 const showAppAlert = (title: string, message: string) => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     window.alert(`${title}\n${message}`);
@@ -419,7 +420,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
 
   // Status: 'completed' (đã tiêm) hay 'scheduled' (hẹn tiêm)
   const [isCompleted, setIsCompleted] = useState<boolean>(true);
-  const [targetDate, setTargetDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [targetDate, setTargetDate] = useState<string>(() => toLocalYMD());
   const [showCalendar, setShowCalendar] = useState<boolean>(false);
 
   const [location, setLocation] = useState<string>('Trung tâm Tiêm chủng VNVC');
@@ -437,7 +438,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
   // Khi mở modal hoặc đổi bệnh, reset và điền mặc định
   useEffect(() => {
     if (visible) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = toLocalYMD();
       setTargetDate(today);
       setIsCompleted(true);
       setBatchNumber('');
@@ -503,7 +504,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
           setDoseName(`Mũi ${nextOrder}`);
           const rule = findVaccineIntervalRule(diseaseName);
           const suggested = addDaysIso(last.date, getRecommendedIntervalDays(rule, last.doseOrder));
-          const today = new Date().toISOString().slice(0, 10);
+          const today = toLocalYMD();
           if (suggested > today) {
             setIsCompleted(false);
             setTargetDate(suggested);
@@ -626,7 +627,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
           `${data.message}\n\nDời mũi này sang ngày ${formatVNDate(earliest)}?`,
           () => {
             setTargetDate(earliest);
-            if (earliest > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+            if (earliest > toLocalYMD()) setIsCompleted(false);
           },
           'Dời ngày'
         );
@@ -661,7 +662,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
           `${intervalCheck.message}\n\nNgày sớm nhất hợp lệ: ${formatVNDate(earliest)}. Dời mũi này sang ngày đó?`,
           () => {
             setTargetDate(earliest);
-            if (earliest > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+            if (earliest > toLocalYMD()) setIsCompleted(false);
           },
           'Dời ngày'
         );
@@ -904,7 +905,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                         onPress={() => {
                           const d = intervalCheck.earliestValidDate as string;
                           setTargetDate(d);
-                          if (d > new Date().toISOString().slice(0, 10)) setIsCompleted(false);
+                          if (d > toLocalYMD()) setIsCompleted(false);
                         }}
                       >
                         <Text style={styles.intervalFixBtnText}>Dời sang {formatVNDate(intervalCheck.earliestValidDate)}</Text>
@@ -921,7 +922,7 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
                         setTargetDate(date);
                         setShowCalendar(false);
                       }}
-                      maxDate={isCompleted ? new Date().toISOString().slice(0, 10) : undefined}
+                      maxDate={isCompleted ? toLocalYMD() : undefined}
                       locale="vi"
                     />
                   </View>

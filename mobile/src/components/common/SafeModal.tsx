@@ -1,6 +1,7 @@
 import React, { useContext } from 'react';
 import { Modal as RNModal, ModalProps, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { ToastHost } from '../../context/ToastContext';
 
 /**
  * Modal dùng chung cho toàn app, tự chừa vùng an toàn (thanh trạng thái, tai thỏ, Dynamic Island,
@@ -32,7 +33,13 @@ export const Modal: React.FC<SafeModalProps> = ({ safeArea = true, children, ...
     }
   }
 
-  return <RNModal {...rest}>{content}</RNModal>;
+  return (
+    <RNModal {...rest}>
+      {content}
+      {/* Toast gọi từ trong Modal phải vẽ ngay trong Modal, nếu không sẽ bị Modal che mất */}
+      {rest.visible !== false && <ToastHost />}
+    </RNModal>
+  );
 };
 
 const styles = StyleSheet.create({

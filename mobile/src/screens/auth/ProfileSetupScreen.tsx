@@ -35,8 +35,8 @@ export const ProfileSetupScreen: React.FC = () => {
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   // Thể trạng
-  const [height, setHeight] = useState(user?.height ? String(user.height) : '');
-  const [weight, setWeight] = useState(user?.weight ? String(user.weight) : '');
+  const [height, setHeight] = useState(user?.height ? String(Number(user.height)) : '');
+  const [weight, setWeight] = useState(user?.weight ? String(Number(user.weight)) : '');
   const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'Chưa rõ');
   const [allergies, setAllergies] = useState(user?.allergies || '');
   const [underlyingConditions, setUnderlyingConditions] = useState(user?.underlyingConditions || user?.underlying_conditions || '');

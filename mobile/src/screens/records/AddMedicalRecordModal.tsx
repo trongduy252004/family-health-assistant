@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -33,6 +33,7 @@ import { COMMON_LAB_TESTS, computeLabFlag, labFlagLabel } from '../../utils/labR
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
 import { VIETNAM_HOSPITALS, VIETNAM_VACCINE_CENTERS, searchFacilities, normalizeVi } from '../../data/vietnamHospitals';
+import { WheelColumn } from '../../components/common/WheelColumn';
 export interface MedicalExpenseInputItem {
   id: string;
   category: string;
@@ -315,6 +316,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Loading & Modals
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // Lỗi hiển thị ở đầu form: cuộn lên để người dùng thấy ngay khi bấm Lưu ở cuối form
+  const formScrollRef = useRef<any>(null);
+  useEffect(() => {
+    if (formError) formScrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [formError]);
   const [pickerModal, setPickerModal] = useState<
     | 'member' | 'type' | 'examDate' | 'expenseCategory' | 'medRepeat' | 'medTimePicker' | 'medStartDate' | 'medEndDate'
     | 'followUpDate' | 'dischargeDate' | null
@@ -834,18 +840,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const minutesArray = Array.from({ length: 60 }, (_, i) => (i < 10 ? `0${i}` : `${i}`));
 
   const renderMedAlarmWheel = () => {
-    const handleHourScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(23, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempMedHour(hoursArray[idx]);
-    };
-
-    const handleMinuteScroll = (e: any) => {
-      const y = e.nativeEvent.contentOffset.y;
-      const idx = Math.min(59, Math.max(0, Math.round(y / ITEM_HEIGHT)));
-      setTempMedMinute(minutesArray[idx]);
-    };
-
     const handleConfirm = () => {
       if (editingMedTimeIndex !== null) {
         const updated = [...medReminderTimes];
@@ -864,46 +858,30 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
           {/* Hours Column */}
           <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              contentOffset={{ y: (parseInt(tempMedHour, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-              onMomentumScrollEnd={handleHourScroll}
-              onScrollEndDrag={handleHourScroll}
-              contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
-            >
-              {hoursArray.map((h) => (
-                <TouchableOpacity key={h} style={styles.alarmWheelItem} onPress={() => setTempMedHour(h)}>
-                  <Text style={[styles.alarmWheelItemText, tempMedHour === h && styles.alarmWheelItemTextSelected]}>
-                    {h}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <WheelColumn
+              items={hoursArray}
+              value={tempMedHour}
+              onChange={setTempMedHour}
+              itemHeight={ITEM_HEIGHT}
+              itemStyle={styles.alarmWheelItem}
+              textStyle={styles.alarmWheelItemText}
+              selectedTextStyle={styles.alarmWheelItemTextSelected}
+            />
           </View>
 
           <Text style={styles.alarmWheelSeparator}>:</Text>
 
           {/* Minutes Column */}
           <View style={styles.alarmWheelColumn}>
-            <ScrollView
-              snapToInterval={ITEM_HEIGHT}
-              decelerationRate="fast"
-              showsVerticalScrollIndicator={false}
-              contentOffset={{ y: (parseInt(tempMedMinute, 10) || 0) * ITEM_HEIGHT, x: 0 }}
-              onMomentumScrollEnd={handleMinuteScroll}
-              onScrollEndDrag={handleMinuteScroll}
-              contentContainerStyle={{ paddingVertical: ITEM_HEIGHT * 2 }}
-            >
-              {minutesArray.map((m) => (
-                <TouchableOpacity key={m} style={styles.alarmWheelItem} onPress={() => setTempMedMinute(m)}>
-                  <Text style={[styles.alarmWheelItemText, tempMedMinute === m && styles.alarmWheelItemTextSelected]}>
-                    {m}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
+            <WheelColumn
+              items={minutesArray}
+              value={tempMedMinute}
+              onChange={setTempMedMinute}
+              itemHeight={ITEM_HEIGHT}
+              itemStyle={styles.alarmWheelItem}
+              textStyle={styles.alarmWheelItemText}
+              selectedTextStyle={styles.alarmWheelItemTextSelected}
+            />
           </View>
         </View>
 
@@ -950,11 +928,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
-        quality: 0.8,
+        mediaTypes: ['images'],
+        quality: 0.5,
+        base64: true,
       });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        setExpReceiptUrl(result.assets[0].uri);
+        // Lưu ảnh dạng data URI để xem được trên mọi thiết bị (uri blob:/file: chỉ tồn tại trên máy đang chọn)
+        const asset = result.assets[0];
+        setExpReceiptUrl(asset.base64 ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}` : asset.uri);
       }
     } catch (e) {
       console.warn('Lỗi chọn ảnh hóa đơn chi phí:', e);
@@ -1383,6 +1364,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           </View>
 
           <ScrollView
+            ref={formScrollRef}
             style={styles.scrollBody}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={styles.scrollContent}

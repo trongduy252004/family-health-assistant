@@ -17,6 +17,7 @@ import { Button } from './Button';
 import { getStandardQRCodeUrl } from '../../utils/qrcode';
 
 import { AppIcon } from './AppIcon';
+import { shareText } from '../../utils/shareText';
 interface QRCodeModalProps {
   visible: boolean;
   onClose: () => void;
@@ -56,10 +57,8 @@ export const QRCodeModal: React.FC<QRCodeModalProps> = ({
 
   const handleShare = async () => {
     try {
-      await Share.share({
-        message: `Tham gia nhóm gia đình "${familyName}" trên Family Health Assistant với mã mời: ${inviteCode}`,
-        title: 'Mã mời gia đình',
-      });
+      const res = await shareText('Mã mời gia đình', `Tham gia nhóm gia đình "${familyName}" trên Family Health Assistant với mã mời: ${inviteCode}`);
+      if (res === 'copied' && typeof window !== 'undefined') window.alert('Đã sao chép lời mời vào bộ nhớ tạm.');
     } catch (e) {
       console.warn('Lỗi chia sẻ mã:', e);
     }

@@ -64,6 +64,7 @@ import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { requestLocalNotificationPermission, syncVaccineReminders } from '../../utils/notifications';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
+import { toLocalYMD } from '../../utils/datetime';
 interface VaccineScheduleViewProps {
   memberId: string;
   memberName: string;
@@ -328,14 +329,14 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [customVaccineName, setCustomVaccineName] = useState('');
   const [customDoseCount, setCustomDoseCount] = useState<number>(1);
   const [customIsCompleted, setCustomIsCompleted] = useState<boolean>(false);
-  const [customScheduledDate, setCustomScheduledDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [customScheduledDate, setCustomScheduledDate] = useState(() => toLocalYMD());
   const [customAdministeredDate, setCustomAdministeredDate] = useState('');
   const [customLocation, setCustomLocation] = useState('');
   const [customBatch, setCustomBatch] = useState('');
   const [customNotes, setCustomNotes] = useState('');
   // Danh sách ngày cụ thể và trạng thái đã tiêm cho từng mũi khi thêm phác đồ mới
   const [customDosesList, setCustomDosesList] = useState<{ date: string; completed: boolean }[]>(() => [
-    { date: new Date().toISOString().slice(0, 10), completed: false },
+    { date: toLocalYMD(), completed: false },
   ]);
   const [editingCustomDoseIdx, setEditingCustomDoseIdx] = useState<number | null>(null);
   // Thành viên khác cùng áp dụng phác đồ mới (chỉ trưởng nhóm, phó nhóm)
@@ -364,7 +365,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       if (prev.length === count) return prev;
       if (prev.length > count) return prev.slice(0, count);
       const next = [...prev];
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = toLocalYMD();
       while (next.length < count) {
         const idx = next.length;
         const prevDate = next[idx - 1]?.date || customScheduledDate || todayIso;
@@ -381,7 +382,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   // Lịch dự kiến các mũi của phác đồ mới
   const customDosePlan = useMemo(() => {
     const count = Math.max(1, Math.min(20, Number(customDoseCount) || 1));
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = toLocalYMD();
     return Array.from({ length: count }, (_, i) => customDosesList[i]?.date || customScheduledDate || todayIso);
   }, [customDoseCount, customDosesList, customScheduledDate]);
 
@@ -390,7 +391,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [doseModalVaccineName, setDoseModalVaccineName] = useState<string>('');
   const [doseModalBatch, setDoseModalBatch] = useState<string>('');
   const [doseModalLocation, setDoseModalLocation] = useState<string>('');
-  const [doseModalDate, setDoseModalDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [doseModalDate, setDoseModalDate] = useState<string>(() => toLocalYMD());
   const [doseModalNotes, setDoseModalNotes] = useState<string>('');
   const [showDoseDatePicker, setShowDoseDatePicker] = useState<boolean>(false);
   const [submittingDoseAction, setSubmittingDoseAction] = useState<boolean>(false);
@@ -674,11 +675,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
 
     const now = new Date();
-    const todayStr = now.toISOString().slice(0, 10);
+    const todayStr = toLocalYMD(now);
     const thirtyDaysLater = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const thirtyDaysStr = thirtyDaysLater.toISOString().slice(0, 10);
+    const thirtyDaysStr = toLocalYMD(thirtyDaysLater);
     const oneYearLater = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-    const oneYearStr = oneYearLater.toISOString().slice(0, 10);
+    const oneYearStr = toLocalYMD(oneYearLater);
 
     const overdue: VaccineScheduleItem[] = [];
     const dueThisMonth: VaccineScheduleItem[] = [];
@@ -777,7 +778,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       const oneYearAgo = (() => {
         const d = new Date();
         d.setFullYear(d.getFullYear() - 1);
-        return d.toISOString().slice(0, 10);
+        return toLocalYMD(d);
       })();
       const nextDueDate = pendingDates.find((d) => d >= oneYearAgo) || '';
       const longMissedDate = !nextDueDate && pendingDates.length > 0 ? pendingDates[0] : '';
@@ -807,7 +808,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     return diseaseCards.filter((card) => {
       if (selectedFilter === 'upcoming_year') {
         const now = new Date();
-        const todayStr = now.toISOString().slice(0, 10);
+        const todayStr = toLocalYMD(now);
         let currentMonths = memberAgeInfo?.months;
         if (currentMonths === undefined && suggestedBirthDate) {
           const [bY, bM] = suggestedBirthDate.slice(0, 10).split('-').map(Number);
@@ -946,7 +947,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   const handleOpenDoseModal = (item: VaccineScheduleItem) => {
     if (!canEdit) return;
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = toLocalYMD();
     setSelectedDoseItem(item);
     setDoseModalVaccineName(item.vaccine_name || '');
     setDoseModalBatch(item.batch_number || '');
@@ -956,7 +957,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const executeSubmitDoseModal = async (action: 'completed' | 'skipped', item: VaccineScheduleItem) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     const chosenDate = doseModalDate.trim() || today;
     const finalVaccineName = doseModalVaccineName.trim() || item.vaccine_name;
     const finalLocation = doseModalLocation.trim() || undefined;
@@ -1058,7 +1059,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
     if (!selectedDoseItem) return;
     const item = selectedDoseItem;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     const chosenDate = doseModalDate.trim() || today;
     const scheduledKey = item.scheduled_date ? String(item.scheduled_date).slice(0, 10) : '';
 
@@ -1085,7 +1086,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const executeToggleComplete = async (item: VaccineScheduleItem) => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     const prevSchedules = [...schedules];
 
     // Cập nhật realtime ngay lập tức trên UI (Optimistic update)
@@ -1164,7 +1165,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     const scheduledKey = item.scheduled_date ? String(item.scheduled_date).slice(0, 10) : '';
     if (scheduledKey && scheduledKey > today) {
       confirmDialog(
@@ -1210,7 +1211,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     try {
       if (item.id && !item.id.startsWith('catalog-')) {
         await vaccineService.recordShot(item.id, {
-          administeredDate: item.scheduled_date || new Date().toISOString().slice(0, 10),
+          administeredDate: item.scheduled_date || toLocalYMD(),
           status: 'upcoming',
           notes: '',
         });
@@ -1226,7 +1227,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     const prevSchedules = [...schedules];
 
     // Cập nhật realtime ngay lập tức
@@ -1304,7 +1305,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       return;
     }
     const count = Math.max(1, Math.min(20, Number(customDoseCount) || 1));
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = toLocalYMD();
     setSavingCustom(true);
     try {
       for (let i = 1; i <= count; i++) {
@@ -1361,7 +1362,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   };
 
   const handleQuickAddFluShot = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = toLocalYMD();
     setCustomVaccineName('Vắc xin cúm mùa hàng năm');
     setCustomDoseCount(1);
     setCustomScheduledDate(today);
@@ -1650,10 +1651,10 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                             <Text
                               style={[
                                 styles.diseaseNextDue,
-                                card.nextDueDate < new Date().toISOString().slice(0, 10) && styles.diseaseNextDueOverdue,
+                                card.nextDueDate < toLocalYMD() && styles.diseaseNextDueOverdue,
                               ]}
                             >
-                              {card.nextDueDate < new Date().toISOString().slice(0, 10) ? <><AppIcon name="alert-outline" color="#D97706" />{" Quá hạn từ"}</> : <><AppIcon name="alarm" />{" Mũi gần nhất:"}</>}{' '}
+                              {card.nextDueDate < toLocalYMD() ? <><AppIcon name="alert-outline" color="#D97706" />{" Quá hạn từ"}</> : <><AppIcon name="alarm" />{" Mũi gần nhất:"}</>}{' '}
                               {formatVNDate(card.nextDueDate)}
                             </Text>
                           ) : card.lastDoneDate ? (
@@ -1681,7 +1682,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <TouchableOpacity
                 style={styles.btnAddCustom}
                 onPress={() => {
-                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const todayIso = toLocalYMD();
                   setCustomVaccineName('');
                   setCustomDoseCount(1);
                   setCustomIsCompleted(false);
@@ -1830,7 +1831,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 <View style={styles.customDoseListContainer}>
                   {Array.from({ length: Math.max(1, Math.min(20, Number(customDoseCount) || 1)) }, (_, idx) => {
                     const doseItem = customDosesList[idx] || {
-                      date: customScheduledDate || new Date().toISOString().slice(0, 10),
+                      date: customScheduledDate || toLocalYMD(),
                       completed: false,
                     };
                     return (
@@ -2025,17 +2026,17 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               <CalendarPicker
                 value={
                   editingCustomDoseIdx !== null
-                    ? (customDosesList[editingCustomDoseIdx]?.date || new Date().toISOString().slice(0, 10))
-                    : (customScheduledDate || new Date().toISOString().slice(0, 10))
+                    ? (customDosesList[editingCustomDoseIdx]?.date || toLocalYMD())
+                    : (customScheduledDate || toLocalYMD())
                 }
                 maxDate={
                   editingCustomDoseIdx !== null
-                    ? (customDosesList[editingCustomDoseIdx]?.completed ? new Date().toISOString().slice(0, 10) : undefined)
-                    : (customIsCompleted ? new Date().toISOString().slice(0, 10) : undefined)
+                    ? (customDosesList[editingCustomDoseIdx]?.completed ? toLocalYMD() : undefined)
+                    : (customIsCompleted ? toLocalYMD() : undefined)
                 }
                 locale="vi"
                 onDateChange={(date) => {
-                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const todayIso = toLocalYMD();
                   if (editingCustomDoseIdx !== null) {
                     const targetDose = customDosesList[editingCustomDoseIdx];
                     if (targetDose?.completed && date > todayIso) {
@@ -2143,7 +2144,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                   activeOpacity={0.7}
                 >
                   <Text style={styles.customDateValue}>
-                    {formatVNDate(doseModalDate || new Date().toISOString().slice(0, 10))}
+                    {formatVNDate(doseModalDate || toLocalYMD())}
                   </Text>
                   <Text style={styles.customDateIcon}><AppIcon name="calendar-month-outline" /> ›</Text>
                 </TouchableOpacity>
@@ -2216,11 +2217,11 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                 </TouchableOpacity>
               </View>
               <CalendarPicker
-                value={doseModalDate || new Date().toISOString().slice(0, 10)}
-                maxDate={new Date().toISOString().slice(0, 10)}
+                value={doseModalDate || toLocalYMD()}
+                maxDate={toLocalYMD()}
                 locale="vi"
                 onDateChange={(date) => {
-                  const todayStr = new Date().toISOString().slice(0, 10);
+                  const todayStr = toLocalYMD();
                   if (date > todayStr) {
                     showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
                     return;

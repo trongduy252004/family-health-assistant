@@ -123,7 +123,7 @@ async function seedBaselineVitals(client, { grandpaId, grandmaId, dadMemId, momM
       countByMember.set(v.mem, idx + 1);
       const m = {};
       if (kinds.includes('bp')) Object.assign(m, { sys: v.sys, dia: v.dia });
-      if (kinds.includes('glu')) Object.assign(m, { glu: v.glu, state: v.gState });
+      if (kinds.includes('glu')) Object.assign(m, { glu: Math.round(v.glu * 18), state: v.gState }); // dữ liệu mẫu ghi mmol/L, app dùng mg/dL
       if (kinds.includes('spo2')) m.spo2 = v.spo2;
       if (v.temp >= 37.5) m.temp = v.temp;
       if (idx % 4 === 0) m.weight = v.w;

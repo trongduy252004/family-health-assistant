@@ -13,7 +13,8 @@ const VITAL_LIMITS: Array<{ keys: string[]; label: string; min: number; max: num
   { keys: ['spO2', 'spo2'], label: 'SpO2', min: 0, max: 100, unit: '%' },
   { keys: ['height'], label: 'Chiều cao', min: 30, max: 300, unit: 'cm' },
   { keys: ['weight'], label: 'Cân nặng', min: 0.5, max: 500, unit: 'kg' },
-  { keys: ['bloodGlucose'], label: 'Đường huyết', min: 0.5, max: 60, unit: 'mmol/L' },
+  // Ô nhập trên app ghi mg/dL; giá trị < 35 được hiểu là mmol/L (healthCalculator tự quy đổi)
+  { keys: ['bloodGlucose'], label: 'Đường huyết', min: 0.5, max: 600, unit: 'mg/dL' },
 ];
 
 /** Trả về thông báo lỗi nếu có chỉ số không phải số hoặc nằm ngoài giới hạn, ngược lại trả về null. */

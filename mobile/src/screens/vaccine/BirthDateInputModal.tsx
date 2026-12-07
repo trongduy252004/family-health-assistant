@@ -15,6 +15,7 @@ import { Modal } from '../../components/common/SafeModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 import { AppIcon } from '../../components/common/AppIcon';
+import { toLocalYMD } from '../../utils/datetime';
 interface BirthDateInputModalProps {
     visible: boolean;
     memberName: string;
@@ -80,7 +81,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
       return;
     }
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = toLocalYMD();
     if (selectedDate > todayStr) {
       showAppAlert('Ngày không hợp lệ', 'Ngày sinh không thể ở tương lai.');
       return;
@@ -120,7 +121,7 @@ export const BirthDateInputModal: React.FC<BirthDateInputModalProps> = ({
     }
   };
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = toLocalYMD();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onCancel}>

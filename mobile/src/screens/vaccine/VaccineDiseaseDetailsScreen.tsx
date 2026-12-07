@@ -67,7 +67,7 @@ const ageLabel = (item: VaccineScheduleItem) => {
   const match = value.match(/(?:từ|trên|dưới)\s+\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)|\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)/i);
   if (match) return match[0].replace(/\s+/g, ' ').trim();
   const months = item.target_age_months;
-  if (months === undefined) return 'Theo lịch bác sĩ';
+  if (months === undefined || months === null) return 'Theo lịch bác sĩ';
   if (months === 0) return 'Sơ sinh';
   if (months < 12) return `${months} tháng`;
   const years = Math.floor(months / 12);

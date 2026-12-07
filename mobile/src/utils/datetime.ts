@@ -39,6 +39,13 @@ export const parseVietnamDate = (dateInput?: string | Date | number | null): Dat
   return isNaN(d.getTime()) ? null : d;
 };
 
+/**
+ * Ngày (YYYY-MM-DD) theo giờ máy của người dùng.
+ * Không dùng toISOString().slice(0, 10): chuỗi đó là ngày UTC, từ 0h–7h sáng giờ VN sẽ ra ngày hôm qua.
+ */
+export const toLocalYMD = (d: Date = new Date()): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const getVietnamDate = (dateInput?: string | Date | number | null): Date => {
   const parsed = parseVietnamDate(dateInput);
   return parsed || new Date();

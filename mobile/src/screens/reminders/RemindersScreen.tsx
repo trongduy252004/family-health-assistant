@@ -164,7 +164,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
-  const { refreshNotifications } = useNotifications();
+  const { refreshNotifications, reminderActionVersion } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);

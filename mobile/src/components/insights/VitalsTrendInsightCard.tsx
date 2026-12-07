@@ -148,6 +148,8 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
               </View>
 
               {data.metrics.map((m) => {
+                // Số thập phân kiểu Việt Nam: 62.1 -> 62,1
+                const vn = (x: any) => (typeof x === 'number' ? String(x).replace('.', ',') : x);
                 const meta = ASSESS_META[m.assessment];
                 const arrow = m.direction === 'up' ? '↗' : m.direction === 'down' ? '↘' : '→';
                 return (
@@ -155,7 +157,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
                     <View style={{ flex: 1 }}>
                       <Text style={styles.metricLabel}>{withIcons(m.label)}</Text>
                       <Text style={styles.metricSub}>
-                        TB {m.average} {m.unit} · {m.min}–{m.max} · {m.count} lần
+                        TB {vn(m.average)} {m.unit} · {vn(m.min)}–{vn(m.max)} · {m.count} lần
                         {m.outOfRangeCount > 0 ? ` · ${m.outOfRangeCount} lần ngoài ngưỡng` : ''}
                       </Text>
                       <Text style={styles.metricSub}>Bình thường: {m.normalRange}</Text>
@@ -163,7 +165,7 @@ export const VitalsTrendInsightCard: React.FC<Props> = ({ memberId, refreshKey, 
                     <View style={styles.metricRight}>
                       <Sparkline values={m.series.map((p) => p.value)} color={meta.color} />
                       <Text style={[styles.metricTrend, { color: meta.color }]}>
-                        {arrow} {m.slopePerWeek ? `${m.slopePerWeek > 0 ? '+' : ''}${m.slopePerWeek}/tuần` : meta.label}
+                        {arrow} {m.slopePerWeek ? `${m.slopePerWeek > 0 ? '+' : ''}${vn(m.slopePerWeek)}/tuần` : meta.label}
                       </Text>
                     </View>
                   </View>

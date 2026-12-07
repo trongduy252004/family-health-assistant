@@ -26,10 +26,11 @@ import { QRCodeModal } from '../../components/common/QRCodeModal';
 import { CameraScannerModal } from '../../components/common/CameraScannerModal';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { FamilyMember, UserRole } from '../../types';
-import { formatDateVN } from '../../utils/datetime';
+import { formatDateVN, toLocalYMD } from '../../utils/datetime';
 import { getStandardQRCodeUrl } from '../../utils/qrcode';
 
 import { AppIcon } from '../../components/common/AppIcon';
+import { shareText } from '../../utils/shareText';
 interface FamilyModalProps {
   visible: boolean;
   onClose: () => void;
@@ -857,10 +858,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const handleShareInviteCode = async (famName: string, code: string) => {
     if (!code) return;
     try {
-      await Share.share({
-        message: `Tham gia nhóm gia đình "${famName}" trên Family Health Assistant với mã mời: ${code}`,
-        title: 'Mã mời gia đình',
-      });
+      const res = await shareText('Mã mời gia đình', `Tham gia nhóm gia đình "${famName}" trên Family Health Assistant với mã mời: ${code}`);
+      if (res === 'copied' && typeof window !== 'undefined') window.alert('Đã sao chép lời mời vào bộ nhớ tạm.');
     } catch (e) {
       console.warn('Lỗi chia sẻ mã:', e);
     }
@@ -1466,6 +1465,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
               {tab === 'dependent' && (
                 <View style={styles.section}>
+                  {!currentFamilyMembers.some((m) => m.is_dependent && canOperateMember(m)) && !showDependentForm && (
+                    <Text style={[styles.infoBoxText, { marginBottom: spacing.md }]}>
+                      {currentFamilyMembers.some((m) => m.is_dependent)
+                        ? 'Bạn chưa quản lý hồ sơ người phụ thuộc nào. Người phụ thuộc của cả nhà vẫn xem được ở tab Thành viên.'
+                        : 'Nhóm chưa có hồ sơ người phụ thuộc nào (trẻ nhỏ, người cao tuổi không dùng điện thoại).'}
+                    </Text>
+                  )}
                   {/* Danh sách người phụ thuộc hiện có để cấp/tách tài khoản riêng ngay trong tab Người phụ thuộc */}
                   {currentFamilyMembers.some((m) => m.is_dependent && canOperateMember(m)) && (
                     <View
@@ -2369,9 +2375,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </View>
 
                 <CalendarPicker
-                  value={memberDob || new Date().toISOString().split('T')[0]}
+                  value={memberDob || toLocalYMD()}
                   locale="vi"
-                  maxDate={new Date().toISOString().split('T')[0]}
+                  maxDate={toLocalYMD()}
                   onDateChange={(selectedDateStr) => {
                     setMemberDob(selectedDateStr);
                     setShowDobPickerModal(false);

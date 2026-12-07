@@ -16,6 +16,7 @@ import { useToast } from '../../context/ToastContext';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 
 import { AppIcon, withIcons } from '../common/AppIcon';
+import { shareText } from '../../utils/shareText';
 
 const TIMING_VI_MAP: Record<string, string> = {
   morning: 'Sáng',
@@ -80,8 +81,11 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
     text += `🏥 Bệnh lý nền: ${p.underlyingConditions || 'Không có'}\n\n`;
 
     text += `📊 THỐNG KÊ SINH HIỆU 30 NGÀY QUA (${v.totalMeasurements} lượt đo):\n`;
-    text += `- Huyết áp TB: ${v.avgBp} mmHg (Biên độ: ${v.bpRange})\n`;
-    text += `- Nhịp tim TB: ${v.avgHeartRate} bpm | SpO2 TB: ${v.avgSpo2}%\n\n`;
+    if (v.avgBp) text += `- Huyết áp TB: ${v.avgBp} mmHg (Biên độ: ${v.bpRange} mmHg)\n`;
+    if (v.avgHeartRate != null) text += `- Nhịp tim TB: ${v.avgHeartRate} lần/phút\n`;
+    if (v.avgSpo2 != null) text += `- SpO2 TB: ${v.avgSpo2}%\n`;
+    if (v.avgGlucose != null) text += `- Đường huyết TB: ${v.avgGlucose} mg/dL\n`;
+    text += `\n`;
 
     if (summaryData.currentActiveMedications && summaryData.currentActiveMedications.length > 0) {
       text += `💊 ĐƠN THUỐC & PHÁC ĐỒ ĐANG SỬ DỤNG:\n`;
@@ -111,10 +115,8 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
   const handleShareSummary = async () => {
     try {
       const shareContent = buildShareableText();
-      await Share.share({
-        message: shareContent,
-        title: `Tóm tắt hồ sơ bệnh án - ${summaryData?.patientInfo.name || memberName}`,
-      });
+      const res = await shareText(`Tóm tắt hồ sơ bệnh án - ${summaryData?.patientInfo.name || memberName}`, shareContent);
+      if (res === 'copied') showSuccess('Đã sao chép bản tóm tắt, bạn có thể dán gửi cho bác sĩ.');
     } catch (err: any) {
       showError('Không thể mở tính năng chia sẻ.');
     }
@@ -183,28 +185,31 @@ export const DoctorVisitSummaryModal: React.FC<DoctorVisitSummaryModalProps> = (
                   <Text style={styles.cardTitle}><AppIcon name="chart-bar" /> Sinh hiệu 30 ngày qua</Text>
                   <Text style={styles.countBadge}>{summaryData.vitals30DaysStats.totalMeasurements} lượt đo</Text>
                 </View>
-                <View style={styles.statGrid}>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statBoxLabel}>Huyết áp trung bình</Text>
-                    <Text style={styles.statBoxVal}>{summaryData.vitals30DaysStats.avgBp}</Text>
-                    <Text style={styles.statBoxSub}>mmHg</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statBoxLabel}>Biên độ dao động</Text>
-                    <Text style={styles.statBoxVal}>{summaryData.vitals30DaysStats.bpRange}</Text>
-                    <Text style={styles.statBoxSub}>Tối đa / Tối thiểu</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statBoxLabel}>Nhịp tim TB</Text>
-                    <Text style={styles.statBoxVal}>{summaryData.vitals30DaysStats.avgHeartRate}</Text>
-                    <Text style={styles.statBoxSub}>bpm</Text>
-                  </View>
-                  <View style={styles.statBox}>
-                    <Text style={styles.statBoxLabel}>SpO2 TB</Text>
-                    <Text style={styles.statBoxVal}>{summaryData.vitals30DaysStats.avgSpo2}%</Text>
-                    <Text style={styles.statBoxSub}>Độ bão hòa oxy</Text>
-                  </View>
-                </View>
+                {(() => {
+                  const st = summaryData.vitals30DaysStats;
+                  const boxes: { label: string; value: string; sub: string }[] = [];
+                  if (st.avgBp) {
+                    boxes.push({ label: 'Huyết áp trung bình', value: st.avgBp, sub: 'mmHg' });
+                    boxes.push({ label: 'Biên độ dao động', value: st.bpRange || '--', sub: 'Thấp nhất - cao nhất (mmHg)' });
+                  }
+                  if (st.avgHeartRate != null) boxes.push({ label: 'Nhịp tim TB', value: String(st.avgHeartRate), sub: 'lần/phút' });
+                  if (st.avgSpo2 != null) boxes.push({ label: 'SpO2 TB', value: `${st.avgSpo2}%`, sub: 'Độ bão hòa oxy' });
+                  if (st.avgGlucose != null) boxes.push({ label: 'Đường huyết TB', value: String(st.avgGlucose), sub: 'mg/dL' });
+                  if (!boxes.length) {
+                    return <Text style={styles.emptyText}>Chưa có số đo sinh hiệu trong 30 ngày gần nhất.</Text>;
+                  }
+                  return (
+                    <View style={styles.statGrid}>
+                      {boxes.map((b) => (
+                        <View key={b.label} style={styles.statBox}>
+                          <Text style={styles.statBoxLabel}>{b.label}</Text>
+                          <Text style={styles.statBoxVal}>{b.value}</Text>
+                          <Text style={styles.statBoxSub}>{b.sub}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  );
+                })()}
               </View>
 
               {/* Clinical Highlights */}
