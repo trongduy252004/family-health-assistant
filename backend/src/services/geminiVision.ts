@@ -21,7 +21,8 @@ export class VisionError extends Error {
   }
 }
 
-const VISION_MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest'];
+// Đo thực tế: với ảnh, lite trả lời ~1-5s; 3.5-flash và flash-latest hay quá tải (timeout) nên để sau làm dự phòng
+const VISION_MODELS = ['gemini-flash-lite-latest', 'gemini-3.5-flash', 'gemini-flash-latest'];
 
 const getClient = (): GoogleGenAI | null => {
   const key = process.env.GEMINI_API_KEY?.trim();
@@ -91,7 +92,13 @@ export const runVisionJson = async <T = any>(prompt: string, imageBase64: string
   let lastError: any = null;
   let quotaExceeded = false;
 
-  for (const model of VISION_MODELS) {
+  // Model đầu (nhanh) bị 503 "high demand" thì thử lại 1 lần sau 1,5s — lỗi này thường hết rất nhanh,
+  // còn chuyển ngay sang model dự phòng có thể phải chờ tới hết timeout
+  const attempts = [VISION_MODELS[0], VISION_MODELS[0], ...VISION_MODELS.slice(1)];
+  for (let i = 0; i < attempts.length; i++) {
+    const model = attempts[i];
+    if (i === 1 && !/503|UNAVAILABLE|overloaded|high demand/i.test(String(lastError?.message || ''))) continue;
+    if (i === 1) await new Promise((r) => setTimeout(r, 1500));
     try {
       const response: any = await Promise.race([
         client.models.generateContent({

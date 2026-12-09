@@ -626,6 +626,16 @@ async function seedMaster() {
       { mem: daughterMemId, cat: 'Thiết bị y tế', consult: 0, lab: 0, med: 450000, ins: 0, total: 450000, date: '2026-08-28', note: 'Mua buồng đệm khí dung (AeroChamber) hỗ trợ xịt thuốc hen phế quản' },
     ];
 
+    // Vài khoản chi theo ngày tương đối (tính lùi từ hôm nay, giờ Việt Nam) để tháng hiện tại
+    // và tháng trước luôn có số liệu, dù chạy seed vào thời điểm nào
+    const daysAgoVN = (n) => new Date(Date.now() + 7 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+    extraExpenses.push(
+      { mem: grandpaId, cat: 'Mua thuốc', consult: 0, lab: 0, med: 610000, ins: 0, total: 610000, date: daysAgoVN(3), note: 'Mua thuốc huyết áp & tiểu đường tháng này (Amlodipine, Metformin) theo toa' },
+      { mem: grandmaId, cat: 'Xét nghiệm', consult: 100000, lab: 350000, med: 0, ins: 250000, total: 200000, date: daysAgoVN(6), note: 'Xét nghiệm Canxi máu & chức năng thận định kỳ' },
+      { mem: daughterMemId, cat: 'Mua thuốc', consult: 0, lab: 0, med: 420000, ins: 0, total: 420000, date: daysAgoVN(25), note: 'Mua thuốc xịt dự phòng hen Seretide' },
+      { mem: momMemId, cat: 'Thiết bị y tế', consult: 0, lab: 0, med: 380000, ins: 0, total: 380000, date: daysAgoVN(33), note: 'Mua nhiệt kế điện tử & máy xông mũi họng' }
+    );
+
     for (const ex of extraExpenses) {
       await client.query(
         `INSERT INTO medical_expenses (
@@ -853,16 +863,11 @@ async function seedMaster() {
       { mem: daughterMemId, name: 'Thủy đậu', dis: 'Thủy đậu', dose: 1, doseName: 'Mũi 1', ageM: 15, ageG: '15 tháng', date: '2011-12-18', status: 'completed', loc: 'Viện Pasteur TP.HCM', batch: 'VAR-2011' },
       { mem: daughterMemId, name: 'HPV (Ung thư cổ tử cung)', dis: 'HPV (Ung thư cổ tử cung)', dose: 1, doseName: 'Mũi 1 (15 tuổi)', ageM: 180, ageG: 'Vị thành niên', date: '2025-10-15', status: 'completed', loc: 'VNVC Hoàng Văn Thụ', batch: 'GARD-901' },
       { mem: daughterMemId, name: 'HPV (Ung thư cổ tử cung)', dis: 'HPV (Ung thư cổ tử cung)', dose: 2, doseName: 'Mũi 2 (Sau mũi 1 6 tháng)', ageM: 186, ageG: 'Vị thành niên', date: '2026-04-15', status: 'completed', loc: 'VNVC Hoàng Văn Thụ', batch: 'GARD-902' },
-      { mem: daughterMemId, name: 'Cúm mùa', dis: 'Cúm mùa', dose: 1, doseName: 'Nhắc lại hàng năm 2026', ageM: 192, ageG: 'Vị thành niên', date: '2026-11-15', status: 'upcoming', loc: 'VNVC Hoàng Văn Thụ', batch: null },
-      { mem: daughterMemId, name: 'Sốt xuất huyết (Qdenga)', dis: 'Sốt xuất huyết', dose: 1, doseName: 'Mũi 1', ageM: 192, ageG: 'Vị thành niên', date: '2026-12-01', status: 'upcoming', loc: 'VNVC Hoàng Văn Thụ', batch: null },
 
       // Ông ngoại Hoàng Văn Tuân (72 tuổi)
-      { mem: grandpaId, name: 'Phế cầu khuẩn', dis: 'Phế cầu khuẩn', dose: 1, doseName: 'Mũi Prevenar 13 người cao tuổi', ageM: 850, ageG: 'Người cao tuổi', date: '2026-03-20', status: 'completed', loc: 'BV Thống Nhất', batch: 'PNEU-13A' },
-      { mem: grandpaId, name: 'Cúm mùa', dis: 'Cúm mùa', dose: 1, doseName: 'Nhắc lại hàng năm 2026', ageM: 860, ageG: 'Người cao tuổi', date: '2026-11-05', status: 'upcoming', loc: 'BV Thống Nhất', batch: null },
       { mem: grandpaId, name: 'Zona thần kinh (Shingrix)', dis: 'Zona thần kinh', dose: 1, doseName: 'Mũi 1 người trên 50 tuổi', ageM: 860, ageG: 'Người cao tuổi', date: '2026-11-25', status: 'upcoming', loc: 'VNVC', batch: null },
 
       // Bà ngoại Nguyễn Thị Len (69 tuổi)
-      { mem: grandmaId, name: 'Cúm mùa', dis: 'Cúm mùa', dose: 1, doseName: 'Cúm mùa tứ giá 2026', ageM: 820, ageG: 'Người cao tuổi', date: '2026-04-10', status: 'completed', loc: 'Viện Pasteur TP.HCM', batch: 'INF-2026' },
       { mem: grandmaId, name: 'Phế cầu khuẩn', dis: 'Phế cầu khuẩn', dose: 1, doseName: 'Mũi người cao tuổi', ageM: 825, ageG: 'Người cao tuổi', date: '2026-11-10', status: 'upcoming', loc: 'VNVC', batch: null },
 
       // Ba Đào Trọng Khương (46 tuổi)
@@ -871,10 +876,8 @@ async function seedMaster() {
 
       // Mẹ Hoàng Thanh Tâm (43 tuổi)
       { mem: momMemId, name: 'Cúm mùa', dis: 'Cúm mùa', dose: 1, doseName: 'Hàng năm (Influvac Tetra)', ageM: 510, ageG: 'Người trưởng thành', date: '2026-05-10', status: 'completed', loc: 'BV Đại học Y Dược', batch: 'FLU-2026B' },
-      { mem: momMemId, name: 'Bạch hầu, Ho gà, Uốn ván (Boostrix)', dis: 'Bạch hầu, Ho gà, Uốn ván', dose: 1, doseName: 'Mũi nhắc người lớn', ageM: 515, ageG: 'Người trưởng thành', date: '2026-12-05', status: 'upcoming', loc: 'VNVC', batch: null },
 
       // Con trai Đào Trọng Duy (22 tuổi)
-      { mem: sonMemId, name: 'Viêm gan B', dis: 'Viêm gan B', dose: 1, doseName: 'Mũi nhắc thanh niên', ageM: 260, ageG: 'Người trưởng thành', date: '2025-11-12', status: 'completed', loc: 'Viện Pasteur TP.HCM', batch: 'HBV-2025' },
       { mem: sonMemId, name: 'Cúm mùa', dis: 'Cúm mùa', dose: 1, doseName: 'Nhắc lại hàng năm 2026', ageM: 268, ageG: 'Người trưởng thành', date: '2026-11-15', status: 'upcoming', loc: 'VNVC Gò Vấp', batch: null },
     ];
 
@@ -900,7 +903,7 @@ async function seedMaster() {
         user: dadId,
         role: 'assistant',
         content:
-          'Chào anh Khương, huyết áp **168/102 mmHg** ở người 72 tuổi kèm chóng mặt là mức **Tăng huyết áp Độ 2 (Cảnh báo Đỏ)**. Anh hãy thực hiện ngay:\n1. **Nghỉ ngơi tuyệt đối:** Cho cụ nằm nơi thoáng khí, kê gối cao đầu 30 độ, nới rộng quần áo.\n2. **Kiểm tra thuốc:** Xem cụ đã uống viên hạ áp buổi sáng (**Amlodipine 5mg**) chưa. Tuyệt đối không tự ý uống gấp đôi liều.\n3. **Dấu hiệu cấp cứu 115:** Nếu cụ có dấu hiệu méo miệng, nói đớ, tê yếu nửa người hoặc đau tức ngực trái, hãy bấm nút **SOS Khẩn Cấp** trên ứng dụng hoặc gọi **115** ngay lập tức!\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chẩn đoán trực tiếp của Bác sĩ.*',
+          'Chào anh Khương, huyết áp 168/102 mmHg ở người 72 tuổi kèm chóng mặt là mức Tăng huyết áp Độ 2 (Cảnh báo Đỏ). Anh hãy thực hiện ngay:\n1. Nghỉ ngơi tuyệt đối: Cho cụ nằm nơi thoáng khí, kê gối cao đầu 30 độ, nới rộng quần áo.\n2. Kiểm tra thuốc: Xem cụ đã uống viên hạ áp buổi sáng (Amlodipine 5mg) chưa. Tuyệt đối không tự ý uống gấp đôi liều.\n3. Dấu hiệu cấp cứu 115: Nếu cụ có dấu hiệu méo miệng, nói đớ, tê yếu nửa người hoặc đau tức ngực trái, hãy bấm nút SOS Khẩn Cấp trên ứng dụng hoặc gọi 115 ngay lập tức!\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chẩn đoán trực tiếp của Bác sĩ.*',
       },
       {
         user: dadId,
@@ -911,7 +914,7 @@ async function seedMaster() {
         user: dadId,
         role: 'assistant',
         content:
-          'Chào anh Khương, dựa trên hồ sơ của anh (**Cholesterol 6.4 mmol/L** và **Acid Uric 475 µmol/L** đều vượt ngưỡng tham chiếu), Bác sĩ AI khuyến nghị chế độ dinh dưỡng kép giảm Purin & giảm Lipid bão hòa:\n- **Thực phẩm cần kiêng/hạn chế tối đa:** Nội tạng động vật (gan, lòng), hải sản có vỏ (tôm, cua, ghẹ — anh cũng có tiền sử dị ứng nhóm này), thịt bò/thịt chó, nước hầm xương đặc, và tuyệt đối kiêng rượu bia.\n- **Thực phẩm nên tăng cường:** Cá hồi, cá thu, ức gà, đậu phụ, rau xanh đậm, anh đào (cherry), uống đủ **2.0 – 2.5 lít nước lọc/ngày** để tăng đào thải tinh thể urat qua thận.\n- **Duy trì thuốc:** Uống **Atorvastatin 10mg** vào buổi tối và tập chạy bộ 30 phút/ngày.\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
+          'Chào anh Khương, dựa trên hồ sơ của anh (Cholesterol 6.4 mmol/L và Acid Uric 475 µmol/L đều vượt ngưỡng tham chiếu), Bác sĩ AI khuyến nghị chế độ dinh dưỡng kép giảm Purin & giảm Lipid bão hòa:\n- Thực phẩm cần kiêng/hạn chế tối đa: Nội tạng động vật (gan, lòng), hải sản có vỏ (tôm, cua, ghẹ — anh cũng có tiền sử dị ứng nhóm này), thịt bò/thịt chó, nước hầm xương đặc, và tuyệt đối kiêng rượu bia.\n- Thực phẩm nên tăng cường: Cá hồi, cá thu, ức gà, đậu phụ, rau xanh đậm, anh đào (cherry), uống đủ 2.0 – 2.5 lít nước lọc/ngày để tăng đào thải tinh thể urat qua thận.\n- Duy trì thuốc: Uống Atorvastatin 10mg vào buổi tối và tập chạy bộ 30 phút/ngày.\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
       },
       {
         user: momId,
@@ -922,7 +925,7 @@ async function seedMaster() {
         user: momId,
         role: 'assistant',
         content:
-          'Chào chị Tâm, câu hỏi rất xác đáng! Thuốc giảm tiết dịch vị dạ dày (**Esomeprazole**) làm giảm độ acid trong dạ dày, trong khi **Sắt (Fumafer B9)** lại cần môi trường acid nhẹ để hấp thu tốt nhất. Vì vậy chị nên tách thời điểm uống như sau:\n1. **06:30 sáng (Lúc đói):** Uống **1 viên Esomeprazole 40mg** với 1 cốc nước lọc, trước bữa ăn sáng 30 phút.\n2. **12:30 trưa (Sau ăn trưa 30 phút):** Uống **1 viên sắt Fumafer B9** kèm nước cam hoặc trái cây giàu Vitamin C để tăng hấp thu sắt gấp 2-3 lần. Không uống sắt cùng nước trà hoặc sữa.\n3. **Gói chữ P (Phosphalugel):** Uống cách xa các thuốc khác ít nhất **2 giờ** (vào 15:30 chiều và 21:00 tối).\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
+          'Chào chị Tâm, câu hỏi rất xác đáng! Thuốc giảm tiết dịch vị dạ dày (Esomeprazole) làm giảm độ acid trong dạ dày, trong khi Sắt (Fumafer B9) lại cần môi trường acid nhẹ để hấp thu tốt nhất. Vì vậy chị nên tách thời điểm uống như sau:\n1. 06:30 sáng (Lúc đói): Uống 1 viên Esomeprazole 40mg với 1 cốc nước lọc, trước bữa ăn sáng 30 phút.\n2. 12:30 trưa (Sau ăn trưa 30 phút): Uống 1 viên sắt Fumafer B9 kèm nước cam hoặc trái cây giàu Vitamin C để tăng hấp thu sắt gấp 2-3 lần. Không uống sắt cùng nước trà hoặc sữa.\n3. Gói chữ P (Phosphalugel): Uống cách xa các thuốc khác ít nhất 2 giờ (vào 15:30 chiều và 21:00 tối).\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
       },
       {
         user: sonId,
@@ -933,7 +936,7 @@ async function seedMaster() {
         user: sonId,
         role: 'assistant',
         content:
-          'Chào Duy, để kiểm soát hiệu quả **Viêm mũi dị ứng mạn tính** khi trời lạnh hoặc ngồi điều hòa, bạn hãy áp dụng quy trình 4 bước sau:\n1. **Rửa mũi hằng tối:** Dùng bình rửa mũi với nước muối sinh lý ấm **NaCl 0.9%** để loại bỏ bụi mịn và phấn hoa bám trên niêm mạc.\n2. **Xịt dự phòng đúng kỹ thuật:** Xịt **Fluticasone (Avamys)** mỗi sáng sau khi vệ sinh mũi, hướng đầu xịt hơi chếch ra phía cánh mũi ngoài.\n3. **Điều chỉnh nhiệt độ phòng:** Đặt máy lạnh ở mức **26–27°C**, đặt thêm chậu nước hoặc máy tạo ẩm nhẹ và tránh luồng gió thổi trực tiếp vào vùng mặt.\n4. **Giữ ấm:** Đeo khẩu trang khi ra ngoài buổi sáng sớm và giữ ấm vùng cổ, lòng bàn chân.\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
+          'Chào Duy, để kiểm soát hiệu quả Viêm mũi dị ứng mạn tính khi trời lạnh hoặc ngồi điều hòa, bạn hãy áp dụng quy trình 4 bước sau:\n1. Rửa mũi hằng tối: Dùng bình rửa mũi với nước muối sinh lý ấm NaCl 0.9% để loại bỏ bụi mịn và phấn hoa bám trên niêm mạc.\n2. Xịt dự phòng đúng kỹ thuật: Xịt Fluticasone (Avamys) mỗi sáng sau khi vệ sinh mũi, hướng đầu xịt hơi chếch ra phía cánh mũi ngoài.\n3. Điều chỉnh nhiệt độ phòng: Đặt máy lạnh ở mức 26–27°C, đặt thêm chậu nước hoặc máy tạo ẩm nhẹ và tránh luồng gió thổi trực tiếp vào vùng mặt.\n4. Giữ ấm: Đeo khẩu trang khi ra ngoài buổi sáng sớm và giữ ấm vùng cổ, lòng bàn chân.\n\n*Lưu ý: Thông tin chỉ mang tính tham khảo y tế gia đình, không thay thế chỉ định trực tiếp từ Bác sĩ chuyên khoa.*',
       },
     ];
 

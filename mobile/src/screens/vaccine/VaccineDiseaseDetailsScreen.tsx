@@ -391,12 +391,31 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
         batchNumber: newDoseIsCompleted ? (newDoseBatch.trim() || undefined) : undefined,
         notes: newDoseNotes.trim() || undefined,
         status: newDoseIsCompleted ? 'completed' : 'scheduled',
+        checkInterval: true,
       });
       setShowAddDoseModal(false);
       await loadSchedule();
       Alert.alert('Thành công', `Đã thêm ${trimmed} vào phác đồ ${diseaseName}!`);
     } catch (err: any) {
-      Alert.alert('Lỗi', err?.response?.data?.message || 'Không thể thêm mũi tiêm mới.');
+      const data = err?.response?.data;
+      if (data?.code === 'DOSE_INTERVAL_TOO_SHORT' && data?.earliestValidDate) {
+        // Chưa đủ khoảng cách tối thiểu với mũi trước: gợi ý dời sang ngày hợp lệ sớm nhất
+        const earliest: string = String(data.earliestValidDate).slice(0, 10);
+        confirmDialog(
+          '⏱️ Chưa đủ thời gian giãn cách',
+          `${data.message}\n\nDời mũi này sang ngày ${formatDate(earliest)}?`,
+          () => {
+            setNewDoseDate(earliest);
+            if (earliest > getDateKey(new Date())) setNewDoseIsCompleted(false);
+          },
+          `Dời sang ${formatDate(earliest)}`
+        );
+      } else {
+        Alert.alert(
+          data?.code === 'DOSE_INTERVAL_TOO_SHORT' ? '⏱️ Chưa đủ thời gian giãn cách' : 'Lỗi',
+          data?.message || 'Không thể thêm mũi tiêm mới.'
+        );
+      }
     } finally {
       setSavingNewDose(false);
     }

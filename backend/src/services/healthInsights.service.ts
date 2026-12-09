@@ -31,7 +31,7 @@ const getAiClient = () => {
 const generateShortText = async (prompt: string, timeoutMs = 12000): Promise<string | null> => {
   const client = getAiClient();
   if (!client) return null;
-  for (const model of ['gemini-flash-latest', 'gemini-flash-lite-latest']) {
+  for (const model of ['gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest']) {
     try {
       const res: any = await Promise.race([
         client.models.generateContent({ model, contents: prompt, config: { temperature: 0.3, systemInstruction: VN_DATE_RULE } }),

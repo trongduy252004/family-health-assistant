@@ -688,7 +688,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         ...copy[index],
         createReminder: !isCurrentlyActive,
         reminderTimes: !isCurrentlyActive
-          ? (copy[index].reminderTimes && copy[index].reminderTimes.length > 0 ? copy[index].reminderTimes : ['08:00', '20:00'])
+          ? (copy[index].reminderTimes && copy[index].reminderTimes.length > 0
+            ? copy[index].reminderTimes
+            : deriveScheduleFromUsage(copy[index].usage, copy[index].quantity).reminderTimes)
           : copy[index].reminderTimes,
         reminderFrequency: copy[index].reminderFrequency || 'daily',
       };
@@ -699,6 +701,54 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       );
       return copy;
     });
+  };
+
+  // Dựng thuốc từ ô nhập tay. Giờ nhắc và số ngày dùng lấy từ "Cách dùng" + "Tổng số lượng"
+  // (giống luồng quét đơn), trừ khi người dùng đã tự chọn giờ nhắc / ngày kết thúc.
+  const buildManualMedication = (): MedicationItem => {
+    const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
+    const usage = medUsage.trim();
+    const derived = usage ? deriveScheduleFromUsage(usage, medQuantity.trim()) : null;
+    const timesUntouched = medReminderTimes.join(',') === '08:00,20:00';
+    const reminderTimes = derived && timesUntouched ? derived.reminderTimes : medReminderTimes;
+
+    const startDate = new Date(medStartDate);
+    let hasEndDate = medHasEndDate;
+    let endDate: string | undefined = medHasEndDate ? formatDateISO(medEndDate) : undefined;
+    let endDateDays = medHasEndDate
+      ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24)))
+      : undefined;
+    if (!medHasEndDate && derived?.days) {
+      const endD = new Date(startDate);
+      endD.setDate(endD.getDate() + derived.days - 1);
+      hasEndDate = true;
+      endDate = formatDateISO(endD);
+      endDateDays = derived.days;
+    }
+
+    return {
+      name: medName.trim(),
+      quantity: medQuantity.trim(),
+      usage,
+      dosage: 'Theo đơn',
+      frequency: derived && timesUntouched ? derived.frequencyLabel : freqLabel,
+      timing: derived && timesUntouched ? derived.timing : {
+        morning: reminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
+        noon: reminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
+        evening: reminderTimes.some((t) => t.startsWith('17') || t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
+      },
+      instructions: medInstructions,
+      startDate: formatDateISO(medStartDate),
+      endDate,
+      createReminder: medCreateReminder,
+      // Giữ giờ đã suy ra kể cả khi chưa bật nhắc, để bật sau ở bảng thuốc vẫn đúng giờ
+      reminderTimes,
+      reminderFrequency: medFrequencyType,
+      customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
+      hasEndDate,
+      endDateDays,
+      enableNotification: medEnableNotification,
+    };
   };
 
   // Thêm thuốc vào đơn
@@ -713,32 +763,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       return;
     }
 
-    const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
-
-    const newMed: MedicationItem = {
-      name: medName.trim(),
-      quantity: medQuantity.trim(),
-      usage: medUsage.trim(),
-      dosage: 'Theo đơn',
-      frequency: freqLabel,
-      timing: {
-        morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
-        noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
-        evening: medReminderTimes.some((t) => t.startsWith('17') || t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
-      },
-      instructions: medInstructions,
-      startDate: formatDateISO(medStartDate),
-      endDate: medHasEndDate ? formatDateISO(medEndDate) : undefined,
-      createReminder: medCreateReminder,
-      reminderTimes: medCreateReminder ? medReminderTimes : [],
-      reminderFrequency: medFrequencyType,
-      customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
-      hasEndDate: medHasEndDate,
-      endDateDays: medHasEndDate
-        ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24)))
-        : undefined,
-      enableNotification: medEnableNotification,
-    };
+    const newMed = buildManualMedication();
 
     setMedications([...medications, newMed]);
     setMedName('');
@@ -1045,31 +1070,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       // Tự động gộp thuốc đang nhập dở vào danh sách nếu có
       const finalMedications = [...medications];
       if (medName.trim()) {
-        const freqLabel = MED_REPEAT_OPTIONS.find((r) => r.key === medFrequencyType)?.label || 'Hàng ngày';
-        finalMedications.push({
-          name: medName.trim(),
-          quantity: medQuantity.trim(),
-          usage: medUsage.trim(),
-          dosage: 'Theo đơn',
-          frequency: freqLabel,
-          timing: {
-            morning: medReminderTimes.some((t) => t.startsWith('06') || t.startsWith('07') || t.startsWith('08') || t.startsWith('09')),
-            noon: medReminderTimes.some((t) => t.startsWith('11') || t.startsWith('12') || t.startsWith('13')),
-            evening: medReminderTimes.some((t) => t.startsWith('17') || t.startsWith('18') || t.startsWith('19') || t.startsWith('20') || t.startsWith('21')),
-          },
-          instructions: medInstructions,
-          startDate: formatDateISO(medStartDate),
-          endDate: medHasEndDate ? formatDateISO(medEndDate) : undefined,
-          createReminder: medCreateReminder,
-          reminderTimes: medCreateReminder ? medReminderTimes : ['08:00', '20:00'],
-          reminderFrequency: medFrequencyType,
-          customDays: medFrequencyType === 'custom' ? medCustomDays : undefined,
-          hasEndDate: medHasEndDate,
-          endDateDays: medHasEndDate
-            ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / (1000 * 60 * 60 * 24)))
-            : undefined,
-          enableNotification: medEnableNotification,
-        });
+        finalMedications.push(buildManualMedication());
       }
 
       // Tự động gộp khoản chi phí viện phí đang nhập dở vào danh sách nếu có
