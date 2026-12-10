@@ -280,13 +280,15 @@ export const parseHealthLogFromVoiceText = async (
   if (systolic || heartRate || spo2 || glucose || temp || weight || height) {
     let warningLevel: 'normal' | 'warning' | 'danger' = 'normal';
     if (
-      (systolic && (systolic >= 160 || systolic < 85)) ||
+      (systolic && (systolic >= 180 || systolic < 85)) ||
+      (diastolic && diastolic >= 120) ||
       (spo2 && spo2 < 90) ||
       (heartRate && (heartRate > 120 || heartRate < 48))
     ) {
       warningLevel = 'danger';
     } else if (
-      (systolic && systolic >= 135) ||
+      (systolic && systolic >= 130) ||
+      (diastolic && diastolic >= 80) ||
       (spo2 && spo2 <= 94) ||
       (heartRate && heartRate > 100)
     ) {
@@ -446,10 +448,10 @@ Trả về đúng 1 JSON:
   }
 
   let warningLevel: 'normal' | 'warning' | 'danger' = 'normal';
-  if ((vitals.systolicBp && (vitals.systolicBp >= 180 || vitals.systolicBp < 90)) || (vitals.spO2 && vitals.spO2 < 90) ||
+  if ((vitals.systolicBp && (vitals.systolicBp >= 180 || vitals.systolicBp < 90)) || (vitals.diastolicBp && vitals.diastolicBp >= 120) || (vitals.spO2 && vitals.spO2 < 90) ||
       (vitals.bloodGlucose && (vitals.bloodGlucose < 70 || vitals.bloodGlucose >= 250)) || (vitals.temperature && vitals.temperature >= 39.5)) {
     warningLevel = 'danger';
-  } else if ((vitals.systolicBp && vitals.systolicBp >= 140) || (vitals.diastolicBp && vitals.diastolicBp >= 90) ||
+  } else if ((vitals.systolicBp && vitals.systolicBp >= 130) || (vitals.diastolicBp && vitals.diastolicBp >= 80) ||
       (vitals.spO2 && vitals.spO2 < 95) || (vitals.bloodGlucose && vitals.bloodGlucose >= 126) ||
       (vitals.temperature && vitals.temperature >= 37.5) || (vitals.heartRate && (vitals.heartRate > 100 || vitals.heartRate < 50))) {
     warningLevel = 'warning';

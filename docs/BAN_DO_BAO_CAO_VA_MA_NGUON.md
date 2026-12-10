@@ -12,7 +12,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
 | Việc cô giao | Trạng thái | Ở đâu |
 |---|---|---|
 | 1. Hoàn tất tài liệu, bổ sung sơ đồ kiến trúc | Xong | Báo cáo CapNhat10, mục **3.4 Sơ đồ kiến trúc**: 3.4.1 kiến trúc tổng thể (Hình 3.40), 3.4.2 kiến trúc phân lớp (Hình 3.41), 3.4.3 luồng trợ lý AI (Hình 3.42), 3.4.4 mô hình triển khai (Hình 3.43) |
-| 2. Hoàn tất demo, kịch bản demo | Xong | `N22_KichBanDemo_PhanBien_v2.docx` (~20 phút, có phân công, phương án dự phòng, câu hỏi hay gặp) |
+| 2. Hoàn tất demo, kịch bản demo | Xong | `N22_KichBanDemo_PhanBien_v4.docx` (~20 phút, có phân công, phương án dự phòng, câu hỏi hay gặp) |
 | 3. Triển khai cho người dùng thật | Đang chạy | Bản web trên Railway: https://family-health-assistant-production-9491b214.up.railway.app – đăng ký bằng email thật, mã OTP gửi qua Brevo. Điện thoại mở bằng trình duyệt là dùng được. Có cấu hình tạo APK Android (`mobile/eas.json`, mục 7) |
 | 4. Làm slide | Xong | `N22_..._Slide_v2.pptx` (22 slide) |
 
@@ -60,7 +60,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
 4. [addVitalSign](../backend/src/controllers/vitalSign.controller.ts#L38):
    - `checkMemberOperationPermission` ([family.controller.ts#L1407](../backend/src/controllers/family.controller.ts#L1407)) – đúng quy tắc phân quyền trong báo cáo (thành viên chỉ sửa dữ liệu của mình và hồ sơ phụ thuộc mình quản lý; trưởng/phó nhóm quản lý cả nhà).
    - [validateVitalRanges](../backend/src/controllers/vitalSign.controller.ts#L21) – giới hạn giá trị ở Bảng 1.2 (ví dụ đường huyết 0,5–600, dưới 35 hiểu là mmol/L).
-   - [assessVitalWarningLevel](../backend/src/utils/healthCalculator.ts#L21) – xếp mức bình thường/cảnh báo/nguy hiểm theo Bảng ngưỡng mục 2.4.1; [calculateBMI](../backend/src/utils/healthCalculator.ts#L15) – mục 2.4.2.
+   - [assessVitalWarningLevel](../backend/src/utils/healthCalculator.ts#L21) – xếp mức bình thường/cảnh báo/nguy hiểm theo Bảng ngưỡng mục 2.4.1 (huyết áp bình thường khi < 130/80). Vùng chuẩn trên biểu đồ ([TrendChart.tsx#L192](../mobile/src/components/common/TrendChart.tsx#L192)) và dòng "Bình thường" trên thẻ phân tích ([healthInsights.service.ts#L116](../backend/src/services/healthInsights.service.ts#L116)) dùng cùng ngưỡng này: tâm thu 90–129, tâm trương 60–79 mmHg; [calculateBMI](../backend/src/utils/healthCalculator.ts#L15) – mục 2.4.2.
    - `INSERT INTO vital_signs ...` bằng câu SQL có tham số.
 5. Bảng `vital_signs` có ràng buộc CHECK cho khoảng giá trị (mục 3.3.2), nên dữ liệu sai bị chặn cả ở tầng CSDL.
 
@@ -84,7 +84,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
    - **Ngữ cảnh thành viên**: [buildMemberHealthContext](../backend/src/services/healthInsights.service.ts#L694) – hồ sơ, dị ứng, thuốc đang dùng, bệnh án, tiêm chủng, xu hướng sinh hiệu 30 ngày, tuân thủ thuốc 14 ngày.
    - **RAG** (2.3.2): [retrieveRAGContext](../backend/src/services/ai.service.ts#L105) – biến câu hỏi thành vector ([getTextEmbedding](../backend/src/services/embedding.service.ts#L133)), so cosine ([cosineSimilarity](../backend/src/services/embedding.service.ts#L57)) với kho tri thức `backend/src/data/medical_vector_kb.json` và `faq.json` ([rankKnowledgeDocs](../backend/src/services/embedding.service.ts#L148), [findSimilarFaq](../backend/src/services/embedding.service.ts#L166)). Embedding lỗi thì chuyển sang chấm điểm từ khoá ([keywordRank](../backend/src/services/ai.service.ts#L77)).
    - Lấy **6 tin gần nhất** làm lịch sử hội thoại ([dòng 234](../backend/src/services/ai.service.ts#L234)).
-   - Gọi Gemini qua [callGemini](../backend/src/services/ai.service.ts#L27). Có danh sách mô hình dự phòng: `gemini-flash-lite-latest` → `gemini-3.5-flash` → `gemini-flash-latest`; mô hình này lỗi hoặc hết hạn mức thì tự thử mô hình kế tiếp.
+   - Gọi Gemini qua [callGemini](../backend/src/services/ai.service.ts#L27). Có danh sách mô hình dự phòng: `gemini-flash-lite-latest` → `gemini-3.5-flash` → `gemini-flash-latest`; mô hình này lỗi hoặc hết hạn mức thì tự thử mô hình kế tiếp. Đọc ảnh giấy tờ dùng cùng thứ tự ([VISION_MODELS](../backend/src/services/geminiVision.ts#L25)); riêng mô hình lite nếu báo quá tải (503) thì thử lại 1 lần sau 1,5 giây rồi mới chuyển mô hình.
    - Lưu câu hỏi/trả lời vào bảng `ai_conversations`, mỗi người giữ tối đa **300 tin** ([dòng 300–309](../backend/src/services/ai.service.ts#L300)).
 3. Màn hình: [AIChatScreen.tsx](../mobile/src/screens/ai/AIChatScreen.tsx).
 
@@ -165,7 +165,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
 - **Cách hoạt động:** Railway build [Dockerfile](../Dockerfile), chạy backend; backend vừa phục vụ API `/api/*` vừa phục vụ bản web của app ([server.ts](../backend/src/server.ts), đoạn `resolveStaticDir`). CSDL là PostgreSQL của Railway (biến `DATABASE_URL`). Email OTP gửi qua Brevo.
 - **Người dùng mới:** mở địa chỉ trên (máy tính hoặc điện thoại), bấm "Đăng ký ngay", nhập email thật, nhập mã OTP gửi về email.
 - **Bản Android:** `cd mobile && npx eas build -p android --profile preview` tạo file APK (cần đăng nhập tài khoản Expo của nhóm).
-- **Rủi ro cần biết:** key Gemini đang hết hạn mức ở mô hình `gemini-flash-latest`; app vẫn chạy nhờ hai mô hình dự phòng. Trước buổi gặp nên kiểm tra lại hạn mức key hoặc chuẩn bị key dự phòng.
+- **Rủi ro cần biết:** mô hình `gemini-flash-latest` hay quá tải (chờ tới 28 giây mới báo lỗi) nên được xếp cuối danh sách; app chạy chủ yếu bằng `gemini-flash-lite-latest` và `gemini-3.5-flash`. Trước buổi gặp nên kiểm tra lại hạn mức key hoặc chuẩn bị key dự phòng.
 
 ---
 
@@ -180,7 +180,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
 | AI trả lời dựa vào đâu, có bịa không? | Ngữ cảnh gồm hồ sơ thật của thành viên + tri thức truy xuất bằng embedding (RAG) + hàng rào từ chối câu hỏi ngoài y tế + tuyên bố "chỉ tham khảo". Chỉ số thống kê (xu hướng, tuân thủ) do code tính, AI chỉ diễn giải. |
 | Kho tri thức nằm ở đâu? | Hai tệp JSON trong `backend/src/data/`; vector được tính bằng Gemini Embedding và lưu đệm trong bộ nhớ khi máy chủ chạy – **không** nằm trong PostgreSQL (báo cáo 3.4.2 d). |
 | Gemini lỗi/quá tải thì sao? | `callGemini` thử lần lượt các mô hình dự phòng; câu hỏi ngoài y tế bị chặn trước khi gọi AI; tương tác thuốc tra bảng cục bộ trước, không phụ thuộc AI; app báo "AI đang bận" thay vì treo. |
-| SOS hoạt động thế nào? | Giữ nút 2,5 giây (thả tay sau 0,4 giây và trước 2,5 giây thì huỷ; chạm nhanh dưới 0,4 giây thì gửi luôn) → lấy vị trí GPS → `POST /emergency/sos` ([triggerSOS](../backend/src/controllers/emergency.controller.ts#L8)) ghép kèm hồ sơ y tế khẩn cấp (nhóm máu, dị ứng, bệnh nền), 5 thuốc gần nhất, link bản đồ. App của người thân tự đồng bộ mỗi 8 giây ([NotificationContext.tsx#L828](../mobile/src/context/NotificationContext.tsx#L828)) qua `GET /emergency/alerts/:familyId` nên nhận cảnh báo; có nút gọi người thân và 115. Hạn chế: cảnh báo giữ trong bộ nhớ máy chủ, khởi động lại máy chủ thì mất – nêu ở phần hướng phát triển (thông báo đẩy). |
+| SOS hoạt động thế nào? | Giữ nút 2,5 giây (thả tay sau 0,4 giây và trước 2,5 giây thì huỷ; chạm nhanh dưới 0,4 giây thì mở hộp thoại SOS để chọn gọi người thân hoặc 115 – [HomeScreen.tsx#L166](../mobile/src/screens/home/HomeScreen.tsx#L166)) → lấy vị trí GPS → `POST /emergency/sos` ([triggerSOS](../backend/src/controllers/emergency.controller.ts#L8)) ghép kèm hồ sơ y tế khẩn cấp (nhóm máu, dị ứng, bệnh nền), 5 thuốc gần nhất, link bản đồ. App của người thân tự đồng bộ mỗi 8 giây ([NotificationContext.tsx#L828](../mobile/src/context/NotificationContext.tsx#L828)) qua `GET /emergency/alerts/:familyId` nên nhận cảnh báo; có nút gọi người thân và 115. Hạn chế: cảnh báo giữ trong bộ nhớ máy chủ, khởi động lại máy chủ thì mất – nêu ở phần hướng phát triển (thông báo đẩy). |
 | Nhắc uống thuốc chạy khi tắt app không? | Trên điện thoại dùng thông báo cục bộ của hệ điều hành (expo-notifications) đặt lịch sẵn, nên vẫn nhắc khi app đóng. Trên web chỉ nhắc khi đang mở trang. |
 | Lưu bệnh án có thể bị lưu dở dang không? | Không, vì dùng giao dịch `BEGIN/COMMIT/ROLLBACK` ([medicalRecord.controller.ts#L110](../backend/src/controllers/medicalRecord.controller.ts#L110)). |
 | Mất mạng tới máy chủ thì app làm gì? | `client.ts` thử máy chủ dự phòng khi lỗi mạng hoặc 502/504; lỗi nghiệp vụ (ví dụ 503 "AI đang bận") thì không đổi máy chủ ([client.ts#L167](../mobile/src/api/client.ts#L167)). |

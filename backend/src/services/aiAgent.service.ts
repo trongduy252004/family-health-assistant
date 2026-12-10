@@ -1179,7 +1179,7 @@ Quy tắc:
   // Nhắc nhẹ khi chỉ số vừa ghi vượt ngưỡng
   const vital = calls.find((c) => c.name === 'add_vital_sign')?.args;
   if (vital && actions.some((a) => a.tool === 'add_vital_sign' && a.ok)) {
-    if (Number(vital.systolic_bp) >= 140 || Number(vital.diastolic_bp) >= 90)
+    if (Number(vital.systolic_bp) >= 130 || Number(vital.diastolic_bp) >= 80)
       lines.push('\nHuyết áp đang ở mức cao, nên nghỉ ngơi và đo lại sau 5 phút. Nếu từ 180/120 mmHg trở lên hoặc kèm đau ngực, khó thở, hãy đi khám ngay.');
     if (Number(vital.spo2) > 0 && Number(vital.spo2) < 94) lines.push('\nSpO2 dưới 94% là thấp, nếu kèm khó thở hãy đến cơ sở y tế.');
     if (Number(vital.temperature) >= 39) lines.push('\nSốt cao từ 39 °C, hãy hạ sốt và theo dõi sát, đi khám nếu không đỡ.');

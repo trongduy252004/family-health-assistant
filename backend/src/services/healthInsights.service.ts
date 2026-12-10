@@ -113,8 +113,8 @@ interface MetricDef {
 }
 
 const METRICS: MetricDef[] = [
-  { key: 'systolic', label: 'Huyết áp tâm thu', unit: 'mmHg', better: 'lower', low: 90, high: 139, normalRange: '90 – 139 mmHg', slopeThreshold: 3 },
-  { key: 'diastolic', label: 'Huyết áp tâm trương', unit: 'mmHg', better: 'lower', low: 60, high: 89, normalRange: '60 – 89 mmHg', slopeThreshold: 2 },
+  { key: 'systolic', label: 'Huyết áp tâm thu', unit: 'mmHg', better: 'lower', low: 90, high: 129, normalRange: '90 – 129 mmHg', slopeThreshold: 3 },
+  { key: 'diastolic', label: 'Huyết áp tâm trương', unit: 'mmHg', better: 'lower', low: 60, high: 79, normalRange: '60 – 79 mmHg', slopeThreshold: 2 },
   { key: 'heart_rate', label: 'Nhịp tim', unit: 'bpm', better: 'middle', low: 50, high: 100, normalRange: '50 – 100 bpm', slopeThreshold: 4 },
   { key: 'glucose_fasting', label: 'Đường huyết lúc đói', unit: 'mg/dL', better: 'lower', low: 70, high: 125, normalRange: '70 – 125 mg/dL', slopeThreshold: 5 },
   { key: 'glucose', label: 'Đường huyết sau ăn / bất kỳ', unit: 'mg/dL', better: 'lower', low: 70, high: 179, normalRange: '70 – 179 mg/dL', slopeThreshold: 8 },

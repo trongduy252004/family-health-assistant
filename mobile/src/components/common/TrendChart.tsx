@@ -188,7 +188,8 @@ export const TrendChart: React.FC<TrendChartProps> = ({
     const t = title.toLowerCase();
     const u = unit.toLowerCase();
     if (t.includes('huyết áp') || u.includes('mmhg')) {
-      return { min: 90, max: 120, secondaryMin: 60, secondaryMax: 80, label: 'Chuẩn: tâm thu 90-120, tâm trương 60-80 mmHg' };
+      // Cùng ngưỡng với bộ phân loại (healthCalculator.ts) và Bảng 2.4 báo cáo: bình thường khi < 130/80
+      return { min: 90, max: 129, secondaryMin: 60, secondaryMax: 79, label: 'Chuẩn: tâm thu 90-129, tâm trương 60-79 mmHg' };
     }
     if (t.includes('nhịp tim') || u.includes('bpm')) {
       return { min: 60, max: 100, label: 'Chuẩn: 60-100 BPM' };
