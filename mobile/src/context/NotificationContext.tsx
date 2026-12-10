@@ -24,6 +24,38 @@ import {
 const READ_IDS_KEY = 'notification_read_ids';
 const COMPLETED_IDS_KEY = 'notification_completed_ids';
 
+/** Khoá ngày YYYY-MM-DD theo giờ máy */
+const localDateKey = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/**
+ * Mã thông báo của một khung giờ lịch nhắc. Có kèm NGÀY, để khi xác nhận hôm nay
+ * thì ngày mai thông báo vẫn hiện lại (trước đây mã không có ngày nên ẩn vĩnh viễn).
+ */
+export const reminderNotifId = (reminderId: string, dateKey: string, hhmm: string): string =>
+  `rem_${reminderId}_${dateKey}_${hhmm}`;
+
+/** Nhật ký xác nhận (đã uống / bỏ qua) có đúng ngày và đúng giờ HH:mm của khung nhắc không */
+const logMatchesSlot = (log: any, dateKey: string, hhmm: string): boolean => {
+  if (log?.status !== 'completed' && log?.status !== 'skipped') return false;
+  const raw = log.scheduled_time || log.scheduledTime;
+  if (!raw) return false;
+  const d = new Date(raw);
+  if (isNaN(d.getTime())) return false;
+  const logHHmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return localDateKey(d) === dateKey && logHHmm === hhmm;
+};
+
+/** Bỏ các mã đã xác nhận cũ: mã lịch nhắc không có ngày (bản cũ) hoặc của ngày đã qua */
+const pruneCompletedIds = (ids: string[]): string[] => {
+  const today = localDateKey(new Date());
+  return ids.filter((id) => {
+    if (!id.startsWith('rem_')) return true;
+    const m = id.match(/_(\d{4}-\d{2}-\d{2})_/);
+    return Boolean(m) && m![1] >= today;
+  });
+};
+
 export type NotificationCategory = 'all' | 'reminders' | 'medical' | 'group';
 
 export interface AppNotification {
@@ -55,6 +87,8 @@ interface NotificationContextType {
   markAllAsRead: () => void;
   completeReminderNotif: (notifId: string, reminderId: string, scheduledTime: string, status?: 'completed' | 'skipped') => Promise<void>;
   dismissNotification: (id: string) => void;
+  /** Hiện lại thông báo của một khung giờ sau khi người dùng hoàn tác xác nhận */
+  restoreReminderNotif: (reminderId: string, dateKey: string, hhmm: string) => void;
   activeAlarm: any | null;
   triggerAlarm: (data: any) => void;
   closeAlarm: () => void;
@@ -92,7 +126,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         const storedCompleted = await storage.getItem(COMPLETED_IDS_KEY);
         if (storedCompleted) {
           const parsed = JSON.parse(storedCompleted);
-          if (Array.isArray(parsed)) setCompletedNotifIds(parsed);
+          if (Array.isArray(parsed)) {
+            const pruned = pruneCompletedIds(parsed);
+            setCompletedNotifIds(pruned);
+            if (pruned.length !== parsed.length) storage.setItem(COMPLETED_IDS_KEY, JSON.stringify(pruned));
+          }
         }
       } catch (e) {
         console.warn('Lỗi đọc trạng thái thông báo từ bộ nhớ:', e);
@@ -121,7 +159,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const isMed = found.reminder_type === 'medication';
           const targetFam = families?.find((f) => f.member_id === (found as any).family_member_id);
           setActiveAlarm({
-            id: `rem_${found.id}`,
+            id: reminderNotifId(found.id, localDateKey(new Date()), String(data.scheduledTime || found.reminder_times?.[0] || '08:00').substring(0, 5)),
             reminderId: found.id,
             title: found.title,
             time: data.scheduledTime || found.reminder_times?.[0] || '08:00',
@@ -251,7 +289,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // 1. Lịch nhắc: Phân loại thời gian thông báo theo loại lịch
         const reminderList = await remindersService.getMemberReminders(target.memberId);
         allReminders.push(...reminderList);
-        syncMemberRemindersToSystem(reminderList, targetMemberName);
+        // Người chăm sóc cũng được đặt thông báo hệ thống cho lịch của người phụ thuộc mình phụ trách
+        syncMemberRemindersToSystem(reminderList, targetMemberName, target.isSelf);
 
         reminderList.forEach((rem: Reminder) => {
           if (rem.is_active === false) return;
@@ -268,31 +307,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           times.forEach((timeStr: string) => {
             const shortTime = cleanTimeLabel(timeStr);
             if (!shortTime) return;
-            const notifId = `rem_${rem.id}_${shortTime}`;
+            const notifId = reminderNotifId(rem.id, todayStr, shortTime);
+            // Lịch khám ngày mai: mã theo ngày mai, để xác nhận hôm nay không làm mất thông báo báo trước
+            const preNotifId = `${reminderNotifId(rem.id, tomorrowStr, shortTime)}_pre`;
 
-            // Nếu đã xác nhận hoàn thành/bỏ qua trong phiên này -> Bỏ thông báo
+            // Nếu đã xác nhận hoàn thành/bỏ qua từ thông báo -> Bỏ thông báo
             if (completedNotifIds.includes(notifId)) return;
 
-            // Kiểm tra xem lịch nhắc này hôm nay đã được ghi nhận hoàn tất ở backend chưa
-            const isDoneToday = (rem.recent_logs || []).some((log) => {
-              if (log.status !== 'completed' && log.status !== 'skipped') return false;
-              const logTime = log.scheduled_time || log.action_time || '';
-              if (!logTime) return false;
-
-              if (logTime.includes(todayStr) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)))) {
-                return true;
-              }
-
-              const d = new Date(logTime);
-              if (!isNaN(d.getTime())) {
-                const logYMD = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                const logHHmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-                if (logYMD === todayStr && (logHHmm === shortTime || shortTime.startsWith(logHHmm.substring(0, 2)))) {
-                  return true;
-                }
-              }
-              return false;
-            });
+            // Đã ghi nhận hoàn thành/bỏ qua đúng ngày, đúng giờ ở máy chủ chưa (so khớp chính xác HH:mm,
+            // không gộp theo giờ: uống 08:00 xong không được làm mất khung 08:30)
+            const isDoneToday = (rem.recent_logs || []).some((log) => logMatchesSlot(log, todayStr, shortTime));
 
             // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY
             if (isDoneToday) return;
@@ -325,8 +349,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               const typeLabel = isVaccine ? 'Lịch tiêm chủng' : isAppt ? 'Lịch khám bệnh' : isBuyMed ? 'Lịch mua thuốc' : 'Lịch nhắc';
 
               if (remYMD === tomorrowStr) {
+                if (completedNotifIds.includes(preNotifId)) return;
                 aggregated.push({
-                  id: notifId,
+                  id: preNotifId,
                   type: 'reminder_due',
                   category: 'reminders',
                   title: `${namePrefix}[Nhắc trước 1 ngày] ${typeLabel}: ${rem.title}`,
@@ -336,7 +361,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   timeLabel: `Ngày mai ${shortTime}`,
                   icon: iconStr,
                   memberName: targetMemberName,
-                  isRead: readIds.includes(notifId),
+                  isRead: readIds.includes(preNotifId),
                   rawDate: tomorrow,
                   data: { reminderId: rem.id, scheduledTime: shortTime },
                 });
@@ -861,18 +886,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const schedTotalMin = sh * 60 + sm;
           const diffMin = nowTotalMin - schedTotalMin;
 
-          const notifId = `rem_${rem.id}_${shortTime}`;
+          const notifId = reminderNotifId(rem.id, todayYMD, shortTime);
           const alarmKey = `${notifId}_${todayYMD}_${shortTime}`;
 
           // Nếu đã hoàn thành trong phiên hoặc đã rung chuông cho khung giờ này hôm nay -> Bỏ qua
           if (completedNotifIds.includes(notifId) || alarmedKeysRef.current.has(alarmKey)) continue;
 
           // Kiểm tra xem lịch nhắc này hôm nay đã hoàn tất ở backend chưa
-          const isDoneToday = (rem.recent_logs || []).some((log) => {
-            if (log.status !== 'completed' && log.status !== 'skipped') return false;
-            const logTime = log.scheduled_time || log.action_time || '';
-            return logTime.includes(todayYMD) && (logTime.includes(shortTime) || shortTime.startsWith(logTime.substring(11, 16)));
-          });
+          // Máy chủ trả giờ theo UTC (VD 01:00Z = 08:00 giờ VN) nên phải đổi sang giờ máy rồi mới so
+          const isDoneToday = (rem.recent_logs || []).some((log) => logMatchesSlot(log, todayYMD, shortTime));
           if (isDoneToday) continue;
 
           // Tự động kích hoạt nếu đúng phút hiện tại hoặc vừa đến hạn trong vòng 10 phút qua
@@ -881,6 +903,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
             const remMemberId = (rem as any).family_member_id || (rem as any).familyMemberId;
             const remMember = families?.find((f) => f.member_id === remMemberId);
+            // Lịch của người phụ thuộc mà mình chăm sóc: ghi rõ tên để biết đang nhắc cho ai
+            const forDependent = Boolean(remMember?.is_dependent) && remMemberId !== selfMember?.member_id;
+            const whoPrefix = forDependent ? `[${remMember?.display_name}] ` : '';
             const isMed = rem.reminder_type === 'medication';
             const alarmPayload = {
               id: notifId,
@@ -897,8 +922,10 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
             // 2. Gửi thông báo hệ thống ra màn hình chính của thiết bị
             sendReminderSystemNotification({
-              title: `⏰ [Báo thức y tế] ${rem.title}`,
-              body: `Đã đến giờ ${shortTime}: ${alarmPayload.dosage}`,
+              title: `⏰ [Báo thức y tế] ${whoPrefix}${rem.title}`,
+              body: forDependent
+                ? `Đến giờ ${shortTime}, nhắc ${remMember?.display_name}: ${alarmPayload.dosage}`
+                : `Đã đến giờ ${shortTime}: ${alarmPayload.dosage}`,
               reminderId: rem.id,
             });
             break;
@@ -963,6 +990,17 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return updated;
     });
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+  };
+
+  const restoreReminderNotif = (reminderId: string, dateKey: string, hhmm: string) => {
+    const base = reminderNotifId(reminderId, dateKey, hhmm);
+    setCompletedNotifIds((prev) => {
+      const updated = prev.filter((id) => id !== base && id !== `${base}_today` && id !== `${base}_pre`);
+      if (updated.length === prev.length) return prev;
+      storage.setItem(COMPLETED_IDS_KEY, JSON.stringify(updated));
+      return updated;
+    });
+    setReminderActionVersion((v) => v + 1);
   };
 
   const triggerAlarm = (data: any) => {
@@ -1072,6 +1110,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         markAllAsRead,
         completeReminderNotif,
         dismissNotification,
+        restoreReminderNotif,
         activeAlarm,
         triggerAlarm,
         closeAlarm,

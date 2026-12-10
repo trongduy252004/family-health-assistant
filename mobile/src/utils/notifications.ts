@@ -341,9 +341,13 @@ export const syncFollowUpReminders = async (
 /** Đồng bộ tất cả lịch nhắc của thành viên lên thanh thông báo hệ thống thiết bị (Android & iOS). */
 export const syncMemberRemindersToSystem = async (
   reminders: Reminder[],
-  memberName: string
+  memberName: string,
+  /** false khi đây là lịch của người phụ thuộc mà tài khoản đang đăng nhập chăm sóc */
+  isSelf = true
 ): Promise<void> => {
   if (Platform.OS === 'web' || !Notifications) return;
+  const who = isSelf ? 'bạn' : memberName;
+  const namePrefix = isSelf ? '' : `[${memberName}] `;
 
   try {
     await initNotificationChannels();
@@ -401,12 +405,12 @@ export const syncMemberRemindersToSystem = async (
             const extra = [
               {
                 date: new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate() - 1, 19, 0, 0),
-                title: `🩺 Ngày mai bạn có lịch khám: ${rem.title}`,
+                title: `🩺 ${namePrefix}Ngày mai ${who} có lịch khám: ${rem.title}`,
                 body: `${memberName} khám lúc ${shortTime} ngày ${String(targetDay.getDate()).padStart(2, '0')}/${String(targetDay.getMonth() + 1).padStart(2, '0')}. ${rem.notes || 'Nhớ mang sổ khám và kết quả cũ.'}`,
               },
               {
                 date: new Date(targetDay.getFullYear(), targetDay.getMonth(), targetDay.getDate(), 7, 0, 0),
-                title: `🏥 Hôm nay bạn có lịch khám: ${rem.title}`,
+                title: `🏥 ${namePrefix}Hôm nay ${who} có lịch khám: ${rem.title}`,
                 body: `${memberName} khám lúc ${shortTime}. ${rem.notes || 'Hãy chuẩn bị và đến đúng giờ.'}`,
               },
             ].filter((x) => x.date.getTime() > nowTime + 30000 && x.date.getTime() < scheduleDate.getTime());
@@ -429,7 +433,7 @@ export const syncMemberRemindersToSystem = async (
 
           await Notifications.scheduleNotificationAsync({
             content: {
-              title: `${typeLabel}: ${rem.title}`,
+              title: `${typeLabel}: ${namePrefix}${rem.title}`,
               body: `Đã đến giờ ${shortTime}: ${rem.notes || 'Vui lòng thực hiện và xác nhận'} (${memberName})`,
               sound: true,
               priority: Notifications.AndroidNotificationPriority?.MAX,

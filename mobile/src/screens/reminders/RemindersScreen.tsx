@@ -164,7 +164,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
-  const { refreshNotifications, reminderActionVersion } = useNotifications();
+  const { refreshNotifications, reminderActionVersion, restoreReminderNotif } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -532,7 +532,9 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
             await remindersService.logReminderAction(reminderId, fullScheduledTime, prevServerStatus);
           } else {
             await remindersService.undoReminderLog(reminderId, fullScheduledTime);
+            restoreReminderNotif(reminderId, dateKey, timeKey);
           }
+          refreshNotifications();
         }
       );
     } catch (e: any) {
@@ -598,6 +600,69 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
 
     executeCheckIn(reminderId, scheduledTime, status, dateToUse);
+  };
+
+  /**
+   * Hoàn tác từ menu ba chấm: đưa một khung giờ đã "Hoàn thành" hoặc "Bỏ qua" về lại trạng thái chưa xác nhận.
+   * Xoá bản ghi xác nhận ở máy chủ (DELETE /reminders/:id/log) nên mọi tài khoản trong nhóm đều thấy thay đổi,
+   * đồng thời thông báo của khung giờ đó hiện lại trên chuông.
+   */
+  const handleRevertStatus = async (reminderId: string, scheduledTime: string, dateToUse: Date) => {
+    const dateKey = getDateKey(dateToUse);
+    const timeKey = formatTimeHHMM(scheduledTime);
+    const timeClean = timeKey.length === 5 ? `${timeKey}:00` : timeKey;
+    const fullScheduledTime = `${dateKey}T${timeClean}`;
+    const localKey = `${reminderId}_${dateKey}_${timeKey}`;
+
+    const reminderBefore = reminders.find((r) => r.id === reminderId);
+    const prevCardStatus = reminderBefore ? getReminderCardStatus(reminderBefore, dateToUse, timeKey) : undefined;
+    const prevStatus: 'completed' | 'skipped' | null =
+      prevCardStatus === 'completed' ? 'completed' : prevCardStatus === 'cancelled' ? 'skipped' : null;
+    if (!prevStatus) return;
+    const prevLocal = localStatuses[localKey];
+    const prevLogs = reminderBefore?.recent_logs;
+
+    // Cập nhật ngay trên màn hình
+    setLocalStatuses((prev) => {
+      const next = { ...prev };
+      delete next[localKey];
+      return next;
+    });
+    setReminders((prev) =>
+      prev.map((r) => {
+        if (r.id !== reminderId) return r;
+        const kept = (r.recent_logs || []).filter((log) => {
+          const d = log.scheduled_time || log.action_time;
+          if (!d) return true;
+          const logDate = new Date(d);
+          if (isNaN(logDate.getTime())) return true;
+          return getDateKey(logDate) !== dateKey || getClockTime(logDate) !== timeKey;
+        });
+        return { ...r, recent_logs: kept };
+      })
+    );
+
+    try {
+      await remindersService.undoReminderLog(reminderId, fullScheduledTime);
+      restoreReminderNotif(reminderId, dateKey, timeKey);
+      refreshNotifications();
+      const title = reminderBefore?.title || 'lịch nhắc';
+      showUndo(`Đã đưa "${title}" lúc ${timeKey} về chưa hoàn thành`, async () => {
+        setLocalStatuses((prev) => {
+          const next = { ...prev };
+          if (prevLocal) next[localKey] = prevLocal;
+          else delete next[localKey];
+          return next;
+        });
+        setReminders((prev) => prev.map((r) => (r.id === reminderId ? { ...r, recent_logs: prevLogs } : r)));
+        await remindersService.logReminderAction(reminderId, fullScheduledTime, prevStatus);
+        refreshNotifications();
+      });
+    } catch (e: any) {
+      console.warn('Lỗi hoàn tác trạng thái lịch nhắc:', e);
+      Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể hoàn tác trạng thái lịch nhắc.');
+      fetchReminders();
+    }
   };
 
   const handleCardMenu = (reminder: Reminder, targetDate?: Date, scheduledTime?: string) => {
@@ -1316,6 +1381,36 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   </Text>
                 </View>
               </TouchableOpacity>
+
+              {/* Hoàn tác: chỉ hiện khi khung giờ này đã được Hoàn thành hoặc Bỏ qua */}
+              {(menuReminderData?.status === 'completed' || menuReminderData?.status === 'cancelled') && (
+                <TouchableOpacity
+                  style={[styles.menuActionItem, styles.menuActionItemUndo]}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    if (!menuReminderData) return;
+                    const item = menuReminderData.reminder;
+                    const tDate = menuReminderData.targetDate;
+                    const time = menuReminderData.scheduledTime;
+                    setMenuReminderData(null);
+                    handleRevertStatus(item.id, time, tDate);
+                  }}
+                >
+                  <View style={[styles.menuActionIconCircle, { backgroundColor: '#EDE9FE' }]}>
+                    <AppIcon name="undo-variant" style={[styles.menuActionIcon, { color: '#7C3AED' }]} standalone />
+                  </View>
+                  <View style={styles.menuActionTextCol}>
+                    <Text style={[styles.menuActionTitle, { color: '#6D28D9', fontSize: scaleFont(15) }]}>
+                      Hoàn tác
+                    </Text>
+                    <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                      {menuReminderData?.status === 'completed'
+                        ? 'Đưa về trạng thái chưa hoàn thành'
+                        : 'Đưa về trạng thái chưa bỏ qua'}
+                    </Text>
+                  </View>
+                </TouchableOpacity>
+              )}
 
               {/* 3. Tắt / Bật thông báo */}
               <TouchableOpacity
@@ -2036,6 +2131,10 @@ const styles = StyleSheet.create({
   menuActionItemSkip: {
     backgroundColor: '#F8FAFC',
     borderColor: '#E2E8F0',
+  },
+  menuActionItemUndo: {
+    backgroundColor: '#F5F3FF',
+    borderColor: '#DDD6FE',
   },
   menuActionItemNotif: {
     backgroundColor: '#FFFBEB',
