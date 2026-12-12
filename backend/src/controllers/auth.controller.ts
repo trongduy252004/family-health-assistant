@@ -265,7 +265,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
       res.status(200).json({
         message: 'Xác thực OTP thành công. Tạo tài khoản mới thành công!',
         token,
-        user: userProfile,
+        user: { ...userProfile, avatarUrl: user.avatar_url || null },
       });
       return;
     }
@@ -302,7 +302,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
     res.status(200).json({
       message: 'Xác thực OTP thành công. Kích hoạt tài khoản thành công!',
       token,
-      user: userProfile,
+      user: { ...userProfile, avatarUrl: user.avatar_url || null },
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi xác thực OTP.', error: (error as Error).message });
@@ -627,7 +627,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     res.status(200).json({
       message: 'Đăng nhập thành công.',
       token,
-      user: userProfile,
+      user: { ...userProfile, avatarUrl: user.avatar_url || null },
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi máy chủ khi đăng nhập.', error: (error as Error).message });
@@ -1073,6 +1073,7 @@ export const restoreAccount = async (req: Request, res: Response): Promise<void>
       token,
       user: {
         ...userProfile,
+        avatarUrl: user.avatar_url || null,
         is_deleted: false,
         deleted_at: null,
       },
