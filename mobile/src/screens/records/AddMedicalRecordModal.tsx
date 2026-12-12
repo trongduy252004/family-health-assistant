@@ -580,6 +580,39 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   };
 
+  /**
+   * Đổi ngày khám. Ngày bắt đầu uống thuốc lấy theo ngày khám (kể cả ngày AI đọc từ ảnh), nên khi
+   * người dùng sửa ngày khám thì các thuốc đang bắt đầu đúng ngày khám cũ được dời theo cùng số ngày,
+   * giữ nguyên số ngày dùng. Thuốc đã được chọn ngày bắt đầu riêng thì giữ nguyên.
+   */
+  const changeExamDate = (newDate: Date) => {
+    const sameDay = (a: Date, b: Date) =>
+      a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const oldDate = examDateObj;
+    const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const deltaDays = Math.round((startOf(newDate) - startOf(oldDate)) / 86400000);
+    setExamDateObj(newDate);
+    if (deltaDays === 0) return;
+    const shift = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + deltaDays);
+
+    if (sameDay(medStartDate, oldDate)) {
+      setMedStartDate(shift(medStartDate));
+      setMedEndDate(shift(medEndDate));
+    }
+    setMedications((prev) =>
+      prev.map((m) => {
+        const start = parseLocalDate(m.startDate);
+        if (!start || !sameDay(start, oldDate)) return m;
+        const end = parseLocalDate(m.endDate);
+        return {
+          ...m,
+          startDate: formatDateISO(shift(start)),
+          ...(end ? { endDate: formatDateISO(shift(end)) } : {}),
+        };
+      })
+    );
+  };
+
   const selectedTypeOption =
     RECORD_TYPE_OPTIONS.find((t) => t.key === recordType) || RECORD_TYPE_OPTIONS[0];
 
@@ -1279,7 +1312,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
     const handleSelectDay = (dayNum: number) => {
       const selected = new Date(calYear, calMonth - 1, dayNum);
-      setExamDateObj(selected);
+      changeExamDate(selected);
       setPickerModal(null);
     };
 
@@ -2594,7 +2627,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           toast.showWarning('Ngày khám bệnh không thể là ngày trong tương lai.');
                           return;
                         }
-                        setExamDateObj(selectedDate);
+                        changeExamDate(selectedDate);
                         setPickerModal(null);
                       }}
                     />

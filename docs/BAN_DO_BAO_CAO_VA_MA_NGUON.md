@@ -12,7 +12,7 @@ Mở file này trong VS Code: mỗi đường dẫn đều bấm được và nh
 | Việc cô giao | Trạng thái | Ở đâu |
 |---|---|---|
 | 1. Hoàn tất tài liệu, bổ sung sơ đồ kiến trúc | Xong | Báo cáo CapNhat10, mục **3.4 Sơ đồ kiến trúc**: 3.4.1 kiến trúc tổng thể (Hình 3.40), 3.4.2 kiến trúc phân lớp (Hình 3.41), 3.4.3 luồng trợ lý AI (Hình 3.42), 3.4.4 mô hình triển khai (Hình 3.43) |
-| 2. Hoàn tất demo, kịch bản demo | Xong | `N22_KichBanDemo_PhanBien_v4.docx` (~20 phút, có phân công, phương án dự phòng, câu hỏi hay gặp) |
+| 2. Hoàn tất demo, kịch bản demo | Xong | `N22_KichBanDemo_PhanBien_v5.docx` (~20 phút, có phân công, phương án dự phòng, câu hỏi hay gặp) |
 | 3. Triển khai cho người dùng thật | Đang chạy | Bản web trên Railway: https://family-health-assistant-production-9491b214.up.railway.app – đăng ký bằng email thật, mã OTP gửi qua Brevo. Điện thoại mở bằng trình duyệt là dùng được. Có cấu hình tạo APK Android (`mobile/eas.json`, mục 7) |
 | 4. Làm slide | Xong | `N22_..._Slide_v2.pptx` (22 slide) |
 
