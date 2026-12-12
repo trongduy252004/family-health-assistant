@@ -11,6 +11,9 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://family-health-assistant-production-9491b214.up.railway.app/api"
       }
     },
     "production": {
