@@ -8,14 +8,13 @@ import {
   ActivityIndicator,
   ScrollView,
   Alert,
-  Platform,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Modal } from '../common/SafeModal';
 import { aiAutomationService, ParsedHealthLogResult } from '../../api/aiAutomation.service';
 import { vitalsService } from '../../api/vitals.service';
 import { useToast } from '../../context/ToastContext';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, shadows } from '../../theme';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 import {
   useAudioRecorder,

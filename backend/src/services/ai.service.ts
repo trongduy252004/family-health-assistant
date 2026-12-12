@@ -71,7 +71,7 @@ const ragTokens = (text: string): string[] =>
     .split(/\s+/)
     .filter((w) => w.length >= 2 && !RAG_STOPWORDS.has(w));
 
-// Ngưỡng độ gần nghĩa (cosine) để coi tài liệu là liên quan — hiệu chỉnh trên ai/retrieval_eval
+// Ngưỡng độ gần nghĩa (cosine) để coi tài liệu là liên quan — hiệu chỉnh trên bộ 40 câu hỏi đánh giá
 const RAG_SEMANTIC_THRESHOLD = Number(process.env.RAG_SEMANTIC_THRESHOLD || '0.645');
 
 const keywordRank = (query: string, kb: any[]) => {
@@ -100,7 +100,7 @@ const keywordRank = (query: string, kb: any[]) => {
  * Truy xuất tri thức RAG:
  *  1. Tìm theo NGHĨA bằng embedding (Gemini Embedding mặc định, hoặc dịch vụ Hugging Face tự host) trên kho tri thức + FAQ.
  *  2. Embedding lỗi / chưa cấu hình → chấm điểm trùng TỪ KHOÁ như trước.
- * Đánh giá 40 câu hỏi: từ khoá đúng 80% (top-1), Gemini Embedding 97,5% — xem ai/retrieval_eval.
+ * Đánh giá 40 câu hỏi: từ khoá đúng 80% (top-1), Gemini Embedding 97,5%.
  */
 const retrieveRAGContext = async (query: string): Promise<string> => {
   const kb = loadVectorKnowledgeBase();

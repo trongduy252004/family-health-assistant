@@ -7,7 +7,6 @@ import {
   TouchableWithoutFeedback,
   Image,
   Alert,
-  Share,
   Platform,
 } from 'react-native';
 import { Modal } from './SafeModal';

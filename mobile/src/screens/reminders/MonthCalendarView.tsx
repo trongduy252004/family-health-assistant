@@ -21,8 +21,6 @@ const CATEGORY_META: Record<Category, { color: string; label: string }> = {
 };
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-/** Thứ tự trong danh sách của ngày: sự kiện một lần (khám, xét nghiệm, tiêm) lên trước lịch lặp lại */
-const SORT_PRIORITY: Record<Category, number> = { appointment: 0, lab: 1, vaccine: 2, other: 3, medication: 4 };
 
 const categoryOf = (r: Reminder): Category => {
   const category = getReminderColorCategory(r);
@@ -127,7 +125,6 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
 
   const todayKey = keyOf(new Date());
   const selectedKey = keyOf(selectedDate);
-  const selectedEvents = eventsByDay[selectedKey] || [];
   // Số sự kiện một lần trong tháng (khám, xét nghiệm, tiêm) để hiện cạnh chú thích
   const monthCounts = useMemo(() => {
     const c: Record<Category, number> = { medication: 0, appointment: 0, lab: 0, vaccine: 0, other: 0 };

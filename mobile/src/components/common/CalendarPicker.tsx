@@ -32,7 +32,6 @@ const MONTH_NAMES_VI = [
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
 const ITEM_HEIGHT = 44;
-const YEARS_ARRAY = Array.from({ length: 2035 - 1930 + 1 }, (_, i) => 1930 + i);
 
 // Helper to format Date to YYYY-MM-DD
 const formatDateISO = (d: Date): string => {

@@ -8,7 +8,7 @@ import {
   TextStyle,
   TouchableOpacityProps,
 } from 'react-native';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { colors, spacing, borderRadius } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger';

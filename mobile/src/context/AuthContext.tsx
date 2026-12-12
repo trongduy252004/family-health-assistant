@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { UserProfile } from '../types';
 import { authService, LoginPayload, RegisterPayload } from '../api/auth.service';
 import { setUnauthorizedHandler, storage } from '../api/client';

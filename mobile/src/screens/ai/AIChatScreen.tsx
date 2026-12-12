@@ -35,7 +35,7 @@ import {
 } from '../../utils/audioRecorder';
 import { useToast } from '../../context/ToastContext';
 import { AIAgentAction, AIChatMessage, OCRResultData } from '../../types';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors } from '../../theme';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
 import { AppIcon } from '../../components/common/AppIcon';

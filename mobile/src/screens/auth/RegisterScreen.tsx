@@ -23,7 +23,7 @@ import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
 export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
-  const { refreshProfile, loginWithResponse } = useAuth();
+  const { loginWithResponse } = useAuth();
   const { showSuccess, showError } = useToast();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -37,7 +37,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
   const [showOtpModal, setShowOtpModal] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpLoading, setOtpLoading] = useState(false);
-  const [previewOtp, setPreviewOtp] = useState('');
+  const [, setPreviewOtp] = useState('');
   const [countdown, setCountdown] = useState(60);
   const otpInputRef = useRef<any>(null);
   const [isOtpFocused, setIsOtpFocused] = useState(false);

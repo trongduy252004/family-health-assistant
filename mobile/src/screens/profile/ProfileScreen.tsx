@@ -8,7 +8,6 @@ import {
   TextInput,
   ActivityIndicator,
   TouchableWithoutFeedback,
-  Image,
   Switch,
   Linking,
   Platform,
@@ -32,7 +31,6 @@ import { BMIGaugeChart } from '../../components/profile/BMIGaugeChart';
 import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
-import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon } from '../../components/common/AppIcon';
 const normalizeBloodType = (bt?: string | null): string => {
@@ -83,7 +81,7 @@ export const ProfileScreen: React.FC = () => {
   const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
   const [showDeleteOtpModal, setShowDeleteOtpModal] = useState(false);
   const [deleteOtpCode, setDeleteOtpCode] = useState('');
-  const [deleteOtpPreview, setDeleteOtpPreview] = useState('');
+  const [, setDeleteOtpPreview] = useState('');
   const [deleteAccountTarget, setDeleteAccountTarget] = useState('');
   const [isDeletingLoading, setIsDeletingLoading] = useState(false);
 
@@ -117,16 +115,16 @@ export const ProfileScreen: React.FC = () => {
   );
 
   // Date Picker Modal State
-  const [calendarViewMode, setCalendarViewMode] = useState<'days' | 'years'>('days');
-  const [quickYearInput, setQuickYearInput] = useState('');
+  const [, setCalendarViewMode] = useState<'days' | 'years'>('days');
+  const [, setQuickYearInput] = useState('');
 
   const [dobDateObj, setDobDateObj] = useState<Date>(() => {
     const rawDob = user?.dateOfBirth || user?.date_of_birth;
     const parsed = parseVietnamDate(rawDob);
     return parsed || new Date(1995, 0, 1);
   });
-  const [calMonth, setCalMonth] = useState(dobDateObj.getMonth() + 1);
-  const [calYear, setCalYear] = useState(dobDateObj.getFullYear());
+  const [, setCalMonth] = useState(dobDateObj.getMonth() + 1);
+  const [, setCalYear] = useState(dobDateObj.getFullYear());
 
   useEffect(() => {
     if (user) {
@@ -195,10 +193,6 @@ export const ProfileScreen: React.FC = () => {
   };
 
   // Format date for API (YYYY-MM-DD)
-  const formatDateISO = (d: Date) => {
-    const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  };
 
   const openDatePickerModal = () => {
     setCalMonth(dobDateObj.getMonth() + 1);
@@ -324,207 +318,10 @@ export const ProfileScreen: React.FC = () => {
   };
 
   // Visual Calendar Matrix Generator with Fast Year Selection
-  const renderCalendarMatrix = () => {
-    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
-    const totalDays = new Date(calYear, calMonth, 0).getDate();
 
-    const cells: (number | null)[] = [];
-    for (let i = 0; i < firstDay; i++) {
-      cells.push(null);
-    }
-    for (let d = 1; d <= totalDays; d++) {
-      cells.push(d);
-    }
-
-    const handlePrevMonth = () => {
-      if (calMonth === 1) {
-        setCalMonth(12);
-        setCalYear(calYear - 1);
-      } else {
-        setCalMonth(calMonth - 1);
-      }
-    };
-
-    const handleNextMonth = () => {
-      if (calMonth === 12) {
-        setCalMonth(1);
-        setCalYear(calYear + 1);
-      } else {
-        setCalMonth(calMonth + 1);
-      }
-    };
-
-    const handleSelectDay = (dayNum: number) => {
-      const selected = new Date(calYear, calMonth - 1, dayNum);
-      setDobDateObj(selected);
-      setDateOfBirth(formatDateISO(selected));
-      setShowDatePickerModal(false);
-    };
-
-    return (
-      <View style={styles.calendarContainer}>
-        {/* Nav tháng năm */}
-        <View style={styles.calHeaderNav}>
-          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>‹</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.calTitleDropdownBtn}
-            onPress={() => setCalendarViewMode(calendarViewMode === 'days' ? 'years' : 'days')}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.calHeaderTitle}>
-              Tháng {calMonth}, {calYear}
-            </Text>
-            <Text style={styles.calHeaderChevron}> {calendarViewMode === 'days' ? '▾' : '▴'}</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Thanh phím tắt nhảy năm nhanh (-10năm, -1năm, Chọn nhanh năm, +1năm, +10năm) */}
-        <View style={styles.quickYearStepRow}>
-          <TouchableOpacity onPress={() => setCalYear((prev) => Math.max(1930, prev - 10))} style={styles.yearStepChip}>
-            <Text style={styles.yearStepChipText}>-10 năm</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setCalYear((prev) => Math.max(1930, prev - 1))} style={styles.yearStepChip}>
-            <Text style={styles.yearStepChipText}>-1 năm</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setCalendarViewMode(calendarViewMode === 'days' ? 'years' : 'days')}
-            style={[styles.yearStepChip, styles.yearStepChipActive]}
-          >
-            <Text style={styles.yearStepChipTextActive}>
-              {calendarViewMode === 'days' ? <><AppIcon name="lightning-bolt-outline" />{" Chọn năm"}</> : <><AppIcon name="calendar-month-outline" />{" Chọn ngày"}</>}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setCalYear((prev) => Math.min(new Date().getFullYear(), prev + 1))} style={styles.yearStepChip}>
-            <Text style={styles.yearStepChipText}>+1 năm</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setCalYear((prev) => Math.min(new Date().getFullYear(), prev + 10))} style={styles.yearStepChip}>
-            <Text style={styles.yearStepChipText}>+10 năm</Text>
-          </TouchableOpacity>
-        </View>
-
-        {calendarViewMode === 'years' ? (
-          /* CHẾ ĐỘ CHỌN NĂM NHANH */
-          <View style={styles.yearsViewContainer}>
-            {/* Nhập năm trực tiếp */}
-            <View style={styles.quickInputYearRow}>
-              <Text style={styles.quickInputYearLabel}>Nhập số năm sinh:</Text>
-              <TextInput
-                style={styles.quickInputYearBox}
-                keyboardType="numeric"
-                maxLength={4}
-                placeholder="VD: 1990"
-                placeholderTextColor={colors.textMuted}
-                value={quickYearInput}
-                onChangeText={(text) => {
-                  setQuickYearInput(text);
-                  if (text.length === 4) {
-                    const yr = parseInt(text, 10);
-                    if (yr >= 1930 && yr <= new Date().getFullYear()) {
-                      setCalYear(yr);
-                    }
-                  }
-                }}
-              />
-            </View>
-
-            {/* Chọn thập niên */}
-            <Text style={styles.decadeTitle}>Chọn nhanh thập niên:</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.decadeScroll}>
-              {[1940, 1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020].map((decade) => (
-                <TouchableOpacity
-                  key={decade}
-                  style={[styles.decadeChip, calYear >= decade && calYear < decade + 10 && styles.decadeChipActive]}
-                  onPress={() => {
-                    setCalYear(decade + 5);
-                    setQuickYearInput(String(decade + 5));
-                  }}
-                >
-                  <Text style={[styles.decadeChipText, calYear >= decade && calYear < decade + 10 && styles.decadeChipTextActive]}>
-                    {decade}s
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {/* Lưới chọn danh sách các năm */}
-            <Text style={styles.decadeTitle}>Hoặc chạm chọn 1 năm cụ thể:</Text>
-            <ScrollView style={styles.yearsGridScroll} nestedScrollEnabled>
-              <View style={styles.yearsGrid}>
-                {Array.from({ length: new Date().getFullYear() - 1935 + 1 }, (_, i) => new Date().getFullYear() - i).map(
-                  (yr) => (
-                    <TouchableOpacity
-                      key={yr}
-                      style={[styles.yearCellPill, calYear === yr && styles.yearCellPillActive]}
-                      onPress={() => {
-                        setCalYear(yr);
-                        setQuickYearInput(String(yr));
-                        setCalendarViewMode('days');
-                      }}
-                    >
-                      <Text style={[styles.yearCellText, calYear === yr && styles.yearCellTextActive]}>
-                        {yr}
-                      </Text>
-                    </TouchableOpacity>
-                  )
-                )}
-              </View>
-            </ScrollView>
-          </View>
-        ) : (
-          /* CHẾ ĐỘ CHỌN NGÀY THƯỜNG */
-          <>
-            <View style={styles.calWeekDaysRow}>
-              {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
-                <Text key={idx} style={styles.calWeekDayText}>
-                  {w}
-                </Text>
-              ))}
-            </View>
-
-            <View style={styles.calGrid}>
-              {cells.map((dayNum, idx) => {
-                if (dayNum === null) {
-                  return <View key={idx} style={styles.calCellEmpty} />;
-                }
-
-                const isSelected =
-                  dobDateObj.getDate() === dayNum &&
-                  dobDateObj.getMonth() + 1 === calMonth &&
-                  dobDateObj.getFullYear() === calYear;
-
-                return (
-                  <TouchableOpacity
-                    key={idx}
-                    style={[styles.calCell, isSelected && styles.calCellSelected]}
-                    onPress={() => handleSelectDay(dayNum)}
-                  >
-                    <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
-                      {dayNum}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </>
-        )}
-      </View>
-    );
-  };
-
-  const dynHeaderTitle = { fontSize: scaleFont(20) };
-  const dynHeaderSub = { fontSize: scaleFont(12) };
   const dynUserName = { fontSize: scaleFont(20) };
   const dynUserEmail = { fontSize: scaleFont(12) };
-  const dynSectionLabel = { fontSize: scaleFont(12) };
   const dynLabel = { fontSize: scaleFont(14) };
-  const dynValueHighlight = { fontSize: scaleFont(15) };
   const dynInputSubLabel = { fontSize: scaleFont(12) };
   const dynTextInput = { fontSize: scaleFont(14) };
   const dynActionText = { fontSize: scaleFont(14) };

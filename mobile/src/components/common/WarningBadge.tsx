@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
+import { View, Text, ViewStyle, TextStyle } from 'react-native';
 import { WarningLevel } from '../../types';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 

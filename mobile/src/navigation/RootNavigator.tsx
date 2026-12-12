@@ -1,4 +1,3 @@
-import React from 'react';
 import { Platform } from 'react-native';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { navigationRef, navigate } from './navigationRef';

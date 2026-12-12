@@ -6,14 +6,12 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Share,
-  Alert,
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Modal } from '../common/SafeModal';
 import { aiAutomationService, DoctorVisitSummaryData } from '../../api/aiAutomation.service';
 import { useToast } from '../../context/ToastContext';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, shadows } from '../../theme';
 
 import { AppIcon, withIcons } from '../common/AppIcon';
 import { shareText } from '../../utils/shareText';

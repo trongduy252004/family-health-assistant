@@ -78,10 +78,6 @@ export const SwipeableItem: React.FC<SwipeableItemProps> = ({
     setIsOpen(false);
   }, [translateX]);
 
-  const handleComplete = useCallback(() => {
-    closeActions();
-    onComplete?.();
-  }, [closeActions, onComplete]);
 
   const panResponder = useRef(
     PanResponder.create({

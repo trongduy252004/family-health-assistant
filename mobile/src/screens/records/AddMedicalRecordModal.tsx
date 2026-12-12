@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   TextInput,
   ScrollView,
-  Alert,
   Image,
   Switch,
   Platform,
@@ -20,11 +19,10 @@ import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { recordsService } from '../../api/records.service';
-import { expensesService } from '../../api/expenses.service';
 import { remindersService } from '../../api/reminders.service';
 import { aiService } from '../../api/ai.service';
 import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType, LabResultItem } from '../../types';
-import { colors, borderRadius, spacing, shadows } from '../../theme';
+import { spacing } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { parseDocumentAttachments, takePhotoWithCamera, pickPhotoFromGallery, DocumentAttachment } from '../../utils/cameraHelper';
 import { getReminderDateRange } from '../../utils/datetime';
@@ -201,7 +199,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [medName, setMedName] = useState('');
   const [medQuantity, setMedQuantity] = useState('');
   const [medUsage, setMedUsage] = useState('');
-  const [medInstructions, setMedInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
+  const [medInstructions] = useState<'before_meal' | 'after_meal' | 'with_meal'>('after_meal');
   const [medCreateReminder, setMedCreateReminder] = useState<boolean>(false);
   const [medStartDate, setMedStartDate] = useState<Date>(new Date());
   const [medReminderTimes, setMedReminderTimes] = useState<string[]>(['08:00', '20:00']);
@@ -213,7 +211,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     d.setDate(d.getDate() + 7);
     return d;
   });
-  const [medEndDateDays, setMedEndDateDays] = useState<number>(7);
+  const [, setMedEndDateDays] = useState<number>(7);
   const [medEnableNotification, setMedEnableNotification] = useState<boolean>(true);
   const [editingMedTimeIndex, setEditingMedTimeIndex] = useState<number | null>(null);
   const [tempMedHour, setTempMedHour] = useState('08');
@@ -327,8 +325,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   >(null);
 
   // State Lịch ngày khám (Visual Calendar)
-  const [calMonth, setCalMonth] = useState(new Date().getMonth() + 1);
-  const [calYear, setCalYear] = useState(new Date().getFullYear());
+  const [, setCalMonth] = useState(new Date().getMonth() + 1);
+  const [, setCalYear] = useState(new Date().getFullYear());
 
   // Tự động gán thành viên active khi mở modal
   useEffect(() => {
@@ -613,8 +611,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     );
   };
 
-  const selectedTypeOption =
-    RECORD_TYPE_OPTIONS.find((t) => t.key === recordType) || RECORD_TYPE_OPTIONS[0];
 
   // Mở bộ chọn ngày khám
   const openDatePicker = () => {
@@ -1184,15 +1180,12 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         })),
       };
 
-      let createdRecordId: string;
 
       if (editingRecord) {
         await recordsService.updateMedicalRecord(editingRecord.id, payload);
-        createdRecordId = editingRecord.id;
         toast.showSuccess('Đã cập nhật hồ sơ khám bệnh và chi phí viện phí thành công!');
       } else {
-        const res = await recordsService.createMedicalRecord(payload);
-        createdRecordId = res.medicalRecord.id;
+        await recordsService.createMedicalRecord(payload);
         toast.showSuccess('Đã lưu hồ sơ khám bệnh và chi phí viện phí thành công!');
       }
 
@@ -1280,94 +1273,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   };
 
   // Render Visual Calendar Picker Matrix
-  const renderCalendarMatrix = () => {
-    const firstDay = new Date(calYear, calMonth - 1, 1).getDay(); // 0 = Sun
-    const totalDays = new Date(calYear, calMonth, 0).getDate();
-
-    const cells: (number | null)[] = [];
-    for (let i = 0; i < firstDay; i++) {
-      cells.push(null);
-    }
-    for (let d = 1; d <= totalDays; d++) {
-      cells.push(d);
-    }
-
-    const handlePrevMonth = () => {
-      if (calMonth === 1) {
-        setCalMonth(12);
-        setCalYear(calYear - 1);
-      } else {
-        setCalMonth(calMonth - 1);
-      }
-    };
-
-    const handleNextMonth = () => {
-      if (calMonth === 12) {
-        setCalMonth(1);
-        setCalYear(calYear + 1);
-      } else {
-        setCalMonth(calMonth + 1);
-      }
-    };
-
-    const handleSelectDay = (dayNum: number) => {
-      const selected = new Date(calYear, calMonth - 1, dayNum);
-      changeExamDate(selected);
-      setPickerModal(null);
-    };
-
-    return (
-      <View style={styles.calendarContainer}>
-        {/* Nav tháng năm */}
-        <View style={styles.calHeaderNav}>
-          <TouchableOpacity onPress={handlePrevMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>‹</Text>
-          </TouchableOpacity>
-          <Text style={styles.calHeaderTitle}>
-            Tháng {calMonth}, {calYear}
-          </Text>
-          <TouchableOpacity onPress={handleNextMonth} style={styles.calNavArrow}>
-            <Text style={styles.calNavArrowText}>›</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Tiêu đề thứ trong tuần */}
-        <View style={styles.calWeekDaysRow}>
-          {['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'].map((w, idx) => (
-            <Text key={idx} style={styles.calWeekDayText}>
-              {w}
-            </Text>
-          ))}
-        </View>
-
-        {/* Lưới các ngày */}
-        <View style={styles.calGrid}>
-          {cells.map((dayNum, idx) => {
-            if (dayNum === null) {
-              return <View key={idx} style={styles.calCellEmpty} />;
-            }
-
-            const isSelected =
-              examDateObj.getDate() === dayNum &&
-              examDateObj.getMonth() + 1 === calMonth &&
-              examDateObj.getFullYear() === calYear;
-
-            return (
-              <TouchableOpacity
-                key={idx}
-                style={[styles.calCell, isSelected && styles.calCellSelected]}
-                onPress={() => handleSelectDay(dayNum)}
-              >
-                <Text style={[styles.calCellText, isSelected && styles.calCellTextSelected]}>
-                  {dayNum}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-    );
-  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>

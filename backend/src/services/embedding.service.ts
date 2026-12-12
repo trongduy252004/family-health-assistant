@@ -5,15 +5,8 @@ import { GoogleGenAI } from '@google/genai';
 /**
  * Embedding cho RAG (tìm tri thức / FAQ gần nghĩa với câu hỏi).
  *
- * Nhà cung cấp (theo thứ tự ưu tiên):
- *  1. EMBEDDING_SERVICE_URL (tuỳ chọn): dịch vụ FastAPI tự host chạy model Hugging Face
- *     (ai/embedding_service). Với model e5 đặt EMBEDDING_QUERY_PREFIX="query: ",
- *     EMBEDDING_DOC_PREFIX="passage: ".
- *  2. Gemini Embedding (gemini-embedding-001) qua GEMINI_API_KEY sẵn có — mặc định trên Railway,
- *     không cần thêm server.
- * Không nhà cung cấp nào dùng được → trả lỗi để ai.service quay về chấm điểm từ khoá.
- *
- * Kết quả đánh giá trên ai/retrieval_eval (20 tài liệu, 40 câu hỏi): xem README.md ở thư mục đó.
+ * Dùng Gemini Embedding (gemini-embedding-001) qua GEMINI_API_KEY sẵn có, không cần thêm server.
+ * Gemini lỗi → trả lỗi để ai.service quay về chấm điểm từ khoá.
  */
 
 interface FaqItem {
@@ -35,15 +28,6 @@ export interface KnowledgeDoc {
   content: string;
 }
 
-interface EmbeddingResponse {
-  embedding: number[];
-  dimension: number;
-  model: string;
-}
-
-const EMBEDDING_SERVICE_URL = (process.env.EMBEDDING_SERVICE_URL || '').replace(/\/$/, '');
-const QUERY_PREFIX = process.env.EMBEDDING_QUERY_PREFIX || '';
-const DOC_PREFIX = process.env.EMBEDDING_DOC_PREFIX || '';
 const GEMINI_EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-001';
 const GEMINI_EMBED_DIM = Number(process.env.GEMINI_EMBED_DIM || '768');
 const FAQ_SIMILARITY_THRESHOLD = Number(process.env.FAQ_SIMILARITY_THRESHOLD || '0.7');
@@ -78,25 +62,6 @@ export const loadFaq = (): FaqItem[] => {
 const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('embedding timeout')), ms))]);
 
-const embedSelfHosted = async (text: string, role: Role): Promise<number[]> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), EMBEDDING_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${EMBEDDING_SERVICE_URL}/embedding`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: (role === 'query' ? QUERY_PREFIX : DOC_PREFIX) + text }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error(`Embedding service returned HTTP ${response.status}`);
-    const data = (await response.json()) as EmbeddingResponse;
-    if (!Array.isArray(data.embedding) || data.embedding.length === 0) throw new Error('Embedding service returned an empty vector');
-    return data.embedding;
-  } finally {
-    clearTimeout(timeout);
-  }
-};
-
 let geminiClient: GoogleGenAI | null = null;
 const embedGemini = async (texts: string[], role: Role): Promise<number[][]> => {
   if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY chưa cấu hình');
@@ -114,15 +79,10 @@ const embedGemini = async (texts: string[], role: Role): Promise<number[][]> => 
   return vectors;
 };
 
-/** Embedding nhiều đoạn văn cùng lúc (Gemini nhận theo lô; dịch vụ tự host gọi lần lượt) */
+/** Embedding nhiều đoạn văn cùng lúc (Gemini nhận theo lô) */
 export const getTextEmbeddings = async (texts: string[], role: Role = 'query'): Promise<number[][]> => {
   if (Date.now() < providerDownUntil) throw new Error('embedding provider tạm ngưng sau lỗi gần đây');
   try {
-    if (EMBEDDING_SERVICE_URL) {
-      const out: number[][] = [];
-      for (const t of texts) out.push(await embedSelfHosted(t, role));
-      return out;
-    }
     return await embedGemini(texts, role);
   } catch (e) {
     providerDownUntil = Date.now() + 60_000;

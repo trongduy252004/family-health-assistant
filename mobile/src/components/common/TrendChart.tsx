@@ -20,7 +20,7 @@ import Svg, {
   Stop,
   G,
 } from 'react-native-svg';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { typography, spacing, borderRadius } from '../../theme';
 
 import { AppIcon } from './AppIcon';
 export type TimeRange = '7d' | '1m' | '1y' | '3y' | 'all';

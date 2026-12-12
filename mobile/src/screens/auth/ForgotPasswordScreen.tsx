@@ -27,7 +27,7 @@ export const ForgotPasswordScreen: React.FC<Props> = ({ navigation }) => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [previewOtp, setPreviewOtp] = useState('');
+  const [, setPreviewOtp] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [countdown, setCountdown] = useState(0);
   const otpInputRef = useRef<any>(null);

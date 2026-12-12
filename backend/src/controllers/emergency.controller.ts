@@ -6,7 +6,6 @@ import { pool } from '../config/db';
 export const activeSOSAlerts: any[] = [];
 
 export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void> => {
-  const userId = req.user?.userId;
   const { familyId, familyMemberId, latitude, longitude, address, message } = req.body;
 
   if (!familyId || !familyMemberId) {

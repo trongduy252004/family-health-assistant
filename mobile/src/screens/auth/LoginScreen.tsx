@@ -37,7 +37,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [restoreAccount, setRestoreAccount] = useState('');
   const [restoreDaysRemaining, setRestoreDaysRemaining] = useState(30);
   const [restoreOtpCode, setRestoreOtpCode] = useState('');
-  const [restoreOtpPreview, setRestoreOtpPreview] = useState('');
+  const [, setRestoreOtpPreview] = useState('');
   const [isRestoring, setIsRestoring] = useState(false);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
   const [restoreStep, setRestoreStep] = useState<'prompt' | 'otp'>('prompt');

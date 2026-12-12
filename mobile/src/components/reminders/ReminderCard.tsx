@@ -4,11 +4,11 @@ import { Reminder } from '../../types';
 import { Button } from '../common/Button';
 import { SwipeableItem } from '../common/SwipeableItem';
 import { useSeniorMode } from '../../context/SeniorModeContext';
-import { colors, spacing, borderRadius } from '../../theme';
+import { colors, borderRadius } from '../../theme';
 import { getReminderDateRange } from '../../utils/datetime';
 import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
 
-import { AppIcon, withIcons } from '../common/AppIcon';
+import { withIcons } from '../common/AppIcon';
 export type ReminderCardStatus = 'completed' | 'cancelled' | 'upcoming' | 'late';
 
 interface ReminderCardProps {
@@ -30,24 +30,6 @@ const formatTimeHHMM = (timeStr?: string): string => {
   return match ? match[0] : timeStr.substring(0, 5);
 };
 
-const formatReminderDateVN = (dateInput?: string | Date): string => {
-  if (!dateInput) return '';
-  let d: Date;
-  if (dateInput instanceof Date) {
-    d = dateInput;
-  } else {
-    const clean = dateInput.split('T')[0];
-    const parts = clean.split('-').map(Number);
-    if (parts.length === 3) {
-      d = new Date(parts[0], parts[1] - 1, parts[2]);
-    } else {
-      d = new Date(dateInput);
-    }
-  }
-  if (isNaN(d.getTime())) return '';
-  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-};
 
 const isFutureDate = (date: Date): boolean => {
   const now = new Date();
@@ -73,10 +55,7 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   const cardTargetDate = targetDate || selectedDate;
   const isFuture = isFutureDate(cardTargetDate);
 
-  const isCheckupOrAppointment = item.reminder_type === 'checkup' || item.reminder_type === 'appointment';
-  const { startDate: parsedStartDate } = getReminderDateRange(item);
-  const rawDate = item.start_date || parsedStartDate || targetDate || cardTargetDate;
-  const displayDateStr = formatReminderDateVN(rawDate);
+  getReminderDateRange(item);
 
   const cleanNotes = item.notes
     ? item.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()

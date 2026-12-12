@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 
@@ -11,7 +11,7 @@ interface DrugInteractionBannerProps {
 export const DrugInteractionBanner: React.FC<DrugInteractionBannerProps> = ({ medicationNames }) => {
   const { scaleFont } = useSeniorMode();
   const [result, setResult] = useState<any>(null);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [, setLoading] = useState<boolean>(false);
   const [expanded, setExpanded] = useState<boolean>(false);
 
   // Khoá ổn định theo nội dung danh sách thuốc để không gọi lại API mỗi lần component cha render

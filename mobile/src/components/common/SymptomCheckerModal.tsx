@@ -10,7 +10,6 @@ import {
   Linking,
 } from 'react-native';
 import { Modal } from './SafeModal';
-import { colors } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 

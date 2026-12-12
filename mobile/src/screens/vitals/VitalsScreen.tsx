@@ -13,7 +13,6 @@ import {
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
 import { Header } from '../../components/common/Header';
-import { WarningBadge } from '../../components/common/WarningBadge';
 import { TrendChart, ChartDataPoint, TimeRange } from '../../components/common/TrendChart';
 import { LoadingState, EmptyState } from '../../components/common/LoadingState';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
@@ -25,7 +24,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign } from '../../types';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, shadows } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';
@@ -55,7 +54,7 @@ export const VitalsScreen: React.FC = () => {
   const { activeMember, canOperateActiveMember } = useFamily();
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
-  const { scaleFont } = useSeniorMode();
+  useSeniorMode();
   const [rawVitals, setVitals] = useState<VitalSign[]>([]);
   // Chỉ hiển thị bản ghi đúng của thành viên đang chọn: tránh hiện (và xóa nhầm) dữ liệu của người trước
   // khi người dùng chuyển thành viên liên tục mà kết quả tải về không theo thứ tự

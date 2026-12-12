@@ -26,15 +26,6 @@ const calcDateFromBase = (baseDateStr: string, months: number, days = 0) => {
   return res.toISOString().slice(0, 10);
 };
 
-const INTERVAL_OPTIONS: { label: string; value: number | null }[] = [
-  { label: 'Theo khuyến cáo', value: null },
-  { label: '1 tuần', value: 7 },
-  { label: '2 tuần', value: 14 },
-  { label: '4 tuần', value: 28 },
-  { label: '2 tháng', value: 60 },
-  { label: '6 tháng', value: 180 },
-  { label: '1 năm', value: 365 },
-];
 
 const showAppAlert = (title: string, message: string) => {
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -56,8 +47,6 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import {
   addDaysIso,
   findVaccineIntervalRule,
-  formatIntervalDays,
-  getMinIntervalDays,
   getRecommendedIntervalDays,
 } from './vaccineIntervalRules';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
@@ -184,82 +173,6 @@ function formatCleanDoseTitle(item: any): string {
 }
 
 // Helper thông tin phác đồ chuẩn & khoảng cách giữa các mũi
-function getStandardScheduleInfo(diseaseName: string, totalDoses: number): {
-  doseCountText: string;
-  intervalText: string;
-} {
-  const norm = diseaseName.toLowerCase();
-  if (norm.includes('lao')) {
-    return {
-      doseCountText: 'Phác đồ 1 mũi duy nhất',
-      intervalText: 'Tiêm càng sớm càng tốt trong vòng 30 ngày đầu sau sinh.',
-    };
-  }
-  if (norm.includes('viêm gan b')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 4} mũi`,
-      intervalText: 'Mũi sơ sinh (trong 24h đầu) ➔ Mũi 2 (cách 1 tháng) ➔ Mũi 3 (cách 1 tháng) ➔ Mũi nhắc (cách 6-12 tháng).',
-    };
-  }
-  if (norm.includes('phế cầu')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 4} mũi (3 mũi cơ bản + 1 mũi nhắc)`,
-      intervalText: 'Mũi 1, 2, 3 cách nhau tối thiểu 1 tháng. Mũi nhắc lại cách mũi 3 tối thiểu 6 tháng.',
-    };
-  }
-  if (norm.includes('rota')) {
-    return {
-      doseCountText: `Phác đồ ${totalDoses || 2} - 3 liều uống`,
-      intervalText: 'Liều 1 lúc 6 tuần tuổi. Liều 2 cách liều 1 tối thiểu 4 tuần. Hoàn thành trước 6-8 tháng tuổi.',
-    };
-  }
-  if (norm.includes('sởi') || norm.includes('quai bị') || norm.includes('rubella')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 2} mũi`,
-      intervalText: 'Mũi 1 lúc 9-12 tháng tuổi. Mũi 2 cách mũi 1 tối thiểu 1-3 tháng (hoặc lúc 4-6 tuổi).',
-    };
-  }
-  if (norm.includes('viêm não')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 3} mũi`,
-      intervalText: 'Mũi 1 lúc 1 tuổi ➔ Mũi 2 (cách 1-2 tuần) ➔ Mũi 3 (cách 1 năm sau mũi 2).',
-    };
-  }
-  if (norm.includes('thủy đậu')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 2} mũi`,
-      intervalText: 'Mũi 1 từ 9 tháng hoặc 12 tháng ➔ Mũi 2 cách mũi 1 tối thiểu 1-3 tháng.',
-    };
-  }
-  if (norm.includes('hpv')) {
-    return {
-      doseCountText: `Phác đồ chuẩn ${totalDoses || 3} mũi (0-2-6 tháng)`,
-      intervalText: 'Mũi 1: Lần đầu ➔ Mũi 2: Cách 1-2 tháng ➔ Mũi 3: Cách mũi 2 là 4 tháng.',
-    };
-  }
-  if (norm.includes('cúm')) {
-    return {
-      doseCountText: 'Tiêm nhắc định kỳ 1 mũi mỗi năm',
-      intervalText: 'Tiêm nhắc hàng năm trước mùa đông xuân hoặc trước khi dịch hô hấp bùng phát.',
-    };
-  }
-  if (norm.includes('zona')) {
-    return {
-      doseCountText: 'Phác đồ 2 mũi (Shingrix)',
-      intervalText: 'Mũi 1 từ 50 tuổi. Mũi 2 cách mũi 1 từ 2 đến 6 tháng. Bảo vệ hiệu quả trên 90%.',
-    };
-  }
-  if (norm.includes('uốn ván') || norm.includes('bạch hầu') || norm.includes('ho gà')) {
-    return {
-      doseCountText: `Phác đồ cơ bản ${totalDoses || 3} mũi`,
-      intervalText: 'Các mũi cơ bản cách nhau tối thiểu 1 tháng. Nhắc lại lúc 4-6 tuổi và mỗi 10 năm/lần.',
-    };
-  }
-  return {
-    doseCountText: `Phác đồ chuẩn ${totalDoses || 1} mũi`,
-    intervalText: 'Khoảng cách giữa các mũi liên tiếp tối thiểu từ 1 đến 6 tháng theo phác đồ chỉ định của bác sĩ.',
-  };
-}
 
 const AGE_FILTER_OPTIONS = [
   { id: 'all', label: 'Tất cả' },
@@ -310,7 +223,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [hiddenDiseases, setHiddenDiseases] = useState<string[]>([]);
   const [showTrackingModal, setShowTrackingModal] = useState(false);
   const [trackingFirstSetup, setTrackingFirstSetup] = useState(false);
-  const [diseaseInfoMap, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
+  const [, setDiseaseInfoMap] = useState<Record<string, VaccineDiseaseInfo>>({});
   // Hẹn mũi tiêm tiếp theo lấy từ bệnh án tiêm chủng (chuyển từ trang Bệnh án sang)
   const [nextDoseAppointments, setNextDoseAppointments] = useState<{ id: string; date: Date; facility?: string; department?: string }[]>([]);
   const memberIdRef = useRef(memberId);
@@ -319,8 +232,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   // Filter & Accordion states
   const [selectedFilter, setSelectedFilter] = useState<string>('all');
   const [showFilterPicker, setShowFilterPicker] = useState<boolean>(false);
-  const [expandedDisease, setExpandedDisease] = useState<string | null>(null);
-  const [expandedInfo, setExpandedInfo] = useState<Record<string, boolean>>({});
+  const [] = useState<string | null>(null);
+  const [] = useState<Record<string, boolean>>({});
   const [addDoseDisease, setAddDoseDisease] = useState<string | null>(null);
 
   // Add custom protocol modal
@@ -330,7 +243,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const [customDoseCount, setCustomDoseCount] = useState<number>(1);
   const [customIsCompleted, setCustomIsCompleted] = useState<boolean>(false);
   const [customScheduledDate, setCustomScheduledDate] = useState(() => toLocalYMD());
-  const [customAdministeredDate, setCustomAdministeredDate] = useState('');
+  const [, setCustomAdministeredDate] = useState('');
   const [customLocation, setCustomLocation] = useState('');
   const [customBatch, setCustomBatch] = useState('');
   const [customNotes, setCustomNotes] = useState('');
@@ -353,10 +266,9 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   const customApplyToAll = otherMembers.length > 0 && customExtraMemberIds.length === otherMembers.length;
   const [savingCustom, setSavingCustom] = useState(false);
   // Khoảng cách giữa các mũi của phác đồ mới (null = tự động theo khuyến cáo của loại vắc-xin)
-  const [customIntervalDays, setCustomIntervalDays] = useState<number | null>(null);
-  const [customIntervalInput, setCustomIntervalInput] = useState('');
+  const [, setCustomIntervalDays] = useState<number | null>(null);
+  const [, setCustomIntervalInput] = useState('');
   const customRule = useMemo(() => findVaccineIntervalRule(customVaccineName), [customVaccineName]);
-  const customMinInterval = getMinIntervalDays(customRule, 1);
 
   // Tự động đồng bộ mảng customDosesList theo số lượng mũi customDoseCount người dùng nhập
   useEffect(() => {
@@ -945,16 +857,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   };
 
-  const handleOpenDoseModal = (item: VaccineScheduleItem) => {
-    if (!canEdit) return;
-    const todayStr = toLocalYMD();
-    setSelectedDoseItem(item);
-    setDoseModalVaccineName(item.vaccine_name || '');
-    setDoseModalBatch(item.batch_number || '');
-    setDoseModalLocation(item.administered_location || '');
-    setDoseModalDate(item.administered_date ? item.administered_date.slice(0, 10) : todayStr);
-    setDoseModalNotes(item.notes || '');
-  };
 
   const executeSubmitDoseModal = async (action: 'completed' | 'skipped', item: VaccineScheduleItem) => {
     const today = toLocalYMD();
@@ -1085,101 +987,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     await handleUndoComplete(item);
   };
 
-  const executeToggleComplete = async (item: VaccineScheduleItem) => {
-    const today = toLocalYMD();
-    const prevSchedules = [...schedules];
 
-    // Cập nhật realtime ngay lập tức trên UI (Optimistic update)
-    setSchedules((prev) => {
-      const isExisting = prev.some((s) => s.id === item.id || (
-        item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
-      ) || (
-          s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
-        ));
-
-      if (isExisting) {
-        return prev.map((s) => {
-          const isMatch = s.id === item.id || (
-            item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
-          ) || (
-              s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
-            );
-          if (isMatch) {
-            return {
-              ...s,
-              status: 'completed',
-              administered_date: today,
-              notes: item.notes || 'Đã tiêm chủng đầy đủ',
-            };
-          }
-          return s;
-        });
-      }
-
-      return [
-        ...prev,
-        {
-          ...item,
-          status: 'completed',
-          administered_date: today,
-          notes: item.notes || 'Đã tiêm chủng đầy đủ',
-        },
-      ];
-    });
-
-    try {
-      if (item.id && !item.id.startsWith('catalog-')) {
-        const res = await vaccineService.recordShot(item.id, {
-          administeredDate: today,
-          status: 'completed',
-          notes: item.notes || 'Đã tiêm chủng đầy đủ',
-        });
-        if (res?.id) {
-          setSchedules((prev) => prev.map((s) => s.id === item.id ? { ...s, ...res } : s));
-        }
-      } else {
-        const res = await vaccineService.addCustomVaccine({
-          familyMemberId: memberId,
-          vaccineName: item.vaccine_name,
-          diseasePrevented: item.disease_prevented,
-          doseName: item.dose_name,
-          doseOrder: item.dose_order,
-          targetAgeGroup: item.target_age_group,
-          scheduledDate: item.scheduled_date || today,
-          administeredDate: today,
-          status: 'completed',
-          notes: item.notes || 'Đã tiêm chủng đầy đủ',
-        });
-        if (res?.id) {
-          setSchedules((prev) => prev.map((s) => (s.id === item.id || (s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order)) ? { ...s, id: res.id, status: 'completed' } : s));
-        }
-      }
-    } catch (e: any) {
-      setSchedules(prevSchedules);
-      showAppAlert('Lỗi', e?.response?.data?.message || 'Không thể cập nhật trạng thái mũi tiêm.');
-    }
-  };
-
-  const handleToggleComplete = async (item: VaccineScheduleItem) => {
-    if (!canEdit) {
-      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
-      return;
-    }
-    const today = toLocalYMD();
-    const scheduledKey = item.scheduled_date ? String(item.scheduled_date).slice(0, 10) : '';
-    if (scheduledKey && scheduledKey > today) {
-      confirmDialog(
-        '⚠️ Cảnh báo chưa đến ngày khuyến nghị',
-        `Mũi tiêm này có ngày khuyến nghị là ${formatVNDate(scheduledKey)} (chưa đến ngày khuyến nghị). Tiêm sớm hơn khuyến nghị có thể ảnh hưởng hiệu quả miễn dịch. Bạn có chắc chắn muốn xác nhận đã tiêm không?`,
-        () => {
-          executeToggleComplete(item);
-        },
-        'Vẫn xác nhận tiêm'
-      );
-      return;
-    }
-    await executeToggleComplete(item);
-  };
 
   const handleUndoComplete = async (item: VaccineScheduleItem) => {
     if (!canEdit) {
@@ -1222,81 +1030,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     }
   };
 
-  const handleSkipDose = async (item: VaccineScheduleItem) => {
-    if (!canEdit) {
-      showAppAlert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem lịch tiêm chủng của thành viên này.');
-      return;
-    }
-    const today = toLocalYMD();
-    const prevSchedules = [...schedules];
-
-    // Cập nhật realtime ngay lập tức
-    setSchedules((prev) => {
-      const isExisting = prev.some((s) => s.id === item.id || (
-        item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
-      ) || (
-          s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
-        ));
-
-      if (isExisting) {
-        return prev.map((s) => {
-          const isMatch = s.id === item.id || (
-            item.catalog_template_id && s.catalog_template_id === item.catalog_template_id
-          ) || (
-              s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order
-            );
-          if (isMatch) {
-            return {
-              ...s,
-              status: 'skipped' as const,
-              notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
-            };
-          }
-          return s;
-        });
-      }
-
-      return [
-        ...prev,
-        {
-          ...item,
-          status: 'skipped' as const,
-          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
-        },
-      ];
-    });
-
-    try {
-      if (item.id && !item.id.startsWith('catalog-')) {
-        const res = await vaccineService.recordShot(item.id, {
-          administeredDate: item.scheduled_date || today,
-          status: 'skipped',
-          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
-        });
-        if (res?.id) {
-          setSchedules((prev) => prev.map((s) => s.id === item.id ? { ...s, ...res } : s));
-        }
-      } else {
-        const res = await vaccineService.addCustomVaccine({
-          familyMemberId: memberId,
-          vaccineName: item.vaccine_name,
-          diseasePrevented: item.disease_prevented,
-          doseName: item.dose_name,
-          doseOrder: item.dose_order,
-          targetAgeGroup: item.target_age_group,
-          scheduledDate: item.scheduled_date || today,
-          status: 'skipped',
-          notes: 'Đã bỏ qua mũi này theo tư vấn bác sĩ',
-        });
-        if (res?.id) {
-          setSchedules((prev) => prev.map((s) => (s.id === item.id || (s.disease_prevented === item.disease_prevented && s.dose_order === item.dose_order)) ? { ...s, id: res.id, status: 'skipped' as const } : s));
-        }
-      }
-    } catch (e: any) {
-      setSchedules(prevSchedules);
-      showAppAlert('Lỗi', 'Không thể đánh dấu bỏ qua mũi tiêm.');
-    }
-  };
 
   const handleSaveCustomVaccine = async () => {
     const trimmed = customVaccineName.trim();
@@ -1373,15 +1106,6 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     setShowAddCustomModal(true);
   };
 
-  const getDiseaseInfoForCard = (name: string): VaccineDiseaseInfo | undefined => {
-    const norm = name.toLowerCase();
-    for (const key of Object.keys(diseaseInfoMap)) {
-      if (norm.includes(key) || key.includes(norm)) {
-        return diseaseInfoMap[key];
-      }
-    }
-    return undefined;
-  };
 
   const totalCount = lifetimeVaccines.length;
 

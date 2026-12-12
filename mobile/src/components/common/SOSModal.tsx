@@ -11,7 +11,6 @@ import {
   Platform,
 } from 'react-native';
 import { Modal } from './SafeModal';
-import { emergencyService } from '../../api/emergency.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useFamily } from '../../context/FamilyContext';

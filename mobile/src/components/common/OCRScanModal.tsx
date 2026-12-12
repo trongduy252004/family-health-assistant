@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { Modal } from './SafeModal';
 import * as ImagePicker from 'expo-image-picker';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';

@@ -9,7 +9,6 @@ import {
   ActivityIndicator,
   TouchableWithoutFeedback,
   Image,
-  Share,
   KeyboardAvoidingView,
   Platform,
   Dimensions,
@@ -1087,19 +1086,10 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                   ) : (
                     currentFamilyMembers.map((fam) => {
                       const isSelected = activeMember?.memberId === fam.member_id;
-                      const isOwner = fam.role === 'owner' || (fam.relationship || '').includes('Trưởng nhóm');
-                      const isDeputy = !isOwner && (fam.role === 'deputy' || fam.role === 'caregiver' || (fam.relationship || '').includes('Phó nhóm'));
                       const isDependent = Boolean(fam.is_dependent);
 
                       // Tên hiển thị sạch sẽ theo đúng yêu cầu
                       const titleText = fam.display_name;
-                      const roleBadgeLabel = isOwner
-                        ? 'Trưởng nhóm'
-                        : isDeputy
-                          ? 'Phó nhóm'
-                          : isDependent
-                            ? 'Phụ thuộc'
-                            : 'Thành viên';
 
                       const isSelfFam = Boolean(
                         (user?.id && fam.user_id && String(fam.user_id).toLowerCase() === String(user.id).toLowerCase()) ||

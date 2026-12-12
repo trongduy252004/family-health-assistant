@@ -17,7 +17,7 @@ import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { remindersService } from '../../api/reminders.service';
 import { Reminder, ReminderType, FrequencyType, MyFamilyItem } from '../../types';
-import { colors, borderRadius, spacing } from '../../theme';
+import { colors, spacing } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';

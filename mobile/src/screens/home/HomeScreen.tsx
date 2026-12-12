@@ -7,8 +7,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   Image,
-  TouchableWithoutFeedback,
-  Alert,
   Platform,
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
@@ -28,7 +26,7 @@ import { useToast } from '../../context/ToastContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { vitalsService } from '../../api/vitals.service';
 import { VitalSign, MainTabParamList, UpcomingVaccineItem, Reminder } from '../../types';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { colors, typography, spacing, shadows } from '../../theme';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
@@ -66,7 +64,7 @@ const HOME_METRICS_KEY = 'fha_home_metrics';
 
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
-  const { activeMember, selfMember, families, refreshFamilies, canOperateActiveMember, setActiveMember } = useFamily();
+  const { activeMember, selfMember, families, refreshFamilies, setActiveMember } = useFamily();
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
   const activeFamilyRow = families.find((f) => f.member_id === activeMember?.memberId);
@@ -274,20 +272,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     return sys != null && Number(sys) > 0;
   });
 
-  const latestGlucose = vitals.find((v) => {
-    const glu = v.blood_glucose ?? v.bloodGlucose;
-    return glu != null && Number(glu) > 0;
-  });
 
-  const latestHeartRate = vitals.find((v) => {
-    const hr = v.heart_rate ?? v.heartRate;
-    return hr != null && Number(hr) > 0;
-  });
 
-  const latestTemp = vitals.find((v) => {
-    const temp = v.temperature;
-    return temp != null && Number(temp) > 0;
-  });
 
   const latestVitalWarning = vitals[0]?.warning_level || vitals[0]?.warningLevel || 'normal';
 
@@ -350,11 +336,6 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const bpText = latestBP
     ? `${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`
     : '--/--';
-  const hrOrGluText = latestHeartRate
-    ? `${latestHeartRate.heart_rate ?? latestHeartRate.heartRate} bpm`
-    : latestGlucose
-    ? `${latestGlucose.blood_glucose ?? latestGlucose.bloodGlucose} mmol/L`
-    : '--';
   const completedTodayCount = todayReminders.filter((r) => r.isCompletedToday).length;
 
   // Chỉ số tùy chỉnh trên thẻ "Hồ sơ đang theo dõi"

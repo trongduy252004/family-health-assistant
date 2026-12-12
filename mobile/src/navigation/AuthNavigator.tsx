@@ -1,4 +1,3 @@
-import React from 'react';
 import { createUniversalStackNavigator } from './createUniversalStackNavigator';
 import { AuthStackParamList } from '../types';
 import { LoginScreen } from '../screens/auth/LoginScreen';

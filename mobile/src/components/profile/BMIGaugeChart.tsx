@@ -11,7 +11,7 @@ import Svg, {
   G,
 } from 'react-native-svg';
 import { useThemeMode } from '../../context/ThemeContext';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { spacing, borderRadius } from '../../theme';
 
 export interface BMIGaugeChartProps {
   bmi?: number | string | null;

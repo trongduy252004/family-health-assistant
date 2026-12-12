@@ -54,7 +54,6 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
           const isSelected = activeMember?.memberId === m.member_id;
           const isDependent = m.is_dependent;
           const isReadOnly = !canOperateMember(m);
-          const managerName = m.manager_name || 'Trưởng nhóm';
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
           const displayNameText = m.display_name;

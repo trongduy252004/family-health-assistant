@@ -61,7 +61,6 @@ family-health-assistant/
 │   │   ├── build/              # Bước sau tsc: chép dữ liệu JSON vào dist/
 │   │   ├── seed/               # Dữ liệu mẫu gia đình 3 thế hệ
 │   │   ├── test/               # Kiểm thử API và embedding
-│   │   ├── eval/               # Đánh giá chất lượng truy xuất tri thức
 │   │   └── migrations/         # Câu lệnh SQL nâng cấp dữ liệu đã chạy trên môi trường thật
 │   └── public/mobile/          # Bản web của ứng dụng (build từ mobile/ bằng Expo Web)
 ├── mobile/                     # Ứng dụng di động (React Native, Expo, TypeScript)
@@ -72,12 +71,8 @@ family-health-assistant/
 │       ├── navigation/         # Điều hướng
 │       ├── context/            # Trạng thái đăng nhập, gia đình, chế độ hiển thị
 │       ├── theme/  types/  utils/  data/
-├── ai/                         # Thành phần AI chạy tách rời (tùy chọn)
-│   ├── embedding_service/      # Dịch vụ embedding tự host bằng mô hình Hugging Face
-│   └── retrieval_eval/         # Bộ dữ liệu và kết quả đánh giá truy xuất tri thức
-├── scripts/start-dev.bat       # Khởi động backend và Expo cùng lúc trên Windows
 ├── Dockerfile                  # Image triển khai: build backend kèm bản web
-├── docker-compose.yml          # Chạy đầy đủ trên máy: backend, PostgreSQL, dịch vụ embedding
+├── docker-compose.yml          # Chạy trên máy: backend kèm bản web và PostgreSQL
 └── railway.json                # Cấu hình triển khai Railway
 ```
 
@@ -116,12 +111,10 @@ npm install
 npx expo start              # quét mã QR bằng Expo Go, hoặc bấm "w" để mở trên trình duyệt
 ```
 
-Trên Windows có thể chạy `scripts\start-dev.bat` để mở backend và Expo cùng lúc.
-
 ### Chạy bằng Docker
 
 ```bash
-docker compose up --build   # backend kèm bản web tại http://localhost:5001, PostgreSQL, dịch vụ embedding
+docker compose up --build   # backend kèm bản web tại http://localhost:5001 và PostgreSQL
 ```
 
 ---
@@ -139,7 +132,6 @@ Tạo `backend/.env` theo mẫu `backend/.env.example`.
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Có | Khóa ký và thời hạn phiên đăng nhập, ví dụ `7d` |
 | `GEMINI_API_KEY` | Có | Khóa Google Gemini cho hội thoại, đọc ảnh, embedding |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Không | Gửi mã xác thực qua email |
-| `EMBEDDING_SERVICE_URL` | Không | Dùng dịch vụ embedding tự host thay cho Gemini Embedding |
 | `RAG_SEMANTIC_THRESHOLD`, `FAQ_SIMILARITY_THRESHOLD` | Không | Ngưỡng cosine khi tìm tri thức và câu hỏi thường gặp |
 
 ---
@@ -163,7 +155,6 @@ cd backend
 npm run build               # kiểm tra biên dịch TypeScript
 npm test                    # kiểm thử API toàn diện (cần backend đang chạy và đã seed dữ liệu)
 npm run test:embedding      # kiểm thử hàm tính độ tương đồng và nạp câu hỏi thường gặp
-npm run eval:retrieval      # đánh giá truy xuất tri thức trên 40 câu hỏi
 ```
 
 ---
@@ -178,7 +169,7 @@ Yêu cầu: Docker Desktop hoặc Docker Engine và Docker Compose.
 docker compose up --build
 ```
 
-Compose khởi động ba dịch vụ: backend tại `http://localhost:5001`, PostgreSQL tại `localhost:5432` và embedding service tại `http://localhost:8001`. Dữ liệu PostgreSQL được giữ trong volume `pgdata` khi container được tạo lại. Các thông tin đăng nhập trong `docker-compose.yml` chỉ dành cho local/demo; không dùng chúng trên môi trường production.
+Compose khởi động hai dịch vụ: backend tại `http://localhost:5001` (kèm bản web) và PostgreSQL tại `localhost:5432`. Dữ liệu PostgreSQL được giữ trong volume `pgdata` khi container được tạo lại. Các thông tin đăng nhập trong `docker-compose.yml` chỉ dành cho local/demo; không dùng chúng trên môi trường production.
 
 Để dừng các dịch vụ:
 
@@ -208,7 +199,7 @@ Lệnh trên giữ nguyên dữ liệu trong volume. Chỉ khi muốn xóa cả 
 5. Tạo public domain cho backend trong Railway, rồi kiểm tra `https://<domain>/api/health`. Endpoint trả về trạng thái kết nối PostgreSQL; cần thấy trạng thái đã kết nối trước khi thử các API khác.
 6. Nếu phát hành ứng dụng mobile, cấu hình `EXPO_PUBLIC_API_URL=https://<domain>/api` trong môi trường build Expo rồi build lại ứng dụng. Biến này được đọc lúc build, không thay đổi bằng Railway Variables của backend.
 
-Railway hiện chỉ chạy Dockerfile backend, **không chạy dịch vụ embedding trong `docker-compose.yml`**. Để dùng AI trên Railway, cấu hình `GEMINI_API_KEY`; nếu muốn dùng embedding tự host, cần deploy dịch vụ embedding riêng và đặt `EMBEDDING_SERVICE_URL` trỏ tới địa chỉ nội bộ của dịch vụ đó.
+Railway build từ `Dockerfile` (không dùng `docker-compose.yml`). Để dùng trợ lý AI trên Railway, cấu hình `GEMINI_API_KEY`.
 
 ### Bản web và Android
 
@@ -227,7 +218,7 @@ Railway hiện chỉ chạy Dockerfile backend, **không chạy dịch vụ embe
 | Xu hướng sinh hiệu, tuân thủ thuốc | `backend/src/services/healthInsights.service.ts` | Hồi quy tuyến tính, so sánh hai nửa kỳ, đối chiếu lịch nhắc với nhật ký uống thuốc |
 | Giãn cách mũi tiêm | `backend/src/utils/vaccineIntervalRules.ts` | Khoảng cách tối thiểu giữa các mũi của khoảng 22 loại vắc-xin |
 
-Kết quả đánh giá truy xuất tri thức trên 40 câu hỏi (chi tiết tại `ai/retrieval_eval/README.md`):
+Kết quả đánh giá truy xuất tri thức trên 40 câu hỏi, thực hiện trong quá trình phát triển để chọn cách tìm kiếm:
 
 | Cách tìm | Top-1 | Top-3 |
 | :--- | :---: | :---: |
@@ -236,4 +227,4 @@ Kết quả đánh giá truy xuất tri thức trên 40 câu hỏi (chi tiết t
 | multilingual-e5-base, tự host | 92,5% | 97,5% |
 | **Gemini Embedding, mặc định** | **97,5%** | **100%** |
 
-Muốn chạy truy xuất hoàn toàn offline, xem hướng dẫn dịch vụ embedding tự host tại `ai/README.md`.
+Ứng dụng dùng Gemini Embedding (cách đạt kết quả cao nhất); khi Gemini lỗi sẽ tự chuyển sang tìm theo từ khóa.

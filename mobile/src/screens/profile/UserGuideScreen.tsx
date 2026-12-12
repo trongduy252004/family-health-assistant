@@ -12,7 +12,7 @@ import { useNavigation } from '@react-navigation/native';
 import { Header } from '../../components/common/Header';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useThemeMode } from '../../context/ThemeContext';
-import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
+import { shadows } from '../../theme';
 import { GUIDE_SECTIONS } from '../../data/userGuideData';
 
 import { AppIcon } from '../../components/common/AppIcon';

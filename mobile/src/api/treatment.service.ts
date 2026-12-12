@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { TreatmentRoadmap, TreatmentMedication } from '../types';
+import { TreatmentRoadmap } from '../types';
 
 export interface CreateRoadmapPayload {
   familyMemberId: string;

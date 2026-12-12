@@ -12,8 +12,8 @@ import {
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
 import { treatmentService } from '../../api/treatment.service';
-import { TreatmentRoadmap, TreatmentMedication, CycleStatus } from '../../types';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { TreatmentRoadmap } from '../../types';
+import { colors, spacing } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 
 import { AppIcon, withIcons } from '../../components/common/AppIcon';

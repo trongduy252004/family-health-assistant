@@ -8,7 +8,6 @@ import {
   RefreshControl,
   TouchableOpacity,
   TextInput,
-  ScrollView,
   Image,
   ActivityIndicator,
   TouchableWithoutFeedback,
@@ -73,7 +72,7 @@ const daysUntil = (d: Date) => {
 export const MedicalRecordsScreen: React.FC = () => {
   const { activeMember, canOperateActiveMember } = useFamily();
   const { showSuccess, showError } = useToast();
-  const { scaleFont } = useSeniorMode();
+  useSeniorMode();
   const { refreshNotifications } = useNotifications();
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -241,45 +240,6 @@ export const MedicalRecordsScreen: React.FC = () => {
     }, 350);
   }, [focusRecordId, loading, records, navigation]);
 
-  const formatExamDateTime = (examDateStr?: string, createdAtStr?: string) => {
-    const str = examDateStr || createdAtStr || '';
-    if (!str) return '';
-
-    if (/^\d{4}-\d{2}-\d{2}$/.test(str.trim())) {
-      const [y, m, d] = str.trim().split('-');
-      if (createdAtStr) {
-        const createdDate = new Date(createdAtStr);
-        if (!isNaN(createdDate.getTime())) {
-          const hh = String(createdDate.getHours()).padStart(2, '0');
-          const mm = String(createdDate.getMinutes()).padStart(2, '0');
-          return `${hh}:${mm} ${d}/${m}/${y}`;
-        }
-      }
-      return `08:00 ${d}/${m}/${y}`;
-    }
-
-    const parsed = new Date(str);
-    if (isNaN(parsed.getTime())) {
-      return str;
-    }
-
-    const d = String(parsed.getDate()).padStart(2, '0');
-    const m = String(parsed.getMonth() + 1).padStart(2, '0');
-    const y = parsed.getFullYear();
-    const hh = String(parsed.getHours()).padStart(2, '0');
-    const mm = String(parsed.getMinutes()).padStart(2, '0');
-
-    if (hh === '00' && mm === '00' && createdAtStr) {
-      const createdDate = new Date(createdAtStr);
-      if (!isNaN(createdDate.getTime())) {
-        const cHH = String(createdDate.getHours()).padStart(2, '0');
-        const cMM = String(createdDate.getMinutes()).padStart(2, '0');
-        return `${cHH}:${cMM} ${d}/${m}/${y}`;
-      }
-    }
-
-    return `${hh}:${mm} ${d}/${m}/${y}`;
-  };
 
   // Lịch hẹn tái khám sắp tới (ghim trên đầu danh sách)
   const upcomingFollowUps = useMemo(() => {

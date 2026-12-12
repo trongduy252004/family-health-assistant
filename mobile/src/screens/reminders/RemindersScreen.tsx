@@ -14,8 +14,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { Header } from '../../components/common/Header';
 import { MemberSelectorBar } from '../../components/common/MemberSelectorBar';
-import { LoadingState, EmptyState } from '../../components/common/LoadingState';
-import { Button } from '../../components/common/Button';
+import { LoadingState } from '../../components/common/LoadingState';
 import { AddReminderModal } from './AddReminderModal';
 import { ReminderCard } from '../../components/reminders/ReminderCard';
 import { FamilyModal } from '../family/FamilyModal';
@@ -25,7 +24,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { remindersService } from '../../api/reminders.service';
 import { treatmentService } from '../../api/treatment.service';
 import { Reminder, MainTabParamList } from '../../types';
-import { colors, typography, spacing, borderRadius } from '../../theme';
+import { colors, spacing } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
 import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
@@ -34,7 +33,7 @@ import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { MonthCalendarView } from './MonthCalendarView';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
-import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
+import { REMINDER_COLORS } from '../../utils/reminderColors';
 import {
   ReminderPeriodControl,
   ReminderPeriodMode,
@@ -46,7 +45,6 @@ export type StreamModule = 'daily' | 'treatment';
 
 type Props = BottomTabScreenProps<MainTabParamList, 'RemindersTab'>;
 
-const DAY_NAMES = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
 const DAY_SHORT_NAMES = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 // Helper format time to HH:mm
@@ -107,13 +105,6 @@ const isFutureDate = (targetDate: Date): boolean => {
 };
 
 // Check if reminder is due on baseDate or requires 1-day advance notice (Nhắc trước 1 ngày)
-const isDueOrOneDayAdvance = (itemDate: Date, baseDate: Date): boolean => {
-  const startOfDayBase = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate()).getTime();
-  const startOfDayItem = new Date(itemDate.getFullYear(), itemDate.getMonth(), itemDate.getDate()).getTime();
-  const diffDays = Math.round((startOfDayItem - startOfDayBase) / (1000 * 60 * 60 * 24));
-  // Hiển thị nếu đúng ngày khám (0) hoặc trước ngày khám 1 ngày (1 - Nhắc trước 1 ngày)
-  return diffDays === 0 || diffDays === 1;
-};
 
 // Helper tính toán các chấm màu sự kiện theo 4 loại: Uống thuốc, Khám bệnh, Đo chỉ số, Khác
 const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => {
@@ -164,7 +155,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const activeMemberIdRef = useRef(activeMember?.memberId);
   activeMemberIdRef.current = activeMember?.memberId;
   const { scaleFont } = useSeniorMode();
-  const { refreshNotifications, reminderActionVersion, restoreReminderNotif } = useNotifications();
+  const { refreshNotifications, restoreReminderNotif } = useNotifications();
   const [activeStream, setActiveStream] = useState<StreamModule>(route.params?.stream || 'daily');
   const [reminders, setReminders] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -191,7 +182,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   } | null>(null);
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
-  const [uncompletedVaccineCount, setUncompletedVaccineCount] = useState(0);
+  const [, setUncompletedVaccineCount] = useState(0);
   const selectedDateRef = useRef(selectedDate);
   // Hoàn tác: chỉ giữ 1 thao tác gần nhất, tự ẩn sau 6 giây
   const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
@@ -812,28 +803,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   );
 
   // Đếm số lượng lịch trong ngày hôm đó chưa xác nhận hoàn thành (Lịch ngày)
-  const uncompletedDailyCount = useMemo(() => {
-    const uncompletedDaily = dailyReminders.reduce(
-      (count, reminder) =>
-        count +
-        getReminderTimes(reminder).filter(
-          (time) => getReminderCardStatus(reminder, selectedDate, time) !== 'completed'
-        ).length,
-      0
-    );
 
-    const uncompletedAppointment = appointmentReminders.reduce((count, reminder) => {
-      const targetDate = getReminderTargetDate(reminder);
-      return count + getReminderTimes(reminder).filter(
-        (time) => getReminderCardStatus(reminder, targetDate, time) !== 'completed'
-      ).length;
-    }, 0);
-
-    return uncompletedDaily + uncompletedAppointment;
-  }, [dailyReminders, appointmentReminders, localStatuses, selectedDate]);
-
-  const formattedTodayDate = `${selectedDate.getDate()} Tháng ${selectedDate.getMonth() + 1}, ${selectedDate.getFullYear()}`;
-  const dayOfWeekName = DAY_NAMES[selectedDate.getDay()];
   const formattedDayMonth = `${String(selectedDate.getDate()).padStart(2, '0')}/${String(selectedDate.getMonth() + 1).padStart(2, '0')}`;
   const getWeekStart = (date: Date) => {
     const start = new Date(date);
@@ -845,7 +815,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const weekStart = getWeekStart(selectedDate);
   const weekEnd = new Date(weekStart);
   weekEnd.setDate(weekEnd.getDate() + 6);
-  const formattedWeekLabel = `${weekStart.getDate()}–${weekEnd.getDate()} Tháng ${weekEnd.getMonth() + 1}, ${weekEnd.getFullYear()}`;
   const formattedMonthLabel = `Tháng ${selectedDate.getMonth() + 1}/${selectedDate.getFullYear()}`;
 
   // Render Timeline Card cho lịch dùng thuốc & sinh hiệu hàng ngày

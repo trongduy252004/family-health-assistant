@@ -10,8 +10,8 @@ import { treatmentService } from '../api/treatment.service';
 import { vaccineService } from '../api/vaccine.service';
 import { emergencyService } from '../api/emergency.service';
 import { storage } from '../api/client';
-import { Reminder, MedicalRecord, VitalSign, TreatmentRoadmap, VaccineScheduleItem } from '../types';
-import { formatDateVN, formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isDateWithinRange, isReminderActiveOnDate } from '../utils/datetime';
+import { Reminder, MedicalRecord, VitalSign } from '../types';
+import { formatDateVN, formatDateTimeVN, formatSmartRelativeTimeVN, getReminderDateRange, isReminderActiveOnDate } from '../utils/datetime';
 import {
   sendReminderSystemNotification,
   requestLocalNotificationPermission,
