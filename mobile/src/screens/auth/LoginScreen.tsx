@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   TextInput,
+  Image,
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
 import { useAuth } from '../../context/AuthContext';
@@ -123,9 +124,11 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.headerBox}>
-          <View style={styles.logoBadge}>
-            <AppIcon name="hospital-building" style={styles.logoSymbol} standalone />
-          </View>
+          <Image
+            source={require('../../../assets/icon.png')}
+            style={styles.logoImage}
+            accessibilityLabel="Biểu tượng Family Health Assistant"
+          />
           <Text style={styles.appTitle}>Family Health Assistant</Text>
           <Text style={styles.subtitle}>Sổ tay quản lý sức khỏe & Trợ lý y tế gia đình</Text>
         </View>
@@ -297,17 +300,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.xl,
   },
-  logoBadge: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 88,
+    height: 88,
+    borderRadius: 22,
     marginBottom: spacing.md,
-  },
-  logoSymbol: {
-    fontSize: 36,
   },
   appTitle: {
     ...typography.h1,

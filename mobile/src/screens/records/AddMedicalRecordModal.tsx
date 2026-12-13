@@ -14,7 +14,6 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Modal } from '../../components/common/SafeModal';
-import * as ImagePicker from 'expo-image-picker';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { useNotifications } from '../../context/NotificationContext';
@@ -26,6 +25,7 @@ import { spacing } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { parseDocumentAttachments, takePhotoWithCamera, pickPhotoFromGallery, DocumentAttachment } from '../../utils/cameraHelper';
 import { getReminderDateRange } from '../../utils/datetime';
+import { buildReceiptNotes, receiptScanErrorMessage } from '../../utils/receiptScan';
 import { deriveScheduleFromUsage } from '../../utils/prescriptionUsage';
 import { COMMON_LAB_TESTS, computeLabFlag, labFlagLabel } from '../../utils/labResults';
 
@@ -310,6 +310,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [expAmount, setExpAmount] = useState<string>('');
   const [expNotes, setExpNotes] = useState<string>('');
   const [expReceiptUrl, setExpReceiptUrl] = useState<string>('');
+  const [scanningReceipt, setScanningReceipt] = useState<boolean>(false);
 
   // Loading & Modals
   const [loading, setLoading] = useState(false);
@@ -974,25 +975,37 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     { key: 'Khác', label: '📋 Khác' },
   ];
 
-  const handlePickExpenseReceipt = async () => {
+  // Chụp / chọn ảnh hóa đơn → giữ ảnh đính kèm, AI đọc số tiền, loại chi phí, nơi khám để điền sẵn
+  const handlePickExpenseReceipt = async (source: 'camera' | 'gallery') => {
+    if (scanningReceipt) return;
+    const photo = source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+    if (!photo) return;
+
+    setExpReceiptUrl(photo.uri);
+    const base64 = photo.base64 || (photo.uri.startsWith('data:') ? photo.uri.split(',')[1] : undefined);
+    if (!base64) return;
+
+    setScanningReceipt(true);
+    toast.showInfo('Đang đọc hóa đơn bằng AI Vision...');
     try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permissionResult.granted) {
-        toast.showWarning('Vui lòng cấp quyền thư viện ảnh để đính kèm hóa đơn.');
-        return;
+      const scan = await aiService.scanReceipt({ imageBase64: base64 });
+      if (scan.totalAmount > 0) {
+        setExpAmount(scan.totalAmount.toLocaleString('vi-VN'));
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.5,
-        base64: true,
-      });
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        // Lưu ảnh dạng data URI để xem được trên mọi thiết bị (uri blob:/file: chỉ tồn tại trên máy đang chọn)
-        const asset = result.assets[0];
-        setExpReceiptUrl(asset.base64 ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}` : asset.uri);
+      if (scan.category && EXPENSE_CATEGORIES.some((c) => c.key === scan.category)) {
+        setExpCategory(scan.category);
       }
-    } catch (e) {
-      console.warn('Lỗi chọn ảnh hóa đơn chi phí:', e);
+      const aiNotes = buildReceiptNotes(scan);
+      if (aiNotes) {
+        setExpNotes((prev) => (prev.trim() ? prev : aiNotes));
+      }
+      toast.showSuccess(
+        `AI đã điền ${scan.totalAmount.toLocaleString('vi-VN')} VNĐ (${scan.category}). Kiểm tra lại rồi bấm "Thêm khoản chi phí này".`
+      );
+    } catch (e: any) {
+      toast.showError(receiptScanErrorMessage(e));
+    } finally {
+      setScanningReceipt(false);
     }
   };
 
@@ -2326,32 +2339,46 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     />
                   </View>
 
-                  {/* Nút đính kèm ảnh ở dạng mặc định */}
+                  {/* Ảnh hóa đơn: chụp hoặc chọn từ thư viện, AI tự đọc và điền */}
                   <View style={{ marginBottom: 10 }}>
-
-                    <TouchableOpacity
-                      style={[
-                        styles.defaultAttachBtn,
-                        expReceiptUrl ? styles.defaultAttachBtnActive : null,
-                      ]}
-                      activeOpacity={0.7}
-                      onPress={handlePickExpenseReceipt}
-                    >
-                      {expReceiptUrl ? (
+                    {expReceiptUrl ? (
+                      <View style={[styles.defaultAttachBtn, styles.defaultAttachBtnActive, { marginBottom: 8, justifyContent: 'flex-start' }]}>
                         <Image source={{ uri: expReceiptUrl }} style={styles.defaultAttachThumbImage} />
-                      ) : (
-                        <AppIcon name="camera-outline" style={styles.defaultAttachBtnIcon} standalone />
-                      )}
-                      <Text
-                        style={[
-                          styles.defaultAttachBtnText,
-                          expReceiptUrl ? styles.defaultAttachBtnTextActive : null,
-                        ]}
-                        numberOfLines={1}
+                        <Text style={[styles.defaultAttachBtnText, styles.defaultAttachBtnTextActive, { flex: 1 }]} numberOfLines={1}>
+                          {scanningReceipt ? 'AI đang đọc hóa đơn...' : 'Đã kèm ảnh hóa đơn'}
+                        </Text>
+                        {scanningReceipt ? (
+                          <ActivityIndicator size="small" color="#2563EB" />
+                        ) : (
+                          <TouchableOpacity onPress={() => setExpReceiptUrl('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                            <AppIcon name="close" style={styles.defaultAttachBtnIcon} standalone />
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ) : null}
+                    <View style={{ flexDirection: 'row' }}>
+                      <TouchableOpacity
+                        style={[styles.defaultAttachBtn, { flex: 1, marginRight: 6 }, scanningReceipt && styles.disabledBtn]}
+                        activeOpacity={0.7}
+                        disabled={scanningReceipt}
+                        onPress={() => handlePickExpenseReceipt('camera')}
                       >
-                        {expReceiptUrl ? <><AppIcon name="check" />{" Đã kèm ảnh hóa đơn (Bấm để đổi)"}</> : 'Chọn hoặc chụp ảnh hóa đơn'}
-                      </Text>
-                    </TouchableOpacity>
+                        <AppIcon name="camera-outline" style={styles.defaultAttachBtnIcon} standalone />
+                        <Text style={styles.defaultAttachBtnText} numberOfLines={1}>Chụp hóa đơn</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.defaultAttachBtn, { flex: 1, marginLeft: 6 }, scanningReceipt && styles.disabledBtn]}
+                        activeOpacity={0.7}
+                        disabled={scanningReceipt}
+                        onPress={() => handlePickExpenseReceipt('gallery')}
+                      >
+                        <AppIcon name="image-outline" style={styles.defaultAttachBtnIcon} standalone />
+                        <Text style={styles.defaultAttachBtnText} numberOfLines={1}>Chọn ảnh</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={{ fontSize: 11, color: '#64748B', marginTop: 6 }}>
+                      AI tự đọc số tiền, loại chi phí và nơi khám từ ảnh hóa đơn.
+                    </Text>
                   </View>
 
                   {/* Nút Thêm khoản chi phí */}

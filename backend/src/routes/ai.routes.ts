@@ -4,6 +4,7 @@ import {
   confirmAgentActionHandler,
   ocrScanDocument,
   prescriptionScanHandler,
+  receiptScanHandler,
   getConversationHistory,
   symptomTriageHandler,
   drugInteractionHandler,
@@ -30,6 +31,7 @@ router.get('/history', getConversationHistory);
 // Quét giấy tờ y tế
 router.post('/ocr-scan', ocrScanDocument);
 router.post('/scan-prescription', prescriptionScanHandler);
+router.post('/scan-receipt', receiptScanHandler);
 
 // Sàng lọc triệu chứng, tương tác thuốc
 router.post('/symptom-triage', symptomTriageHandler);

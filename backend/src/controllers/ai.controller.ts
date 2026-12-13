@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { vnDatesInText } from '../utils/vnDate';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage } from '../services/ai.service';
+import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage, scanExpenseReceiptImage } from '../services/ai.service';
 import { VisionError } from '../services/geminiVision';
 
 const sendVisionError = (res: Response, error: unknown, fallbackMessage: string) => {
@@ -100,6 +100,22 @@ export const prescriptionScanHandler = async (req: AuthRequest, res: Response): 
     });
   } catch (error) {
     sendVisionError(res, error, 'Lỗi khi quét đơn thuốc bằng AI Vision.');
+  }
+};
+
+/** Quét hóa đơn / biên lai chi phí y tế: số tiền, loại chi phí, ngày, nơi khám, các khoản. */
+export const receiptScanHandler = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { imageBase64 } = req.body;
+
+  try {
+    const scanResult = await scanExpenseReceiptImage({ imageBase64 });
+    res.status(200).json({
+      success: true,
+      message: 'Đã đọc hóa đơn chi phí.',
+      data: scanResult,
+    });
+  } catch (error) {
+    sendVisionError(res, error, 'Lỗi khi quét hóa đơn bằng AI Vision.');
   }
 };
 

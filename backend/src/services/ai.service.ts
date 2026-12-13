@@ -954,6 +954,101 @@ Chỉ trả về JSON đúng cấu trúc:
 };
 
 // ==============================================================================
+// QUÉT HÓA ĐƠN / BIÊN LAI CHI PHÍ Y TẾ
+// ==============================================================================
+export const EXPENSE_CATEGORIES = [
+  'Khám bệnh',
+  'Mua thuốc',
+  'Xét nghiệm',
+  'Tiền viện phí',
+  'Tiêm phòng',
+  'Thiết bị y tế',
+  'Bảo hiểm',
+  'Khác',
+] as const;
+
+export interface ReceiptScanItem {
+  name: string;
+  amount: number;
+}
+
+export interface ReceiptScanResult {
+  /** Tổng số tiền người bệnh phải trả (VNĐ, số nguyên) */
+  totalAmount: number;
+  category: (typeof EXPENSE_CATEGORIES)[number];
+  /** YYYY-MM-DD, không có hoặc ngày ở tương lai thì bỏ trống */
+  expenseDate?: string;
+  medicalFacility?: string;
+  items: ReceiptScanItem[];
+}
+
+/** "1.250.000 đ", "1,250,000", 1250000 → 1250000 */
+const toVndInteger = (value: unknown): number => {
+  if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value);
+  const digits = String(value ?? '').replace(/[^\d]/g, '');
+  return digits ? Number(digits) : 0;
+};
+
+const MAX_RECEIPT_AMOUNT = 10_000_000_000; // 10 tỷ: lớn hơn coi như đọc sai
+
+export const scanExpenseReceiptImage = async ({ imageBase64 }: OCRScanParams): Promise<ReceiptScanResult> => {
+  if (!imageBase64) {
+    throw new VisionError('Vui lòng gửi ảnh hóa đơn dạng base64 để AI nhận diện.', 'IMAGE_REQUIRED', 400);
+  }
+
+  const prompt = `
+Bạn là kế toán bệnh viện người Việt, chuyên đọc hóa đơn, biên lai thu tiền viện phí, hóa đơn nhà thuốc và phiếu thu xét nghiệm ở Việt Nam.
+Đọc KỸ ảnh và trích xuất đúng các trường sau. TUYỆT ĐỐI không bịa số liệu không có trong ảnh.
+
+1. "totalAmount": số tiền người bệnh THỰC TRẢ (dòng "Tổng cộng", "Thành tiền", "Người bệnh trả", "Tổng thanh toán"; nếu có phần BHYT chi trả thì lấy phần người bệnh trả). Trả về SỐ NGUYÊN VNĐ, không dấu chấm/phẩy (VD "1.250.000 đ" → 1250000). Không thấy thì 0.
+2. "category": chọn ĐÚNG MỘT trong: ${EXPENSE_CATEGORIES.map((c) => `"${c}"`).join(', ')}.
+   Hóa đơn nhà thuốc → "Mua thuốc"; phiếu xét nghiệm/chẩn đoán hình ảnh → "Xét nghiệm"; tiền khám/công khám → "Khám bệnh"; nằm viện/viện phí nội trú → "Tiền viện phí"; vắc-xin → "Tiêm phòng"; máy đo, dụng cụ y tế → "Thiết bị y tế"; phí bảo hiểm → "Bảo hiểm"; còn lại → "Khác".
+3. "expenseDate": ngày trên hóa đơn dạng "YYYY-MM-DD" (ảnh ghi ngày/tháng/năm kiểu Việt Nam). Không thấy thì "".
+4. "medicalFacility": tên bệnh viện, phòng khám hoặc nhà thuốc in trên hóa đơn. Không thấy thì "".
+5. "items": tối đa 15 khoản chính, mỗi khoản {"name": tên dịch vụ/thuốc, "amount": thành tiền dạng số nguyên VNĐ}. Không có bảng chi tiết thì [].
+
+Bỏ qua: họ tên, địa chỉ, số thẻ BHYT của người bệnh, mã số thuế, chữ ký, con dấu.
+Nếu ảnh KHÔNG phải hóa đơn/biên lai chi phí, trả {"totalAmount":0,"category":"Khác","expenseDate":"","medicalFacility":"","items":[]}.
+
+Chỉ trả về JSON đúng cấu trúc:
+{"totalAmount":0,"category":"string","expenseDate":"string","medicalFacility":"string","items":[{"name":"string","amount":0}]}`;
+
+  const raw: any = await runVisionJson(prompt, imageBase64);
+
+  const items: ReceiptScanItem[] = (Array.isArray(raw?.items) ? raw.items : [])
+    .map((it: any) => ({ name: String(it?.name ?? '').trim().slice(0, 120), amount: toVndInteger(it?.amount) }))
+    .filter((it: ReceiptScanItem) => it.name && it.amount > 0 && it.amount < MAX_RECEIPT_AMOUNT)
+    .slice(0, 15);
+
+  let totalAmount = toVndInteger(raw?.totalAmount);
+  if (!totalAmount && items.length) totalAmount = items.reduce((sum, it) => sum + it.amount, 0);
+  if (!totalAmount || totalAmount <= 0 || totalAmount >= MAX_RECEIPT_AMOUNT) {
+    throw new VisionError(
+      'Không đọc được số tiền trên hóa đơn. Hãy chụp thẳng, rõ nét, đủ sáng phần tổng tiền.',
+      'NO_AMOUNT_FOUND',
+      422
+    );
+  }
+
+  const category = (EXPENSE_CATEGORIES as readonly string[]).includes(raw?.category) ? raw.category : 'Khác';
+
+  // Chỉ nhận ngày hợp lệ, không ở tương lai (so theo giờ Việt Nam)
+  let expenseDate: string | undefined;
+  const rawDate = String(raw?.expenseDate ?? '').trim();
+  const m = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    const valid = d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+    const todayVn = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    if (valid && +m[1] >= 2000 && rawDate <= todayVn) expenseDate = rawDate;
+  }
+
+  const medicalFacility = String(raw?.medicalFacility ?? '').trim().slice(0, 150) || undefined;
+
+  return { totalAmount, category, expenseDate, medicalFacility, items };
+};
+
+// ==============================================================================
 // BIG UPDATE: SÀNG LỌC TRIỆU CHỨNG LÂM SÀNG THÔNG MINH (SMART SYMPTOM CHECKER)
 // ==============================================================================
 export interface SymptomTriageInput {

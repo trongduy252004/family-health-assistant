@@ -38,6 +38,16 @@ export interface ExtractedPrescriptionMedication {
   usage: string;
 }
 
+export interface ReceiptScanResult {
+  /** Tổng tiền phải trả (VNĐ, số nguyên) */
+  totalAmount: number;
+  /** Một trong: Khám bệnh, Mua thuốc, Xét nghiệm, Tiền viện phí, Tiêm phòng, Thiết bị y tế, Bảo hiểm, Khác */
+  category: string;
+  expenseDate?: string;
+  medicalFacility?: string;
+  items: { name: string; amount: number }[];
+}
+
 export interface PrescriptionScanResult {
   medications: ExtractedPrescriptionMedication[];
   isSample?: boolean;
@@ -88,6 +98,16 @@ export const aiService = {
       {
         timeout: 90000,
       }
+    );
+    return response.data.data;
+  },
+
+  /** AI đọc ảnh hóa đơn / biên lai chi phí y tế */
+  async scanReceipt(payload: { imageBase64: string }): Promise<ReceiptScanResult> {
+    const response = await apiClient.post<{ success: boolean; message: string; data: ReceiptScanResult }>(
+      '/ai/scan-receipt',
+      payload,
+      { timeout: 90000 }
     );
     return response.data.data;
   },

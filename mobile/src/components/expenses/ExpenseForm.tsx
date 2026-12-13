@@ -13,7 +13,9 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { Modal } from '../common/SafeModal';
-import * as ImagePicker from 'expo-image-picker';
+import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+import { aiService } from '../../api/ai.service';
+import { buildReceiptNotes, receiptScanErrorMessage } from '../../utils/receiptScan';
 import { CalendarPicker } from '../common/CalendarPicker';
 import { useFamily } from '../../context/FamilyContext';
 import { MyFamilyItem } from '../../types';
@@ -169,52 +171,48 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     setDisplayAmount(numericStr ? formatVNDCurrency(numericStr) : '');
   };
 
-  // Image Picker options
-  const handlePickCamera = async () => {
-    setShowUploadModal(false);
-    try {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) {
-        alert('Cần cấp quyền truy cập máy ảnh để chụp ảnh hóa đơn.');
-        return;
-      }
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        quality: 0.5,
-        base64: true,
-      });
-      if (!result.canceled && result.assets && result.assets[0]) {
-        const uri = result.assets[0].uri;
-        const base64 = result.assets[0].base64;
-        setReceiptUrl(base64 ? `data:image/jpeg;base64,${base64}` : uri);
-        setFileName('Hoa_don_chup_anh.jpg');
-      }
-    } catch (e) {
-      console.warn('Camera error:', e);
-    }
-  };
+  // AI đọc hóa đơn
+  const [scanningReceipt, setScanningReceipt] = useState<boolean>(false);
+  const [scanMessage, setScanMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const handlePickLibrary = async () => {
+  const handlePickReceipt = async (source: 'camera' | 'gallery') => {
     setShowUploadModal(false);
+    const photo = source === 'camera' ? await takePhotoWithCamera() : await pickPhotoFromGallery();
+    if (!photo) return;
+
+    // Giữ ảnh làm hóa đơn đính kèm dù AI có đọc được hay không
+    setReceiptUrl(photo.uri);
+    setFileName(photo.name || (source === 'camera' ? 'Hoa_don_chup_anh.jpg' : 'Hoa_don_thu_vien.jpg'));
+    setScanMessage(null);
+
+    const base64 = photo.base64 || (photo.uri.startsWith('data:') ? photo.uri.split(',')[1] : undefined);
+    if (!base64) return;
+
+    setScanningReceipt(true);
     try {
-      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permission.granted) {
-        alert('Cần cấp quyền truy cập thư viện ảnh.');
-        return;
+      const scan = await aiService.scanReceipt({ imageBase64: base64 });
+      if (scan.totalAmount > 0) {
+        handleAmountChange(String(scan.totalAmount));
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.5,
-        base64: true,
+      if (scan.category && EXPENSE_CATEGORIES.includes(scan.category)) {
+        setCategory(scan.category);
+      }
+      if (scan.expenseDate) {
+        setExpenseDate(scan.expenseDate);
+        setDateError('');
+      }
+      const aiNotes = buildReceiptNotes(scan);
+      if (aiNotes) {
+        setNotes((prev) => (prev.trim() ? prev : aiNotes));
+      }
+      setScanMessage({
+        type: 'success',
+        text: `AI đã điền: ${formatVNDCurrency(scan.totalAmount)} · ${scan.category}. Vui lòng kiểm tra lại trước khi lưu.`,
       });
-      if (!result.canceled && result.assets && result.assets[0]) {
-        const uri = result.assets[0].uri;
-        const base64 = result.assets[0].base64;
-        setReceiptUrl(base64 ? `data:image/jpeg;base64,${base64}` : uri);
-        setFileName(result.assets[0].fileName || 'Hoa_don_thu_vien.jpg');
-      }
-    } catch (e) {
-      console.warn('Library error:', e);
+    } catch (e: any) {
+      setScanMessage({ type: 'error', text: receiptScanErrorMessage(e) });
+    } finally {
+      setScanningReceipt(false);
     }
   };
 
@@ -369,6 +367,26 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           {/* FIELD 5: Đính kèm hóa đơn */}
           <View style={styles.fieldGroup}>
             <Text style={styles.fieldLabel}>Đính kèm hóa đơn</Text>
+            <Text style={styles.scanHintText}>
+              Chụp hoặc chọn ảnh hóa đơn, AI sẽ tự đọc số tiền, loại chi phí và ngày.
+            </Text>
+            {scanningReceipt ? (
+              <View style={styles.scanStatusRow}>
+                <ActivityIndicator size="small" color="#129477" />
+                <Text style={styles.scanStatusText}>AI đang đọc hóa đơn...</Text>
+              </View>
+            ) : scanMessage ? (
+              <View style={[styles.scanStatusRow, scanMessage.type === 'error' && styles.scanStatusRowError]}>
+                <AppIcon
+                  name={scanMessage.type === 'success' ? 'check-circle-outline' : 'alert-circle-outline'}
+                  style={[styles.scanStatusIcon, scanMessage.type === 'error' && styles.scanStatusTextError]}
+                  standalone
+                />
+                <Text style={[styles.scanStatusText, scanMessage.type === 'error' && styles.scanStatusTextError]}>
+                  {scanMessage.text}
+                </Text>
+              </View>
+            ) : null}
 
             {receiptUrl ? (
               <View style={styles.previewContainer}>
@@ -411,7 +429,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                 <View style={styles.uploadIconCircle}>
                   <AppIcon name="camera-outline" style={styles.uploadIconText} standalone />
                 </View>
-                <Text style={styles.uploadMainText}>Chọn ảnh hoặc tệp</Text>
+                <Text style={styles.uploadMainText}>Chụp hoặc chọn ảnh hóa đơn</Text>
               </TouchableOpacity>
             )}
           </View>
@@ -420,7 +438,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
           <TouchableOpacity
             style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleFormSubmit}
-            disabled={loading}
+            disabled={loading || scanningReceipt}
             activeOpacity={0.8}
           >
             {loading ? (
@@ -589,12 +607,12 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
             <View style={styles.uploadModalCard}>
               <Text style={styles.modalCardTitle}>Đính kèm hóa đơn y tế</Text>
 
-              <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickCamera}>
+              <TouchableOpacity style={styles.uploadOptionRow} onPress={() => handlePickReceipt('camera')}>
                 <AppIcon name="camera-outline" style={styles.uploadOptionIcon} standalone />
                 <Text style={styles.uploadOptionText}>Chụp ảnh bằng máy ảnh</Text>
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.uploadOptionRow} onPress={handlePickLibrary}>
+              <TouchableOpacity style={styles.uploadOptionRow} onPress={() => handlePickReceipt('gallery')}>
                 <AppIcon name="image-outline" style={styles.uploadOptionIcon} standalone />
                 <Text style={styles.uploadOptionText}>Chọn ảnh từ thư viện</Text>
               </TouchableOpacity>
@@ -614,6 +632,36 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
 };
 
 const styles = StyleSheet.create({
+  scanHintText: {
+    fontSize: 12,
+    color: '#64748B',
+    marginBottom: 8,
+  },
+  scanStatusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: '#ECFDF5',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 10,
+  },
+  scanStatusRowError: {
+    backgroundColor: '#FEF2F2',
+  },
+  scanStatusIcon: {
+    fontSize: 16,
+    color: '#129477',
+  },
+  scanStatusText: {
+    flex: 1,
+    fontSize: 12.5,
+    color: '#065F46',
+  },
+  scanStatusTextError: {
+    color: '#B91C1C',
+  },
   screenBackground: {
     flex: 1,
     backgroundColor: '#F0FDF4', // Very light green background
