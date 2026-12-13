@@ -3,7 +3,7 @@
 Đồ án tốt nghiệp chuyên ngành Kỹ thuật phần mềm – Khoa Công nghệ Thông tin, Trường Đại học Công nghiệp Thành phố Hồ Chí Minh.
 
 - **Giảng viên hướng dẫn:** Thạc sĩ Châu Thị Bảo Hà
-- **Sinh viên thực hiện:** Lê Đình Trường, Đào Trọng Duy (MSSV 22641761)
+- **Sinh viên thực hiện:** Lê Đình Trường, Đào Trọng Duy 
 
 Ứng dụng di động giúp một hộ gia đình nhiều thế hệ quản lý tập trung hồ sơ sức khỏe: bệnh án theo giấy tờ y tế Việt Nam,
 đơn thuốc, chỉ số sinh hiệu, lịch nhắc, sổ tiêm chủng, thẻ bảo hiểm y tế và chi phí khám chữa bệnh. Trợ lý AI dùng
