@@ -464,7 +464,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   ) => {
     const dateKey = getDateKey(dateToUse);
     const timeClean = scheduledTime.length === 5 ? `${scheduledTime}:00` : scheduledTime;
-    const fullScheduledTime = `${dateKey}T${timeClean}`;
+    // Gửi tường minh múi giờ Việt Nam để backend không làm trôi giờ khi máy chủ chạy UTC.
+    const fullScheduledTime = `${dateKey}T${timeClean}+07:00`;
 
     const timeKey = formatTimeHHMM(scheduledTime);
     const localKey = `${reminderId}_${dateKey}_${timeKey}`;
@@ -536,6 +537,9 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
         delete next[localKey];
         return next;
       });
+      setReminders((prev) => prev.map((r) =>
+        r.id === reminderId ? { ...r, recent_logs: prevLogs } : r
+      ));
     }
   };
 
@@ -602,7 +606,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     const dateKey = getDateKey(dateToUse);
     const timeKey = formatTimeHHMM(scheduledTime);
     const timeClean = timeKey.length === 5 ? `${timeKey}:00` : timeKey;
-    const fullScheduledTime = `${dateKey}T${timeClean}`;
+    const fullScheduledTime = `${dateKey}T${timeClean}+07:00`;
     const localKey = `${reminderId}_${dateKey}_${timeKey}`;
 
     const reminderBefore = reminders.find((r) => r.id === reminderId);

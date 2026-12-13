@@ -2515,6 +2515,10 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
   }
 
   if (sql.includes('INSERT INTO reminder_logs')) {
+    const existingIndex = inMemoryStore.reminderLogs.findIndex((log: any) =>
+      log.reminder_id === params[0] &&
+      new Date(log.scheduled_time).getTime() === new Date(params[1]).getTime()
+    );
     const newLog = {
       id: crypto.randomUUID(),
       reminder_id: params[0],
@@ -2522,8 +2526,26 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       status: params[2],
       action_time: new Date().toISOString(),
     };
+    if (existingIndex >= 0) {
+      inMemoryStore.reminderLogs[existingIndex] = {
+        ...inMemoryStore.reminderLogs[existingIndex],
+        status: params[2],
+        action_time: newLog.action_time,
+      };
+      return { rows: [inMemoryStore.reminderLogs[existingIndex]], rowCount: 1 };
+    }
     inMemoryStore.reminderLogs.push(newLog);
     return { rows: [newLog], rowCount: 1 };
+  }
+
+  if (sql.includes('DELETE FROM reminder_logs') && params.length >= 2) {
+    const reminderId = params[0];
+    const scheduledTime = new Date(params[1]).getTime();
+    const prevLen = inMemoryStore.reminderLogs.length;
+    inMemoryStore.reminderLogs = inMemoryStore.reminderLogs.filter((log: any) =>
+      !(log.reminder_id === reminderId && new Date(log.scheduled_time).getTime() === scheduledTime)
+    );
+    return { rows: [], rowCount: prevLen - inMemoryStore.reminderLogs.length };
   }
 
   if (sql.includes('DELETE FROM family_members')) {

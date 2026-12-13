@@ -166,12 +166,21 @@ export const getMemberReminders = async (req: AuthRequest, res: Response): Promi
 
 // 3. Ghi nhận nhật ký tuân thủ uống thuốc/khám bệnh (Log Action)
 const parseScheduledTimestamp = (scheduledTime: unknown): Date => {
-  if (typeof scheduledTime === 'string' && (scheduledTime.includes('T') || scheduledTime.includes('-'))) {
-    return new Date(scheduledTime);
+  if (typeof scheduledTime !== 'string') return new Date();
+
+  const value = scheduledTime.trim();
+  if (!value) return new Date();
+
+  if (value.includes('T') || /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const hasExplicitOffset = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value);
+    // Chuỗi từ app là giờ địa phương Việt Nam. Nếu không có offset, gắn UTC+7
+    // để không làm trôi ngày/giờ khi backend chạy trên máy chủ UTC.
+    return new Date(hasExplicitOffset ? value : `${value.replace(/Z$/i, '')}+07:00`);
   }
-  const todayStr = new Date().toISOString().split('T')[0];
-  const timeClean = typeof scheduledTime === 'string' ? scheduledTime.substring(0, 8) : '00:00:00';
-  return new Date(`${todayStr}T${timeClean}`);
+
+  const vnToday = new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const timeClean = value.substring(0, 8).padEnd(8, ':00');
+  return new Date(`${vnToday}T${timeClean}+07:00`);
 };
 
 export const logReminderAction = async (req: AuthRequest, res: Response): Promise<void> => {
