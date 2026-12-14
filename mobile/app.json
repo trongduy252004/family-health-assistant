@@ -49,6 +49,13 @@
       ],
       "expo-audio",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép FamilyHealth AI truy cập ảnh bạn chọn để đính kèm hồ sơ y tế.",
+          "cameraPermission": "Cho phép FamilyHealth AI chụp ảnh tài liệu y tế."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "Cho phép FamilyHealth AI sử dụng Camera để quét mã QR gia đình và chụp tài liệu y tế."

@@ -1,4 +1,4 @@
-import { Platform, Alert } from 'react-native';
+import { Platform, Alert, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 
 export interface CapturedImageResult {
@@ -6,6 +6,25 @@ export interface CapturedImageResult {
   base64?: string;
   name?: string;
 }
+
+const showPermissionSettingsAlert = (title: string, message: string, canAskAgain?: boolean) => {
+  if (canAskAgain !== false) {
+    Alert.alert(title, message);
+    return;
+  }
+  Alert.alert(title, `${message}\n\nHãy bật quyền trong Cài đặt của iPhone.`, [
+    { text: 'Để sau', style: 'cancel' },
+    { text: 'Mở Cài đặt', onPress: () => void Linking.openSettings() },
+  ]);
+};
+
+const getPickerErrorMessage = (error: unknown, fallback: string): string => {
+  const message = error instanceof Error ? error.message : String(error || '');
+  if (/not available on ios|undefined is not a function|native module.*not.*available/i.test(message)) {
+    return 'Expo Go trên iPhone chưa nạp được mô-đun camera/ảnh. Hãy cập nhật Expo Go từ App Store, đóng Expo Go hoàn toàn, rồi khởi động lại dự án bằng `npx expo start -c`.';
+  }
+  return message || fallback;
+};
 
 /**
  * Thu nhỏ & nén ảnh trên Web trước khi gửi AI (ảnh điện thoại gốc 5-12MB làm request chậm/timeout).
@@ -88,11 +107,12 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
 
   // Trên thiết bị di động Native (Expo Go Android / iOS)
   try {
-    const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted && permission.status !== 'granted') {
+      showPermissionSettingsAlert(
         'Quyền truy cập Camera',
-        'Vui lòng cấp quyền mở Camera trong Cài đặt của điện thoại để chụp ảnh.'
+        'FamilyHealth AI cần quyền Camera để chụp ảnh tài liệu y tế.',
+        permission.canAskAgain
       );
       return null;
     }
@@ -119,7 +139,7 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
     };
   } catch (error: any) {
     console.warn('Lỗi mở camera thiết bị:', error);
-    Alert.alert('Không thể mở Camera', error?.message || 'Thiết bị không hỗ trợ hoặc xảy ra lỗi.');
+    Alert.alert('Không thể mở Camera', getPickerErrorMessage(error, 'Thiết bị không hỗ trợ hoặc xảy ra lỗi.'));
     return null;
   }
 };
@@ -165,15 +185,8 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
 
   // Native Expo Go
   try {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert(
-        'Quyền truy cập Thư viện ảnh',
-        'Vui lòng cấp quyền truy cập bộ sưu tập ảnh để chọn tài liệu.'
-      );
-      return null;
-    }
-
+    // iOS uses the system photo picker, which grants access only to selected images.
+    // Requesting full library access first is unnecessary and can block Expo Go on iOS.
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: false,
@@ -196,7 +209,7 @@ export const pickPhotoFromGallery = async (): Promise<CapturedImageResult | null
     };
   } catch (error: any) {
     console.warn('Lỗi mở thư viện ảnh:', error);
-    Alert.alert('Không thể mở Thư viện', error?.message || 'Xảy ra lỗi khi mở album ảnh.');
+    Alert.alert('Không thể mở Thư viện', getPickerErrorMessage(error, 'Xảy ra lỗi khi mở album ảnh.'));
     return null;
   }
 };

@@ -27,10 +27,6 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({ uri, size = 88 }) => {
  * Trả về data URI để lưu, hoặc null nếu người dùng hủy.
  */
 export const pickAvatarImage = async (): Promise<string | null> => {
-  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!permission.granted) {
-    throw new Error('Ứng dụng cần quyền truy cập thư viện ảnh để đổi ảnh đại diện.');
-  }
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     allowsEditing: true,

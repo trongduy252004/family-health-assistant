@@ -11,11 +11,11 @@ import {
   Image,
 } from 'react-native';
 import { Modal } from './SafeModal';
-import * as ImagePicker from 'expo-image-picker';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { Button } from './Button';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
+import { pickPhotoFromGallery, takePhotoWithCamera } from '../../utils/cameraHelper';
 
 import { AppIcon } from './AppIcon';
 interface OCRScanModalProps {
@@ -55,26 +55,10 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
   // Chụp ảnh trực tiếp từ camera điện thoại
   const handleCameraCapture = async () => {
     try {
-      const { status } = await ImagePicker.requestCameraPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Quyền máy ảnh',
-          'Vui lòng cấp quyền Camera trong Cài đặt để ứng dụng có thể chụp ảnh tài liệu y tế.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchCameraAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.5,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setPreviewImage(asset.uri);
-        await processOcr(asset.base64);
+      const photo = await takePhotoWithCamera();
+      if (photo) {
+        setPreviewImage(photo.uri);
+        await processOcr(photo.base64);
       }
     } catch (e: any) {
       console.warn('Lỗi mở camera:', e);
@@ -85,26 +69,10 @@ export const OCRScanModal: React.FC<OCRScanModalProps> = ({
   // Chọn ảnh từ thư viện
   const handleGalleryPick = async () => {
     try {
-      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(
-          'Quyền thư viện',
-          'Vui lòng cấp quyền truy cập ảnh để chọn hình chụp bệnh án.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.5,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const asset = result.assets[0];
-        setPreviewImage(asset.uri);
-        await processOcr(asset.base64);
+      const photo = await pickPhotoFromGallery();
+      if (photo) {
+        setPreviewImage(photo.uri);
+        await processOcr(photo.base64);
       }
     } catch (e: any) {
       console.warn('Lỗi mở thư viện:', e);
