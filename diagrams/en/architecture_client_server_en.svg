@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="760" viewBox="0 0 1280 760">
+  <defs>
+    <style>
+      .side-title { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+      .side-sub { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13.5px; font-style: italic; fill: #475569; }
+      .box-title { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 17px; font-weight: 700; fill: #0f172a; }
+      .box-text { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 15px; fill: #1e293b; }
+      .step { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 14.5px; font-style: italic; font-weight: 600; fill: #0f172a; }
+      .step-bot { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 15.5px; font-style: italic; font-weight: 600; fill: #0f172a; }
+    </style>
+    <marker id="arr" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#0f172a"/>
+    </marker>
+    <marker id="arrStart" viewBox="0 0 12 12" refX="2" refY="6" markerWidth="10" markerHeight="10" orient="auto">
+      <path d="M 11 1 L 1 6 L 11 11 z" fill="#0f172a"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="760" fill="#ffffff"/>
+
+  <!-- ==================== CLIENT SIDE ==================== -->
+  <rect x="24" y="24" width="380" height="655" rx="14" fill="#eef6ff" stroke="#1e3a8a" stroke-width="2"/>
+  <text x="214" y="60" text-anchor="middle" class="side-title">CLIENT SIDE</text>
+  <text x="214" y="82" text-anchor="middle" class="side-sub">Presentation Tier – User interface</text>
+
+  <!-- Client App Box -->
+  <rect x="48" y="102" width="332" height="190" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="214" y="136" text-anchor="middle" class="box-title">Cross-platform client app</text>
+  <text x="214" y="172" text-anchor="middle" class="box-text">React Native, Expo SDK 58, TypeScript</text>
+  <text x="214" y="198" text-anchor="middle" class="box-text">Runs on Android, iOS and Web</text>
+  <text x="214" y="226" text-anchor="middle" class="box-text">Talks to the server via Axios (JSON)</text>
+  <text x="214" y="252" text-anchor="middle" class="box-text">Attaches the JWT token to each request</text>
+
+  <!-- Device Capabilities Box -->
+  <rect x="48" y="316" width="332" height="175" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="214" y="352" text-anchor="middle" class="box-title">Device hardware features</text>
+  <text x="214" y="390" text-anchor="middle" class="box-text">Camera scans medical documents &amp; QR codes</text>
+  <text x="214" y="418" text-anchor="middle" class="box-text">Microphone for voice entry of vital signs</text>
+  <text x="214" y="446" text-anchor="middle" class="box-text">GPS location for SOS emergency alerts</text>
+
+  <!-- Local Storage & Push Box -->
+  <rect x="48" y="515" width="332" height="138" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="214" y="550" text-anchor="middle" class="box-title">Local storage &amp; notifications</text>
+  <text x="214" y="586" text-anchor="middle" class="box-text">Secure login session (SecureStore)</text>
+  <text x="214" y="614" text-anchor="middle" class="box-text">Local medicine &amp; vaccination reminders</text>
+
+  <!-- ==================== SERVER SIDE ==================== -->
+  <rect x="602" y="24" width="654" height="655" rx="14" fill="#edf7ed" stroke="#166534" stroke-width="2"/>
+  <text x="929" y="60" text-anchor="middle" class="side-title">SERVER SIDE</text>
+  <text x="929" y="82" text-anchor="middle" class="side-sub">Application Tier &amp; Data Tier – Business logic &amp; data</text>
+
+  <!-- Application Server Box -->
+  <rect x="626" y="102" width="606" height="225" rx="10" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="929" y="138" text-anchor="middle" class="box-title">Application Server</text>
+  <text x="929" y="174" text-anchor="middle" class="box-text">Node.js, Express 5, TypeScript (RESTful API)</text>
+  <text x="929" y="202" text-anchor="middle" class="box-text">JWT authentication &amp; RBAC (Owner, Deputy, Member)</text>
+  <text x="929" y="230" text-anchor="middle" class="box-text">12 controller modules &amp; 18 entity classes (OOP models)</text>
+  <text x="929" y="258" text-anchor="middle" class="box-text">File-based medical knowledge base, vectors cached in memory</text>
+  <text x="929" y="286" text-anchor="middle" class="box-text">Packaged with Docker, deployed on Railway Cloud</text>
+
+  <!-- ==================== NETWORK ARROWS (DRAWN ON TOP OF BOTH BOXES) ==================== -->
+  <!-- Step 1: Request -->
+  <line x1="380" y1="186" x2="624" y2="186" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="502" y="156" text-anchor="middle" class="step">1. Send HTTPS request</text>
+  <text x="502" y="176" text-anchor="middle" class="step">(RESTful API + JWT)</text>
+
+  <!-- Step 4: Response -->
+  <line x1="624" y1="258" x2="380" y2="258" stroke="#0f172a" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="502" y="246" text-anchor="middle" class="step">4. Return HTTPS response</text>
+  <text x="502" y="278" text-anchor="middle" class="step">(JSON data)</text>
+
+  <!-- Step 2: SQL Query -->
+  <line x1="774" y1="329" x2="774" y2="412" stroke="#0f172a" stroke-width="2" marker-start="url(#arrStart)" marker-end="url(#arr)"/>
+  <text x="786" y="376" text-anchor="start" class="step">2. SQL query</text>
+
+  <!-- Step 3: External AI & Email -->
+  <line x1="1084" y1="329" x2="1084" y2="412" stroke="#0f172a" stroke-width="2" marker-start="url(#arrStart)" marker-end="url(#arr)"/>
+  <text x="1096" y="376" text-anchor="start" class="step">3. Call AI, send OTP</text>
+
+  <!-- Database Server Box -->
+  <rect x="626" y="414" width="292" height="239" rx="10" fill="#fefce8" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="772" y="454" text-anchor="middle" class="box-title">Database Server</text>
+  <text x="772" y="494" text-anchor="middle" class="box-text">PostgreSQL Cloud (Railway)</text>
+  <text x="772" y="524" text-anchor="middle" class="box-text">20 relational tables</text>
+  <text x="772" y="554" text-anchor="middle" class="box-text">UUID primary keys, foreign keys</text>
+  <text x="772" y="584" text-anchor="middle" class="box-text">CHECK, UNIQUE constraints &amp; ACID</text>
+  <text x="772" y="614" text-anchor="middle" class="box-text">Secure SSL connection (pg Pool)</text>
+
+  <!-- External Services Box -->
+  <rect x="940" y="414" width="292" height="239" rx="10" fill="#fff1f2" stroke="#0f172a" stroke-width="1.6"/>
+  <text x="1086" y="454" text-anchor="middle" class="box-title">External services</text>
+  <text x="1086" y="494" text-anchor="middle" class="box-text">Google Gemini API (LLM)</text>
+  <text x="1086" y="524" text-anchor="middle" class="box-text">Gemini Vision OCR &amp; Embedding</text>
+  <text x="1086" y="554" text-anchor="middle" class="box-text">Gmail SMTP mail server</text>
+  <text x="1086" y="584" text-anchor="middle" class="box-text">(sends OTP verification codes)</text>
+  <text x="1086" y="614" text-anchor="middle" class="box-text">Expo Push notification service</text>
+
+  <!-- Step 5 Bottom Note -->
+  <text x="640.0" y="724" text-anchor="middle" class="step-bot">5. The client app receives the response and shows the result to the user</text>
+</svg>
