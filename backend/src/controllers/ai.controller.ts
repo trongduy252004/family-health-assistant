@@ -1,4 +1,7 @@
 import { Response } from 'express';
+import { MedicalRecord } from '../models/MedicalRecord';
+import { FamilyMember } from '../models/FamilyMember';
+import { AIConversation } from '../models/AIConversation';
 import { vnDatesInText } from '../utils/vnDate';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage, scanExpenseReceiptImage } from '../services/ai.service';
@@ -11,7 +14,6 @@ const sendVisionError = (res: Response, error: unknown, fallbackMessage: string)
   }
   res.status(500).json({ success: false, message: fallbackMessage, error: (error as Error)?.message });
 };
-import { pool } from '../config/db';
 
 export const askAssistant = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
@@ -25,8 +27,7 @@ export const askAssistant = async (req: AuthRequest, res: Response): Promise<voi
 
   try {
     // Chỉ dùng hồ sơ của thành viên mà người dùng được phép xem
-    const { canViewMember } = await import('./insights.controller');
-    const allowedMemberId = familyMemberId && (await canViewMember(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
+    const allowedMemberId = familyMemberId && (await FamilyMember.canView(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
 
     // AI agent: câu yêu cầu thao tác ("tôi vừa đo 130/85", "nhắc bố uống thuốc 8h") được thực hiện luôn,
     // giới hạn theo vai trò trong nhóm. Lỗi agent thì quay về trợ lý tư vấn như cũ.
@@ -77,7 +78,7 @@ export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<
   const { imageBase64, imageUrl, documentType } = req.body;
 
   try {
-    const extractedData = await scanMedicalDocumentImage({ imageBase64, imageUrl, documentType });
+    const extractedData = await MedicalRecord.scanDocument({ imageBase64, imageUrl, documentType });
     res.status(200).json({
       success: true,
       message: 'Số hóa và trích xuất thông tin ảnh thành công.',
@@ -131,33 +132,18 @@ export const getConversationHistory = async (req: AuthRequest, res: Response): P
   try {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 20));
     const offset = Math.max(0, Number(req.query.offset) || 0);
-    const beforeRaw = typeof req.query.before === 'string' ? req.query.before : '';
-    const before = beforeRaw && !isNaN(new Date(beforeRaw).getTime()) ? new Date(beforeRaw).toISOString() : null;
-
-    const result = await pool.query(
-      `WITH page AS (
-         SELECT id, role, content, intent, created_at
-         FROM ai_conversations
-         WHERE user_id = $1 AND ($4::timestamptz IS NULL OR created_at < $4::timestamptz)
-         ORDER BY created_at DESC
-         LIMIT $2 OFFSET $3
-       )
-       SELECT id, role, content, intent, created_at
-       FROM page
-       ORDER BY created_at ASC, (role = 'user') DESC`,
-      [userId, limit + 1, before ? 0 : offset, before]
-    );
-
-    const hasMore = result.rows.length > limit;
-    const history = (hasMore ? result.rows.slice(-limit) : result.rows).map((m: any) =>
-      m.role === 'assistant' ? { ...m, content: vnDatesInText(m.content) } : m
-    );
+    const before = typeof req.query.before === 'string' ? new Date(req.query.before) : null;
+    const { messages, hasMore } = await AIConversation.findPage(userId!, limit, offset, before && !isNaN(before.getTime()) ? before : null);
+    const history = messages.map((m) => {
+      if (m.getRole() === 'assistant') m.setContent(vnDatesInText(m.getContent()));
+      return m;
+    });
     res.status(200).json({
       history,
       hasMore,
       limit,
       offset,
-      nextBefore: history.length ? history[0].created_at : null,
+      nextBefore: history.length ? history[0].getCreatedAt() : null,
     });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi lấy lịch sử tư vấn AI.', error: (error as Error).message });
@@ -302,13 +288,7 @@ export const periodicReviewHandler = async (req: AuthRequest, res: Response): Pr
     return;
   }
   try {
-    const access = await pool.query(
-      `SELECT 1 FROM family_members target
-       JOIN family_members me ON me.family_id = target.family_id
-       WHERE target.id = $1 AND me.user_id = $2 LIMIT 1`,
-      [memberId, userId]
-    );
-    if (access.rows.length === 0) {
+    if (!(await FamilyMember.canView(memberId, userId!))) {
       res.status(403).json({ message: 'Bạn không có quyền xem hồ sơ của thành viên này.' });
       return;
     }
@@ -342,8 +322,7 @@ export const imageAdviceHandler = async (req: AuthRequest, res: Response): Promi
     return;
   }
   try {
-    const { canViewMember } = await import('./insights.controller');
-    const allowedMemberId = familyMemberId && (await canViewMember(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
+    const allowedMemberId = familyMemberId && (await FamilyMember.canView(String(familyMemberId), userId)) ? String(familyMemberId) : undefined;
     const { generateImageHealthAdvice } = await import('../services/ai.service');
     const result = await generateImageHealthAdvice({
       userId,

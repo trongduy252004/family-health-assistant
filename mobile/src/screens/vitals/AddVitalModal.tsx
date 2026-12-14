@@ -29,7 +29,7 @@ import {
   ParsedHealthLogResult,
 } from '../../api/aiAutomation.service';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
-import { VitalSign, GlucoseState, MyFamilyItem } from '../../types';
+import { VitalSign, GlucoseState, FamilyMember } from '../../types';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { colors, spacing, borderRadius } from '../../theme';
 
@@ -102,11 +102,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   }, [families, canOperateMember]);
 
   // Selected member & type
-  const [selectedMember, setSelectedMember] = useState<{
-    memberId: string;
-    displayName: string;
-    relationship?: string;
-  } | null>(null);
+  const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
 
   const [vitalType, setVitalType] = useState<VitalType>('blood_pressure');
   const [measuredAt, setMeasuredAt] = useState<Date>(new Date());
@@ -148,17 +144,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
   // Sync active member
   useEffect(() => {
     if (activeMember && canOperateMember(activeMember)) {
-      setSelectedMember({
-        memberId: activeMember.memberId,
-        displayName: activeMember.displayName,
-        relationship: activeMember.relationship || activeMember.role,
-      });
+      setSelectedMember(activeMember);
     } else if (operableFamilies && operableFamilies.length > 0) {
-      setSelectedMember({
-        memberId: operableFamilies[0].member_id,
-        displayName: operableFamilies[0].display_name,
-        relationship: operableFamilies[0].relationship || operableFamilies[0].role,
-      });
+      setSelectedMember(operableFamilies[0]);
     } else {
       setSelectedMember(null);
     }
@@ -197,24 +185,24 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     if (visible) {
       setLoading(false);
       if (initialData) {
-        const sys = initialData.systolic_bp || initialData.systolicBp;
-        const dia = initialData.diastolic_bp || initialData.diastolicBp;
-        const glu = initialData.blood_glucose || initialData.bloodGlucose;
-        const hr = initialData.heart_rate || initialData.heartRate;
-        const sp = initialData.spo2 ?? initialData.spO2;
+        const sys = initialData.systolicBp;
+        const dia = initialData.diastolicBp;
+        const glu = initialData.bloodGlucose;
+        const hr = initialData.heartRate;
+        const sp = initialData.spo2;
         const w = initialData.weight;
         const h = initialData.height;
         const t = initialData.temperature;
-        const cName = initialData.custom_vital_name || (initialData as any).customVitalName;
-        const cVal = initialData.custom_vital_value || (initialData as any).customVitalValue;
+        const cName = initialData.customVitalName || (initialData as any).customVitalName;
+        const cVal = initialData.customVitalValue || (initialData as any).customVitalValue;
 
         // Cột NUMERIC trả về dạng "95.00": bỏ số 0 thừa khi điền sẵn vào ô nhập
         const toInput = (x: any) => (x === undefined || x === null || x === '' ? '' : String(Number(x)));
         setSystolicBp(sys ? String(sys) : '');
         setDiastolicBp(dia ? String(dia) : '');
         setBloodGlucose(toInput(glu));
-        if (initialData.glucose_state || initialData.glucoseState) {
-          setGlucoseState((initialData.glucose_state || initialData.glucoseState) as GlucoseState);
+        if (initialData.glucoseState) {
+          setGlucoseState((initialData.glucoseState) as GlucoseState);
         }
         setHeartRate(hr !== undefined && hr !== null ? String(hr) : '');
         setSpo2(sp !== undefined && sp !== null ? String(sp) : '');
@@ -222,15 +210,11 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setHeight(h ? toInput(h) : '');
         setTemperature(t ? toInput(t) : '');
 
-        const memId = initialData.family_member_id || (initialData as any).familyMemberId;
+        const memId = initialData.familyMemberId || (initialData as any).familyMemberId;
         if (memId && families.length > 0) {
-          const foundMem = families.find((f) => f.member_id === memId);
+          const foundMem = families.find((f) => f.id === memId);
           if (foundMem) {
-            setSelectedMember({
-              memberId: foundMem.member_id,
-              displayName: foundMem.display_name,
-              relationship: foundMem.relationship || foundMem.role,
-            });
+            setSelectedMember(foundMem);
           }
         }
         setCustomVitalName(cName || '');
@@ -255,7 +239,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
           setVitalType('temperature');
         }
 
-        const mAt = initialData.measured_at || initialData.measuredAt;
+        const mAt = initialData.measuredAt;
         if (mAt) {
           const parsed = new Date(mAt);
           if (!isNaN(parsed.getTime())) setMeasuredAt(parsed);
@@ -309,8 +293,8 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       }
       filledCount++;
     }
-    if (extracted.spO2 !== undefined && extracted.spO2 !== null) {
-      setSpo2(String(extracted.spO2));
+    if (extracted.spo2 !== undefined && extracted.spo2 !== null) {
+      setSpo2(String(extracted.spo2));
       filledCount++;
     }
     if (extracted.temperature !== undefined && extracted.temperature !== null) {
@@ -364,7 +348,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             const res = await aiAutomationService.parseAudioHealthLog(
               audioData.base64,
               audioData.mimeType,
-              selectedMember?.memberId
+              selectedMember?.id
             );
             const transcriptText =
               (res as any)?.transcript || (res as any)?.recognizedText || (res as any)?.aiPhysicianNote || '';
@@ -471,7 +455,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     try {
       const res = await aiAutomationService.parseMeterImageHealthLog(
         photo.base64,
-        selectedMember?.memberId
+        selectedMember?.id
       );
       const ev = res?.extractedVitals;
       if (ev) {
@@ -481,7 +465,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             ? 'blood_pressure'
             : ev.bloodGlucose
               ? 'blood_glucose'
-              : ev.spO2
+              : ev.spo2
                 ? 'spo2'
                 : ev.temperature
                   ? 'temperature'
@@ -512,12 +496,12 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   // Submit Handler
   const handleSubmit = async () => {
-    if (!selectedMember?.memberId) {
+    if (!selectedMember?.id) {
       Alert.alert('Thiếu thông tin', 'Vui lòng chọn thành viên cần đo sinh hiệu.');
       return;
     }
 
-    if (!canOperateMember(selectedMember.memberId)) {
+    if (!canOperateMember(selectedMember.id)) {
       Alert.alert('Chế độ chỉ xem', 'Bạn chỉ có quyền xem dữ liệu của thành viên này.');
       return;
     }
@@ -601,7 +585,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
       const isBloodPressureWithHeartRate = vitalType === 'blood_pressure' && Boolean(heartRate.trim());
       const normalizedHeartRate = isBloodPressureWithHeartRate ? normalizeDecimalInput(heartRate) : '';
       const payload: AddVitalSignPayload = {
-        familyMemberId: selectedMember.memberId,
+        familyMemberId: selectedMember.id,
         vitalType,
         weight: vitalType === 'weight' && weight ? Number(normalizeDecimalInput(weight)) : undefined,
         height: vitalType === 'height' && height ? Number(normalizeDecimalInput(height)) : undefined,
@@ -616,7 +600,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
             : heartRate
               ? Number(normalizeDecimalInput(heartRate))
               : undefined,
-        spO2: spo2 ? Number(normalizeDecimalInput(spo2)) : undefined,
+        spo2: spo2 ? Number(normalizeDecimalInput(spo2)) : undefined,
         customVitalName: vitalType === 'other' ? customVitalName.trim() : undefined,
         customVitalValue: vitalType === 'other' ? customVitalValue.trim() : undefined,
         notes: notes.trim() || undefined,
@@ -630,7 +614,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         await vitalsService.addVitalSign(payload);
         if (isBloodPressureWithHeartRate && normalizedHeartRate) {
           await vitalsService.addVitalSign({
-            familyMemberId: selectedMember.memberId,
+            familyMemberId: selectedMember.id,
             vitalType: 'heart_rate',
             heartRate: Number(normalizedHeartRate),
             notes: 'Nhịp tim ghi nhận cùng lần đo huyết áp.',
@@ -649,20 +633,9 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
     }
   };
 
-  const handleSelectMember = (item: MyFamilyItem) => {
-    setSelectedMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      relationship: item.relationship || item.role,
-    });
-    setActiveMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      familyId: item.family_id,
-      familyName: item.family_name,
-      role: item.role,
-      relationship: item.relationship,
-    });
+  const handleSelectMember = (item: FamilyMember) => {
+    setSelectedMember(item);
+    setActiveMember(item);
     setPickerType(null);
   };
 
@@ -1407,21 +1380,21 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               </View>
               <ScrollView style={{ maxHeight: 320 }}>
                 {operableFamilies.map((item) => {
-                  const isSelected = selectedMember?.memberId === item.member_id;
+                  const isSelected = selectedMember?.id === item.id;
                   return (
                     <TouchableOpacity
-                      key={item.member_id}
+                      key={item.id}
                       style={[styles.memberPickerOption, isSelected && styles.memberPickerOptionActive]}
                       onPress={() => handleSelectMember(item)}
                     >
                       <View style={styles.memberPickerAvatar}>
                         <Text style={styles.memberPickerAvatarText}>
-                          {item.display_name.slice(0, 1).toUpperCase()}
+                          {item.displayName.slice(0, 1).toUpperCase()}
                         </Text>
                       </View>
                       <View style={{ flex: 1 }}>
                         <Text style={[styles.memberPickerName, isSelected && styles.memberPickerNameActive]}>
-                          {item.display_name}
+                          {item.displayName}
                         </Text>
                         <Text style={styles.memberPickerRole}>
                           {item.relationship || item.role}

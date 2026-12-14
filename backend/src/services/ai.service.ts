@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { VisionError, runVisionJson, extractJson } from './geminiVision';
 import { findSimilarFaq, rankKnowledgeDocs } from './embedding.service';
+import { AIConversation } from '../models/AIConversation';
 
 export { VisionError };
 
@@ -230,13 +231,8 @@ export const generateHealthAdvice = async ({
   // 4. Lịch sử hội thoại gần nhất (giúp hỏi tiếp "còn thuốc đó thì sao?")
   let historyText = '';
   try {
-    const hist = await pool.query(
-      `SELECT role, content FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 6`,
-      [userId]
-    );
-    historyText = hist.rows
-      .reverse()
-      .map((h: any) => `${h.role === 'user' ? 'Người dùng' : 'Trợ lý'}: ${String(h.content).slice(0, 400)}`)
+    historyText = (await AIConversation.findRecent(userId))
+      .map((h) => `${h.getRole() === 'user' ? 'Người dùng' : 'Trợ lý'}: ${h.getContent().slice(0, 400)}`)
       .join('\n');
   } catch {}
 
@@ -295,21 +291,7 @@ Hướng dẫn cho loại câu hỏi "${intent}": ${INTENT_GUIDE[intent] || INTE
   }
 
   try {
-    await pool.query(
-      // Câu trả lời ghi muộn hơn câu hỏi 1 ms để thứ tự hiển thị và phân trang luôn đúng
-      `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
-       VALUES ($1, 'user', $2, $3, clock_timestamp()),
-              ($1, 'assistant', $4, $3, clock_timestamp() + INTERVAL '1 millisecond')`,
-      [userId, question.slice(0, 2000), intent, vnDatesInText(replyText).slice(0, 2000)]
-    );
-    // Giữ tối đa 300 tin gần nhất mỗi người (màn chat tải dần 20 tin/lần khi kéo lên)
-    await pool.query(
-      `DELETE FROM ai_conversations
-       WHERE user_id = $1 AND id NOT IN (
-         SELECT id FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 300
-       )`,
-      [userId]
-    );
+    await AIConversation.saveTurn(userId, question, vnDatesInText(replyText), intent);
   } catch (e) {}
 
   return { answer: vnDatesInText(replyText), intent, isAiGenerated, sources: Array.from(new Set(sources)), memberName, isEmergency };
@@ -393,12 +375,7 @@ QUY TẮC BẮT BUỘC:
   const isEmergency = /115|cấp cứu ngay/i.test(replyText.slice(0, 160));
 
   try {
-    await pool.query(
-      `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
-       VALUES ($1, 'user', $2, $3, clock_timestamp()),
-              ($1, 'assistant', $4, $3, clock_timestamp() + INTERVAL '1 millisecond')`,
-      [userId, `📷 Ảnh: ${userQuestion}`.slice(0, 2000), intent, vnDatesInText(replyText).slice(0, 2000)]
-    );
+    await AIConversation.saveTurn(userId, `📷 Ảnh: ${userQuestion}`, vnDatesInText(replyText), intent);
   } catch (e) {}
 
   return { answer: vnDatesInText(replyText), intent, isAiGenerated, sources, memberName, isEmergency };
@@ -470,7 +447,7 @@ export const normalizeScannedDocument = (raw: any, hint?: OCRScanParams['documen
   };
 
   const meds = (Array.isArray(raw?.medications) ? raw.medications : [])
-    .map((m: any) => ({ name: t(m?.name, 150), quantity: t(m?.quantity, 100) || '', usage: t(m?.usage, 500) || '' }))
+    .map((m: any) => ({ name: t(m?.name, 150), totalQuantity: t(m?.quantity, 100) || '', usageInstructions: t(m?.usage, 500) || '' }))
     .filter((m: any) => m.name && m.name.length >= 2);
 
   if (docType === 'exam' || docType === 'prescription') {
@@ -490,11 +467,11 @@ export const normalizeScannedDocument = (raw: any, hint?: OCRScanParams['documen
     out.labResults = (Array.isArray(raw?.labResults) ? raw.labResults : [])
       .map((r: any) => ({
         testName: t(r?.testName, 150),
-        value: t(r?.value, 50),
+        resultValue: t(r?.value, 50),
         unit: t(r?.unit, 30),
         referenceRange: t(r?.referenceRange, 80),
       }))
-      .filter((r: any) => r.testName && r.value)
+      .filter((r: any) => r.testName && r.resultValue)
       .slice(0, 60);
     out.reasonForVisit = t(raw?.reasonForVisit, 500) || (out.labResults.length ? `Xét nghiệm ${out.labResults.slice(0, 3).map((r: any) => r.testName).join(', ')}${out.labResults.length > 3 ? '…' : ''}` : 'Xét nghiệm');
   } else if (docType === 'discharge') {
@@ -838,15 +815,16 @@ Nếu không có tương tác, trả {"interactions":[]}.`;
 // TÍNH NĂNG: QUÉT ĐƠN THUỐC BẰNG AI (VISION OCR + TỰ ĐỘNG BÓC TÁCH LIỀU DÙNG)
 // ==============================================================================
 /**
- * Một dòng thuốc trích xuất từ ảnh đơn. AI CHỈ bóc tách đúng 3 trường:
- *  - name:     tên thuốc (kèm hàm lượng)
- *  - quantity: tổng số lượng kê trong đơn (VD "14 viên", "1 chai 100ml")
- *  - usage:    cách dùng ghi trong đơn (VD "Uống sáng 1 viên, tối 1 viên sau ăn")
+ * Một dòng thuốc trích xuất từ ảnh đơn (cùng tên trường với model Medication):
+ *  - name:              tên thuốc (kèm hàm lượng)
+ *  - totalQuantity:     tổng số lượng kê trong đơn (VD "14 viên", "1 chai 100ml")
+ *  - usageInstructions: cách dùng ghi trong đơn (VD "Uống sáng 1 viên, tối 1 viên sau ăn")
+ * AI vẫn trả JSON với khoá quantity / usage, được đổi tên khi chuẩn hoá.
  */
 export interface ExtractedPrescriptionMedication {
   name: string;
-  quantity: string;
-  usage: string;
+  totalQuantity: string;
+  usageInstructions: string;
 }
 
 export interface PrescriptionScanResult {
@@ -871,8 +849,8 @@ export const normalizeScannedMedication = (m: any): ExtractedPrescriptionMedicat
   const usage = cleanText(m?.usage, 500);
   return {
     name,
-    quantity: NULLISH_TEXT.test(quantity) ? '' : quantity,
-    usage: NULLISH_TEXT.test(usage) ? '' : usage,
+    totalQuantity: NULLISH_TEXT.test(quantity) ? '' : quantity,
+    usageInstructions: NULLISH_TEXT.test(usage) ? '' : usage,
   };
 };
 
@@ -880,13 +858,13 @@ const SAMPLE_PRESCRIPTION: PrescriptionScanResult = {
   medications: [
     {
       name: 'Augmentin 1g (Amoxicillin + Clavulanic acid)',
-      quantity: '14 viên',
-      usage: 'Uống sáng 1 viên, tối 1 viên sau ăn',
+      totalQuantity: '14 viên',
+      usageInstructions: 'Uống sáng 1 viên, tối 1 viên sau ăn',
     },
     {
       name: 'Paracetamol 500mg',
-      quantity: '10 viên',
-      usage: 'Uống 1 viên khi sốt trên 38.5°C, cách nhau ít nhất 4-6 giờ',
+      totalQuantity: '10 viên',
+      usageInstructions: 'Uống 1 viên khi sốt trên 38.5°C, cách nhau ít nhất 4-6 giờ',
     },
   ],
 };

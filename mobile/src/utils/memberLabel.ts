@@ -6,7 +6,6 @@
 type MemberLike = {
   role?: string | null;
   relationship?: string | null;
-  is_dependent?: boolean | null;
   isDependent?: boolean | null;
 };
 
@@ -15,7 +14,7 @@ const ROLE_WORDS = ['trưởng nhóm', 'phó nhóm', 'thành viên', 'phụ thu�
 export const memberRoleText = (m: MemberLike): string => {
   if (m.role === 'owner') return 'Trưởng nhóm';
   if (m.role === 'deputy' || m.role === 'caregiver') return 'Phó nhóm';
-  if (m.is_dependent || m.isDependent) return 'Phụ thuộc';
+  if (m.isDependent) return 'Phụ thuộc';
   return 'Thành viên';
 };
 

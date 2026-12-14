@@ -22,7 +22,7 @@ import { AppIcon } from './AppIcon';
 interface SOSModalProps {
   visible: boolean;
   onClose: () => void;
-  familyId?: string;
+  familyId?: string | null;
   memberId?: string;
   memberName?: string;
 }
@@ -56,7 +56,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
       const data = await executeEmergencySOS({
         familyId,
         memberId,
-        senderName: memberName || user?.full_name,
+        senderName: memberName || user?.fullName,
         user,
         families,
         addAppNotification,
@@ -287,7 +287,7 @@ export const SOSModal: React.FC<SOSModalProps> = ({
                     >
                       <View>
                         <Text style={[styles.contactName, { fontSize: scaleFont(13) }]}>
-                          {c.display_name} ({c.role === 'owner' ? 'Trưởng nhóm' : 'Phó nhóm'})
+                          {c.displayName} ({c.role === 'owner' ? 'Trưởng nhóm' : 'Phó nhóm'})
                         </Text>
                         <Text style={[styles.contactPhone, { fontSize: scaleFont(12) }]}>
                           {c.phone || '0901234567'}

@@ -43,7 +43,7 @@ async function runComprehensiveTests() {
     const badLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: 'WrongPassword999!' }),
+      body: JSON.stringify({ account: 'ba.khuong@familyhealth.vn', password: 'WrongPassword999!' }),
     });
     record('1. Auth', 'Từ chối đăng nhập khi sai mật khẩu (401)', badLoginRes.status === 401, `Status: ${badLoginRes.status}`);
 
@@ -60,29 +60,29 @@ async function runComprehensiveTests() {
     const dadLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'ba.khuong@familyhealth.vn', password: '123456' }),
+      body: JSON.stringify({ account: 'ba.khuong@familyhealth.vn', password: '123456' }),
     });
     const dadData = await dadLoginRes.json();
     dadToken = dadData.token;
-    record('1. Auth', 'Trưởng nhóm (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.full_name}`);
+    record('1. Auth', 'Trưởng nhóm (Ba Khương) đăng nhập thành công', dadLoginRes.ok && !!dadToken, `Họ tên: ${dadData.user?.fullName}`);
 
     const momLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'me.tam@familyhealth.vn', password: '123456' }),
+      body: JSON.stringify({ account: 'me.tam@familyhealth.vn', password: '123456' }),
     });
     const momData = await momLoginRes.json();
     const momToken = momData.token;
-    record('1. Auth', 'Phó nhóm (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.full_name}`);
+    record('1. Auth', 'Phó nhóm (Mẹ Tâm) đăng nhập thành công', momLoginRes.ok && !!momToken, `Họ tên: ${momData.user?.fullName}`);
 
     const sonLoginRes = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'trongduysv7@gmail.com', password: 'Password123!' }),
+      body: JSON.stringify({ account: 'trongduysv7@gmail.com', password: 'Password123!' }),
     });
     const sonData = await sonLoginRes.json();
     const sonToken = sonData.token;
-    record('1. Auth', 'Thành viên (Con Duy) đăng nhập thành công', sonLoginRes.ok && !!sonToken, `Họ tên: ${sonData.user?.full_name}`);
+    record('1. Auth', 'Thành viên (Con Duy) đăng nhập thành công', sonLoginRes.ok && !!sonToken, `Họ tên: ${sonData.user?.fullName}`);
 
     const badAvatarRes = await fetch(`${API_BASE}/auth/avatar`, {
       method: 'PUT',
@@ -98,7 +98,7 @@ async function runComprehensiveTests() {
 
     const famRes = await fetch(`${API_BASE}/family/my-families`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const famJson = await famRes.json();
-    const familyId = famJson.families?.[0]?.family_id || famJson.families?.[0]?.id;
+    const familyId = famJson.families?.[0]?.familyId;
     record('2. Family', 'Lấy thông tin không gian nhóm gia đình', famRes.ok && !!familyId, `familyId: ${familyId}`);
 
     const qrRes = await fetch(`${API_BASE}/family/qr/${familyId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
@@ -117,9 +117,9 @@ async function runComprehensiveTests() {
     record('2. Family', 'Lấy danh sách thành viên gia đình 3 thế hệ', members.length >= 6, `Số lượng: ${members.length}`);
 
     const dadMember = members.find((m) => m.role === 'owner');
-    const dadMemberId = dadMember?.member_id || dadMember?.id;
-    const grandpaMember = members.find((m) => (m.display_name || '').includes('Hoàng Văn Tuân')) || members[0];
-    const grandpaId = grandpaMember?.member_id || grandpaMember?.id;
+    const dadMemberId = dadMember?.id;
+    const grandpaMember = members.find((m) => (m.displayName || '').includes('Hoàng Văn Tuân')) || members[0];
+    const grandpaId = grandpaMember?.id;
 
     const deputyRemoveOwner = await fetch(`${API_BASE}/family/remove-member`, {
       method: 'POST',
@@ -156,16 +156,16 @@ async function runComprehensiveTests() {
         preliminaryDiagnosis: 'Ổn định',
         examinationDate: today,
         followUpDate: followUp,
-        expenses: [{ category: 'Khám bệnh', amount: 250000 }],
+        expenses: [{ category: 'Khám bệnh', totalAmount: 250000 }],
       }),
     });
     const createRecJson = await createRecRes.json();
-    createdRecordId = createRecJson.record?.id || createRecJson.medicalRecord?.id || createRecJson.id;
+    createdRecordId = createRecJson.medicalRecord?.id;
     record('3. Medical Records', 'Thêm đợt khám + hẹn tái khám + khoản chi gắn bệnh án', createRecRes.ok && !!createdRecordId, `id=${createdRecordId}`);
 
     const expBeforeRes = await fetch(`${API_BASE}/expenses/member/${grandpaId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const expBeforeJson = await expBeforeRes.json();
-    const linkedExp = (expBeforeJson.expenses || []).find((e) => e.medical_record_id === createdRecordId);
+    const linkedExp = (expBeforeJson.expenses || []).find((e) => e.medicalRecordId === createdRecordId);
     record('3. Medical Records', 'Tự động tạo khoản chi phí gắn với bệnh án', !!linkedExp, `expenseId=${linkedExp?.id}`);
 
     const delRecRes = await fetch(`${API_BASE}/medical-records/${createdRecordId}`, {
@@ -177,7 +177,7 @@ async function runComprehensiveTests() {
     const expAfterJson = await expAfterRes.json();
     const keptExp = (expAfterJson.expenses || []).find((e) => e.id === linkedExp?.id);
     if (keptExp?.id) createdExpenseIds.push(keptExp.id);
-    record('3. Medical Records', 'Xóa bệnh án gỡ liên kết nhưng vẫn giữ khoản chi trong thống kê', delRecRes.ok && !!keptExp && keptExp.medical_record_id === null, `kept=${!!keptExp}, medical_record_id=${keptExp?.medical_record_id}`);
+    record('3. Medical Records', 'Xóa bệnh án gỡ liên kết nhưng vẫn giữ khoản chi trong thống kê', delRecRes.ok && !!keptExp && keptExp.medicalRecordId === null, `kept=${!!keptExp}, medicalRecordId=${keptExp?.medicalRecordId}`);
 
     const drugRes = await fetch(`${API_BASE}/ai/drug-interaction`, {
       method: 'POST',
@@ -200,7 +200,7 @@ async function runComprehensiveTests() {
     });
     const vNorm = (await vNormRes.json()).vitalSign;
     if (vNorm?.id) createdVitalIds.push(vNorm.id);
-    record('4. Vitals', 'Phân loại huyết áp bình thường 115/75 -> normal', vNormRes.ok && vNorm?.warning_level === 'normal', `level=${vNorm?.warning_level}`);
+    record('4. Vitals', 'Phân loại huyết áp bình thường 115/75 -> normal', vNormRes.ok && vNorm?.warningLevel === 'normal', `level=${vNorm?.warningLevel}`);
 
     const vDangerRes = await fetch(`${API_BASE}/vitals`, {
       method: 'POST',
@@ -209,7 +209,7 @@ async function runComprehensiveTests() {
     });
     const vDanger = (await vDangerRes.json()).vitalSign;
     if (vDanger?.id) createdVitalIds.push(vDanger.id);
-    record('4. Vitals', 'Phân loại huyết áp nguy hiểm 185/122 -> danger', vDangerRes.ok && vDanger?.warning_level === 'danger', `level=${vDanger?.warning_level}`);
+    record('4. Vitals', 'Phân loại huyết áp nguy hiểm 185/122 -> danger', vDangerRes.ok && vDanger?.warningLevel === 'danger', `level=${vDanger?.warningLevel}`);
 
     const sosRes = await fetch(`${API_BASE}/emergency/sos`, {
       method: 'POST',
@@ -270,7 +270,7 @@ async function runComprehensiveTests() {
 
     const catRes = await fetch(`${API_BASE}/vaccine/catalog`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const catJson = await catRes.json();
-    const catList = catJson.catalog || catJson.templates || [];
+    const catList = catJson.templates || [];
     record('6. Vaccine', 'Lấy danh mục mốc tiêm chuẩn theo Thông tư 52/2025/TT-BYT', catRes.ok && catList.length > 0, `Số mốc: ${catList.length}`);
 
     const addVacRes = await fetch(`${API_BASE}/vaccine/custom`, {
@@ -286,7 +286,7 @@ async function runComprehensiveTests() {
       }),
     });
     const addVacJson = await addVacRes.json();
-    const vacId = addVacJson.vaccine?.id || addVacJson.schedule?.id || addVacJson.created?.[0]?.id || addVacJson.id;
+    const vacId = addVacJson.vaccine?.id;
     if (vacId) createdVaccineIds.push(vacId);
     record('6. Vaccine', 'Thêm mũi tiêm tùy chỉnh thành công', addVacRes.ok && !!vacId, `id=${vacId}`);
 
@@ -304,7 +304,7 @@ async function runComprehensiveTests() {
 
     const expStatsRes = await fetch(`${API_BASE}/expenses/family-stats/${familyId}`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const expStats = await expStatsRes.json();
-    record('7. Expenses', 'Thống kê chi phí y tế gia đình', expStatsRes.ok && !!expStats.overall, `Tổng chi: ${expStats.overall?.total_amount ?? expStats.overall?.total_out_of_pocket} đ`);
+    record('7. Expenses', 'Thống kê chi phí y tế gia đình', expStatsRes.ok && !!expStats.overall, `Tổng chi: ${expStats.overall?.totalAmount} đ`);
 
     const reportRes = await fetch(`${API_BASE}/reports/family-summary/${familyId}?months=6`, { headers: { Authorization: `Bearer ${dadToken}` } });
     const reportJson = await reportRes.json();
@@ -344,7 +344,7 @@ async function runComprehensiveTests() {
       body: JSON.stringify({ question: 'Khi bị sốt 38.5 độ nên xử trí ban đầu thế nào?', familyMemberId: grandpaId }),
     });
     const chatData = (await chatRes.json()).data || {};
-    const replyText = chatData.answer || chatData.reply || '';
+    const replyText = chatData.answer || '';
     const hasDisclaimer = replyText.toLowerCase().includes('tham khảo') || replyText.toLowerCase().includes('bác sĩ');
     record('8. AI', 'Hỏi đáp y tế kèm tuyên bố miễn trừ trách nhiệm', chatRes.ok && hasDisclaimer, `intent=${chatData.intent}`);
 

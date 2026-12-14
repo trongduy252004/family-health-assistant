@@ -1,10 +1,10 @@
-import { LabResultItem } from '../types';
+import { LabResult } from '../types';
 
 /**
  * Các chỉ số xét nghiệm hay gặp trên phiếu kết quả ở Việt Nam (khoảng tham chiếu người lớn phổ biến).
  * Dùng để thêm nhanh khi nhập tay; người dùng vẫn sửa được theo đúng phiếu của cơ sở xét nghiệm.
  */
-export const COMMON_LAB_TESTS: { group: string; tests: Omit<LabResultItem, 'value'>[] }[] = [
+export const COMMON_LAB_TESTS: { group: string; tests: Omit<LabResult, 'resultValue'>[] }[] = [
   {
     group: 'Đường huyết',
     tests: [
@@ -43,7 +43,7 @@ export const COMMON_LAB_TESTS: { group: string; tests: Omit<LabResultItem, 'valu
 ];
 
 /** Tự tính cờ Cao/Thấp từ khoảng tham chiếu dạng "3.9 - 6.4", "< 3.4", "> 1.0" (cùng quy tắc với backend) */
-export const computeLabFlag = (value?: string, referenceRange?: string): 'high' | 'low' | 'normal' | null => {
+export const computeLabFlag = (value?: string | null, referenceRange?: string | null): 'high' | 'low' | 'normal' | null => {
   const val = Number(String(value || '').replace(',', '.').replace(/[^\d.\-]/g, ''));
   if (!value || !Number.isFinite(val) || !referenceRange) return null;
   const r = referenceRange.replace(/,/g, '.').replace(/\s+/g, '');

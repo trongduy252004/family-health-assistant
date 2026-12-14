@@ -48,15 +48,15 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
   const [liveData, setLiveData] = useState<any | null>(null);
 
   useEffect(() => {
-    if (visible && activeMember?.memberId) {
+    if (visible && activeMember?.id) {
       emergencyService
-        .getEmergencyMedicalId(activeMember.memberId)
+        .getEmergencyMedicalId(activeMember.id)
         .then((data) => {
           if (data) setLiveData(data);
         })
         .catch(() => setLiveData(null));
     }
-  }, [visible, activeMember?.memberId]);
+  }, [visible, activeMember?.id]);
 
   const memberName = liveData?.fullName || activeMember?.displayName || propName || 'Thành viên';
   const relationship = liveData?.relationship || activeMember?.relationship || propRel || 'Thành viên';
@@ -70,7 +70,7 @@ export const EmergencyMedicalIDModal: React.FC<EmergencyMedicalIDProps> = ({
     ? liveData.emergencyContacts[0]
     : null;
   const emergencyContactName = primaryEmergencyContact
-    ? `${primaryEmergencyContact.display_name} (${primaryEmergencyContact.relationship || 'Người nhà'})`
+    ? `${primaryEmergencyContact.displayName} (${primaryEmergencyContact.relationship || 'Người nhà'})`
     : propContactName;
   const emergencyContactPhone = primaryEmergencyContact?.phone || propContactPhone;
 

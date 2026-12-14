@@ -277,10 +277,10 @@ export const getReminderDateRange = (rem: any): ReminderDateRange => {
   let startDate: Date | undefined = undefined;
   let endDate: Date | undefined = undefined;
 
-  const parsedStart = parseVietnamDate(rem.start_date || rem.startDate);
+  const parsedStart = parseVietnamDate(rem.startDate);
   if (parsedStart) startDate = toCalendarDate(parsedStart);
 
-  const parsedEnd = parseVietnamDate(rem.end_date || rem.endDate);
+  const parsedEnd = parseVietnamDate(rem.endDate);
   if (parsedEnd) endDate = toCalendarDate(parsedEnd);
 
   if (rem.notes) {
@@ -299,8 +299,8 @@ export const getReminderDateRange = (rem: any): ReminderDateRange => {
     }
   }
 
-  if (!startDate && rem.created_at) {
-    const created = new Date(rem.created_at);
+  if (!startDate && rem.createdAt) {
+    const created = new Date(rem.createdAt);
     if (!isNaN(created.getTime())) startDate = toCalendarDate(created);
   }
 
@@ -323,9 +323,9 @@ export const isDateWithinRange = (targetDate: Date, startDate?: Date, endDate?: 
 
 export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
   if (!rem) return false;
-  if (rem.is_active === false) return false;
+  if (rem.isActive === false) return false;
 
-  const isAppointment = rem.reminder_type === 'appointment' || rem.reminder_type === 'checkup';
+  const isAppointment = rem.reminderType === 'appointment' || rem.reminderType === 'checkup';
   const { startDate, endDate } = getReminderDateRange(rem);
 
   // Lịch khám bệnh: Luôn là sự kiện chỉ diễn ra vào đúng ngày đặt lịch (không lặp lại các ngày khác)
@@ -335,7 +335,7 @@ export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
     return calendarKey(targetDate) === calendarKey(oneDay);
   }
 
-  const freq = rem.frequency_type || 'daily';
+  const freq = rem.frequencyType || 'daily';
 
   if (freq === 'none') {
     const oneDay = startDate || endDate;
@@ -362,7 +362,7 @@ export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
   }
 
   if (freq === 'custom') {
-    const customDays: number[] = rem.custom_days || rem.customDays || [];
+    const customDays: number[] = rem.customDays || [];
     if (customDays.length === 0) return false;
     return customDays.includes(targetDate.getDay());
   }

@@ -1,63 +1,66 @@
 import { Response } from 'express';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { pool } from '../config/db';
+import { FamilyMember } from '../models/FamilyMember';
+import { Medication } from '../models/Medication';
+import { User } from '../models/User';
+import { serverError } from '../utils/http';
 
-// Danh sách các cảnh báo SOS đang hoạt động trong hệ thống
-export const activeSOSAlerts: any[] = [];
+type EmergencyContact = { displayName: string; phone: string | null; role?: string; relationship?: string };
+
+type SOSAlert = {
+  alertId: string;
+  familyId: string;
+  familyMemberId: string;
+  senderName: string;
+  triggeredAt: string;
+  location: { latitude: number | null; longitude: number | null; address: string; mapUrl: string };
+  emergencyPhone?: string;
+  emergencyContactName?: string;
+  message: string;
+  emergencyMedicalId: {
+    bloodType: string;
+    allergies: string;
+    underlyingConditions: string;
+    activeMedications: Medication[];
+    emergencyContacts: EmergencyContact[];
+  };
+};
+
+/** Các cảnh báo SOS gần nhất (giữ trong bộ nhớ, tối đa 30). */
+const activeSOSAlerts: SOSAlert[] = [];
+
+/** Hồ sơ thành viên kèm thông tin y tế của tài khoản (nếu có) và thuốc đang dùng gần đây. */
+const loadMedicalProfile = async (familyMemberId: string) => {
+  const member = await FamilyMember.findById(familyMemberId);
+  if (!member) return null;
+  const user = member.getUserId() ? await User.findById(member.getUserId()!) : null;
+  return { member, info: user?.getMedicalId() ?? null, medications: await Medication.findRecentByMember(familyMemberId) };
+};
 
 export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void> => {
   const { familyId, familyMemberId, latitude, longitude, address, message } = req.body;
-
   if (!familyId || !familyMemberId) {
     res.status(400).json({ message: 'Thiếu thông tin gia đình hoặc thành viên phát tín hiệu SOS.' });
     return;
   }
 
   try {
-    // 1. Lấy thông tin hồ sơ y tế khẩn cấp của thành viên (Medical ID)
-    const memberRes = await pool.query(
-      `SELECT fm.id, fm.display_name, fm.relationship, fm.role,
-              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth,
-              u.emergency_phone, u.emergency_contact_name
-       FROM family_members fm
-       LEFT JOIN users u ON fm.user_id = u.id
-       WHERE fm.id = $1`,
-      [familyMemberId]
-    );
-
-    const member = memberRes.rows[0];
-
-    // 2. Lấy danh sách thuốc đang sử dụng gần nhất
-    const medsRes = await pool.query(
-      `SELECT m.name, m.dosage, m.frequency, m.instructions
-       FROM medications m
-       JOIN prescriptions p ON m.prescription_id = p.id
-       JOIN medical_records mr ON p.medical_record_id = mr.id
-       WHERE mr.family_member_id = $1
-       ORDER BY mr.examination_date DESC LIMIT 5`,
-      [familyMemberId]
-    );
-
-    // 3. Lấy số điện thoại khẩn cấp của Trưởng nhóm / Phó nhóm trong gia đình
-    const contactsRes = await pool.query(
-      `SELECT fm.display_name, u.phone, fm.role
-       FROM family_members fm
-       JOIN users u ON fm.user_id = u.id
-       WHERE fm.family_id = $1 AND fm.role IN ('owner', 'deputy') AND fm.id != $2`,
-      [familyId, familyMemberId]
-    );
+    const profile = await loadMedicalProfile(familyMemberId);
+    const contacts: EmergencyContact[] = [];
+    for (const m of await FamilyMember.listByFamily(familyId)) {
+      if (m.getId() === familyMemberId || !['owner', 'deputy'].includes(m.getRole()) || !m.getUserId()) continue;
+      const user = await User.findById(m.getUserId()!);
+      contacts.push({ displayName: m.getDisplayName(), phone: user?.getMedicalId().phone ?? null, role: m.getRole() });
+    }
 
     const lat = Number(latitude) || null;
     const lng = Number(longitude) || null;
-    const mapUrl = lat && lng
-      ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`
-      : 'https://www.google.com/maps';
-
-    const sosPayload = {
+    const mapUrl = lat && lng ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}` : 'https://www.google.com/maps';
+    const sosAlert: SOSAlert = {
       alertId: `sos_${Date.now()}`,
       familyId,
       familyMemberId,
-      senderName: member?.display_name || member?.full_name || 'Thành viên gia đình',
+      senderName: profile?.member.getDisplayName() || profile?.info?.fullName || 'Thành viên gia đình',
       triggeredAt: new Date().toISOString(),
       location: {
         latitude: lat,
@@ -65,93 +68,53 @@ export const triggerSOS = async (req: AuthRequest, res: Response): Promise<void>
         address: address || (lat && lng ? `Tọa độ GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})` : 'Vị trí hiện tại của thiết bị'),
         mapUrl,
       },
-      mapUrl,
-      emergencyPhone: member?.emergency_phone || undefined,
-      emergencyContactName: member?.emergency_contact_name || undefined,
+      emergencyPhone: profile?.info?.emergencyPhone || undefined,
+      emergencyContactName: profile?.info?.emergencyContactName || undefined,
       message: message || 'Khẩn cấp! Tôi cần hỗ trợ y tế ngay lập tức!',
       emergencyMedicalId: {
-        bloodType: member?.blood_type || 'Chưa cập nhật',
-        allergies: member?.allergies || 'Chưa ghi nhận dị ứng',
-        underlyingConditions: member?.underlying_conditions || 'Chưa ghi nhận',
-        activeMedications: medsRes.rows || [],
-        emergencyContacts: contactsRes.rows || [],
+        bloodType: profile?.info?.bloodType || 'Chưa cập nhật',
+        allergies: profile?.info?.allergies || 'Chưa ghi nhận dị ứng',
+        underlyingConditions: profile?.info?.underlyingConditions || 'Chưa ghi nhận',
+        activeMedications: profile?.medications || [],
+        emergencyContacts: contacts,
       },
     };
 
-    activeSOSAlerts.unshift(sosPayload);
-    if (activeSOSAlerts.length > 30) {
-      activeSOSAlerts.pop();
-    }
-
-    res.status(200).json({
-      success: true,
-      message: 'Tín hiệu SOS và định vị đã được phát đến toàn bộ người thân trong gia đình.',
-      sosAlert: sosPayload,
-    });
+    activeSOSAlerts.unshift(sosAlert);
+    if (activeSOSAlerts.length > 30) activeSOSAlerts.pop();
+    res.status(200).json({ message: 'Tín hiệu SOS và định vị đã được phát đến toàn bộ người thân trong gia đình.', sosAlert });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi kích hoạt cảnh báo SOS.', error: (error as Error).message });
+    serverError(res, 'Lỗi khi kích hoạt cảnh báo SOS.', error);
   }
 };
 
 export const getActiveSOSAlerts = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { familyId } = req.params;
-  const alerts = activeSOSAlerts.filter((a) => a.familyId === familyId);
-  res.status(200).json({ success: true, alerts });
+  res.status(200).json({ alerts: activeSOSAlerts.filter((a) => a.familyId === req.params.familyId) });
 };
 
 export const getEmergencyMedicalId = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { memberId } = req.params;
-
   try {
-    const memberRes = await pool.query(
-      `SELECT fm.id, fm.display_name, fm.relationship, fm.role,
-              u.full_name, u.phone, u.blood_type, u.allergies, u.underlying_conditions, u.date_of_birth,
-              u.emergency_phone, u.emergency_contact_name
-       FROM family_members fm
-       LEFT JOIN users u ON fm.user_id = u.id
-       WHERE fm.id = $1`,
-      [memberId]
-    );
-
-    if (memberRes.rows.length === 0) {
+    const profile = await loadMedicalProfile(String(req.params.memberId));
+    if (!profile) {
       res.status(404).json({ message: 'Không tìm thấy hồ sơ thành viên.' });
       return;
     }
-
-    const member = memberRes.rows[0];
-
-    const medsRes = await pool.query(
-      `SELECT m.name, m.dosage, m.frequency, m.instructions
-       FROM medications m
-       JOIN prescriptions p ON m.prescription_id = p.id
-       JOIN medical_records mr ON p.medical_record_id = mr.id
-       WHERE mr.family_member_id = $1
-       ORDER BY mr.examination_date DESC LIMIT 5`,
-      [memberId]
-    );
-
-    const emergencyContacts = member.emergency_phone ? [
-      {
-        display_name: member.emergency_contact_name || 'Người thân',
-        phone: member.emergency_phone,
-        relationship: 'Khẩn cấp',
-      }
-    ] : [];
-
+    const { member, info, medications } = profile;
     res.status(200).json({
-      success: true,
       medicalId: {
-        id: member.id,
-        fullName: member.full_name || member.display_name,
-        relationship: member.relationship,
-        bloodType: member.blood_type || 'Chưa cập nhật',
-        allergies: member.allergies || 'Không có',
-        underlyingConditions: member.underlying_conditions || 'Không có',
-        activeMedications: medsRes.rows || [],
-        emergencyContacts,
+        id: member.getId(),
+        fullName: info?.fullName || member.getDisplayName(),
+        relationship: member.getRelationship(),
+        bloodType: info?.bloodType || 'Chưa cập nhật',
+        allergies: info?.allergies || 'Không có',
+        underlyingConditions: info?.underlyingConditions || 'Không có',
+        activeMedications: medications,
+        emergencyContacts: info?.emergencyPhone
+          ? [{ displayName: info.emergencyContactName || 'Người thân', phone: info.emergencyPhone, relationship: 'Khẩn cấp' }]
+          : [],
       },
     });
   } catch (error) {
-    res.status(500).json({ message: 'Lỗi khi tải thẻ y tế khẩn cấp.', error: (error as Error).message });
+    serverError(res, 'Lỗi khi tải thẻ y tế khẩn cấp.', error);
   }
 };

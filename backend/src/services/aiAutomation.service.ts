@@ -70,7 +70,7 @@ export interface ParsedHealthLog {
     systolicBp?: number;
     diastolicBp?: number;
     heartRate?: number;
-    spO2?: number;
+    spo2?: number;
     bloodGlucose?: number;
     glucoseState?: 'fasting' | 'after_meal' | 'random';
     temperature?: number;
@@ -114,7 +114,7 @@ export const parseHealthLogFromAudioBase64 = async (
             "systolicBp": number | null,
             "diastolicBp": number | null,
             "heartRate": number | null,
-            "spO2": number | null,
+            "spo2": number | null,
             "bloodGlucose": number | null,
             "glucoseState": "fasting" | "after_meal" | "random" | null,
             "temperature": number | null,
@@ -199,7 +199,7 @@ export const parseHealthLogFromVoiceText = async (
             "systolicBp": number | null,
             "diastolicBp": number | null,
             "heartRate": number | null,
-            "spO2": number | null,
+            "spo2": number | null,
             "bloodGlucose": number | null,
             "glucoseState": "fasting" | "after_meal" | "random" | null,
             "temperature": number | null,
@@ -311,7 +311,7 @@ export const parseHealthLogFromVoiceText = async (
         systolicBp: systolic,
         diastolicBp: diastolic,
         heartRate,
-        spO2: spo2,
+        spo2: spo2,
         bloodGlucose: glucose,
         glucoseState: lower.includes('đói') || lower.includes('sáng') ? 'fasting' : 'after_meal',
         temperature: temp,
@@ -388,7 +388,7 @@ Trả về đúng 1 JSON:
     "systolicBp": number | null,
     "diastolicBp": number | null,
     "heartRate": number | null,
-    "spO2": number | null,
+    "spo2": number | null,
     "bloodGlucose": number | null,
     "glucoseUnit": "mg/dL" | "mmol/L" | null,
     "glucoseState": "fasting" | "after_meal" | "random" | null,
@@ -417,8 +417,8 @@ Trả về đúng 1 JSON:
   }
   const hr = num(v.heartRate, 30, 230);
   if (hr) vitals.heartRate = Math.round(hr);
-  const sp = num(v.spO2, 50, 100);
-  if (sp) vitals.spO2 = Math.round(sp);
+  const sp = num(v.spo2, 50, 100);
+  if (sp) vitals.spo2 = Math.round(sp);
 
   let glu = num(v.bloodGlucose, 1, 700);
   if (glu !== undefined) {
@@ -448,11 +448,11 @@ Trả về đúng 1 JSON:
   }
 
   let warningLevel: 'normal' | 'warning' | 'danger' = 'normal';
-  if ((vitals.systolicBp && (vitals.systolicBp >= 180 || vitals.systolicBp < 90)) || (vitals.diastolicBp && vitals.diastolicBp >= 120) || (vitals.spO2 && vitals.spO2 < 90) ||
+  if ((vitals.systolicBp && (vitals.systolicBp >= 180 || vitals.systolicBp < 90)) || (vitals.diastolicBp && vitals.diastolicBp >= 120) || (vitals.spo2 && vitals.spo2 < 90) ||
       (vitals.bloodGlucose && (vitals.bloodGlucose < 70 || vitals.bloodGlucose >= 250)) || (vitals.temperature && vitals.temperature >= 39.5)) {
     warningLevel = 'danger';
   } else if ((vitals.systolicBp && vitals.systolicBp >= 130) || (vitals.diastolicBp && vitals.diastolicBp >= 80) ||
-      (vitals.spO2 && vitals.spO2 < 95) || (vitals.bloodGlucose && vitals.bloodGlucose >= 126) ||
+      (vitals.spo2 && vitals.spo2 < 95) || (vitals.bloodGlucose && vitals.bloodGlucose >= 126) ||
       (vitals.temperature && vitals.temperature >= 37.5) || (vitals.heartRate && (vitals.heartRate > 100 || vitals.heartRate < 50))) {
     warningLevel = 'warning';
   }
@@ -461,7 +461,7 @@ Trả về đúng 1 JSON:
   const parts: string[] = [];
   if (vitals.systolicBp) parts.push(`Huyết áp ${vitals.systolicBp}/${vitals.diastolicBp} mmHg`);
   if (vitals.heartRate) parts.push(`Nhịp tim ${vitals.heartRate} bpm`);
-  if (vitals.spO2) parts.push(`SpO2 ${vitals.spO2}%`);
+  if (vitals.spo2) parts.push(`SpO2 ${vitals.spo2}%`);
   if (vitals.bloodGlucose) parts.push(`Đường huyết ${vitals.bloodGlucose} mg/dL`);
   if (vitals.temperature) parts.push(`Nhiệt độ ${vitals.temperature}°C`);
   if (vitals.weight) parts.push(`Cân nặng ${vitals.weight} kg`);

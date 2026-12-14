@@ -475,22 +475,22 @@ export const AddDoseForDiseaseModal: React.FC<AddDoseForDiseaseModalProps> = ({
       .then((res) => {
         if (cancelled) return;
         const sameDisease = (res?.vaccines || []).filter((v) =>
-          normalizeVaccineText(`${v.disease_prevented || ''} ${v.vaccine_name || ''}`).includes(diseaseKey)
+          normalizeVaccineText(`${v.diseasePrevented || ''} ${v.vaccineName || ''}`).includes(diseaseKey)
         );
-        setAllDoseOrders(sameDisease.map((v) => Number(v.dose_order) || 1));
+        setAllDoseOrders(sameDisease.map((v) => Number(v.doseOrder) || 1));
         const doses: ExistingDoseInfo[] = sameDisease
           .filter(
             (v) =>
               v.status === 'completed' ||
-              Boolean(v.administered_date) ||
-              ['Theo chỉ định', 'Cả gia đình'].includes(v.target_age_group || '')
+              Boolean(v.administeredDate) ||
+              ['Theo chỉ định', 'Cả gia đình'].includes(v.targetAgeGroup || '')
           )
           .filter((v) => v.status !== 'skipped')
           .map((v) => ({
             id: v.id,
-            doseOrder: Number(v.dose_order) || 1,
-            doseName: v.dose_name,
-            date: String(v.administered_date || v.scheduled_date || '').slice(0, 10),
+            doseOrder: Number(v.doseOrder) || 1,
+            doseName: v.doseName,
+            date: String(v.administeredDate || v.scheduledDate || '').slice(0, 10),
             status: v.status,
           }))
           .filter((d) => d.date)

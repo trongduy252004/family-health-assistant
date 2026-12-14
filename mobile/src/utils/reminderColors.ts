@@ -9,11 +9,11 @@ export const REMINDER_COLORS = {
 export type ReminderColorCategory = keyof typeof REMINDER_COLORS;
 
 export const getReminderColorCategory = (item: {
-  reminder_type?: string;
+  reminderType?: string;
   title?: string;
-  custom_type_label?: string;
+  customTypeLabel?: string;
 }): ReminderColorCategory => {
-  const type = item.reminder_type || '';
+  const type = item.reminderType || '';
   const title = (item.title || '').toLowerCase();
 
   if (type === 'medication') return 'medication';

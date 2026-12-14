@@ -21,7 +21,7 @@ interface QRCodeModalProps {
   visible: boolean;
   onClose: () => void;
   inviteCode?: string;
-  familyName?: string;
+  familyName?: string | null;
   onOpenScanner?: () => void;
 }
 

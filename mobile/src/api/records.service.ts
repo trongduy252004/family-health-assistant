@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { MedicalRecord, RecordType, MedicationItem, MedicalRecordDetails, LabResultItem } from '../types';
+import { DocumentImage, MedicalRecord, RecordType, MedicationItem, MedicalRecordDetails, LabResult } from '../types';
 
 export interface CreateMedicalRecordPayload {
   familyMemberId: string;
@@ -8,8 +8,7 @@ export interface CreateMedicalRecordPayload {
   reasonForVisit: string;
   preliminaryDiagnosis?: string;
   doctorConclusion?: string;
-  documentImageUrl?: string;
-  documentImages?: Array<string | { uri: string; content?: string; conclusion?: string }>;
+  documentImages?: DocumentImage[];
   examinationDate: string;
   prescription?: {
     prescriptionName?: string;
@@ -17,7 +16,7 @@ export interface CreateMedicalRecordPayload {
   };
   expenses?: Array<{
     category: string;
-    amount: number;
+    totalAmount: number;
     notes?: string;
     receiptUrl?: string;
   }>;
@@ -29,7 +28,7 @@ export interface CreateMedicalRecordPayload {
   admissionDate?: string | null;
   dischargeDate?: string | null;
   details?: MedicalRecordDetails | null;
-  labResults?: LabResultItem[];
+  labResults?: LabResult[];
 }
 
 export const recordsService = {

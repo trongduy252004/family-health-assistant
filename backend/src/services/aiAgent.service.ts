@@ -16,7 +16,9 @@ import { createReminder, updateReminder, deleteReminder } from '../controllers/r
 import { addMedicalExpense, deleteMedicalExpense } from '../controllers/expense.controller';
 import { createMedicalRecord, updateMedicalRecord, deleteMedicalRecord } from '../controllers/medicalRecord.controller';
 import { recordVaccineShot } from '../controllers/vaccine.controller';
-import { assignRole, checkMemberOperationPermission, createDependentProfile } from '../controllers/family.controller';
+import { assignRole, createDependentProfile } from '../controllers/family.controller';
+import { FamilyMember } from '../models/FamilyMember';
+import { AIConversation } from '../models/AIConversation';
 
 export interface AgentAction {
   tool: string;
@@ -534,8 +536,8 @@ const toMedicationPayload = (m: any, startDate: string) => {
     instructions: ['before_meal', 'after_meal', 'with_meal'].includes(m?.instructions) ? m.instructions : 'after_meal',
     startDate,
     endDate,
-    quantity: m?.quantity ? String(m.quantity) : undefined,
-    usage: m?.usage ? String(m.usage) : undefined,
+    totalQuantity: m?.quantity ? String(m.quantity) : undefined,
+    usageInstructions: m?.usage ? String(m.usage) : undefined,
   };
 };
 
@@ -686,7 +688,7 @@ const executeTool = async (
     const row = await loadItem(kind, String(args.id || ''));
     const owner = row && ctx.members.find((m) => m.member_id === row.family_member_id);
     if (!row || !owner) return fail(`không tìm thấy ${KIND_VI[kind]} cần thao tác.`);
-    const perm = await checkMemberOperationPermission(ctx.userId, owner.member_id);
+    const perm = await FamilyMember.checkOperationPermission(ctx.userId, owner.member_id);
     if (!perm.allowed) return fail(perm.reason || `bạn không có quyền thay đổi dữ liệu của ${owner.display_name}.`, owner.member_id);
     const ownerName = owner.user_id === ctx.userId ? 'bạn' : owner.display_name;
     const before = describeItem(kind, row);
@@ -724,7 +726,7 @@ const executeTool = async (
         bloodGlucose: pick(args.blood_glucose, row.blood_glucose),
         glucoseState: row.glucose_state,
         temperature: pick(args.temperature, row.temperature),
-        spO2: pick(args.spo2, row.spo2),
+        spo2: pick(args.spo2, row.spo2),
         weight: pick(args.weight, row.weight),
         height: pick(args.height, row.height),
         customVitalName: row.custom_vital_name,
@@ -804,8 +806,8 @@ const executeTool = async (
           instructions: m.instructions,
           startDate: ymd(m.start_date),
           endDate: ymd(m.end_date),
-          quantity: m.total_quantity,
-          usage: m.usage_instructions,
+          totalQuantity: m.total_quantity,
+          usageInstructions: m.usage_instructions,
         }));
       body.prescription = { prescriptionName: `Đơn thuốc ngày ${startDate}`, medications: [...current, ...added] };
       const before = await loadRecordMedications(row.id);
@@ -827,7 +829,7 @@ const executeTool = async (
   if (memberScoped.includes(name)) {
     member = pickMember(args.member_id);
     if (!member) return fail('không xác định được thành viên cần cập nhật.');
-    const perm = await checkMemberOperationPermission(ctx.userId, member.member_id);
+    const perm = await FamilyMember.checkOperationPermission(ctx.userId, member.member_id);
     if (!perm.allowed) return fail(perm.reason || `bạn không có quyền cập nhật hồ sơ của ${member.display_name}.`, member.member_id);
   }
   const who = member ? (member.user_id === ctx.userId ? 'bạn' : member.display_name) : '';
@@ -862,7 +864,7 @@ const executeTool = async (
         bloodGlucose: args.blood_glucose,
         glucoseState: args.glucose_state,
         temperature: args.temperature,
-        spO2: args.spo2,
+        spo2: args.spo2,
         weight: args.weight,
         height: args.height,
         notes: args.notes || 'Ghi qua trợ lý AI',
@@ -908,7 +910,7 @@ const executeTool = async (
       const body = {
         familyMemberId: member!.member_id,
         category: args.category || 'Khác',
-        amount,
+        totalAmount: amount,
         expenseDate: args.expense_date || ctx.today,
         notes: args.notes,
       };
@@ -939,7 +941,7 @@ const executeTool = async (
       if (Array.isArray(args.lab_results) && args.lab_results.length) {
         body.labResults = args.lab_results.map((l: any) => ({
           testName: l.test_name,
-          value: l.value,
+          resultValue: l.value,
           unit: l.unit,
           referenceRange: l.reference_range,
         }));
@@ -1090,13 +1092,10 @@ Quy tắc:
   // Vài lượt chat gần nhất để hiểu câu nối tiếp ("ừ, nhắc lúc 8h nhé")
   let history: any[] = [];
   try {
-    const h = await pool.query(
-      `SELECT role, content FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT 6`,
-      [userId]
-    );
-    history = h.rows
-      .reverse()
-      .map((m: any) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.content).slice(0, 800) }] }));
+    history = (await AIConversation.findRecent(userId)).map((m) => ({
+      role: m.getRole() === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.getContent().slice(0, 800) }],
+    }));
   } catch {}
 
   // Vòng gọi công cụ: model có thể tìm dữ liệu trước (find_items) rồi mới sửa, xoá.
@@ -1132,8 +1131,7 @@ Quy tắc:
         const member = (c.args.member_id && members.find((m) => m.member_id === c.args.member_id)) || members.find((m) => m.member_id === defaultMemberId);
         let result: any = { items: [] };
         if (member) {
-          const { canViewMember } = await import('../controllers/insights.controller');
-          result = (await canViewMember(member.member_id, userId))
+          result = (await FamilyMember.canView(member.member_id, userId))
             ? { member: member.display_name, items: await findItems(c.args, member) }
             : { error: `Bạn không có quyền xem hồ sơ của ${member.display_name}.` };
         }
@@ -1145,8 +1143,7 @@ Quy tắc:
         const row = await loadItem('record', String(c.args.id || ''));
         const owner = row && members.find((m) => m.member_id === row.family_member_id);
         if (row && owner) {
-          const { canViewMember } = await import('../controllers/insights.controller');
-          result = (await canViewMember(owner.member_id, userId))
+          result = (await FamilyMember.canView(owner.member_id, userId))
             ? { member: owner.display_name, record: await recordDetail(row) }
             : { error: `Bạn không có quyền xem hồ sơ của ${owner.display_name}.` };
         }
@@ -1191,18 +1188,8 @@ Quy tắc:
 
 async function saveTurn(userId: string, question: string, answer: string, withQuestion = true) {
   try {
-    if (!withQuestion) {
-      await pool.query(
-        `INSERT INTO ai_conversations (user_id, role, content, intent, created_at) VALUES ($1, 'assistant', $2, 'agent_action', clock_timestamp())`,
-        [userId, answer.slice(0, 2000)]
-      );
-      return;
-    }
-    await pool.query(
-      `INSERT INTO ai_conversations (user_id, role, content, intent, created_at)
-       VALUES ($1, 'user', $2, 'agent_action', clock_timestamp()),
-              ($1, 'assistant', $3, 'agent_action', clock_timestamp() + INTERVAL '1 millisecond')`,
-      [userId, question.slice(0, 2000), answer.slice(0, 2000)]
-    );
-  } catch {}
+    await AIConversation.saveTurn(userId, withQuestion ? question : null, answer, 'agent_action');
+  } catch {
+    // lưu lịch sử thất bại không làm hỏng thao tác
+  }
 }

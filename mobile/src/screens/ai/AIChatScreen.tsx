@@ -171,7 +171,7 @@ export const AIChatScreen: React.FC = () => {
   const fetchHistory = useCallback(async () => {
     try {
       const { history, hasMore } = await aiService.getChatHistory(20);
-      oldestLoadedAtRef.current = history[0]?.created_at;
+      oldestLoadedAtRef.current = history[0]?.createdAt;
       setHistoryHasMore(hasMore);
       didInitialScrollRef.current = false;
       if (history.length > 0) {
@@ -180,7 +180,7 @@ export const AIChatScreen: React.FC = () => {
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
           content: h.content,
           intent: h.intent,
-          created_at: h.created_at,
+          createdAt: h.createdAt,
         }));
         setMessages(formatted);
       } else {
@@ -219,7 +219,7 @@ export const AIChatScreen: React.FC = () => {
     try {
       const { history, hasMore } = await aiService.getChatHistory(20, oldestLoadedAtRef.current);
       if (history.length > 0) {
-        oldestLoadedAtRef.current = history[0]?.created_at;
+        oldestLoadedAtRef.current = history[0]?.createdAt;
         if (Platform.OS === 'web') {
           pendingPrependRef.current = { prevHeight: contentHeightRef.current, prevOffset: scrollOffsetRef.current };
         }
@@ -228,7 +228,7 @@ export const AIChatScreen: React.FC = () => {
           role: h.role === 'model' || h.role === 'assistant' ? 'assistant' : 'user',
           content: h.content,
           intent: h.intent,
-          created_at: h.created_at,
+          createdAt: h.createdAt,
         }));
         setMessages((prev) => {
           const seen = new Set(prev.map((m) => m.id));
@@ -265,7 +265,7 @@ export const AIChatScreen: React.FC = () => {
 
     try {
       const res = await aiService.chatWithAssistant({
-        familyMemberId: activeMember?.memberId,
+        familyMemberId: activeMember?.id,
         question,
         // Không gửi intent mặc định để backend tự nhận diện loại câu hỏi
         presetIntent: (intent as any) || undefined,
@@ -334,7 +334,7 @@ export const AIChatScreen: React.FC = () => {
       const res = await aiService.imageAdvice({
         imageBase64: image,
         question: question || undefined,
-        familyMemberId: activeMember?.memberId,
+        familyMemberId: activeMember?.id,
       });
       setMessages((prev) => [
         ...prev,
@@ -950,7 +950,7 @@ export const AIChatScreen: React.FC = () => {
       <VoiceHealthLoggerModal
         visible={showVoiceLoggerModal}
         onClose={() => setShowVoiceLoggerModal(false)}
-        memberId={activeMember?.memberId}
+        memberId={activeMember?.id}
         memberName={activeMember?.displayName}
         onSuccess={() => {
           handleSendPrompt('Tôi vừa cập nhật chỉ số sinh hiệu qua giọng nói AI. Hãy phân tích giúp tôi.', 'vitals_trend');
@@ -960,7 +960,7 @@ export const AIChatScreen: React.FC = () => {
       <DoctorVisitSummaryModal
         visible={showDoctorVisitSummaryModal}
         onClose={() => setShowDoctorVisitSummaryModal(false)}
-        memberId={activeMember?.memberId}
+        memberId={activeMember?.id}
         memberName={activeMember?.displayName}
       />
 

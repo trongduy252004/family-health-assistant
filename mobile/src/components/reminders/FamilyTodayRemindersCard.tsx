@@ -2,16 +2,16 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
 import { remindersService } from '../../api/reminders.service';
 import { useSeniorMode } from '../../context/SeniorModeContext';
-import { MyFamilyItem, Reminder } from '../../types';
+import { FamilyMember, Reminder } from '../../types';
 import { isReminderActiveOnDate } from '../../utils/datetime';
 import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
 import { AppIcon, withIcons } from '../common/AppIcon';
 
 interface Props {
-  members: MyFamilyItem[];
+  members: FamilyMember[];
   /** Tên hiển thị cho từng thành viên (ví dụ "Bạn" với tài khoản đang đăng nhập) */
-  labelFor?: (m: MyFamilyItem) => string;
-  avatarFor?: (m: MyFamilyItem) => string | null | undefined;
+  labelFor?: (m: FamilyMember) => string;
+  avatarFor?: (m: FamilyMember) => string | null | undefined;
   refreshKey?: number | string;
   /** Chạm vào một thành viên: chuyển sang thành viên đó và mở lịch nhắc */
   onOpenMember?: (memberId: string) => void;
@@ -26,7 +26,7 @@ interface Slot {
   color: string;
 }
 interface MemberSummary {
-  member: MyFamilyItem;
+  member: FamilyMember;
   slots: Slot[];
   done: number;
   next?: Slot;
@@ -52,12 +52,12 @@ const buildTodaySlots = (reminders: Reminder[], now: Date): Slot[] => {
   const today = dateKey(now);
   const nowClock = clockOf(now);
   return reminders
-    .filter((r) => r.is_active !== false && isReminderActiveOnDate(r, now))
+    .filter((r) => r.isActive !== false && isReminderActiveOnDate(r, now))
     .flatMap((r) =>
-      (r.reminder_times?.length ? r.reminder_times : ['08:00']).map((t) => {
+      (r.reminderTimes?.length ? r.reminderTimes : ['08:00']).map((t) => {
         const time = t.match(/\d{1,2}:\d{2}/)?.[0]?.padStart(5, '0') || '08:00';
-        const log = (r.recent_logs || []).find((l) => {
-          const at = new Date(l.scheduled_time || l.action_time);
+        const log = (r.recentLogs || []).find((l) => {
+          const at = new Date(l.scheduledTime);
           return !isNaN(at.getTime()) && dateKey(at) === today && clockOf(at) === time;
         });
         const status: SlotStatus =
@@ -81,7 +81,7 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
   // Chỉ mở chi tiết của một thành viên được chọn để thẻ gọn gàng
   const [openMemberId, setOpenMemberId] = useState<string | null>(null);
 
-  const memberIds = useMemo(() => Array.from(new Set(members.map((m) => m.member_id))).join(','), [members]);
+  const memberIds = useMemo(() => Array.from(new Set(members.map((m) => m.id))).join(','), [members]);
 
   const load = useCallback(async () => {
     const ids = memberIds ? memberIds.split(',') : [];
@@ -106,12 +106,12 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
     const seen = new Set<string>();
     return members
       .filter((m) => {
-        if (seen.has(m.member_id) || !data[m.member_id]) return false;
-        seen.add(m.member_id);
+        if (seen.has(m.id) || !data[m.id]) return false;
+        seen.add(m.id);
         return true;
       })
       .map((m) => {
-        const slots = buildTodaySlots(data[m.member_id], now);
+        const slots = buildTodaySlots(data[m.id], now);
         return {
           member: m,
           slots,
@@ -186,21 +186,21 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
       {summaries.map((s) => {
         const memberRate = s.slots.length > 0 ? Math.round((s.done / s.slots.length) * 100) : null;
         const avatar = avatarFor?.(s.member);
-        const name = labelFor ? labelFor(s.member) : s.member.display_name;
-        const isOpen = openMemberId === s.member.member_id;
+        const name = labelFor ? labelFor(s.member) : s.member.displayName;
+        const isOpen = openMemberId === s.member.id;
         return (
-          <View key={s.member.member_id}>
+          <View key={s.member.id}>
             <TouchableOpacity
               style={[styles.memberRow, isOpen && styles.memberRowOpen]}
               activeOpacity={0.7}
-              onPress={() => setOpenMemberId(isOpen ? null : s.member.member_id)}
+              onPress={() => setOpenMemberId(isOpen ? null : s.member.id)}
               disabled={s.slots.length === 0}
             >
               <View style={styles.avatar}>
                 {avatar ? (
                   <Image source={{ uri: avatar }} style={styles.avatarImg} />
                 ) : (
-                  <Text style={styles.avatarText}>{(s.member.display_name || '?').trim().charAt(0).toUpperCase()}</Text>
+                  <Text style={styles.avatarText}>{(s.member.displayName || '?').trim().charAt(0).toUpperCase()}</Text>
                 )}
               </View>
               <View style={{ flex: 1 }}>
@@ -238,7 +238,7 @@ export const FamilyTodayRemindersCard: React.FC<Props> = ({ members, labelFor, a
                   );
                 })}
                 {onOpenMember && (
-                  <TouchableOpacity onPress={() => onOpenMember(s.member.member_id)} style={styles.openLinkBtn}>
+                  <TouchableOpacity onPress={() => onOpenMember(s.member.id)} style={styles.openLinkBtn}>
                     <Text style={styles.openLink}>Mở lịch nhắc của {name} ›</Text>
                   </TouchableOpacity>
                 )}

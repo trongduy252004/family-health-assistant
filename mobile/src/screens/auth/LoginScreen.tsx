@@ -38,7 +38,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const [restoreAccount, setRestoreAccount] = useState('');
   const [restoreDaysRemaining, setRestoreDaysRemaining] = useState(30);
   const [restoreOtpCode, setRestoreOtpCode] = useState('');
-  const [, setRestoreOtpPreview] = useState('');
   const [isRestoring, setIsRestoring] = useState(false);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
   const [restoreStep, setRestoreStep] = useState<'prompt' | 'otp'>('prompt');
@@ -59,7 +58,6 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
         const daysLeft = res.daysRemaining || 30;
         setRestoreAccount(accTarget);
         setRestoreDaysRemaining(daysLeft);
-        setRestoreOtpPreview(res.previewOtp || '');
         setRestoreOtpCode('');
         setRestoreStep('prompt');
         setShowRestoreModal(true);
@@ -79,10 +77,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
   const handleResendRestoreOtp = async () => {
     setIsResendingOtp(true);
     try {
-      const res = await authService.sendRestoreOtp(restoreAccount);
-      if (res.previewOtp) {
-        setRestoreOtpPreview(res.previewOtp);
-      }
+      await authService.sendRestoreOtp(restoreAccount);
       showSuccess('Mã OTP khôi phục mới đã được gửi thành công!');
     } catch (err: any) {
       showError(err?.response?.data?.message || 'Không thể gửi lại mã OTP.');

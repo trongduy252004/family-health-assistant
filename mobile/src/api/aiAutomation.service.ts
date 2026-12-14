@@ -8,7 +8,7 @@ export interface ParsedHealthLogResult {
     systolicBp?: number;
     diastolicBp?: number;
     heartRate?: number;
-    spO2?: number;
+    spo2?: number;
     bloodGlucose?: number;
     glucoseState?: 'fasting' | 'after_meal' | 'random';
     temperature?: number;
@@ -51,7 +51,7 @@ export const extractVitalsFromTextLocal = (rawText: string): ParsedHealthLogResu
   const spo2Match = lower.match(/(?:spo2|oxy|ô xy|nồng độ oxy)\s*(?:máu)?\s*(?:là|:)?\s*(\d{2,3})/);
   if (spo2Match) {
     const sp = parseInt(spo2Match[1], 10);
-    if (sp >= 50 && sp <= 100) vitals.spO2 = sp;
+    if (sp >= 50 && sp <= 100) vitals.spo2 = sp;
   }
 
   const gluMatch = lower.match(/(?:đường huyết|đường máu|tiểu đường|glucose)\s*(?:lúc đói|sau ăn|trước ăn)?\s*(?:là|:)?\s*(\d{1,3}(?:\.\d{1,2})?)/);

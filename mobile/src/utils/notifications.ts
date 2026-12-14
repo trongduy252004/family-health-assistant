@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { Reminder } from '../types';
 import { isReminderActiveOnDate } from './datetime';
+import type { VaccineScheduleItem } from '../types';
 
 let Notifications: any = null;
 try {
@@ -201,17 +202,7 @@ const ddmm = (d: Date) => `${String(d.getDate()).padStart(2, '0')}/${String(d.ge
  * Mỗi lần mở app hoặc cập nhật sổ tiêm, lịch được tính lại nên mũi đã tiêm sẽ không còn bị nhắc.
  */
 export const syncVaccineReminders = async (
-  vaccines: Array<{
-    id: string;
-    vaccine_name: string;
-    dose_name: string;
-    disease_prevented?: string;
-    scheduled_date: string;
-    status: string;
-    target_age_group?: string;
-    advance_alert_days?: number;
-    administered_location?: string;
-  }>,
+  vaccines: VaccineScheduleItem[],
   memberName: string,
   memberId: string,
 ): Promise<void> => {
@@ -231,15 +222,15 @@ export const syncVaccineReminders = async (
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const items = vaccines
-      .filter((v) => v.status !== 'completed' && v.status !== 'skipped' && !/lựa chọn|dịch vụ|tham khảo|không phải lịch thường quy/i.test(v.target_age_group || ''))
-      .map((v) => ({ ...v, due: new Date(`${String(v.scheduled_date).slice(0, 10)}T00:00:00`) }))
+      .filter((v) => v.status !== 'completed' && v.status !== 'skipped' && !/lựa chọn|dịch vụ|tham khảo|không phải lịch thường quy/i.test(v.targetAgeGroup || ''))
+      .map((v) => ({ ...v, due: new Date(`${String(v.scheduledDate).slice(0, 10)}T00:00:00`) }))
       .filter((v) => !Number.isNaN(v.due.getTime()) && v.due.getTime() >= today.getTime() && v.due.getTime() <= today.getTime() + 180 * 86400000);
 
     for (const v of items) {
-      const dose = `${v.vaccine_name}${v.dose_name ? ` (${v.dose_name})` : ''}`;
-      const disease = v.disease_prevented ? ` phòng ${v.disease_prevented}` : '';
-      const place = v.administered_location ? ` tại ${v.administered_location}` : '';
-      const earlyDays = Math.max(7, Math.min(v.advance_alert_days ?? 7, 30));
+      const dose = `${v.vaccineName}${v.doseName ? ` (${v.doseName})` : ''}`;
+      const disease = v.diseasePrevented ? ` phòng ${v.diseasePrevented}` : '';
+      const place = v.administeredLocation ? ` tại ${v.administeredLocation}` : '';
+      const earlyDays = Math.max(7, Math.min(v.advanceAlertDays ?? 7, 30));
       const alerts = [
         {
           date: at(v.due, -earlyDays, 9),
@@ -248,17 +239,17 @@ export const syncVaccineReminders = async (
         },
         {
           date: at(v.due, -1, 19),
-          title: `🗓️ Ngày mai ${memberName} tiêm ${v.vaccine_name}`,
+          title: `🗓️ Ngày mai ${memberName} tiêm ${v.vaccineName}`,
           body: `${dose}${disease}${place}. Chuẩn bị: sổ tiêm chủng, giấy tờ tuỳ thân, ăn uống đầy đủ; báo bác sĩ nếu đang sốt hoặc mệt.`,
         },
         {
           date: at(v.due, 0, 7),
-          title: `🏥 Hôm nay ${memberName} tiêm ${v.vaccine_name}`,
+          title: `🏥 Hôm nay ${memberName} tiêm ${v.vaccineName}`,
           body: `${dose}${disease}${place}. Sau khi tiêm ở lại theo dõi 30 phút và cập nhật sổ tiêm trong app.`,
         },
         {
           date: at(v.due, 0, 20),
-          title: `✅ ${memberName} đã tiêm ${v.vaccine_name} chưa?`,
+          title: `✅ ${memberName} đã tiêm ${v.vaccineName} chưa?`,
           body: 'Chạm để đánh dấu đã tiêm trong sổ tiêm chủng. Nếu chưa tiêm được, hãy đổi sang ngày khác để tiếp tục được nhắc.',
         },
       ].filter((x) => x.date.getTime() > Date.now() + 30000);
@@ -285,7 +276,7 @@ export const syncVaccineReminders = async (
  * Nhắc lịch tái khám ghi trong bệnh án: tối hôm trước 19 giờ và sáng ngày hẹn 7 giờ.
  */
 export const syncFollowUpReminders = async (
-  records: Array<{ id: string; follow_up_date?: string | null; followUpDate?: string; medical_facility?: string; medicalFacility?: string }>,
+  records: Array<{ id: string; followUpDate?: string | null; medicalFacility?: string }>,
   memberName: string,
   memberId: string,
 ): Promise<void> => {
@@ -303,10 +294,10 @@ export const syncFollowUpReminders = async (
     }
 
     for (const r of records) {
-      const raw = String(r.follow_up_date || r.followUpDate || '').slice(0, 10);
+      const raw = String(r.followUpDate || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) continue;
       const due = new Date(`${raw}T00:00:00`);
-      const facility = r.medical_facility || r.medicalFacility;
+      const facility = r.medicalFacility;
       const where = facility ? ` tại ${facility}` : '';
       const alerts = [
         {
@@ -372,17 +363,17 @@ export const syncMemberRemindersToSystem = async (
     const nowTime = now.getTime();
 
     for (const rem of reminders) {
-      if (rem.is_active === false) continue;
-      const times = rem.reminder_times || [];
+      if (rem.isActive === false) continue;
+      const times = rem.reminderTimes || [];
       if (times.length === 0) continue;
 
-      const isMed = rem.reminder_type === 'medication';
-      const isAppt = rem.reminder_type === 'checkup' || rem.reminder_type === 'appointment';
+      const isMed = rem.reminderType === 'medication';
+      const isAppt = rem.reminderType === 'checkup' || rem.reminderType === 'appointment';
       const typeLabel = isMed
         ? '💊 Lịch uống thuốc'
-        : rem.reminder_type === 'vital_check'
+        : rem.reminderType === 'vital_check'
         ? '📊 Lịch đo chỉ số'
-        : rem.reminder_type === 'checkup' || rem.reminder_type === 'appointment'
+        : rem.reminderType === 'checkup' || rem.reminderType === 'appointment'
         ? '🩺 Lịch khám bệnh'
         : '⏰ Lịch nhắc y tế';
 

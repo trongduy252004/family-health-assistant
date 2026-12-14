@@ -20,7 +20,7 @@ import { useNotifications } from '../../context/NotificationContext';
 import { recordsService } from '../../api/records.service';
 import { remindersService } from '../../api/reminders.service';
 import { aiService } from '../../api/ai.service';
-import { RecordType, MedicationItem, OCRResultData, MyFamilyItem, MedicalRecord, FrequencyType, LabResultItem, Reminder } from '../../types';
+import { RecordType, MedicationItem, OCRResultData, FamilyMember, MedicalRecord, FrequencyType, LabResult, Reminder } from '../../types';
 import { spacing } from '../../theme';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { parseDocumentAttachments, takePhotoWithCamera, pickPhotoFromGallery, DocumentAttachment } from '../../utils/cameraHelper';
@@ -123,10 +123,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   }, [families, canOperateMember]);
 
   // 1. Thành viên
-  const [selectedMember, setSelectedMember] = useState<{
-    memberId: string;
-    displayName: string;
-  } | null>(null);
+  const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
 
   // 2. Cơ sở y tế & Loại khám & Ngày khám
   const [medicalFacility, setMedicalFacility] = useState('');
@@ -163,7 +160,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [vaccineDose, setVaccineDose] = useState('');
   const [vaccineLot, setVaccineLot] = useState('');
   const [vaccineReaction, setVaccineReaction] = useState('');
-  const [labResults, setLabResults] = useState<LabResultItem[]>([]);
+  const [labResults, setLabResults] = useState<LabResult[]>([]);
   const [showLabPresets, setShowLabPresets] = useState(false);
   const [showMoreDetails, setShowMoreDetails] = useState(false);
   // Đơn thuốc đính kèm được thu gọn mặc định, giống phần "Thêm chi tiết"
@@ -247,18 +244,18 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Lấy danh sách thuốc thành viên ĐANG dùng (lịch nhắc uống thuốc còn hiệu lực) để đối chiếu tương tác
   useEffect(() => {
     let cancelled = false;
-    if (!visible || !selectedMember?.memberId) {
+    if (!visible || !selectedMember?.id) {
       setCurrentMedsForCheck([]);
       return;
     }
     remindersService
-      .getMemberReminders(selectedMember.memberId)
+      .getMemberReminders(selectedMember.id)
       .then((list) => {
         if (cancelled) return;
         const todayStart = new Date();
         todayStart.setHours(0, 0, 0, 0);
         const names = (list || [])
-          .filter((r) => r.reminder_type === 'medication' && r.is_active !== false)
+          .filter((r) => r.reminderType === 'medication' && r.isActive !== false)
           .filter((r) => {
             const { endDate } = getReminderDateRange(r);
             return !endDate || endDate.getTime() >= todayStart.getTime();
@@ -274,7 +271,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [visible, selectedMember?.memberId]);
+  }, [visible, selectedMember?.id]);
 
   // Tự động kiểm tra tương tác thuốc mỗi khi danh sách thuốc trong đơn thay đổi (nhập tay hoặc quét AI)
   const newMedNamesKey = medications.map((m) => (m.name || '').trim()).filter(Boolean).join('||');
@@ -344,15 +341,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Tự động gán thành viên active khi mở modal
   useEffect(() => {
     if (activeMember && canOperateMember(activeMember)) {
-      setSelectedMember({
-        memberId: activeMember.memberId,
-        displayName: activeMember.displayName,
-      });
+      setSelectedMember(activeMember);
     } else if (operableFamilies && operableFamilies.length > 0) {
-      setSelectedMember({
-        memberId: operableFamilies[0].member_id,
-        displayName: operableFamilies[0].display_name,
-      });
+      setSelectedMember(operableFamilies[0]);
     } else {
       setSelectedMember(null);
     }
@@ -362,28 +353,25 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   useEffect(() => {
     if (visible) {
       if (editingRecord) {
-        const targetMemberId = editingRecord.family_member_id || editingRecord.familyMemberId;
+        const targetMemberId = editingRecord.familyMemberId;
         if (targetMemberId && families.length > 0) {
-          const found = families.find((f) => f.member_id === targetMemberId);
+          const found = families.find((f) => f.id === targetMemberId);
           if (found) {
-            setSelectedMember({
-              memberId: found.member_id,
-              displayName: found.display_name,
-            });
+            setSelectedMember(found);
           }
         }
 
-        setMedicalFacility(editingRecord.medical_facility || editingRecord.medicalFacility || '');
-        setRecordType((editingRecord.record_type || editingRecord.recordType || 'new_exam') as RecordType);
-        setReasonForVisit(editingRecord.reason_for_visit || editingRecord.reasonForVisit || '');
-        setPreliminaryDiagnosis(editingRecord.preliminary_diagnosis || editingRecord.preliminaryDiagnosis || '');
-        setDoctorConclusion(editingRecord.doctor_conclusion || editingRecord.doctorConclusion || '');
+        setMedicalFacility(editingRecord.medicalFacility || '');
+        setRecordType((editingRecord.recordType || 'new_exam') as RecordType);
+        setReasonForVisit(editingRecord.reasonForVisit || '');
+        setPreliminaryDiagnosis(editingRecord.preliminaryDiagnosis || '');
+        setDoctorConclusion(editingRecord.doctorConclusion || '');
         resetExtendedFields();
         setDepartment(editingRecord.department || '');
-        setDoctorName(editingRecord.doctor_name || '');
-        setIcdCode(editingRecord.icd_code || '');
-        setFollowUpDate(parseLocalDate(editingRecord.follow_up_date));
-        setDischargeDate(parseLocalDate(editingRecord.discharge_date));
+        setDoctorName(editingRecord.doctorName || '');
+        setIcdCode(editingRecord.icdCode || '');
+        setFollowUpDate(parseLocalDate(editingRecord.followUpDate));
+        setDischargeDate(parseLocalDate(editingRecord.dischargeDate));
         const det: any = editingRecord.details || {};
         setTreatmentMethod(det.treatmentMethod || '');
         setVisitVitals(vitalsFrom(det.visitVitals));
@@ -393,17 +381,17 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setVaccineLot(det.vaccine?.lotNumber || '');
         setVaccineReaction(det.vaccine?.reaction || '');
         setLabResults(
-          (editingRecord.lab_results || []).map((r) => ({
-            testName: r.test_name,
-            value: r.result_value,
+          (editingRecord.labResults || []).map((r) => ({
+            testName: r.testName,
+            resultValue: r.resultValue,
             unit: r.unit || '',
-            referenceRange: r.reference_range || '',
+            referenceRange: r.referenceRange || '',
             flag: (r.flag as any) || null,
           }))
         );
-        setShowMoreDetails(Boolean(editingRecord.department || editingRecord.doctor_name || det.visitVitals));
+        setShowMoreDetails(Boolean(editingRecord.department || editingRecord.doctorName || det.visitVitals));
 
-        const examDate = editingRecord.examination_date || editingRecord.examinationDate;
+        const examDate = editingRecord.examinationDate;
         let examDateStr = formatDateISO(new Date());
         if (examDate) {
           const parsed = new Date(examDate);
@@ -413,7 +401,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           }
         }
 
-        const rawDocs = editingRecord.document_images || editingRecord.documentImages || editingRecord.document_image_url || editingRecord.documentImageUrl;
+        const rawDocs = editingRecord.documentImages;
         setAttachments(parseDocumentAttachments(rawDocs));
 
         if (editingRecord.prescriptions && editingRecord.prescriptions.length > 0 && editingRecord.prescriptions[0].medications) {
@@ -421,14 +409,14 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           const normalizedMeds: MedicationItem[] = rawMeds.map((m: any) => ({
             ...m,
             name: m.name || '',
-            quantity: m.quantity ?? m.total_quantity ?? '',
-            usage: m.usage ?? m.usage_instructions ?? '',
+            totalQuantity: m.totalQuantity ?? '',
+            usageInstructions: m.usageInstructions ?? '',
             dosage: m.dosage || '',
             frequency: m.frequency || 'Hàng ngày',
             timing: m.timing || { morning: true, noon: false, evening: true },
             instructions: m.instructions || 'after_meal',
-            startDate: m.startDate || m.start_date || examDateStr,
-            endDate: m.endDate || m.end_date,
+            startDate: m.startDate || examDateStr,
+            endDate: m.endDate,
             // Trạng thái nhắc lấy từ lịch nhắc thật (xem effect đồng bộ bên dưới)
             createReminder: false,
             reminderId: undefined,
@@ -443,27 +431,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           const loadedExpenses: MedicalExpenseInputItem[] = editingRecord.expenses.map((e: any) => ({
             id: String(e.id || Date.now() + Math.random()),
             category: e.category || 'Khám bệnh',
-            amount: Number(e.total_amount ?? e.amount ?? 0),
+            amount: Number(e.totalAmount ?? 0),
             notes: e.notes || undefined,
-            receiptUrl: e.receipt_url || e.receiptUrl || undefined,
+            receiptUrl: e.receiptUrl || undefined,
           }));
           setExpensesList(loadedExpenses);
-        } else if (editingRecord.expense) {
-          const e = editingRecord.expense;
-          const amt = Number(e.total_amount ?? e.totalAmount ?? e.amount ?? 0);
-          if (amt > 0) {
-            setExpensesList([
-              {
-                id: String(e.id || Date.now() + Math.random()),
-                category: e.category || 'Khám bệnh',
-                amount: amt,
-                notes: e.notes || undefined,
-                receiptUrl: e.receipt_url || undefined,
-              },
-            ]);
-          } else {
-            setExpensesList([]);
-          }
         } else {
           setExpensesList([]);
         }
@@ -505,7 +477,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           setVaccineLot(initialData.vaccine.lotNumber || '');
         }
         setLabResults(
-          (initialData.labResults || []).map((r) => ({ ...r, flag: computeLabFlag(r.value, r.referenceRange) }))
+          (initialData.labResults || []).map((r) => ({ ...r, flag: computeLabFlag(r.resultValue, r.referenceRange) }))
         );
         setAttachments(initialData.scannedImageUri ? [{ uri: initialData.scannedImageUri }] : []);
         setShowMoreDetails(Boolean(initialData.department || initialData.doctorName || initialData.visitVitals));
@@ -532,13 +504,13 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         if (initialData.medications && initialData.medications.length > 0) {
           const baseDate = parseLocalDate(initialData.dischargeDate) || parseLocalDate(initialData.examinationDate) || new Date();
           const mapped: MedicationItem[] = initialData.medications.map((m: any) => {
-            const schedule = deriveScheduleFromUsage(m.usage, m.quantity);
+            const schedule = deriveScheduleFromUsage(m.usageInstructions, m.totalQuantity);
             const endD = new Date(baseDate);
             if (schedule.days) endD.setDate(endD.getDate() + schedule.days - 1);
             return {
               name: m.name || '',
-              quantity: m.quantity || '',
-              usage: m.usage || '',
+              totalQuantity: m.totalQuantity || '',
+              usageInstructions: m.usageInstructions || '',
               dosage: 'Theo đơn',
               frequency: schedule.frequencyLabel,
               timing: schedule.timing,
@@ -627,22 +599,22 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       setOwnedMedReminderIds([]);
       return;
     }
-    const memberId = editingRecord.family_member_id || editingRecord.familyMemberId;
+    const memberId = editingRecord.familyMemberId;
     if (!memberId) return;
     let cancelled = false;
     const recordId = editingRecord.id;
-    const facility = String(editingRecord.medical_facility || editingRecord.medicalFacility || '').trim();
+    const facility = String(editingRecord.medicalFacility || '').trim();
     const initialNames: string[] = (editingRecord.prescriptions?.[0]?.medications || []).map((m: any) => m?.name || '');
     remindersService
       .getMemberReminders(memberId)
       .then((list) => {
         if (cancelled) return;
-        const medReminders = (list || []).filter((r) => r.reminder_type === 'medication');
-        const linked = medReminders.filter((r) => r.medical_record_id === recordId);
+        const medReminders = (list || []).filter((r) => r.reminderType === 'medication');
+        const linked = medReminders.filter((r) => r.medicalRecordId === recordId);
         // Lịch nhắc tạo trước khi có liên kết: nhận theo tên thuốc + nơi khám ghi trong ghi chú
         const legacy = facility
           ? medReminders.filter(
-              (r) => !r.medical_record_id && String(r.notes || '').includes(`Theo đơn khám bệnh tại ${facility}`)
+              (r) => !r.medicalRecordId && String(r.notes || '').includes(`Theo đơn khám bệnh tại ${facility}`)
             )
           : [];
         const used = new Set<string>();
@@ -664,15 +636,15 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             if (m.reminderId) return m;
             const r = queues.get(normalizeMedName(m.name || ''))?.shift();
             if (!r) return m;
-            const end = r.end_date ? String(r.end_date).slice(0, 10) : undefined;
+            const end = r.endDate ? String(r.endDate).slice(0, 10) : undefined;
             return {
               ...m,
               createReminder: true,
               reminderId: r.id,
-              reminderTimes: (r.reminder_times || []).map((t) => String(t).slice(0, 5)),
-              reminderFrequency: r.frequency_type,
-              customDays: r.custom_days || undefined,
-              startDate: r.start_date ? String(r.start_date).slice(0, 10) : m.startDate,
+              reminderTimes: (r.reminderTimes || []).map((t) => String(t).slice(0, 5)),
+              reminderFrequency: r.frequencyType,
+              customDays: r.customDays || undefined,
+              startDate: r.startDate ? String(r.startDate).slice(0, 10) : m.startDate,
               endDate: end,
               hasEndDate: Boolean(end),
               endDateDays: undefined,
@@ -903,7 +875,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         reminderTimes: !isCurrentlyActive
           ? (copy[index].reminderTimes && copy[index].reminderTimes.length > 0
             ? copy[index].reminderTimes
-            : deriveScheduleFromUsage(copy[index].usage, copy[index].quantity).reminderTimes)
+            : deriveScheduleFromUsage(copy[index].usageInstructions, copy[index].totalQuantity).reminderTimes)
           : copy[index].reminderTimes,
         reminderFrequency: copy[index].reminderFrequency || 'daily',
       };
@@ -941,8 +913,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
 
     return {
       name: medName.trim(),
-      quantity: medQuantity.trim(),
-      usage,
+      totalQuantity: medQuantity.trim(),
+      usageInstructions: usage,
       dosage: 'Theo đơn',
       frequency: derived && timesUntouched ? derived.frequencyLabel : freqLabel,
       timing: derived && timesUntouched ? derived.timing : {
@@ -1042,15 +1014,15 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       // Lịch nhắc (giờ uống, số ngày) được suy ra từ "cách dùng" + "tổng số lượng" để người dùng kiểm tra lại.
       const examDateStr = formatDateISO(examDateObj);
       const newMeds: MedicationItem[] = scanData.medications.map((m) => {
-        const schedule = deriveScheduleFromUsage(m.usage, m.quantity);
+        const schedule = deriveScheduleFromUsage(m.usageInstructions, m.totalQuantity);
         const days = schedule.days;
         const endD = new Date(examDateObj);
         if (days) endD.setDate(endD.getDate() + days - 1);
 
         return {
           name: m.name,
-          quantity: m.quantity || '',
-          usage: m.usage || '',
+          totalQuantity: m.totalQuantity || '',
+          usageInstructions: m.usageInstructions || '',
           dosage: 'Theo đơn',
           frequency: schedule.frequencyLabel,
           timing: schedule.timing,
@@ -1145,19 +1117,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     );
   };
 
-  const handleSelectMember = (item: MyFamilyItem) => {
-    setSelectedMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-    });
-    setActiveMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      familyId: item.family_id,
-      familyName: item.family_name,
-      role: item.role,
-      relationship: item.relationship,
-    });
+  const handleSelectMember = (item: FamilyMember) => {
+    setSelectedMember(item);
+    setActiveMember(item);
     setPickerModal(null);
   };
 
@@ -1237,11 +1199,11 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Lưu hồ sơ
   const handleSubmit = async () => {
     setFormError(null);
-    if (!selectedMember?.memberId) {
+    if (!selectedMember?.id) {
       setFormError('Vui lòng chọn thành viên nhận hồ sơ.');
       return;
     }
-    if (!canOperateMember(selectedMember.memberId)) {
+    if (!canOperateMember(selectedMember.id)) {
       setFormError('Chế độ chỉ xem: Bạn không có quyền thao tác trên hồ sơ của thành viên này.');
       return;
     }
@@ -1276,7 +1238,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       setFormError('Ngày hẹn tái khám phải sau ngày khám.');
       return;
     }
-    const cleanLabs = labResults.filter((r) => r.testName.trim() && r.value.trim());
+    const cleanLabs = labResults.filter((r) => r.testName.trim() && r.resultValue.trim());
     if (recordType === 'lab_test' && cleanLabs.length === 0 && !doctorConclusion.trim()) {
       setFormError('Vui lòng nhập ít nhất 1 chỉ số xét nghiệm hoặc kết luận.');
       return;
@@ -1328,7 +1290,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       }
 
       const payload = {
-        familyMemberId: selectedMember.memberId,
+        familyMemberId: selectedMember.id,
         medicalFacility: medicalFacility.trim(),
         recordType,
         reasonForVisit: effectiveReason,
@@ -1372,20 +1334,20 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
             prescriptionName: `Đơn thuốc ngày ${examDateStr}`,
             medications: finalMedications.map((m: any) => ({
               name: m.name,
-              quantity: (m.quantity || '').trim() || undefined,
-              usage: (m.usage || '').trim() || undefined,
+              totalQuantity: (m.totalQuantity || '').trim() || undefined,
+              usageInstructions: (m.usageInstructions || '').trim() || undefined,
               dosage: m.dosage || '',
               frequency: m.frequency || 'Hàng ngày',
               timing: m.timing || { morning: true, noon: false, evening: true },
               instructions: m.instructions || 'after_meal',
-              startDate: m.startDate || m.start_date || examDateStr,
-              endDate: m.endDate || m.end_date || null,
+              startDate: m.startDate || examDateStr,
+              endDate: m.endDate || null,
             })),
           }
           : undefined,
         expenses: finalExpenses.map((exp) => ({
           category: exp.category,
-          amount: exp.amount,
+          totalAmount: exp.amount,
           notes: exp.notes,
           receiptUrl: exp.receiptUrl,
         })),
@@ -1410,10 +1372,10 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         const wantsReminder = med.createReminder !== false;
         const rawTimes = med.reminderTimes && med.reminderTimes.length > 0 ? med.reminderTimes : ['08:00', '20:00'];
         const formattedTimes = rawTimes.map((t) => (t.length === 5 ? `${t}:00` : t));
-        const medStartStr = med.startDate || med.start_date || examDateStr;
+        const medStartStr = med.startDate || examDateStr;
         let calculatedEndDate: string | undefined = undefined;
-        if (med.endDate || med.end_date) {
-          calculatedEndDate = med.endDate || med.end_date;
+        if (med.endDate) {
+          calculatedEndDate = med.endDate;
         } else if (med.hasEndDate && med.endDateDays) {
           const sDate = new Date(medStartStr);
           const endD = new Date(sDate.getTime() + med.endDateDays * 24 * 60 * 60 * 1000);
@@ -1423,8 +1385,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           reminderType: 'medication' as const,
           title: `Nhắc uống thuốc: ${med.name}`,
           notes: [
-            med.usage ? `Cách dùng: ${med.usage}` : '',
-            med.quantity ? `Số lượng: ${med.quantity}` : '',
+            med.usageInstructions ? `Cách dùng: ${med.usageInstructions}` : '',
+            med.totalQuantity ? `Số lượng: ${med.totalQuantity}` : '',
             `Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
           ].filter(Boolean).join(' • '),
           frequencyType: med.reminderFrequency || 'daily',
@@ -1444,7 +1406,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           } else if (wantsReminder) {
             await remindersService.createReminder({
               ...reminderPayload,
-              familyMemberId: selectedMember.memberId,
+              familyMemberId: selectedMember.id,
               endDate: calculatedEndDate,
               enableNotification: med.enableNotification !== false,
               medicalRecordId: savedRecordId,
@@ -1750,19 +1712,19 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     <Text style={styles.fieldHint}>Chưa có chỉ số. Thêm nhanh từ danh sách hoặc nhập dòng mới.</Text>
                   )}
                   {labResults.map((r, idx) => {
-                    const flag = computeLabFlag(r.value, r.referenceRange);
-                    const update = (patch: Partial<LabResultItem>) =>
+                    const flag = computeLabFlag(r.resultValue, r.referenceRange);
+                    const update = (patch: Partial<LabResult>) =>
                       setLabResults((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
                     return (
                       <View key={idx} style={[styles.labRow, aiFilled.has('labs') && styles.aiFilledBox]}>
                         <TextInput style={[styles.labInput, { flex: 1.5 }]} value={r.testName} placeholder="Tên" placeholderTextColor="#A0AEC0" onChangeText={(v) => update({ testName: v })} />
                         <TextInput
                           style={[styles.labInput, { flex: 0.9 }, flag === 'high' || flag === 'low' ? styles.labValueAbnormal : null]}
-                          value={r.value}
+                          value={r.resultValue}
                           placeholder="0"
                           placeholderTextColor="#A0AEC0"
                           keyboardType="decimal-pad"
-                          onChangeText={(v) => update({ value: v })}
+                          onChangeText={(v) => update({ resultValue: v })}
                         />
                         <TextInput style={[styles.labInput, { flex: 0.8 }]} value={r.unit || ''} placeholder="ĐV" placeholderTextColor="#A0AEC0" onChangeText={(v) => update({ unit: v })} />
                         <TextInput style={[styles.labInput, { flex: 1.1 }]} value={r.referenceRange || ''} placeholder="3.9 - 6.4" placeholderTextColor="#A0AEC0" onChangeText={(v) => update({ referenceRange: v })} />
@@ -1782,7 +1744,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   <View style={styles.labActionsRow}>
                     <TouchableOpacity
                       style={styles.addTimeChip}
-                      onPress={() => setLabResults((prev) => [...prev, { testName: '', value: '', unit: '', referenceRange: '' }])}
+                      onPress={() => setLabResults((prev) => [...prev, { testName: '', resultValue: '', unit: '', referenceRange: '' }])}
                     >
                       <Text style={styles.addTimeChipText}>+ Dòng mới</Text>
                     </TouchableOpacity>
@@ -1802,7 +1764,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                                   key={test.testName}
                                   style={[styles.presetChip, added && styles.presetChipAdded]}
                                   disabled={added}
-                                  onPress={() => setLabResults((prev) => [...prev, { ...test, value: '' }])}
+                                  onPress={() => setLabResults((prev) => [...prev, { ...test, resultValue: '' }])}
                                 >
                                   <Text style={[styles.presetChipText, added && styles.presetChipTextAdded]}>
                                     {added ? <AppIcon name="check" /> : '+ '}
@@ -2117,9 +2079,9 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       <Text style={styles.medTitle}>{withIcons(med.name)}</Text>
                     </View>
                     <View style={styles.medDosageColumn}>
-                      {med.quantity ? <Text style={styles.medSub}>SL: {med.quantity}</Text> : null}
-                      {med.usage ? <Text style={styles.medSub}>{med.usage}</Text> : null}
-                      {!med.quantity && !med.usage ? <Text style={styles.medSub}>{med.dosage}</Text> : null}
+                      {med.totalQuantity ? <Text style={styles.medSub}>SL: {med.totalQuantity}</Text> : null}
+                      {med.usageInstructions ? <Text style={styles.medSub}>{med.usageInstructions}</Text> : null}
+                      {!med.totalQuantity && !med.usageInstructions ? <Text style={styles.medSub}>{med.dosage}</Text> : null}
                     </View>
                     <View style={styles.medReminderColumn}>
                         <TouchableOpacity
@@ -2190,8 +2152,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                               activeOpacity={0.7}
                             >
                               <Text style={styles.medReminderBadgeText}>
-                                {med.endDate || med.end_date
-                                  ? `Đến ${formatDateDisplay(parseLocalDate(med.endDate || med.end_date) || new Date())}`
+                                {med.endDate
+                                  ? `Đến ${formatDateDisplay(parseLocalDate(med.endDate) || new Date())}`
                                   : med.endDateDays
                                     ? `${med.endDateDays} ngày`
                                     : 'Liên tục'} ›
@@ -2798,22 +2760,22 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   {pickerModal === 'member' &&
                     operableFamilies.map((item) => (
                       <TouchableOpacity
-                        key={item.member_id}
+                        key={item.id}
                         style={[
                           styles.pickerOption,
-                          selectedMember?.memberId === item.member_id && styles.pickerOptionActive,
+                          selectedMember?.id === item.id && styles.pickerOptionActive,
                         ]}
                         onPress={() => handleSelectMember(item)}
                       >
                         <Text
                           style={[
                             styles.pickerOptionText,
-                            selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
+                            selectedMember?.id === item.id && styles.pickerOptionTextActive,
                           ]}
                         >
-                          <AppIcon name="account-outline" /> {item.display_name} ({item.relationship || item.role})
+                          <AppIcon name="account-outline" /> {item.displayName} ({item.relationship || item.role})
                         </Text>
-                        {selectedMember?.memberId === item.member_id && (
+                        {selectedMember?.id === item.id && (
                           <AppIcon name="check" style={styles.checkmark} standalone />
                         )}
                       </TouchableOpacity>
@@ -2909,8 +2871,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   {/* Medication End Date Picker */}
                   {pickerModal === 'medEndDate' && rowPickerTarget !== null && medications[rowPickerTarget] && (() => {
                     const rowMed = medications[rowPickerTarget];
-                    const rowStart = parseLocalDate(rowMed.startDate || rowMed.start_date) || medStartDate;
-                    const rowEnd = parseLocalDate(rowMed.endDate || rowMed.end_date);
+                    const rowStart = parseLocalDate(rowMed.startDate) || medStartDate;
+                    const rowEnd = parseLocalDate(rowMed.endDate);
                     const fallbackEnd = new Date(rowStart);
                     fallbackEnd.setDate(fallbackEnd.getDate() + 7);
                     return (
@@ -2918,7 +2880,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                         <TouchableOpacity
                           style={[styles.pickerOption, !rowEnd && styles.pickerOptionActive]}
                           onPress={() => {
-                            updateMedRow(rowPickerTarget, { endDate: undefined, end_date: undefined, hasEndDate: false, endDateDays: undefined });
+                            updateMedRow(rowPickerTarget, { endDate: undefined, hasEndDate: false, endDateDays: undefined });
                             setRowPickerTarget(null);
                             setPickerModal(null);
                           }}
@@ -2938,7 +2900,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                             }
                             updateMedRow(rowPickerTarget, {
                               endDate: dateStr,
-                              end_date: undefined,
                               hasEndDate: true,
                               endDateDays: undefined,
                             });

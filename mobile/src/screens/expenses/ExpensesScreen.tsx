@@ -72,7 +72,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
   const [listMode, setListMode] = useState<'visit' | 'item'>('visit');
   const [detail, setDetail] = useState<MedicalExpense | null>(null);
 
-  const targetScopeId = activeMember?.familyId || activeMember?.memberId;
+  const targetScopeId = activeMember?.familyId || activeMember?.id;
 
   const fetchData = useCallback(async () => {
     if (!targetScopeId) return;
@@ -99,14 +99,14 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
   const members = useMemo(
     () =>
       families.filter(
-        (f) => (f.family_id || null) === (activeMember?.familyId || null)
+        (f) => (f.familyId || null) === (activeMember?.familyId || null)
       ),
     [families, activeMember?.familyId]
   );
 
   const all = useMemo(() => {
     const list = stats?.allExpenses || [];
-    return memberFilter === 'all' ? list : list.filter((e) => e.family_member_id === memberFilter);
+    return memberFilter === 'all' ? list : list.filter((e) => e.familyMemberId === memberFilter);
   }, [stats?.allExpenses, memberFilter]);
 
   const flags = useMemo(() => detectExpenseFlags(all), [all]);
@@ -213,7 +213,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
           </Text>
           <Text style={styles.itemSub} numberOfLines={1}>
             {fmtVNDate(expenseDateKey(e))}
-            {memberFilter === 'all' && e.member_name ? ` · ${e.member_name}` : ''}
+            {memberFilter === 'all' && e.memberName ? ` · ${e.memberName}` : ''}
             {e.notes ? ` · ${e.notes}` : ''}
           </Text>
           {renderFlagBadge(e)}
@@ -223,7 +223,7 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
     );
   };
 
-  const detailRecordLabel = detail?.record_type ? RECORD_TYPE_LABEL[detail.record_type] || 'Bệnh án' : 'Bệnh án';
+  const detailRecordLabel = detail?.recordType ? RECORD_TYPE_LABEL[detail.recordType] || 'Bệnh án' : 'Bệnh án';
 
   return (
     <View style={styles.container}>
@@ -252,15 +252,15 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
           <>
             {/* Lọc theo thành viên */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-              {[{ member_id: 'all', display_name: 'Cả gia đình' }, ...members].map((m) => {
-                const on = memberFilter === m.member_id;
+              {[{ id: 'all', displayName: 'Cả gia đình' }, ...members].map((m) => {
+                const on = memberFilter === m.id;
                 return (
                   <TouchableOpacity
-                    key={m.member_id}
+                    key={m.id}
                     style={[styles.chip, on && styles.chipOn]}
-                    onPress={() => setMemberFilter(m.member_id)}
+                    onPress={() => setMemberFilter(m.id)}
                   >
-                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.display_name}</Text>
+                    <Text style={[styles.chipText, on && styles.chipTextOn]}>{m.displayName}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -484,10 +484,10 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
                   <View style={styles.detailTable}>
                     {[
                       ['Ngày chi', fmtVNDate(expenseDateKey(detail))],
-                      ['Thành viên', detail.member_name || ''],
-                      ['Tiền khám', Number(detail.consultation_fee) > 0 ? formatVND(Number(detail.consultation_fee)) : ''],
-                      ['Tiền xét nghiệm', Number(detail.lab_test_fee) > 0 ? formatVND(Number(detail.lab_test_fee)) : ''],
-                      ['Tiền thuốc', Number(detail.medicine_fee) > 0 ? formatVND(Number(detail.medicine_fee)) : ''],
+                      ['Thành viên', detail.memberName || ''],
+                      ['Tiền khám', Number(detail.consultationFee) > 0 ? formatVND(Number(detail.consultationFee)) : ''],
+                      ['Tiền xét nghiệm', Number(detail.labTestFee) > 0 ? formatVND(Number(detail.labTestFee)) : ''],
+                      ['Tiền thuốc', Number(detail.medicineFee) > 0 ? formatVND(Number(detail.medicineFee)) : ''],
                       ['Ghi chú', detail.notes || ''],
                     ]
                       .filter(([, v]) => v)
@@ -498,12 +498,12 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
                         </View>
                       ))}
                   </View>
-                  {detail.medical_record_id ? (
+                  {detail.medicalRecordId ? (
                     <TouchableOpacity
                       style={styles.recordLink}
                       onPress={() => {
-                        const rid = detail.medical_record_id as string;
-                        const mid = detail.family_member_id;
+                        const rid = detail.medicalRecordId as string;
+                        const mid = detail.familyMemberId;
                         setDetail(null);
                         onOpenRecord?.(rid, mid);
                       }}
@@ -511,19 +511,19 @@ export const ExpensesScreen: React.FC<ExpensesScreenProps> = ({ onClose, onOpenR
                       <AppIcon name="clipboard-text-outline" size={18} color="#4F46E5" standalone />
                       <View style={{ flex: 1 }}>
                         <Text style={styles.recordLinkTitle}>
-                          {detailRecordLabel}: {detail.record_diagnosis || detail.record_reason || 'Xem chi tiết'}
+                          {detailRecordLabel}: {detail.recordDiagnosis || detail.recordReason || 'Xem chi tiết'}
                         </Text>
                         <Text style={styles.itemSub}>
-                          {[detail.record_facility, fmtVNDate(detail.record_date)].filter(Boolean).join(' · ')}
+                          {[detail.recordFacility, fmtVNDate(detail.recordDate)].filter(Boolean).join(' · ')}
                         </Text>
                       </View>
                       <AppIcon name="chevron-right" size={20} color="#4F46E5" standalone />
                     </TouchableOpacity>
                   ) : null}
-                  {detail.receipt_url ? (
-                    <Image source={{ uri: detail.receipt_url }} style={styles.receipt} resizeMode="contain" />
+                  {detail.receiptUrl ? (
+                    <Image source={{ uri: detail.receiptUrl }} style={styles.receipt} resizeMode="contain" />
                   ) : null}
-                  {canOperateMember(detail.family_member_id) ? (
+                  {canOperateMember(detail.familyMemberId) ? (
                     <TouchableOpacity style={styles.deleteBtn} onPress={() => handleDelete(detail)}>
                       <Text style={styles.deleteBtnText}>Xóa khoản chi</Text>
                     </TouchableOpacity>

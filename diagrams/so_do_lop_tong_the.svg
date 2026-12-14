@@ -1,0 +1,476 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2940" height="2196" viewBox="0 0 2940 2196">
+  <defs>
+    <style>
+      .title { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 28px; font-weight: 700; fill: #111827; }
+      .cls-name { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 700; fill: #111827; }
+      .tbl-name { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 16px; font-weight: 700; fill: #111827; }
+      .attr { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; fill: #1f2937; }
+      .attr-ref { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 600; fill: #111827; }
+      .method { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; fill: #1f2937; }
+      .col-pk { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 700; fill: #111827; }
+      .col-fk { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; font-weight: 600; fill: #1e3a8a; }
+      .col { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; fill: #1f2937; }
+      .card { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 12.5px; font-weight: 700; fill: #111827; }
+      .role-lbl { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 11.5px; font-style: italic; fill: #374151; }
+      .legend { font-family: Segoe UI, Arial, Helvetica, sans-serif; font-size: 13px; fill: #374151; }
+    </style>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="1.5" dy="2" stdDeviation="2" flood-color="#000000" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="2940" height="2196" fill="#ffffff"/>
+  <text x="40" y="42" class="title">Mô hình lớp tổng thể (Class Diagram) – 18 lớp thực thể</text>
+  <rect x="30" y="58" width="2880" height="2108" fill="#ffffff" stroke="#111827" stroke-width="2"/>
+
+<polyline points="305.0,406.5 305.0,358.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="305.0,406.5 300.625,399.5 305.0,392.5 309.375,399.5" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="312.0" y="376.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="315.0" y="388.5" text-anchor="start" class="card">1</text>
+<rect x="312.0" y="362.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="315.0" y="374.5" text-anchor="start" class="card">0..*</text>
+<polyline points="305.0,1146.5 305.0,1194.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="312.0" y="1150.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="315.0" y="1162.5" text-anchor="start" class="card">1</text>
+<rect x="312.0" y="1174.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="315.0" y="1186.5" text-anchor="start" class="card">0..*</text>
+<polyline points="520,517.5 560,517.5 560,335.56 650,335.56" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="529.0" y="498.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="532.0" y="510.5" text-anchor="start" class="card">0..1</text>
+<rect x="604.2" y="316.6" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="638.0" y="328.6" text-anchor="end" class="card">0..1</text>
+<polyline points="520,613.7 590,613.7 590,439.16 650,439.16" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="529.0" y="594.7" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="532.0" y="606.7" text-anchor="start" class="card">0..1</text>
+<rect x="604.2" y="420.2" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="638.0" y="432.2" text-anchor="end" class="card">0..*</text>
+<polyline points="520,1285.15 620,1285.15 620,553.12 650,553.12" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="529.0" y="1266.2" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="532.0" y="1278.2" text-anchor="start" class="card">0..1</text>
+<rect x="604.2" y="534.1" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="638.0" y="546.1" text-anchor="end" class="card">1..*</text>
+<polyline points="520,1013.3 575,1013.3 575,897.675 650,897.675" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="529.0" y="994.3" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="532.0" y="1006.3" text-anchor="start" class="card">1</text>
+<rect x="604.2" y="878.7" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="638.0" y="890.7" text-anchor="end" class="card">0..*</text>
+<polyline points="880.0,636.0 880.0,684.0" fill="none" stroke="#0f172a" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="887.0" y="640.0" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="890.0" y="652.0" text-anchor="start" class="card">1</text>
+<rect x="887.0" y="664.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="890.0" y="676.0" text-anchor="start" class="card">0..*</text>
+<polyline points="1110,231.95999999999998 1150,231.95999999999998 1150,320.02 1240,320.02" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="1119.0" y="213.0" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1122.0" y="225.0" text-anchor="start" class="card">1</text>
+<rect x="1194.2" y="301.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1228.0" y="313.0" text-anchor="end" class="card">0..*</text>
+<polyline points="1110,418.44 1180,418.44 1180,739.5 1240,739.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="1119.0" y="399.4" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1122.0" y="411.4" text-anchor="start" class="card">1</text>
+<rect x="1194.2" y="720.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1228.0" y="732.5" text-anchor="end" class="card">0..*</text>
+<polyline points="1110,769.47 1155,769.47 1155,913.4 1240,913.4" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="1119.0" y="750.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1122.0" y="762.5" text-anchor="start" class="card">0..1</text>
+<rect x="1194.2" y="894.4" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1228.0" y="906.4" text-anchor="end" class="card">0..*</text>
+<polyline points="1110,940.41 1185,940.41 1185,1203.75 1240,1203.75" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="1110,940.41 1117.0,936.035 1124,940.41 1117.0,944.785" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="1127.0" y="921.4" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1130.0" y="933.4" text-anchor="start" class="card">1</text>
+<rect x="1194.2" y="1184.8" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1228.0" y="1196.8" text-anchor="end" class="card">0..*</text>
+<polyline points="1110,1111.35 1210,1111.35 1210,1501.5 1240,1501.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="1110,1111.35 1117.0,1106.975 1124,1111.35 1117.0,1115.725" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="1127.0" y="1092.3" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1130.0" y="1104.3" text-anchor="start" class="card">1</text>
+<rect x="1194.2" y="1482.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1228.0" y="1494.5" text-anchor="end" class="card">0..*</text>
+<polyline points="1460.0,1612.5 1460.0,1660.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="1460.0,1612.5 1455.625,1619.5 1460.0,1626.5 1464.375,1619.5" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="1467.0" y="1624.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1470.0" y="1636.5" text-anchor="start" class="card">1</text>
+<rect x="1467.0" y="1640.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1470.0" y="1652.5" text-anchor="start" class="card">0..*</text>
+<polyline points="811.0,118 811.0,80 1977.5,80 1977.5,118" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="818.0" y="98.0" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="821.0" y="110.0" text-anchor="start" class="card">1</text>
+<rect x="1984.5" y="98.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1987.5" y="110.0" text-anchor="start" class="card">0..*</text>
+<polyline points="949.0,118 949.0,96 1745,96 1745,970.65 1820,970.65" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="956.0" y="98.0" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="959.0" y="110.0" text-anchor="start" class="card">1</text>
+<rect x="1774.2" y="951.6" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1808.0" y="963.6" text-anchor="end" class="card">0..*</text>
+<polyline points="1041.0,118 1041.0,68 2621.5,68 2621.5,118" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="1048.0" y="98.0" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1051.0" y="110.0" text-anchor="start" class="card">1</text>
+<rect x="2628.5" y="98.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2631.5" y="110.0" text-anchor="start" class="card">0..*</text>
+<polyline points="788.0,1294.5 788.0,2056.5 1715,2056.5 1715,424.36 1820,424.36" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="795.0" y="1298.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="798.0" y="1310.5" text-anchor="start" class="card">0..1</text>
+<rect x="1774.2" y="405.4" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1808.0" y="417.4" text-anchor="end" class="card">0..*</text>
+<polyline points="972.0,1294.5 972.0,2083.5 2340,2083.5 2340,536.47 2410,536.47" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="979.0" y="1298.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="982.0" y="1310.5" text-anchor="start" class="card">0..1</text>
+<rect x="2364.2" y="517.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2398.0" y="529.5" text-anchor="end" class="card">0..*</text>
+<polyline points="2045.0,543.5 2045.0,591.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="2045.0,543.5 2040.625,550.5 2045.0,557.5 2049.375,550.5" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="2052.0" y="555.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="567.5" text-anchor="start" class="card">1</text>
+<rect x="2052.0" y="571.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="583.5" text-anchor="start" class="card">0..*</text>
+<polyline points="2045.0,1268.5 2045.0,1316.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="2045.0,1268.5 2040.625,1275.5 2045.0,1282.5 2049.375,1275.5" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="2052.0" y="1280.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="1292.5" text-anchor="start" class="card">1</text>
+<rect x="2052.0" y="1296.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="1308.5" text-anchor="start" class="card">0..*</text>
+<polyline points="2045.0,1594.0 2045.0,1642.0" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="2052.0" y="1598.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="1610.0" text-anchor="start" class="card">0..1</text>
+<rect x="2052.0" y="1622.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2055.0" y="1634.0" text-anchor="start" class="card">0..*</text>
+<polyline points="2270,1140.85 2308,1140.85 2308,1771.5 2270,1771.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<polygon points="2270,1140.85 2277.0,1136.475 2284,1140.85 2277.0,1145.225" fill="#111827" stroke="#111827" stroke-width="1.6"/>
+<rect x="2287.0" y="1121.8" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2290.0" y="1133.8" text-anchor="start" class="card">1</text>
+<rect x="2279.0" y="1752.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2282.0" y="1764.5" text-anchor="start" class="card">0..*</text>
+<polyline points="2645.0,702.5 2645.0,654.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="2652.0" y="682.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2655.0" y="694.5" text-anchor="start" class="card">0..1</text>
+<rect x="2652.0" y="658.5" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2655.0" y="670.5" text-anchor="start" class="card">0..*</text>
+<polyline points="2645.0,1220.5 2645.0,1268.5" fill="none" stroke="#1f2937" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="2652.0" y="1224.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2655.0" y="1236.5" text-anchor="start" class="card">*</text>
+<rect x="2652.0" y="1248.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="2655.0" y="1260.5" text-anchor="start" class="card">*</text>
+<polyline points="90,517.5 46,517.5 46,68 1460.0,68 1460.0,118" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="59.0" y="498.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="78.0" y="510.5" text-anchor="end" class="card">1</text>
+<rect x="1467.0" y="98.0" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1470.0" y="110.0" text-anchor="start" class="card">0..*</text>
+<polyline points="90,1013.3 46,1013.3 46,2110.5 1775,2110.5 1775,483.93 1820,483.93" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="59.0" y="994.3" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="78.0" y="1006.3" text-anchor="end" class="card">1</text>
+<rect x="1774.2" y="464.9" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1808.0" y="476.9" text-anchor="end" class="card">0..*</text>
+<polyline points="90,1072.5 56,1072.5 56,2137.5 1795,2137.5 1795,1149.3600000000001 1820,1149.3600000000001" fill="none" stroke="#475569" stroke-width="1.6" stroke-linejoin="round"/>
+<rect x="59.0" y="1053.5" width="22.0" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="78.0" y="1065.5" text-anchor="end" class="card">1</text>
+<rect x="1774.2" y="1130.4" width="36.8" height="15" rx="2" fill="#ffffff" fill-opacity="0.9"/><text x="1808.0" y="1142.4" text-anchor="end" class="card">0..*</text>
+<g filter="url(#shadow)"><rect x="90" y="118" width="430" height="240.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="90" y="118" width="430" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="305.0" y="141" text-anchor="middle" class="cls-name">AIConversation</text>
+<line x1="90" y1="283.0" x2="520" y2="283.0" stroke="#111827" stroke-width="1.5"/>
+<text x="102" y="175.0" class="attr">- id: String {id}</text>
+<text x="102" y="193.5" class="attr-ref">- user: User</text>
+<text x="102" y="212.0" class="attr">- role: ChatRole</text>
+<text x="102" y="230.5" class="attr">- content: String</text>
+<text x="102" y="249.0" class="attr">- intent: String</text>
+<text x="102" y="267.5" class="attr">- createdAt: DateTime</text>
+<text x="102" y="306.0" class="method">+ AIConversation()</text>
+<text x="102" y="324.5" class="method">+ saveTurn(userId, q, a, intent): void</text>
+<text x="102" y="343.0" class="method">+ findRecent(userId, count): List&lt;AIConversation&gt;</text>
+<g filter="url(#shadow)"><rect x="90" y="406.5" width="430" height="740.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="90" y="406.5" width="430" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="305.0" y="429.5" text-anchor="middle" class="cls-name">User</text>
+<line x1="90" y1="1015.5" x2="520" y2="1015.5" stroke="#111827" stroke-width="1.5"/>
+<text x="102" y="463.5" class="attr">- id: String {id}</text>
+<text x="102" y="482.0" class="attr">- fullName: String</text>
+<text x="102" y="500.5" class="attr">- email: String {unique}</text>
+<text x="102" y="519.0" class="attr">- phone: String {unique}</text>
+<text x="102" y="537.5" class="attr">- passwordHash: String</text>
+<text x="102" y="556.0" class="attr">- dateOfBirth: Date</text>
+<text x="102" y="574.5" class="attr">- gender: String</text>
+<text x="102" y="593.0" class="attr">- bloodType: String</text>
+<text x="102" y="611.5" class="attr">- height: double</text>
+<text x="102" y="630.0" class="attr">- weight: double</text>
+<text x="102" y="648.5" class="attr">- allergies: String</text>
+<text x="102" y="667.0" class="attr">- underlyingConditions: String</text>
+<text x="102" y="685.5" class="attr">- emergencyPhone: String</text>
+<text x="102" y="704.0" class="attr">- emergencyContactName: String</text>
+<text x="102" y="722.5" class="attr">- avatarUrl: String</text>
+<text x="102" y="741.0" class="attr">- otpCode: String</text>
+<text x="102" y="759.5" class="attr">- otpExpiresAt: DateTime</text>
+<text x="102" y="778.0" class="attr">- isVerified: boolean</text>
+<text x="102" y="796.5" class="attr">- isDeleted: boolean</text>
+<text x="102" y="815.0" class="attr">- deletedAt: DateTime</text>
+<text x="102" y="833.5" class="attr">- createdAt: DateTime</text>
+<text x="102" y="852.0" class="attr">- updatedAt: DateTime</text>
+<text x="102" y="870.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="102" y="889.0" class="attr-ref">- createdFamilies: List&lt;Family&gt;</text>
+<text x="102" y="907.5" class="attr-ref">- managedMembers: List&lt;FamilyMember&gt;</text>
+<text x="102" y="926.0" class="attr-ref">- aiConversations: List&lt;AIConversation&gt;</text>
+<text x="102" y="944.5" class="attr-ref">- recordedMedicalRecords: List&lt;MedicalRecord&gt;</text>
+<text x="102" y="963.0" class="attr-ref">- recordedVitalSigns: List&lt;VitalSign&gt;</text>
+<text x="102" y="981.5" class="attr-ref">- createdReminders: List&lt;Reminder&gt;</text>
+<text x="102" y="1000.0" class="attr-ref">- createdRoadmaps: List&lt;TreatmentRoadmap&gt;</text>
+<text x="102" y="1038.5" class="method">+ User()</text>
+<text x="102" y="1057.0" class="method">+ create(input): User</text>
+<text x="102" y="1075.5" class="method">+ findByAccount(account): User</text>
+<text x="102" y="1094.0" class="method">+ checkPassword(password): boolean</text>
+<text x="102" y="1112.5" class="method">+ updateProfile(id, input): User</text>
+<text x="102" y="1131.0" class="method">+ getMedicalId(): MedicalId</text>
+<g filter="url(#shadow)"><rect x="90" y="1194.5" width="430" height="259.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="90" y="1194.5" width="430" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="305.0" y="1217.5" text-anchor="middle" class="cls-name">Family</text>
+<line x1="90" y1="1359.5" x2="520" y2="1359.5" stroke="#111827" stroke-width="1.5"/>
+<text x="102" y="1251.5" class="attr">- id: String {id}</text>
+<text x="102" y="1270.0" class="attr">- name: String</text>
+<text x="102" y="1288.5" class="attr">- inviteCode: String {unique}</text>
+<text x="102" y="1307.0" class="attr-ref">- creator: User</text>
+<text x="102" y="1325.5" class="attr-ref">- members: List&lt;FamilyMember&gt;</text>
+<text x="102" y="1344.0" class="attr">- createdAt: DateTime</text>
+<text x="102" y="1382.5" class="method">+ Family()</text>
+<text x="102" y="1401.0" class="method">+ create(name, createdBy): Family</text>
+<text x="102" y="1419.5" class="method">+ findByInviteCode(code): Family</text>
+<text x="102" y="1438.0" class="method">+ dissolve(id): void</text>
+<g filter="url(#shadow)"><rect x="650" y="118" width="460" height="518.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="650" y="118" width="460" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="880.0" y="141" text-anchor="middle" class="cls-name">FamilyMember</text>
+<line x1="650" y1="505.0" x2="1110" y2="505.0" stroke="#111827" stroke-width="1.5"/>
+<text x="662" y="175.0" class="attr">- id: String {id}</text>
+<text x="662" y="193.5" class="attr-ref">- family: Family</text>
+<text x="662" y="212.0" class="attr-ref">- user: User</text>
+<text x="662" y="230.5" class="attr-ref">- manager: User</text>
+<text x="662" y="249.0" class="attr">- managerIds: List&lt;String&gt;</text>
+<text x="662" y="267.5" class="attr">- displayName: String</text>
+<text x="662" y="286.0" class="attr">- role: FamilyRole</text>
+<text x="662" y="304.5" class="attr">- isDependent: boolean</text>
+<text x="662" y="323.0" class="attr">- relationship: String</text>
+<text x="662" y="341.5" class="attr">- dateOfBirth: Date</text>
+<text x="662" y="360.0" class="attr">- vaccineHiddenDiseases: List&lt;String&gt;</text>
+<text x="662" y="378.5" class="attr">- joinedAt: DateTime</text>
+<text x="662" y="397.0" class="attr-ref">- medicalRecords: List&lt;MedicalRecord&gt;</text>
+<text x="662" y="415.5" class="attr-ref">- medicalExpenses: List&lt;MedicalExpense&gt;</text>
+<text x="662" y="434.0" class="attr-ref">- vitalSigns: List&lt;VitalSign&gt;</text>
+<text x="662" y="452.5" class="attr-ref">- reminders: List&lt;Reminder&gt;</text>
+<text x="662" y="471.0" class="attr-ref">- treatmentRoadmaps: List&lt;TreatmentRoadmap&gt;</text>
+<text x="662" y="489.5" class="attr-ref">- vaccineSchedules: List&lt;VaccineSchedule&gt;</text>
+<text x="662" y="528.0" class="method">+ FamilyMember()</text>
+<text x="662" y="546.5" class="method">+ joinFamily(input): FamilyMember</text>
+<text x="662" y="565.0" class="method">+ createDependent(input): FamilyMember</text>
+<text x="662" y="583.5" class="method">+ updateProfile(id, input): FamilyMember</text>
+<text x="662" y="602.0" class="method">+ setRole(id, role): void</text>
+<text x="662" y="620.5" class="method">+ checkOperationPermission(uId, mId): boolean</text>
+<g filter="url(#shadow)"><rect x="650" y="684.0" width="460" height="610.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="650" y="684.0" width="460" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="880.0" y="707.0" text-anchor="middle" class="cls-name">MedicalRecord</text>
+<line x1="650" y1="1182.0" x2="1110" y2="1182.0" stroke="#111827" stroke-width="1.5"/>
+<text x="662" y="741.0" class="attr">- id: String {id}</text>
+<text x="662" y="759.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="662" y="778.0" class="attr-ref">- recorder: User</text>
+<text x="662" y="796.5" class="attr">- medicalFacility: String</text>
+<text x="662" y="815.0" class="attr">- recordType: RecordType</text>
+<text x="662" y="833.5" class="attr">- department: String</text>
+<text x="662" y="852.0" class="attr">- doctorName: String</text>
+<text x="662" y="870.5" class="attr">- reasonForVisit: String</text>
+<text x="662" y="889.0" class="attr">- preliminaryDiagnosis: String</text>
+<text x="662" y="907.5" class="attr">- icdCode: String</text>
+<text x="662" y="926.0" class="attr">- doctorConclusion: String</text>
+<text x="662" y="944.5" class="attr">- documentImages: List&lt;DocumentImage&gt;</text>
+<text x="662" y="963.0" class="attr">- examinationDate: Date</text>
+<text x="662" y="981.5" class="attr">- followUpDate: Date</text>
+<text x="662" y="1000.0" class="attr">- admissionDate: Date</text>
+<text x="662" y="1018.5" class="attr">- dischargeDate: Date</text>
+<text x="662" y="1037.0" class="attr">- details: RecordDetails</text>
+<text x="662" y="1055.5" class="attr">- createdAt: DateTime</text>
+<text x="662" y="1074.0" class="attr">- updatedAt: DateTime</text>
+<text x="662" y="1092.5" class="attr-ref">- labResults: List&lt;LabResult&gt;</text>
+<text x="662" y="1111.0" class="attr-ref">- prescriptions: List&lt;Prescription&gt;</text>
+<text x="662" y="1129.5" class="attr-ref">- expenses: List&lt;MedicalExpense&gt;</text>
+<text x="662" y="1148.0" class="attr-ref">- reminders: List&lt;Reminder&gt;</text>
+<text x="662" y="1166.5" class="attr-ref">- vaccineSchedules: List&lt;VaccineSchedule&gt;</text>
+<text x="662" y="1205.0" class="method">+ MedicalRecord()</text>
+<text x="662" y="1223.5" class="method">+ create(input, recordedBy): MedicalRecord</text>
+<text x="662" y="1242.0" class="method">+ update(id, input, updatedBy): MedicalRecord</text>
+<text x="662" y="1260.5" class="method">+ delete(id): boolean</text>
+<text x="662" y="1279.0" class="method">+ scanDocument(image): Json</text>
+<g filter="url(#shadow)"><rect x="1240" y="118" width="440" height="481.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1240" y="118" width="440" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="1460.0" y="141" text-anchor="middle" class="cls-name">VitalSign</text>
+<line x1="1240" y1="505.0" x2="1680" y2="505.0" stroke="#111827" stroke-width="1.5"/>
+<text x="1252" y="175.0" class="attr">- id: String {id}</text>
+<text x="1252" y="193.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="1252" y="212.0" class="attr-ref">- recorder: User</text>
+<text x="1252" y="230.5" class="attr">- systolicBp: int</text>
+<text x="1252" y="249.0" class="attr">- diastolicBp: int</text>
+<text x="1252" y="267.5" class="attr">- bloodGlucose: double</text>
+<text x="1252" y="286.0" class="attr">- glucoseState: GlucoseState</text>
+<text x="1252" y="304.5" class="attr">- heartRate: int</text>
+<text x="1252" y="323.0" class="attr">- temperature: double</text>
+<text x="1252" y="341.5" class="attr">- spo2: int</text>
+<text x="1252" y="360.0" class="attr">- height: double</text>
+<text x="1252" y="378.5" class="attr">- weight: double</text>
+<text x="1252" y="397.0" class="attr">- bmi: double</text>
+<text x="1252" y="415.5" class="attr">- customVitalName: String</text>
+<text x="1252" y="434.0" class="attr">- customVitalValue: String</text>
+<text x="1252" y="452.5" class="attr">- warningLevel: WarningLevel</text>
+<text x="1252" y="471.0" class="attr">- notes: String</text>
+<text x="1252" y="489.5" class="attr">- measuredAt: DateTime</text>
+<text x="1252" y="528.0" class="method">+ VitalSign()</text>
+<text x="1252" y="546.5" class="method">+ create(input, recordedBy): VitalSign</text>
+<text x="1252" y="565.0" class="method">+ calculateBmi(height, weight): double</text>
+<text x="1252" y="583.5" class="method">+ assessWarningLevel(input): WarningLevel</text>
+<g filter="url(#shadow)"><rect x="1240" y="647.0" width="440" height="370.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1240" y="647.0" width="440" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="1460.0" y="670.0" text-anchor="middle" class="cls-name">MedicalExpense</text>
+<line x1="1240" y1="941.5" x2="1680" y2="941.5" stroke="#111827" stroke-width="1.5"/>
+<text x="1252" y="704.0" class="attr">- id: String {id}</text>
+<text x="1252" y="722.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="1252" y="741.0" class="attr-ref">- medicalRecord: MedicalRecord</text>
+<text x="1252" y="759.5" class="attr">- category: ExpenseCategory</text>
+<text x="1252" y="778.0" class="attr">- consultationFee: double</text>
+<text x="1252" y="796.5" class="attr">- labTestFee: double</text>
+<text x="1252" y="815.0" class="attr">- medicineFee: double</text>
+<text x="1252" y="833.5" class="attr">- insuranceCovered: double</text>
+<text x="1252" y="852.0" class="attr">- totalAmount: double</text>
+<text x="1252" y="870.5" class="attr">- expenseDate: Date</text>
+<text x="1252" y="889.0" class="attr">- notes: String</text>
+<text x="1252" y="907.5" class="attr">- receiptUrl: String</text>
+<text x="1252" y="926.0" class="attr">- createdAt: DateTime</text>
+<text x="1252" y="964.5" class="method">+ MedicalExpense()</text>
+<text x="1252" y="983.0" class="method">+ create(input): MedicalExpense</text>
+<text x="1252" y="1001.5" class="method">+ totalsByFamily(familyId): ExpenseTotals</text>
+<g filter="url(#shadow)"><rect x="1240" y="1065.0" width="440" height="277.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1240" y="1065.0" width="440" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="1460.0" y="1088.0" text-anchor="middle" class="cls-name">LabResult</text>
+<line x1="1240" y1="1285.5" x2="1680" y2="1285.5" stroke="#111827" stroke-width="1.5"/>
+<text x="1252" y="1122.0" class="attr">- id: String {id}</text>
+<text x="1252" y="1140.5" class="attr-ref">- medicalRecord: MedicalRecord</text>
+<text x="1252" y="1159.0" class="attr">- testName: String</text>
+<text x="1252" y="1177.5" class="attr">- resultValue: String</text>
+<text x="1252" y="1196.0" class="attr">- unit: String</text>
+<text x="1252" y="1214.5" class="attr">- referenceRange: String</text>
+<text x="1252" y="1233.0" class="attr">- flag: LabFlag</text>
+<text x="1252" y="1251.5" class="attr">- sortOrder: int</text>
+<text x="1252" y="1270.0" class="attr">- createdAt: DateTime</text>
+<text x="1252" y="1308.5" class="method">+ LabResult()</text>
+<text x="1252" y="1327.0" class="method">+ replaceForRecord(recordId, items): void</text>
+<g filter="url(#shadow)"><rect x="1240" y="1390.5" width="440" height="222.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1240" y="1390.5" width="440" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="1460.0" y="1413.5" text-anchor="middle" class="cls-name">Prescription</text>
+<line x1="1240" y1="1537.0" x2="1680" y2="1537.0" stroke="#111827" stroke-width="1.5"/>
+<text x="1252" y="1447.5" class="attr">- id: String {id}</text>
+<text x="1252" y="1466.0" class="attr-ref">- medicalRecord: MedicalRecord</text>
+<text x="1252" y="1484.5" class="attr">- prescriptionName: String</text>
+<text x="1252" y="1503.0" class="attr-ref">- medications: List&lt;Medication&gt;</text>
+<text x="1252" y="1521.5" class="attr">- createdAt: DateTime</text>
+<text x="1252" y="1560.0" class="method">+ Prescription()</text>
+<text x="1252" y="1578.5" class="method">+ create(recordId, input): Prescription</text>
+<text x="1252" y="1597.0" class="method">+ deleteByRecord(recordId): void</text>
+<g filter="url(#shadow)"><rect x="1240" y="1660.5" width="440" height="333.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1240" y="1660.5" width="440" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="1460.0" y="1683.5" text-anchor="middle" class="cls-name">Medication</text>
+<line x1="1240" y1="1918.0" x2="1680" y2="1918.0" stroke="#111827" stroke-width="1.5"/>
+<text x="1252" y="1717.5" class="attr">- id: String {id}</text>
+<text x="1252" y="1736.0" class="attr-ref">- prescription: Prescription</text>
+<text x="1252" y="1754.5" class="attr">- name: String</text>
+<text x="1252" y="1773.0" class="attr">- dosage: String</text>
+<text x="1252" y="1791.5" class="attr">- frequency: String</text>
+<text x="1252" y="1810.0" class="attr">- timing: MedicationTiming</text>
+<text x="1252" y="1828.5" class="attr">- instructions: MedicationInstruction</text>
+<text x="1252" y="1847.0" class="attr">- totalQuantity: String</text>
+<text x="1252" y="1865.5" class="attr">- usageInstructions: String</text>
+<text x="1252" y="1884.0" class="attr">- startDate: Date</text>
+<text x="1252" y="1902.5" class="attr">- endDate: Date</text>
+<text x="1252" y="1941.0" class="method">+ Medication()</text>
+<text x="1252" y="1959.5" class="method">+ create(prescriptionId, input): Medication</text>
+<text x="1252" y="1978.0" class="method">+ findRecentByMember(memberId): List&lt;Medication&gt;</text>
+<g filter="url(#shadow)"><rect x="1820" y="118" width="450" height="425.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1820" y="118" width="450" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2045.0" y="141" text-anchor="middle" class="cls-name">Reminder</text>
+<line x1="1820" y1="449.5" x2="2270" y2="449.5" stroke="#111827" stroke-width="1.5"/>
+<text x="1832" y="175.0" class="attr">- id: String {id}</text>
+<text x="1832" y="193.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="1832" y="212.0" class="attr-ref">- creator: User</text>
+<text x="1832" y="230.5" class="attr-ref">- medicalRecord: MedicalRecord</text>
+<text x="1832" y="249.0" class="attr">- reminderType: ReminderType</text>
+<text x="1832" y="267.5" class="attr">- title: String</text>
+<text x="1832" y="286.0" class="attr">- notes: String</text>
+<text x="1832" y="304.5" class="attr">- frequencyType: FrequencyType</text>
+<text x="1832" y="323.0" class="attr">- reminderTimes: List&lt;Time&gt;</text>
+<text x="1832" y="341.5" class="attr">- customDays: List&lt;int&gt;</text>
+<text x="1832" y="360.0" class="attr">- startDate: Date</text>
+<text x="1832" y="378.5" class="attr">- endDate: Date</text>
+<text x="1832" y="397.0" class="attr">- isActive: boolean</text>
+<text x="1832" y="415.5" class="attr">- createdAt: DateTime</text>
+<text x="1832" y="434.0" class="attr-ref">- recentLogs: List&lt;ReminderLog&gt;</text>
+<text x="1832" y="472.5" class="method">+ Reminder()</text>
+<text x="1832" y="491.0" class="method">+ create(input, createdBy): Reminder</text>
+<text x="1832" y="509.5" class="method">+ update(id, input): Reminder</text>
+<text x="1832" y="528.0" class="method">+ delete(id): void</text>
+<g filter="url(#shadow)"><rect x="1820" y="591.5" width="450" height="203.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1820" y="591.5" width="450" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2045.0" y="614.5" text-anchor="middle" class="cls-name">ReminderLog</text>
+<line x1="1820" y1="738.0" x2="2270" y2="738.0" stroke="#111827" stroke-width="1.5"/>
+<text x="1832" y="648.5" class="attr">- id: String {id}</text>
+<text x="1832" y="667.0" class="attr-ref">- reminder: Reminder</text>
+<text x="1832" y="685.5" class="attr">- scheduledTime: DateTime</text>
+<text x="1832" y="704.0" class="attr">- status: ReminderLogStatus</text>
+<text x="1832" y="722.5" class="attr">- actionTime: DateTime</text>
+<text x="1832" y="761.0" class="method">+ ReminderLog()</text>
+<text x="1832" y="779.5" class="method">+ record(reminderId, time, status): ReminderLog</text>
+<g filter="url(#shadow)"><rect x="1820" y="843.0" width="450" height="425.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1820" y="843.0" width="450" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2045.0" y="866.0" text-anchor="middle" class="cls-name">TreatmentRoadmap</text>
+<line x1="1820" y1="1174.5" x2="2270" y2="1174.5" stroke="#111827" stroke-width="1.5"/>
+<text x="1832" y="900.0" class="attr">- id: String {id}</text>
+<text x="1832" y="918.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="1832" y="937.0" class="attr-ref">- creator: User</text>
+<text x="1832" y="955.5" class="attr">- title: String</text>
+<text x="1832" y="974.0" class="attr">- diagnosis: String</text>
+<text x="1832" y="992.5" class="attr">- startDate: Date</text>
+<text x="1832" y="1011.0" class="attr">- endDate: Date</text>
+<text x="1832" y="1029.5" class="attr">- cycleDaysOn: int</text>
+<text x="1832" y="1048.0" class="attr">- cycleDaysOff: int</text>
+<text x="1832" y="1066.5" class="attr">- status: RoadmapStatus</text>
+<text x="1832" y="1085.0" class="attr">- notes: String</text>
+<text x="1832" y="1103.5" class="attr">- createdAt: DateTime</text>
+<text x="1832" y="1122.0" class="attr">- updatedAt: DateTime</text>
+<text x="1832" y="1140.5" class="attr-ref">- medications: List&lt;TreatmentMedication&gt;</text>
+<text x="1832" y="1159.0" class="attr-ref">- doseLogs: List&lt;TreatmentDoseLog&gt;</text>
+<text x="1832" y="1197.5" class="method">+ TreatmentRoadmap()</text>
+<text x="1832" y="1216.0" class="method">+ createForMembers(ids, input, by): List&lt;TreatmentRoadmap&gt;</text>
+<text x="1832" y="1234.5" class="method">+ computeCycleStatus(now): CycleStatus</text>
+<text x="1832" y="1253.0" class="method">+ computeProgress(now): int</text>
+<g filter="url(#shadow)"><rect x="1820" y="1316.5" width="450" height="277.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1820" y="1316.5" width="450" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2045.0" y="1339.5" text-anchor="middle" class="cls-name">TreatmentMedication</text>
+<line x1="1820" y1="1537.0" x2="2270" y2="1537.0" stroke="#111827" stroke-width="1.5"/>
+<text x="1832" y="1373.5" class="attr">- id: String {id}</text>
+<text x="1832" y="1392.0" class="attr-ref">- roadmap: TreatmentRoadmap</text>
+<text x="1832" y="1410.5" class="attr">- name: String</text>
+<text x="1832" y="1429.0" class="attr">- dosage: String</text>
+<text x="1832" y="1447.5" class="attr">- timing: DoseTiming</text>
+<text x="1832" y="1466.0" class="attr">- instructions: String</text>
+<text x="1832" y="1484.5" class="attr">- advanceAlertMinutes: int</text>
+<text x="1832" y="1503.0" class="attr">- createdAt: DateTime</text>
+<text x="1832" y="1521.5" class="attr-ref">- doseLogs: List&lt;TreatmentDoseLog&gt;</text>
+<text x="1832" y="1560.0" class="method">+ TreatmentMedication()</text>
+<text x="1832" y="1578.5" class="method">+ create(roadmapId, input): TreatmentMedication</text>
+<g filter="url(#shadow)"><rect x="1820" y="1642.0" width="450" height="259.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="1820" y="1642.0" width="450" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2045.0" y="1665.0" text-anchor="middle" class="cls-name">TreatmentDoseLog</text>
+<line x1="1820" y1="1825.5" x2="2270" y2="1825.5" stroke="#111827" stroke-width="1.5"/>
+<text x="1832" y="1699.0" class="attr">- id: String {id}</text>
+<text x="1832" y="1717.5" class="attr-ref">- roadmap: TreatmentRoadmap</text>
+<text x="1832" y="1736.0" class="attr-ref">- medication: TreatmentMedication</text>
+<text x="1832" y="1754.5" class="attr">- logDate: Date</text>
+<text x="1832" y="1773.0" class="attr">- timeSlot: String</text>
+<text x="1832" y="1791.5" class="attr">- status: DoseStatus</text>
+<text x="1832" y="1810.0" class="attr">- loggedAt: DateTime</text>
+<text x="1832" y="1848.5" class="method">+ TreatmentDoseLog()</text>
+<text x="1832" y="1867.0" class="method">+ record(input): TreatmentDoseLog</text>
+<text x="1832" y="1885.5" class="method">+ findByRoadmap(roadmapId): List&lt;TreatmentDoseLog&gt;</text>
+<g filter="url(#shadow)"><rect x="2410" y="118" width="470" height="536.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="2410" y="118" width="470" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2645.0" y="141" text-anchor="middle" class="cls-name">VaccineSchedule</text>
+<line x1="2410" y1="560.5" x2="2880" y2="560.5" stroke="#111827" stroke-width="1.5"/>
+<text x="2422" y="175.0" class="attr">- id: String {id}</text>
+<text x="2422" y="193.5" class="attr-ref">- familyMember: FamilyMember</text>
+<text x="2422" y="212.0" class="attr-ref">- medicalRecord: MedicalRecord</text>
+<text x="2422" y="230.5" class="attr-ref">- catalogTemplate: VaccineScheduleCatalog</text>
+<text x="2422" y="249.0" class="attr">- vaccineName: String</text>
+<text x="2422" y="267.5" class="attr">- diseasePrevented: String</text>
+<text x="2422" y="286.0" class="attr">- doseOrder: int</text>
+<text x="2422" y="304.5" class="attr">- doseName: String</text>
+<text x="2422" y="323.0" class="attr">- targetAgeMonths: int</text>
+<text x="2422" y="341.5" class="attr">- targetAgeGroup: String</text>
+<text x="2422" y="360.0" class="attr">- scheduledDate: Date</text>
+<text x="2422" y="378.5" class="attr">- status: VaccineStatus</text>
+<text x="2422" y="397.0" class="attr">- administeredDate: Date</text>
+<text x="2422" y="415.5" class="attr">- administeredLocation: String</text>
+<text x="2422" y="434.0" class="attr">- batchNumber: String</text>
+<text x="2422" y="452.5" class="attr">- notes: String</text>
+<text x="2422" y="471.0" class="attr">- advanceAlertDays: int</text>
+<text x="2422" y="489.5" class="attr">- recurrenceMonths: int</text>
+<text x="2422" y="508.0" class="attr">- isCustom: boolean</text>
+<text x="2422" y="526.5" class="attr">- createdAt: DateTime</text>
+<text x="2422" y="545.0" class="attr">- updatedAt: DateTime</text>
+<text x="2422" y="583.5" class="method">+ VaccineSchedule()</text>
+<text x="2422" y="602.0" class="method">+ generateForMember(memberId, dob): void</text>
+<text x="2422" y="620.5" class="method">+ recordShot(id, input): VaccineSchedule</text>
+<text x="2422" y="639.0" class="method">+ addCustom(input): List&lt;VaccineSchedule&gt;</text>
+<g filter="url(#shadow)"><rect x="2410" y="702.5" width="470" height="518.0" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="2410" y="702.5" width="470" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2645.0" y="725.5" text-anchor="middle" class="cls-name">VaccineScheduleCatalog</text>
+<line x1="2410" y1="1145.0" x2="2880" y2="1145.0" stroke="#111827" stroke-width="1.5"/>
+<text x="2422" y="759.5" class="attr">- id: String {id}</text>
+<text x="2422" y="778.0" class="attr">- templateKey: String {unique}</text>
+<text x="2422" y="796.5" class="attr">- planKey: String</text>
+<text x="2422" y="815.0" class="attr">- diseaseName: String</text>
+<text x="2422" y="833.5" class="attr">- diseaseKeys: List&lt;String&gt;</text>
+<text x="2422" y="852.0" class="attr">- vaccineLabel: String</text>
+<text x="2422" y="870.5" class="attr">- doseOrder: int</text>
+<text x="2422" y="889.0" class="attr">- doseCount: int</text>
+<text x="2422" y="907.5" class="attr">- doseName: String</text>
+<text x="2422" y="926.0" class="attr">- targetAgeMonths: int</text>
+<text x="2422" y="944.5" class="attr">- targetAgeDays: int</text>
+<text x="2422" y="963.0" class="attr">- targetAgeGroup: String</text>
+<text x="2422" y="981.5" class="attr">- route: String</text>
+<text x="2422" y="1000.0" class="attr">- advanceAlertDays: int</text>
+<text x="2422" y="1018.5" class="attr">- recurrenceMonths: int</text>
+<text x="2422" y="1037.0" class="attr">- isActive: boolean</text>
+<text x="2422" y="1055.5" class="attr">- isDeprecated: boolean</text>
+<text x="2422" y="1074.0" class="attr">- createdAt: DateTime</text>
+<text x="2422" y="1092.5" class="attr">- updatedAt: DateTime</text>
+<text x="2422" y="1111.0" class="attr-ref">- diseaseInfo: List&lt;VaccineDiseaseInfo&gt;</text>
+<text x="2422" y="1129.5" class="attr-ref">- vaccineSchedules: List&lt;VaccineSchedule&gt;</text>
+<text x="2422" y="1168.0" class="method">+ VaccineScheduleCatalog()</text>
+<text x="2422" y="1186.5" class="method">+ findAll(): List&lt;VaccineScheduleCatalog&gt;</text>
+<text x="2422" y="1205.0" class="method">+ findActive(): List&lt;VaccineScheduleCatalog&gt;</text>
+<g filter="url(#shadow)"><rect x="2410" y="1268.5" width="470" height="314.5" fill="#ffffff" stroke="#111827" stroke-width="1.8"/><rect x="2410" y="1268.5" width="470" height="34" fill="#f1f5f9" stroke="#111827" stroke-width="1.8"/></g>
+<text x="2645.0" y="1291.5" text-anchor="middle" class="cls-name">VaccineDiseaseInfo</text>
+<line x1="2410" y1="1526.0" x2="2880" y2="1526.0" stroke="#111827" stroke-width="1.5"/>
+<text x="2422" y="1325.5" class="attr">- diseaseKey: String {id}</text>
+<text x="2422" y="1344.0" class="attr">- summary: String</text>
+<text x="2422" y="1362.5" class="attr">- transmission: String</text>
+<text x="2422" y="1381.0" class="attr">- concern: String</text>
+<text x="2422" y="1399.5" class="attr">- causativeAgent: String</text>
+<text x="2422" y="1418.0" class="attr">- recommendedAge: String</text>
+<text x="2422" y="1436.5" class="attr">- vaccineScheduleDetail: String</text>
+<text x="2422" y="1455.0" class="attr">- strainDetails: String</text>
+<text x="2422" y="1473.5" class="attr">- sourceUrl: String</text>
+<text x="2422" y="1492.0" class="attr">- updatedAt: DateTime</text>
+<text x="2422" y="1510.5" class="attr-ref">- catalogTemplates: List&lt;VaccineScheduleCatalog&gt;</text>
+<text x="2422" y="1549.0" class="method">+ VaccineDiseaseInfo()</text>
+<text x="2422" y="1567.5" class="method">+ findAll(): List&lt;VaccineDiseaseInfo&gt;</text>
+<text x="45" y="2182" class="legend">Chú thích:  ◆── Hợp thành (Composition)   |   ─── Liên kết (Association)   |   Thuộc tính in đậm: tham chiếu đối tượng / danh sách lớp liên kết (OOP)</text>
+</svg>

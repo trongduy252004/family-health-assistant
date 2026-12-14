@@ -1,30 +1,30 @@
 import { apiClient } from './client';
-import { VaccineScheduleItem, VaccineScheduleResponse, UpcomingVaccineItem } from '../types';
+import { VaccineScheduleItem, VaccineScheduleResponse } from '../types';
 
 export interface VaccineDiseaseInfo {
-  disease_key: string;
+  diseaseKey: string;
   summary: string;
   transmission: string;
   concern: string;
-  causative_agent?: string;
-  recommended_age?: string;
-  vaccine_schedule_detail?: string;
-  source_url?: string;
-  strain_details?: string;
-  catalog_templates?: Array<{
+  causativeAgent?: string;
+  recommendedAge?: string;
+  vaccineScheduleDetail?: string;
+  sourceUrl?: string;
+  strainDetails?: string;
+  catalogTemplates?: Array<{
     id: string;
-    plan_key: string;
-    disease_name: string;
-    vaccine_label: string;
-    dose_order: number;
-    dose_count: number;
-    dose_name: string;
-    target_age_months: number;
-    target_age_days: number;
-    target_age_group: string;
+    planKey: string;
+    diseaseName: string;
+    vaccineLabel: string;
+    doseOrder: number;
+    doseCount: number;
+    doseName: string;
+    targetAgeMonths: number;
+    targetAgeDays: number;
+    targetAgeGroup: string;
     route: 'injection' | 'oral' | 'nasal' | 'other';
-    recurrence_months: number | null;
-    is_active: boolean;
+    recurrenceMonths: number | null;
+    isActive: boolean;
   }>;
 }
 
@@ -139,7 +139,7 @@ export const vaccineService = {
     diseasePrevented?: string;
     doseName?: string;
     doseOrder?: number;
-    targetAgeGroup?: string;
+    targetAgeGroup?: string | null;
     scheduledDate: string;
     administeredDate?: string;
     administeredLocation?: string;
@@ -161,8 +161,8 @@ export const vaccineService = {
    * Lấy danh sách mũi tiêm sắp đến hạn (≤30 ngày) của tất cả trẻ trong gia đình.
    * Dùng cho widget trang chủ.
    */
-  async getUpcomingForFamily(familyId: string): Promise<UpcomingVaccineItem[]> {
-    const res = await apiClient.get<{ upcoming: UpcomingVaccineItem[] }>(
+  async getUpcomingForFamily(familyId: string): Promise<VaccineScheduleItem[]> {
+    const res = await apiClient.get<{ upcoming: VaccineScheduleItem[] }>(
       `/vaccine/upcoming/family/${familyId}`
     );
     return res.data.upcoming || [];

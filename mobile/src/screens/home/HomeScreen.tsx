@@ -25,7 +25,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { vitalsService } from '../../api/vitals.service';
-import { VitalSign, MainTabParamList, UpcomingVaccineItem, Reminder } from '../../types';
+import { VitalSign, MainTabParamList, VaccineScheduleItem, Reminder } from '../../types';
 import { colors, typography, spacing, shadows } from '../../theme';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useSeniorMode } from '../../context/SeniorModeContext';
@@ -65,14 +65,14 @@ const HOME_METRICS_KEY = 'fha_home_metrics';
 export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const { user } = useAuth();
   const { activeMember, selfMember, families, refreshFamilies, setActiveMember } = useFamily();
-  const activeMemberIdRef = useRef(activeMember?.memberId);
-  activeMemberIdRef.current = activeMember?.memberId;
-  const activeFamilyRow = families.find((f) => f.member_id === activeMember?.memberId);
+  const activeMemberIdRef = useRef(activeMember?.id);
+  activeMemberIdRef.current = activeMember?.id;
+  const activeFamilyRow = families.find((f) => f.id === activeMember?.id);
   const activeIsSelf = Boolean(
     (activeMember?.userId && user?.id && activeMember.userId === user.id) ||
-      (selfMember?.member_id && selfMember.member_id === activeMember?.memberId)
+      (selfMember?.id && selfMember.id === activeMember?.id)
   );
-  const activeAvatarUri = activeFamilyRow?.avatar_url || (activeIsSelf ? user?.avatarUrl : null) || null;
+  const activeAvatarUri = activeFamilyRow?.avatarUrl || (activeIsSelf ? user?.avatarUrl : null) || null;
   const { showSuccess, showError } = useToast();
   const { scaleFont } = useSeniorMode();
   const { addAppNotification, reminderActionVersion } = useNotifications();
@@ -173,8 +173,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     try {
       await executeEmergencySOS({
         familyId: activeMember?.familyId,
-        memberId: activeMember?.memberId,
-        senderName: activeMember?.displayName || user?.full_name,
+        memberId: activeMember?.id,
+        senderName: activeMember?.displayName || user?.fullName,
         user,
         families,
         addAppNotification,
@@ -191,16 +191,16 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, 1800);
   };
 
-  const [upcomingVaccines, setUpcomingVaccines] = useState<UpcomingVaccineItem[]>([]);
+  const [upcomingVaccines, setUpcomingVaccines] = useState<VaccineScheduleItem[]>([]);
   const [memberReminders, setMemberReminders] = useState<Reminder[]>([]);
 
   const fetchLatestVitals = useCallback(async () => {
-    if (!activeMember?.memberId) return;
+    if (!activeMember?.id) return;
     setLoading(true);
     try {
-      const data = await vitalsService.getMemberVitalSigns(activeMember.memberId);
+      const data = await vitalsService.getMemberVitalSigns(activeMember.id);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
-      if (activeMemberIdRef.current !== activeMember.memberId) return;
+      if (activeMemberIdRef.current !== activeMember.id) return;
       setVitals(data);
     } catch (e) {
       console.warn('Lỗi lấy chỉ số sinh hiệu:', e);
@@ -210,20 +210,20 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   }, [activeMember]);
 
   const fetchMemberReminders = useCallback(async () => {
-    if (!activeMember?.memberId) {
+    if (!activeMember?.id) {
       setMemberReminders([]);
       return;
     }
     try {
-      const data = await remindersService.getMemberReminders(activeMember.memberId);
+      const data = await remindersService.getMemberReminders(activeMember.id);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
-      if (activeMemberIdRef.current !== activeMember.memberId) return;
+      if (activeMemberIdRef.current !== activeMember.id) return;
       setMemberReminders(Array.isArray(data) ? data : []);
     } catch (e) {
       console.warn('Lỗi lấy danh sách lịch nhắc trên HomeScreen:', e);
       setMemberReminders([]);
     }
-  }, [activeMember?.memberId]);
+  }, [activeMember?.id]);
 
   // Tải lại lịch nhắc của cả nhà mỗi khi quay lại trang chủ hoặc kéo làm mới
   const [familyRemindersKey, setFamilyRemindersKey] = useState(0);
@@ -248,13 +248,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       if (!activeMember?.familyId) return;
       try {
         const items = await vaccineService.getUpcomingForFamily(activeMember.familyId);
-        setUpcomingVaccines(items.filter((v) => v.is_dependent));
+        // Widget chỉ nhắc mũi tiêm của các thành viên phụ thuộc (trẻ nhỏ, người già được chăm sóc)
+        setUpcomingVaccines(items.filter((v) => families.find((f) => f.id === v.familyMemberId)?.isDependent));
       } catch {
         setUpcomingVaccines([]);
       }
     };
     fetchUpcomingVaccines();
-  }, [activeMember?.familyId]);
+  }, [activeMember?.familyId, families]);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -268,14 +269,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const latestBP = vitals.find((v) => {
-    const sys = v.systolic_bp ?? v.systolicBp;
+    const sys = v.systolicBp;
     return sys != null && Number(sys) > 0;
   });
 
 
 
 
-  const latestVitalWarning = vitals[0]?.warning_level || vitals[0]?.warningLevel || 'normal';
+  const latestVitalWarning = vitals[0]?.warningLevel || 'normal';
 
   const handleDeleteVital = (target: VitalSign) => {
     confirmDialog(
@@ -304,12 +305,12 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
     return memberReminders
-      .filter((r) => r.is_active !== false && isReminderActiveOnDate(r, now))
+      .filter((r) => r.isActive !== false && isReminderActiveOnDate(r, now))
       .flatMap((reminder) =>
-        (reminder.reminder_times?.length ? reminder.reminder_times : ['08:00']).map((time) => {
+        (reminder.reminderTimes?.length ? reminder.reminderTimes : ['08:00']).map((time) => {
           const reminderTime = time.match(/\d{1,2}:\d{2}/)?.[0] || '08:00';
-          const log = (reminder.recent_logs || []).find((item) => {
-            const scheduledAt = new Date(item.scheduled_time || item.action_time);
+          const log = (reminder.recentLogs || []).find((item) => {
+            const scheduledAt = new Date(item.scheduledTime);
             return (
               !isNaN(scheduledAt.getTime()) &&
               getDateKey(scheduledAt) === todayStr &&
@@ -334,7 +335,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   }, [memberReminders]);
 
   const bpText = latestBP
-    ? `${latestBP.systolic_bp ?? latestBP.systolicBp}/${latestBP.diastolic_bp ?? latestBP.diastolicBp}`
+    ? `${latestBP.systolicBp}/${latestBP.diastolicBp}`
     : '--/--';
   const completedTodayCount = todayReminders.filter((r) => r.isCompletedToday).length;
 
@@ -349,16 +350,16 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
   const fmt = (n: number | null, digits = 0) => (n == null ? '--' : digits ? n.toFixed(digits).replace('.', ',') : String(Math.round(n)));
   const metricData: Record<HomeMetricKey, { label: string; value: string; unit: string }> = {
     bp: { label: 'Huyết áp', value: bpText, unit: 'mmHg' },
-    hr: { label: 'Nhịp tim', value: fmt(pick((v) => v.heart_rate ?? v.heartRate)), unit: 'lần/phút' },
+    hr: { label: 'Nhịp tim', value: fmt(pick((v) => v.heartRate)), unit: 'lần/phút' },
     glucose: {
       label: 'Đường huyết',
       value: fmt((() => {
-        const g = pick((v) => v.blood_glucose ?? v.bloodGlucose);
+        const g = pick((v) => v.bloodGlucose);
         return g != null && g < 35 ? g * 18 : g;
       })()),
       unit: 'mg/dL',
     },
-    spo2: { label: 'SpO2', value: fmt(pick((v) => v.spo2 ?? v.spO2)), unit: '%' },
+    spo2: { label: 'SpO2', value: fmt(pick((v) => v.spo2)), unit: '%' },
     temp: { label: 'Nhiệt độ', value: fmt(pick((v) => v.temperature), 1), unit: '°C' },
     weight: { label: 'Cân nặng', value: fmt(pick((v) => v.weight), 1), unit: 'kg' },
     bmi: { label: 'BMI', value: fmt(pick((v) => v.bmi), 1), unit: 'kg/m²' },
@@ -396,7 +397,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 />
               ) : (
                 <Text style={styles.overviewMemberAvatarLetter}>
-                  {(activeMember?.displayName || user?.full_name || 'T').trim().charAt(0).toUpperCase()}
+                  {(activeMember?.displayName || user?.fullName || 'T').trim().charAt(0).toUpperCase()}
                 </Text>
               )}
             </View>
@@ -405,7 +406,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 Hồ sơ đang theo dõi
               </Text>
               <Text style={[styles.memberName, { fontSize: scaleFont(18) }]} numberOfLines={1}>
-                {activeMember?.displayName || user?.full_name || 'Thành viên'}
+                {activeMember?.displayName || user?.fullName || 'Thành viên'}
               </Text>
             </View>
 
@@ -610,11 +611,11 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           <View style={styles.todayReminderList}>
             {todayReminders.slice(0, 3).map((rem) => {
               const typeIcon =
-                rem.reminder_type === 'medication'
+                rem.reminderType === 'medication'
                   ? '💊'
-                  : rem.reminder_type === 'appointment' || rem.reminder_type === 'checkup'
+                  : rem.reminderType === 'appointment' || rem.reminderType === 'checkup'
                   ? '🏥'
-                  : rem.reminder_type === 'vital_check'
+                  : rem.reminderType === 'vital_check'
                   ? '📊'
                   : '📌';
               return (
@@ -622,7 +623,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                   key={rem.itemKey}
                   style={styles.todayReminderItem}
                   onPress={() =>
-                    rem.reminder_type === 'vaccination'
+                    rem.reminderType === 'vaccination'
                       ? navigate('VaccineSchedule')
                       : navigation.navigate('RemindersTab', { stream: 'daily' })
                   }
@@ -678,29 +679,17 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
             members={families}
             refreshKey={familyRemindersKey}
             labelFor={(m) => {
-              const isSelf = Boolean((user?.id && m.user_id === user.id) || selfMember?.member_id === m.member_id);
-              return memberDisplayName(m.display_name, isSelf);
+              const isSelf = Boolean((user?.id && m.userId === user.id) || selfMember?.id === m.id);
+              return memberDisplayName(m.displayName, isSelf);
             }}
             avatarFor={(m) => {
-              const isSelf = Boolean((user?.id && m.user_id === user.id) || selfMember?.member_id === m.member_id);
-              return m.avatar_url || (isSelf ? user?.avatarUrl : null);
+              const isSelf = Boolean((user?.id && m.userId === user.id) || selfMember?.id === m.id);
+              return m.avatarUrl || (isSelf ? user?.avatarUrl : null);
             }}
             onOpenMember={(memberId) => {
-              const m = families.find((f) => f.member_id === memberId);
-              if (m && m.member_id !== activeMember?.memberId) {
-                setActiveMember({
-                  memberId: m.member_id,
-                  displayName: m.display_name,
-                  familyId: m.family_id,
-                  familyName: m.family_name,
-                  role: m.role,
-                  relationship: m.relationship,
-                  userId: m.user_id,
-                  dateOfBirth: m.date_of_birth,
-                  isDependent: m.is_dependent,
-                  managedBy: m.managed_by,
-                  managerIds: m.manager_ids || m.managerIds,
-                });
+              const m = families.find((f) => f.id === memberId);
+              if (m && m.id !== activeMember?.id) {
+                setActiveMember(m);
               }
               navigation.navigate('RemindersTab', { stream: 'daily' });
             }}
@@ -720,7 +709,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
                 Có {upcomingVaccines.length} mũi tiêm chủng sắp đến lịch
               </Text>
               <Text style={styles.vaccineCompactSub} numberOfLines={1}>
-                Gần nhất: {upcomingVaccines[0].vaccine_name} ({upcomingVaccines[0].member_name})
+                Gần nhất: {upcomingVaccines[0].vaccineName} ({upcomingVaccines[0].memberName})
               </Text>
             </View>
             <Text style={styles.linkText}>Xem sổ ›</Text>
@@ -839,21 +828,9 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
           onOpenRecord={(recordId, memberId) => {
             setShowExpensesModal(false);
             // Chuyển sang đúng thành viên sở hữu bệnh án trước khi mở
-            const m = families.find((f) => f.member_id === memberId);
-            if (m && m.member_id !== activeMember?.memberId) {
-              setActiveMember({
-                memberId: m.member_id,
-                displayName: m.display_name,
-                familyId: m.family_id,
-                familyName: m.family_name,
-                role: m.role,
-                relationship: m.relationship,
-                userId: m.user_id,
-                dateOfBirth: m.date_of_birth,
-                isDependent: m.is_dependent,
-                managedBy: m.managed_by,
-                managerIds: m.manager_ids || m.managerIds,
-              });
+            const m = families.find((f) => f.id === memberId);
+            if (m && m.id !== activeMember?.id) {
+              setActiveMember(m);
             }
             navigation.navigate('RecordsTab', { focusRecordId: recordId });
           }}
@@ -871,14 +848,14 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
         visible={showSOSModal}
         onClose={() => setShowSOSModal(false)}
         familyId={activeMember?.familyId}
-        memberId={activeMember?.memberId}
+        memberId={activeMember?.id}
         memberName={activeMember?.displayName}
       />
 
       <VoiceHealthLoggerModal
         visible={showVoiceLoggerModal}
         onClose={() => setShowVoiceLoggerModal(false)}
-        memberId={activeMember?.memberId}
+        memberId={activeMember?.id}
         memberName={activeMember?.displayName}
         onSuccess={() => {
           fetchLatestVitals();
@@ -888,18 +865,18 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       <DoctorVisitSummaryModal
         visible={showDoctorVisitSummaryModal}
         onClose={() => setShowDoctorVisitSummaryModal(false)}
-        memberId={activeMember?.memberId}
+        memberId={activeMember?.id}
         memberName={activeMember?.displayName}
       />
 
       <EmergencyMedicalIDModal
         visible={showMedicalIDModal}
         onClose={() => setShowMedicalIDModal(false)}
-        memberName={activeMember?.displayName || user?.full_name || 'Trưởng nhóm'}
+        memberName={activeMember?.displayName || user?.fullName || 'Trưởng nhóm'}
         relationship={activeMember?.relationship || activeMember?.role || 'Chủ tài khoản'}
-        bloodType={user?.blood_type || 'Chưa cập nhật'}
+        bloodType={user?.bloodType || 'Chưa cập nhật'}
         allergies={user?.allergies || 'Chưa ghi nhận dị ứng'}
-        underlyingConditions={user?.underlying_conditions || 'Chưa ghi nhận'}
+        underlyingConditions={user?.underlyingConditions || 'Chưa ghi nhận'}
         emergencyContactName="Trung tâm Cấp cứu 115"
         emergencyContactPhone="115"
       />

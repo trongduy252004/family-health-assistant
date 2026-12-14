@@ -33,9 +33,9 @@ export interface AskAssistantResponseData {
 export interface ExtractedPrescriptionMedication {
   name: string;
   /** Tổng số lượng, VD "14 viên" */
-  quantity: string;
+  totalQuantity: string;
   /** Cách dùng, VD "Uống sáng 1 viên, tối 1 viên sau ăn" */
-  usage: string;
+  usageInstructions: string;
 }
 
 export interface ReceiptScanResult {
@@ -112,7 +112,7 @@ export const aiService = {
     return response.data.data;
   },
 
-  /** Lịch sử chat theo trang: before = created_at của tin cũ nhất đang hiển thị (bỏ trống = trang mới nhất) */
+  /** Lịch sử chat theo trang: before = createdAt của tin cũ nhất đang hiển thị (bỏ trống = trang mới nhất) */
   async getChatHistory(limit = 20, before?: string): Promise<{
     history: AIChatMessage[];
     hasMore: boolean;

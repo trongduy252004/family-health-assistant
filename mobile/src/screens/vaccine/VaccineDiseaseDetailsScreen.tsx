@@ -50,9 +50,9 @@ const getDiseaseMatchKeys = (value: string): string[] => {
 const matchesSelectedDisease = (item: VaccineScheduleItem, selectedDiseaseName: string) => {
   const selectedKey = normalizeVaccineDiseaseName(selectedDiseaseName);
   const itemKeys = [
-    item.disease_prevented,
-    item.vaccine_name,
-    item.dose_name,
+    item.diseasePrevented,
+    item.vaccineName,
+    item.doseName,
   ].flatMap((value) => getDiseaseMatchKeys(value || ''));
 
   if (!selectedKey || itemKeys.length === 0) return false;
@@ -61,11 +61,11 @@ const matchesSelectedDisease = (item: VaccineScheduleItem, selectedDiseaseName: 
 };
 
 const ageLabel = (item: VaccineScheduleItem) => {
-  const value = item.target_age_group || '';
+  const value = item.targetAgeGroup || '';
   if (/sơ sinh/i.test(value)) return 'Sơ sinh';
   const match = value.match(/(?:từ|trên|dưới)\s+\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)|\d+\s*(?:(?:đến|[–-])\s*(?:dưới\s+)?\d+\s*)?(?:tuần|tháng|tuổi)/i);
   if (match) return match[0].replace(/\s+/g, ' ').trim();
-  const months = item.target_age_months;
+  const months = item.targetAgeMonths;
   if (months === undefined || months === null) return 'Theo lịch bác sĩ';
   if (months === 0) return 'Sơ sinh';
   if (months < 12) return `${months} tháng`;
@@ -185,7 +185,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     try {
       const response = await vaccineService.getMemberSchedule(memberId, force);
       const filtered = response.vaccines.filter((item) => matchesSelectedDisease(item, diseaseName));
-      setItems(filtered.sort((a, b) => Number(a.dose_order) - Number(b.dose_order) || (a.scheduled_date || '').localeCompare(b.scheduled_date || '')));
+      setItems(filtered.sort((a, b) => Number(a.doseOrder) - Number(b.doseOrder) || (a.scheduledDate || '').localeCompare(b.scheduledDate || '')));
     } catch (error: any) {
       if (!initialItems || initialItems.length === 0) {
         Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể tải chi tiết lịch tiêm.');
@@ -200,7 +200,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
       .getDiseaseInfo()
       .then((diseases) => {
         const key = normalizeVaccineDiseaseName(diseaseName);
-        setDiseaseInfo(diseases.find((item) => normalizeVaccineDiseaseName(item.disease_key) === key) || null);
+        setDiseaseInfo(diseases.find((item) => normalizeVaccineDiseaseName(item.diseaseKey) === key) || null);
       })
       .catch(() => setDiseaseInfo(null));
   }, [diseaseName]);
@@ -211,13 +211,13 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
 
   // Kiểm tra mũi 1 đã tiêm chưa để tính hiển thị ngày khuyến nghị cho các mũi sau
   const isDose1Completed = useMemo(() => {
-    return items.some((item) => Number(item.dose_order) === 1 && item.status === 'completed');
+    return items.some((item) => Number(item.doseOrder) === 1 && item.status === 'completed');
   }, [items]);
 
   const progress = useMemo(() => {
     const byDose = new Map<number, VaccineScheduleItem[]>();
     items.forEach((item) => {
-      const dose = Number(item.dose_order) || 1;
+      const dose = Number(item.doseOrder) || 1;
       byDose.set(dose, [...(byDose.get(dose) || []), item]);
     });
     return {
@@ -232,14 +232,14 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
 
   const startRecording = (item: VaccineScheduleItem) => {
     setSelected(item);
-    setAdministeredDate(item.administered_date || (item.status === 'completed' ? item.scheduled_date : getDateKey(new Date())));
-    setLocation(item.administered_location || '');
-    setBatchNumber(item.batch_number || '');
+    setAdministeredDate(item.administeredDate || (item.status === 'completed' ? item.scheduledDate : getDateKey(new Date())));
+    setLocation(item.administeredLocation || '');
+    setBatchNumber(item.batchNumber || '');
     setNotes(item.notes || '');
   };
 
   const customDoses = items.filter(
-    (item) => (item.is_custom || (!item.catalog_template_id && !item.id.startsWith('catalog-')))
+    (item) => (item.isCustom || (!item.catalogTemplateId && !item.id.startsWith('catalog-')))
       && !item.id.startsWith('catalog-')
   );
 
@@ -283,12 +283,12 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
       } else {
         updatedItem = await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
-          vaccineName: selected.vaccine_name || diseaseName,
-          diseasePrevented: selected.disease_prevented || diseaseName,
-          doseName: selected.dose_name,
-          doseOrder: selected.dose_order,
-          targetAgeGroup: selected.target_age_group,
-          scheduledDate: selected.scheduled_date || administeredDate,
+          vaccineName: selected.vaccineName || diseaseName,
+          diseasePrevented: selected.diseasePrevented || diseaseName,
+          doseName: selected.doseName,
+          doseOrder: selected.doseOrder,
+          targetAgeGroup: selected.targetAgeGroup,
+          scheduledDate: selected.scheduledDate || administeredDate,
           administeredDate,
           administeredLocation: location || undefined,
           batchNumber: batchNumber || undefined,
@@ -303,7 +303,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
           const next = exists
             ? prev.map((item) => (item.id === updatedItem?.id ? updatedItem : item))
             : [...prev, updatedItem];
-          return next.sort((a, b) => Number(a.dose_order) - Number(b.dose_order));
+          return next.sort((a, b) => Number(a.doseOrder) - Number(b.doseOrder));
         });
       }
       setSelected(null);
@@ -323,8 +323,8 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     }
 
     const todayKey = getDateKey(new Date());
-    const scheduledKey = selected.scheduled_date ? String(selected.scheduled_date).slice(0, 10) : '';
-    const order = Number(selected.dose_order) || 1;
+    const scheduledKey = selected.scheduledDate ? String(selected.scheduledDate).slice(0, 10) : '';
+    const order = Number(selected.doseOrder) || 1;
     const isNotYetRecommended =
       (scheduledKey && (scheduledKey > todayKey || administeredDate < scheduledKey)) ||
       (order > 1 && !isDose1Completed);
@@ -375,9 +375,9 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                     ? {
                         ...item,
                         status: 'upcoming',
-                        administered_date: undefined,
-                        administered_location: undefined,
-                        batch_number: undefined,
+                        administeredDate: undefined,
+                        administeredLocation: undefined,
+                        batchNumber: undefined,
                         notes: undefined,
                       }
                     : item
@@ -450,14 +450,14 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
 
   const getDoseScheduleLabel = (item: VaccineScheduleItem) => {
     if (item.status === 'completed') {
-      return `Đã tiêm: ${formatDate(item.administered_date || item.scheduled_date)}`;
+      return `Đã tiêm: ${formatDate(item.administeredDate || item.scheduledDate)}`;
     }
-    const order = Number(item.dose_order) || 1;
+    const order = Number(item.doseOrder) || 1;
     if (order > 1 && !isDose1Completed) {
       return 'Khuyến nghị: Chờ tiêm mũi 1';
     }
-    if (item.scheduled_date) {
-      return `Khuyến nghị: ${formatDate(item.scheduled_date)}`;
+    if (item.scheduledDate) {
+      return `Khuyến nghị: ${formatDate(item.scheduledDate)}`;
     }
     return 'Khuyến nghị: Theo phác đồ bác sĩ';
   };
@@ -537,9 +537,9 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                     <View style={{ flex: 1 }}>
                       <View style={styles.doseRowTop}>
                         <Text style={styles.doseTitle}>
-                          Mũi {item.dose_order}
-                          {item.dose_name && !/mũi\s*\d+/i.test(item.dose_name)
-                            ? ` (${item.dose_name.replace(/\((.*?)\)/, '$1')})`
+                          Mũi {item.doseOrder}
+                          {item.doseName && !/mũi\s*\d+/i.test(item.doseName)
+                            ? ` (${item.doseName.replace(/\((.*?)\)/, '$1')})`
                             : ''}
                         </Text>
                         <View style={[styles.statusBadge, isDone ? styles.statusBadgeDone : styles.statusBadgePending]}>
@@ -550,8 +550,8 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                       </View>
                       <Text style={styles.detailLine}>Độ tuổi: {ageLabel(item)}</Text>
                       <Text style={styles.detailLine}>{getDoseScheduleLabel(item)}</Text>
-                      {isDone && item.administered_location ? (
-                        <Text style={styles.detailLineSub}><AppIcon name="map-marker-outline" /> Nơi tiêm: {item.administered_location}</Text>
+                      {isDone && item.administeredLocation ? (
+                        <Text style={styles.detailLineSub}><AppIcon name="map-marker-outline" /> Nơi tiêm: {item.administeredLocation}</Text>
                       ) : null}
                     </View>
                     <Text style={styles.chevron}>›</Text>
@@ -633,10 +633,10 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                 </View>
               ) : null}
 
-              {diseaseInfo?.source_url ? (
+              {diseaseInfo?.sourceUrl ? (
                 <TouchableOpacity
                   style={styles.sourceBtn}
-                  onPress={() => diseaseInfo.source_url && Linking.openURL(diseaseInfo.source_url)}
+                  onPress={() => diseaseInfo.sourceUrl && Linking.openURL(diseaseInfo.sourceUrl)}
                 >
                   <Text style={styles.sourceBtnText}>
                     Nguồn tham khảo: Tổ chức Y tế Thế giới (WHO) ↗
@@ -669,12 +669,12 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
                 <View style={{ flex: 1, paddingRight: 8 }}>
                   <Text style={styles.calendarTitle}>
                     {selected?.status === 'completed'
-                      ? `Thông tin Mũi ${selected.dose_order}`
-                      : `Ghi nhận Mũi ${selected?.dose_order || ''}`}
+                      ? `Thông tin Mũi ${selected.doseOrder}`
+                      : `Ghi nhận Mũi ${selected?.doseOrder || ''}`}
                   </Text>
                   <Text style={{ fontSize: 12, color: '#64748B', marginTop: 2 }}>
                     {diseaseName} • {selected ? ageLabel(selected) : ''}
-                    {selected?.scheduled_date ? ` • Khuyến nghị: ${formatDate(selected.scheduled_date)}` : ''}
+                    {selected?.scheduledDate ? ` • Khuyến nghị: ${formatDate(selected.scheduledDate)}` : ''}
                   </Text>
                 </View>
                 <TouchableOpacity onPress={() => setSelected(null)}>

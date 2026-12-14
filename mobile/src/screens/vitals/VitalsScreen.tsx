@@ -52,8 +52,8 @@ const VITAL_TYPE_OPTIONS: { key: VitalTypeKey; label: string; unit: string; icon
 
 export const VitalsScreen: React.FC = () => {
   const { activeMember, canOperateActiveMember } = useFamily();
-  const activeMemberIdRef = useRef(activeMember?.memberId);
-  activeMemberIdRef.current = activeMember?.memberId;
+  const activeMemberIdRef = useRef(activeMember?.id);
+  activeMemberIdRef.current = activeMember?.id;
   useSeniorMode();
   const [rawVitals, setVitals] = useState<VitalSign[]>([]);
   // Chỉ hiển thị bản ghi đúng của thành viên đang chọn: tránh hiện (và xóa nhầm) dữ liệu của người trước
@@ -61,10 +61,10 @@ export const VitalsScreen: React.FC = () => {
   const vitals = React.useMemo(
     () =>
       rawVitals.filter((v: any) => {
-        const owner = v.family_member_id ?? v.familyMemberId;
-        return !owner || owner === activeMember?.memberId;
+        const owner = v.familyMemberId;
+        return !owner || owner === activeMember?.id;
       }),
-    [rawVitals, activeMember?.memberId]
+    [rawVitals, activeMember?.id]
   );
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -92,22 +92,22 @@ export const VitalsScreen: React.FC = () => {
   // Reset về 10 bản ghi khi đổi thành viên hoặc đổi bộ lọc ngày
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeMember?.memberId, historyFilterMode, selectedFilterDateObj]);
+  }, [activeMember?.id, historyFilterMode, selectedFilterDateObj]);
 
   const fetchVitals = useCallback(async () => {
-    if (!activeMember?.memberId) return;
+    if (!activeMember?.id) return;
     setLoading(true);
     try {
-      const data = await vitalsService.getMemberVitalSigns(activeMember.memberId);
+      const data = await vitalsService.getMemberVitalSigns(activeMember.id);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
-      if (activeMemberIdRef.current !== activeMember.memberId) return;
+      if (activeMemberIdRef.current !== activeMember.id) return;
       setVitals(data);
     } catch (e) {
       console.warn('Lỗi lấy danh sách sinh hiệu:', e);
     } finally {
       setLoading(false);
     }
-  }, [activeMember?.memberId]);
+  }, [activeMember?.id]);
 
   useEffect(() => {
     setVitals([]);
@@ -149,21 +149,21 @@ export const VitalsScreen: React.FC = () => {
 
     const getVitalValue = (v: VitalSign): number | null => {
       if (selectedVitalType === 'blood_pressure') {
-        const val = Number(v.systolic_bp ?? v.systolicBp ?? 0);
+        const val = Number(v.systolicBp ?? 0);
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'heart_rate') {
-        const val = Number(v.heart_rate ?? v.heartRate ?? 0);
+        const val = Number(v.heartRate ?? 0);
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'blood_glucose') {
-        const raw = Number(v.blood_glucose ?? v.bloodGlucose ?? 0);
+        const raw = Number(v.bloodGlucose ?? 0);
         // Dữ liệu có thể lưu mmol/L (< 35) hoặc mg/dL: quy hết về mg/dL như nhãn biểu đồ
         const val = raw > 0 && raw < 35 ? Math.round(raw * 18) : raw;
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'spo2') {
-        const val = Number(v.spo2 ?? (v as any).spO2 ?? 0);
+        const val = Number(v.spo2 ?? (v as any).spo2 ?? 0);
         return Number.isFinite(val) && val > 0 ? val : null;
       }
       if (selectedVitalType === 'weight') {
@@ -188,7 +188,7 @@ export const VitalsScreen: React.FC = () => {
     const startTs = timeframe === 'all' ? -Infinity : startOfToday - (rangeDays - 1) * DAY;
 
     return vitals
-      .map((v) => ({ v, dateStr: v.measured_at || v.measuredAt || '', value: getVitalValue(v) }))
+      .map((v) => ({ v, dateStr: v.measuredAt || '', value: getVitalValue(v) }))
       .filter(({ dateStr, value }) => {
         const ts = new Date(dateStr).getTime();
         return value !== null && Number.isFinite(ts) && ts >= startTs;
@@ -201,11 +201,11 @@ export const VitalsScreen: React.FC = () => {
           value,
           secondaryValue:
             selectedVitalType === 'blood_pressure'
-              ? Number(v.diastolic_bp ?? v.diastolicBp) || undefined
+              ? Number(v.diastolicBp) || undefined
               : undefined,
           dateStr: `${pad(d.getHours())}:${pad(d.getMinutes())} - ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`,
           measuredAt: dateStr,
-          warningLevel: v.warning_level || v.warningLevel || 'normal',
+          warningLevel: v.warningLevel || 'normal',
         };
       });
   };
@@ -227,7 +227,7 @@ export const VitalsScreen: React.FC = () => {
   const getFilteredVitalsHistory = (): VitalSign[] => {
     let list = vitals;
     if (selectedVitalType === 'other') {
-      list = list.filter((v) => !!(v.custom_vital_name || (v as any).customVitalName));
+      list = list.filter((v) => !!(v.customVitalName || (v as any).customVitalName));
     }
 
     if (historyFilterMode === 'all') return list;
@@ -236,7 +236,7 @@ export const VitalsScreen: React.FC = () => {
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
     return list.filter((v) => {
-      const measuredDate = new Date(v.measured_at || v.measuredAt || 0);
+      const measuredDate = new Date(v.measuredAt || 0);
       if (isNaN(measuredDate.getTime())) return false;
       const itemDayStart = new Date(
         measuredDate.getFullYear(),
@@ -473,7 +473,7 @@ export const VitalsScreen: React.FC = () => {
             ListHeaderComponent={
               <View style={styles.chartSection}>
                 {/* AI phân tích xu hướng sinh hiệu 7/30/90 ngày & cảnh báo sớm */}
-                <VitalsTrendInsightCard memberId={activeMember?.memberId} refreshKey={vitals[0]?.id || vitals.length} />
+                <VitalsTrendInsightCard memberId={activeMember?.id} refreshKey={vitals[0]?.id || vitals.length} />
 
                 {selectedVitalType === 'other' ? (
                   <View style={styles.otherChartCard}>

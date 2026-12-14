@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import { FamilyMember, MyFamilyItem } from '../types';
+import { FamilyMember } from '../types';
 
 export interface CreateFamilyPayload {
   familyName: string;
@@ -59,8 +59,8 @@ export const familyService = {
     return response.data;
   },
 
-  async getMyFamilies(): Promise<MyFamilyItem[]> {
-    const response = await apiClient.get<{ families: MyFamilyItem[] }>('/family/my-families');
+  async getMyFamilies(): Promise<FamilyMember[]> {
+    const response = await apiClient.get<{ families: FamilyMember[] }>('/family/my-families');
     return response.data.families;
   },
 

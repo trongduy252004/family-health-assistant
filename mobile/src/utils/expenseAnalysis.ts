@@ -1,11 +1,11 @@
 import { MedicalExpense } from '../types';
 
 /** Số tiền của một khoản chi. */
-export const expenseAmount = (e: MedicalExpense): number => Number(e.total_amount ?? e.amount ?? 0) || 0;
+export const expenseAmount = (e: MedicalExpense): number => Number(e.totalAmount) || 0;
 
 /** Ngày chi dạng YYYY-MM-DD (không lệch múi giờ). */
 export const expenseDateKey = (e: MedicalExpense): string => {
-  const raw = String(e.expense_date || '');
+  const raw = String(e.expenseDate || '');
   const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (m && raw.length <= 10) return `${m[1]}-${m[2]}-${m[3]}`;
   const d = new Date(raw);
@@ -55,14 +55,14 @@ export const detectExpenseFlags = (list: MedicalExpense[]): Record<string, Expen
   const add = (id: string, f: ExpenseFlag) => {
     (flags[id] = flags[id] || []).push(f);
   };
-  const todayKey = expenseDateKey({ expense_date: new Date().toISOString() } as MedicalExpense);
+  const todayKey = expenseDateKey({ expenseDate: new Date().toISOString() } as MedicalExpense);
 
   const dupMap = new Map<string, MedicalExpense[]>();
   const byCategory = new Map<string, number[]>();
   list.forEach((e) => {
     const amt = expenseAmount(e);
     const cat = e.category || 'Khác';
-    const key = `${e.family_member_id}|${expenseDateKey(e)}|${cat}|${amt}`;
+    const key = `${e.familyMemberId}|${expenseDateKey(e)}|${cat}|${amt}`;
     dupMap.set(key, [...(dupMap.get(key) || []), e]);
     if (amt > 0) byCategory.set(cat, [...(byCategory.get(cat) || []), amt]);
   });
@@ -70,7 +70,7 @@ export const detectExpenseFlags = (list: MedicalExpense[]): Record<string, Expen
   dupMap.forEach((items) => {
     if (items.length < 2) return;
     // Hai khoản cùng một bệnh án là các mục khác nhau của cùng lần khám, không coi là trùng
-    const recordIds = new Set(items.map((x) => x.medical_record_id || `own-${x.id}`));
+    const recordIds = new Set(items.map((x) => x.medicalRecordId || `own-${x.id}`));
     if (recordIds.size < 2) return;
     items.forEach((x) => add(x.id, { level: 'warn', reason: `Có thể bị ghi trùng (${items.length} khoản giống nhau cùng ngày)` }));
   });
@@ -111,19 +111,19 @@ export interface VisitGroup {
 export const groupByVisit = (list: MedicalExpense[]): VisitGroup[] => {
   const map = new Map<string, VisitGroup>();
   list.forEach((e) => {
-    const key = e.medical_record_id ? `rec-${e.medical_record_id}` : `exp-${e.id}`;
+    const key = e.medicalRecordId ? `rec-${e.medicalRecordId}` : `exp-${e.id}`;
     const g =
       map.get(key) ||
       ({
         key,
-        recordId: e.medical_record_id || null,
-        memberId: e.family_member_id,
-        memberName: e.member_name,
-        date: e.record_date ? expenseDateKey({ expense_date: e.record_date } as MedicalExpense) : expenseDateKey(e),
-        title: e.medical_record_id
-          ? e.record_diagnosis || e.record_reason || 'Lần khám'
+        recordId: e.medicalRecordId || null,
+        memberId: e.familyMemberId,
+        memberName: e.memberName,
+        date: e.recordDate ? expenseDateKey({ expenseDate: e.recordDate } as MedicalExpense) : expenseDateKey(e),
+        title: e.medicalRecordId
+          ? e.recordDiagnosis || e.recordReason || 'Lần khám'
           : e.notes || e.category || 'Khoản chi',
-        facility: e.record_facility,
+        facility: e.recordFacility,
         total: 0,
         items: [],
       } as VisitGroup);

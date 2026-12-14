@@ -30,22 +30,19 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
   const { scaleFont } = useSeniorMode();
   const { activeMember } = useFamily();
 
-  const measuredDate = item.measured_at || item.measuredAt || '';
-  const warningLevel = item.warning_level || item.warningLevel || 'normal';
+  const measuredDate = item.measuredAt || '';
+  const warningLevel = item.warningLevel || 'normal';
 
   const displayName =
     memberName ||
-    item.member_name ||
-    (item as any).memberName ||
-    (item as any).family_member_name ||
     activeMember?.displayName ||
     'Tên thành viên';
 
-  const systolic = item.systolic_bp || item.systolicBp;
-  const diastolic = item.diastolic_bp || item.diastolicBp;
-  const glucose = item.blood_glucose || item.bloodGlucose;
-  const glucoseState = item.glucose_state || item.glucoseState || 'fasting';
-  const heartRate = item.heart_rate || item.heartRate;
+  const systolic = item.systolicBp;
+  const diastolic = item.diastolicBp;
+  const glucose = item.bloodGlucose;
+  const glucoseState = item.glucoseState || 'fasting';
+  const heartRate = item.heartRate;
 
   let temperatureVal = item.temperature;
   let rawNotes = item.notes || '';
@@ -95,7 +92,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     metricParts.push(`Nhịp tim ${heartRate} bpm`);
   }
 
-  const spo2Val = item.spo2 ?? item.spO2;
+  const spo2Val = item.spo2;
   if (spo2Val) {
     metricParts.push(`SpO2 ${spo2Val}%`);
   }
@@ -116,8 +113,8 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
     metricParts.push(`BMI ${n(item.bmi)} kg/m²`);
   }
 
-  const customName = item.custom_vital_name || (item as any).customVitalName;
-  const customValue = item.custom_vital_value || (item as any).customVitalValue;
+  const customName = item.customVitalName || (item as any).customVitalName;
+  const customValue = item.customVitalValue || (item as any).customVitalValue;
   if (customName) {
     metricParts.push(`${customName}: ${customValue || 'Đã ghi nhận'}`);
   }
@@ -150,7 +147,7 @@ export const VitalHistoryCard: React.FC<VitalHistoryCardProps> = ({
 
             <Text style={[styles.dateTimeSubtext, { fontSize: scaleFont(11) }]}>
               {formatMeasuredTimeAndDate(measuredDate)}
-              {item.recorder_name ? ` • Ghi nhận: ${item.recorder_name}` : ''}
+              {item.recorderName ? ` • Ghi nhận: ${item.recorderName}` : ''}
             </Text>
           </View>
 

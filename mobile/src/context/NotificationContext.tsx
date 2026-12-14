@@ -38,7 +38,7 @@ export const reminderNotifId = (reminderId: string, dateKey: string, hhmm: strin
 /** Nhật ký xác nhận (đã uống / bỏ qua) có đúng ngày và đúng giờ HH:mm của khung nhắc không */
 const logMatchesSlot = (log: any, dateKey: string, hhmm: string): boolean => {
   if (log?.status !== 'completed' && log?.status !== 'skipped') return false;
-  const raw = log.scheduled_time || log.scheduledTime;
+  const raw = log.scheduledTime;
   if (!raw) return false;
   const d = new Date(raw);
   if (isNaN(d.getTime())) return false;
@@ -156,16 +156,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (data?.reminderId) {
         const found = memberReminders.find((r) => r.id === data.reminderId);
         if (found) {
-          const isMed = found.reminder_type === 'medication';
-          const targetFam = families?.find((f) => f.member_id === (found as any).family_member_id);
+          const isMed = found.reminderType === 'medication';
+          const targetFam = families?.find((f) => f.id === (found as any).familyMemberId);
           setActiveAlarm({
-            id: reminderNotifId(found.id, localDateKey(new Date()), String(data.scheduledTime || found.reminder_times?.[0] || '08:00').substring(0, 5)),
+            id: reminderNotifId(found.id, localDateKey(new Date()), String(data.scheduledTime || found.reminderTimes?.[0] || '08:00').substring(0, 5)),
             reminderId: found.id,
             title: found.title,
-            time: data.scheduledTime || found.reminder_times?.[0] || '08:00',
-            type: found.reminder_type || 'medication',
+            time: data.scheduledTime || found.reminderTimes?.[0] || '08:00',
+            type: found.reminderType || 'medication',
             dosage: found.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
-            memberName: targetFam?.display_name || activeMember?.displayName || 'Thành viên',
+            memberName: targetFam?.displayName || activeMember?.displayName || 'Thành viên',
           });
         }
       }
@@ -178,43 +178,43 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const refreshNotifications = useCallback(async () => {
     // Thu thập danh sách các thành viên cần nhận thông báo cho tài khoản đang đăng nhập:
     // 1. Chính bản thân tài khoản đang đăng nhập (selfMember)
-    // 2. Các thành viên phụ thuộc mà tài khoản đang đăng nhập chịu trách nhiệm quản lý / chăm sóc (managed_by hoặc manager_ids)
+    // 2. Các thành viên phụ thuộc mà tài khoản đang đăng nhập chịu trách nhiệm quản lý / chăm sóc (managedBy hoặc managerIds)
     // (KHÔNG lấy thông báo của các thành viên khác khi người dùng chỉ đang bấm xem hồ sơ của họ)
     const targets: { memberId: string; displayName: string; isDependent: boolean; isSelf: boolean }[] = [];
     const addedIds = new Set<string>();
 
     const myUserId = user?.id ? String(user.id).toLowerCase() : '';
-    const myMemberId = selfMember?.member_id ? String(selfMember.member_id).toLowerCase() : '';
+    const myMemberId = selfMember?.id ? String(selfMember.id).toLowerCase() : '';
 
     // 1. Thêm chính bản thân người dùng đang đăng nhập
-    if (selfMember?.member_id) {
+    if (selfMember?.id) {
       targets.push({
-        memberId: selfMember.member_id,
-        displayName: selfMember.display_name || user?.fullName || user?.full_name || 'Bạn',
+        memberId: selfMember.id,
+        displayName: selfMember.displayName || user?.fullName || 'Bạn',
         isDependent: false,
         isSelf: true,
       });
-      addedIds.add(selfMember.member_id);
+      addedIds.add(selfMember.id);
     } else if (
-      activeMember?.memberId &&
+      activeMember?.id &&
       (!activeMember.familyId ||
         (myUserId && activeMember.userId && String(activeMember.userId).toLowerCase() === myUserId))
     ) {
       targets.push({
-        memberId: activeMember.memberId,
-        displayName: activeMember.displayName || user?.fullName || user?.full_name || 'Bạn',
+        memberId: activeMember.id,
+        displayName: activeMember.displayName || user?.fullName || 'Bạn',
         isDependent: false,
         isSelf: true,
       });
-      addedIds.add(activeMember.memberId);
+      addedIds.add(activeMember.id);
     }
 
     // 2. Thêm các thành viên phụ thuộc mà tài khoản đang đăng nhập trực tiếp chịu trách nhiệm quản lý
     if (families && families.length > 0) {
       families.forEach((fam) => {
-        if (!fam.is_dependent) return;
-        const managedBy = String(fam.managed_by || '').toLowerCase();
-        const mgrIds: string[] = (fam.manager_ids || fam.managerIds || []).map((id: any) =>
+        if (!fam.isDependent) return;
+        const managedBy = String(fam.managedBy || '').toLowerCase();
+        const mgrIds: string[] = (fam.managerIds || []).map((id: any) =>
           String(id).toLowerCase()
         );
         const isManager =
@@ -223,14 +223,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           (myUserId && mgrIds.includes(myUserId)) ||
           (myMemberId && mgrIds.includes(myMemberId));
 
-        if (isManager && !addedIds.has(fam.member_id)) {
+        if (isManager && !addedIds.has(fam.id)) {
           targets.push({
-            memberId: fam.member_id,
-            displayName: fam.display_name || 'Người phụ thuộc',
+            memberId: fam.id,
+            displayName: fam.displayName || 'Người phụ thuộc',
             isDependent: true,
             isSelf: false,
           });
-          addedIds.add(fam.member_id);
+          addedIds.add(fam.id);
         }
       });
     }
@@ -293,16 +293,16 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         syncMemberRemindersToSystem(reminderList, targetMemberName, target.isSelf);
 
         reminderList.forEach((rem: Reminder) => {
-          if (rem.is_active === false) return;
+          if (rem.isActive === false) return;
 
           const { startDate } = getReminderDateRange(rem);
           const isTodayActive = isReminderActiveOnDate(rem, now);
 
-          const times = rem.reminder_times || [];
+          const times = rem.reminderTimes || [];
           const remYMD = startDate
             ? `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`
-            : normalizeDateStr(rem.start_date || (rem as any).startDate);
-          const isMedOrVital = rem.reminder_type === 'medication' || rem.reminder_type === 'vital_check';
+            : normalizeDateStr(rem.startDate || (rem as any).startDate);
+          const isMedOrVital = rem.reminderType === 'medication' || rem.reminderType === 'vital_check';
 
           times.forEach((timeStr: string) => {
             const shortTime = cleanTimeLabel(timeStr);
@@ -316,7 +316,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
             // Đã ghi nhận hoàn thành/bỏ qua đúng ngày, đúng giờ ở máy chủ chưa (so khớp chính xác HH:mm,
             // không gộp theo giờ: uống 08:00 xong không được làm mất khung 08:30)
-            const isDoneToday = (rem.recent_logs || []).some((log) => logMatchesSlot(log, todayStr, shortTime));
+            const isDoneToday = (rem.recentLogs || []).some((log) => logMatchesSlot(log, todayStr, shortTime));
 
             // Nếu ĐÃ xác nhận hoàn tất -> BỎ THÔNG BÁO NÀY
             if (isDoneToday) return;
@@ -326,7 +326,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               if (!isTodayActive) return;
 
               if (shortTime <= nowHHmm) {
-                const isMed = rem.reminder_type === 'medication';
+                const isMed = rem.reminderType === 'medication';
                 aggregated.push({
                   id: notifId,
                   type: 'reminder_due',
@@ -342,9 +342,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               }
             } else {
               // Lịch tái khám, khám bệnh, tiêm chủng, mua thuốc... -> Thông báo BÁO TRƯỚC 1 NGÀY & thông báo HÔM NAY
-              const isVaccine = rem.reminder_type === 'vaccination';
-              const isAppt = rem.reminder_type === 'appointment' || rem.reminder_type === 'checkup';
-              const isBuyMed = rem.reminder_type === 'buy_medicine';
+              const isVaccine = rem.reminderType === 'vaccination';
+              const isAppt = rem.reminderType === 'appointment' || rem.reminderType === 'checkup';
+              const isBuyMed = rem.reminderType === 'buy_medicine';
               const iconStr = isVaccine ? '💉' : isAppt ? '🏥' : isBuyMed ? '🛒' : '📌';
               const typeLabel = isVaccine ? 'Lịch tiêm chủng' : isAppt ? 'Lịch khám bệnh' : isBuyMed ? 'Lịch mua thuốc' : 'Lịch nhắc';
 
@@ -365,7 +365,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   rawDate: tomorrow,
                   data: { reminderId: rem.id, scheduledTime: shortTime },
                 });
-              } else if (isTodayActive && (remYMD === todayStr || rem.frequency_type === 'daily' || rem.frequency_type === 'none')) {
+              } else if (isTodayActive && (remYMD === todayStr || rem.frequencyType === 'daily' || rem.frequencyType === 'none')) {
                 if (isAppt && shortTime > nowHHmm) {
                   // Lịch khám hôm nay nhưng chưa tới giờ: vẫn báo ngay từ đầu ngày để người dùng chuẩn bị
                   const dueDateTime = new Date();
@@ -417,12 +417,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         syncFollowUpReminders(recordList as any, targetMemberName, target.memberId).catch(() => {});
         // Lịch tái khám trong bệnh án: báo trước 1 ngày và báo trong ngày hẹn
         recordList.forEach((rec: MedicalRecord) => {
-          const fu = String(rec.follow_up_date || (rec as any).followUpDate || '').slice(0, 10);
+          const fu = String(rec.followUpDate || (rec as any).followUpDate || '').slice(0, 10);
           if (fu !== tomorrowStr && fu !== todayStr) return;
           const isTomorrow = fu === tomorrowStr;
           const notifId = `fu_${isTomorrow ? 'tomorrow' : 'today'}_${rec.id}`;
           if (completedNotifIds.includes(notifId)) return;
-          const facility = rec.medical_facility || rec.medicalFacility || '';
+          const facility = rec.medicalFacility || '';
           const who = target.isSelf ? 'bạn' : targetMemberName;
           aggregated.push({
             id: notifId,
@@ -441,7 +441,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           });
         });
         recordList.forEach((rec: MedicalRecord) => {
-          const examDate = rec.examination_date || rec.examinationDate || '';
+          const examDate = rec.examinationDate || '';
           if (examDate.startsWith(todayStr) || examDate === todayStr) {
             const notifId = `rec_${rec.id}`;
             if (completedNotifIds.includes(notifId)) return;
@@ -452,7 +452,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
               type: 'medical_exam',
               category: 'medical',
               title: `${namePrefix}Lịch khám y tế hôm nay`,
-              description: `${rec.medical_facility || rec.medicalFacility} - Lý do: ${rec.reason_for_visit || rec.reasonForVisit}`,
+              description: `${rec.medicalFacility} - Lý do: ${rec.reasonForVisit}`,
               timeLabel: formatSmartRelativeTimeVN(recDate),
               icon: '🩺',
               memberName: targetMemberName,
@@ -470,9 +470,9 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // 3. Cảnh báo sinh hiệu bất thường trong ngày (24 giờ qua)
         const vitalList = await vitalsService.getMemberVitalSigns(target.memberId);
         const warningVitals = vitalList.filter((v: VitalSign) => {
-          const level = v.warning_level || v.warningLevel;
+          const level = v.warningLevel;
           if (level !== 'warning' && level !== 'danger') return false;
-          const vitDate = new Date(v.measured_at || v.measuredAt || 0);
+          const vitDate = new Date(v.measuredAt || 0);
           if (isNaN(vitDate.getTime())) return false;
           return now.getTime() - vitDate.getTime() <= 24 * 60 * 60 * 1000 && now.getTime() - vitDate.getTime() >= 0;
         });
@@ -481,8 +481,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
           const notifId = `vit_${v.id}`;
           if (completedNotifIds.includes(notifId)) return;
 
-          const isDanger = (v.warning_level || v.warningLevel) === 'danger';
-          const vitDate = new Date(v.measured_at || v.measuredAt || new Date());
+          const isDanger = (v.warningLevel) === 'danger';
+          const vitDate = new Date(v.measuredAt || new Date());
           aggregated.push({
             id: notifId,
             type: 'vitals_warning',
@@ -505,7 +505,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // 4. Lộ trình điều trị thuốc (Treatment Roadmaps)
         const roadmaps = await treatmentService.getMemberRoadmaps(target.memberId);
         for (const rm of roadmaps) {
-          if (rm.start_date === todayStr) {
+          if (rm.startDate === todayStr) {
             const notifId = `rm_start_${rm.id}`;
             if (!completedNotifIds.includes(notifId)) {
               aggregated.push({
@@ -513,7 +513,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 type: 'treatment_roadmap',
                 category: 'reminders',
                 title: `${namePrefix}🎉 [Bắt đầu đợt điều trị] ${rm.title}`,
-                description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${formatDateVN(rm.start_date)} - ${formatDateVN(rm.end_date)}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
+                description: `Hôm nay là ngày bắt đầu phác đồ điều trị (${formatDateVN(rm.startDate)} - ${formatDateVN(rm.endDate)}). Vui lòng uống thuốc đúng liều và giờ quy định!`,
                 timeLabel: 'Hôm nay',
                 icon: '🚀',
                 memberName: targetMemberName,
@@ -524,7 +524,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             }
           }
 
-          if (rm.end_date === todayStr) {
+          if (rm.endDate === todayStr) {
             const notifId = `rm_end_${rm.id}`;
             if (!completedNotifIds.includes(notifId)) {
               aggregated.push({
@@ -553,7 +553,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   type: 'treatment_roadmap',
                   category: 'reminders',
                   title: `${namePrefix}🔄 [Kích hoạt chu kỳ mới] ${rm.title}`,
-                  description: `Bắt đầu chu kỳ uống thuốc mới: Uống liên tục ${rm.cycle_days_on || 7} ngày trước đợt nghỉ tiếp theo.`,
+                  description: `Bắt đầu chu kỳ uống thuốc mới: Uống liên tục ${rm.cycleDaysOn || 7} ngày trước đợt nghỉ tiếp theo.`,
                   timeLabel: 'Hôm nay',
                   icon: '💊',
                   memberName: targetMemberName,
@@ -576,11 +576,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         syncVaccineReminders(vaccines as any, targetMemberName, target.memberId).catch(() => {});
 
         // Lấy thời điểm tạo tài khoản / tham gia nhóm gia đình / tạo hồ sơ tiêm chủng
-        const famMember = families?.find((f) => f.member_id === target.memberId);
+        const famMember = families?.find((f) => f.id === target.memberId);
         const memberCreationDateStr =
-          famMember?.joined_at ||
-          (famMember as any)?.created_at ||
-          (target.isSelf && ((user as any)?.created_at || (user as any)?.createdAt));
+          famMember?.joinedAt ||
+          (famMember as any)?.createdAt ||
+          (target.isSelf && ((user as any)?.createdAt));
 
         let creationThreshold: number | null = null;
         if (memberCreationDateStr) {
@@ -594,17 +594,17 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         // Các mũi tiêm khuyến nghị thuộc về quá khứ trước khi dùng ứng dụng sẽ không phát thông báo nhắc nhở
         const overdueList = vaccines
           .filter((v: any) => {
-            if (v.status !== 'overdue' || !v.scheduled_date) return false;
+            if (v.status !== 'overdue' || !v.scheduledDate) return false;
 
-            const schedTime = new Date(v.scheduled_date).getTime();
+            const schedTime = new Date(v.scheduledDate).getTime();
             if (isNaN(schedTime)) return false;
 
             if (creationThreshold && schedTime < creationThreshold) {
               return false;
             }
 
-            if (!creationThreshold && v.created_at) {
-              const vCreated = new Date(v.created_at);
+            if (!creationThreshold && v.createdAt) {
+              const vCreated = new Date(v.createdAt);
               if (!isNaN(vCreated.getTime())) {
                 const vCreatedThreshold = new Date(vCreated.getFullYear(), vCreated.getMonth(), vCreated.getDate()).getTime();
                 if (schedTime < vCreatedThreshold) {
@@ -620,26 +620,26 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
         for (const v of overdueList) {
           const notifId = `vac_overdue_${v.id}`;
           if (!completedNotifIds.includes(notifId)) {
-            const dateDisplay = formatDateVN(v.scheduled_date);
+            const dateDisplay = formatDateVN(v.scheduledDate);
             aggregated.push({
               id: notifId,
               type: 'vaccine_schedule',
               category: 'medical',
-              title: `${namePrefix}🚨 [Quá hạn tiêm chủng] ${v.vaccine_name}`,
-              description: `Mũi tiêm ${v.dose_name}${dateDisplay ? ` (Khuyến nghị: ${dateDisplay})` : ''} đã quá hạn. Vui lòng cho ${targetMemberName} đi tiêm bổ sung.`,
+              title: `${namePrefix}🚨 [Quá hạn tiêm chủng] ${v.vaccineName}`,
+              description: `Mũi tiêm ${v.doseName}${dateDisplay ? ` (Khuyến nghị: ${dateDisplay})` : ''} đã quá hạn. Vui lòng cho ${targetMemberName} đi tiêm bổ sung.`,
               timeLabel: dateDisplay ? `Quá hạn (${dateDisplay})` : 'Quá hạn',
               icon: '💉',
               memberName: targetMemberName,
               isRead: readIds.includes(notifId),
-              rawDate: v.scheduled_date ? new Date(v.scheduled_date) : new Date(),
+              rawDate: v.scheduledDate ? new Date(v.scheduledDate) : new Date(),
               data: { vaccineId: v.id },
             });
           }
         }
 
         for (const v of vaccines) {
-          if (v.status === 'completed' || v.status === 'overdue' || !v.scheduled_date) continue;
-          const vDateStr = String(v.scheduled_date).slice(0, 10);
+          if (v.status === 'completed' || v.status === 'overdue' || !v.scheduledDate) continue;
+          const vDateStr = String(v.scheduledDate).slice(0, 10);
 
           if (vDateStr === tomorrowStr) {
             const notifId = `vac_tomorrow_${v.id}`;
@@ -648,8 +648,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 id: notifId,
                 type: 'vaccine_schedule',
                 category: 'medical',
-                title: `${namePrefix}💉 [Nhắc trước 1 ngày] Ngày mai tiêm ${v.vaccine_name}`,
-                description: `Ngày mai (${tomorrowDisplay}) ${target.isSelf ? 'bạn' : targetMemberName} tiêm ${v.dose_name}${v.disease_prevented ? ` phòng ${v.disease_prevented}` : ''}${v.administered_location ? ` tại ${v.administered_location}` : ''}. Chuẩn bị: sổ tiêm chủng, giấy tờ tuỳ thân, ăn uống đầy đủ; báo bác sĩ nếu đang sốt hoặc mệt.`,
+                title: `${namePrefix}💉 [Nhắc trước 1 ngày] Ngày mai tiêm ${v.vaccineName}`,
+                description: `Ngày mai (${tomorrowDisplay}) ${target.isSelf ? 'bạn' : targetMemberName} tiêm ${v.doseName}${v.diseasePrevented ? ` phòng ${v.diseasePrevented}` : ''}${v.administeredLocation ? ` tại ${v.administeredLocation}` : ''}. Chuẩn bị: sổ tiêm chủng, giấy tờ tuỳ thân, ăn uống đầy đủ; báo bác sĩ nếu đang sốt hoặc mệt.`,
                 timeLabel: 'Ngày mai',
                 icon: '🗓️',
                 memberName: targetMemberName,
@@ -665,8 +665,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 id: notifId,
                 type: 'vaccine_schedule',
                 category: 'medical',
-                title: `${namePrefix}💉 [Lịch tiêm hôm nay] ${v.vaccine_name}`,
-                description: `Hôm nay ${target.isSelf ? 'bạn' : targetMemberName} tiêm ${v.dose_name}${v.disease_prevented ? ` phòng ${v.disease_prevented}` : ''}. Sau khi tiêm ở lại theo dõi 30 phút, rồi chạm vào đây để đánh dấu đã tiêm.`,
+                title: `${namePrefix}💉 [Lịch tiêm hôm nay] ${v.vaccineName}`,
+                description: `Hôm nay ${target.isSelf ? 'bạn' : targetMemberName} tiêm ${v.doseName}${v.diseasePrevented ? ` phòng ${v.diseasePrevented}` : ''}. Sau khi tiêm ở lại theo dõi 30 phút, rồi chạm vào đây để đánh dấu đã tiêm.`,
                 timeLabel: 'Hôm nay',
                 icon: '🏥',
                 memberName: targetMemberName,
@@ -687,8 +687,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                   id: notifId,
                   type: 'vaccine_schedule',
                   category: 'medical',
-                  title: `${namePrefix}💉 Còn ${daysLeft} ngày đến lịch tiêm ${v.vaccine_name}`,
-                  description: `${v.dose_name}${v.disease_prevented ? ` phòng ${v.disease_prevented}` : ''} vào ngày ${formatDateVN(vDateStr)}. Hãy sắp xếp thời gian và đặt lịch ở điểm tiêm.`,
+                  title: `${namePrefix}💉 Còn ${daysLeft} ngày đến lịch tiêm ${v.vaccineName}`,
+                  description: `${v.doseName}${v.diseasePrevented ? ` phòng ${v.diseasePrevented}` : ''} vào ngày ${formatDateVN(vDateStr)}. Hãy sắp xếp thời gian và đặt lịch ở điểm tiêm.`,
                   timeLabel: `Còn ${daysLeft} ngày`,
                   icon: '🗓️',
                   memberName: targetMemberName,
@@ -710,28 +710,28 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     try {
       // 6. Thông báo thành viên mới gia nhập nhóm gần đây
       if (families && families.length > 0) {
-        const myJoinedAt = (selfMember as any)?.joined_at || (selfMember as any)?.joinedAt || (selfMember as any)?.created_at;
+        const myJoinedAt = (selfMember as any)?.joinedAt || (selfMember as any)?.createdAt;
         const myJoinedDate = myJoinedAt ? new Date(myJoinedAt) : null;
 
         // 1. Thông báo cho chính người dùng khi tham gia nhóm gia đình thành công
-        if (selfMember && selfMember.family_id && myJoinedDate && !isNaN(myJoinedDate.getTime())) {
+        if (selfMember && selfMember.familyId && myJoinedDate && !isNaN(myJoinedDate.getTime())) {
           const myDiffMs = now.getTime() - myJoinedDate.getTime();
           // Hiển thị thông báo tham gia nhóm trong vòng 7 ngày
           if (myDiffMs >= 0 && myDiffMs <= 7 * 24 * 60 * 60 * 1000) {
-            const myNotifId = `my_joined_${selfMember.family_id}_${selfMember.member_id}`;
+            const myNotifId = `my_joined_${selfMember.familyId}_${selfMember.id}`;
             if (!completedNotifIds.includes(myNotifId)) {
               aggregated.push({
                 id: myNotifId,
                 type: 'group_info',
                 category: 'group',
-                title: `🎉 Bạn đã tham gia nhóm ${selfMember.family_name || 'gia đình'}`,
-                description: `Bạn đã tham gia thành công vào nhóm "${selfMember.family_name || 'Gia đình'}" với vai trò ${selfMember.relationship || (selfMember.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}.`,
+                title: `🎉 Bạn đã tham gia nhóm ${selfMember.familyName || 'gia đình'}`,
+                description: `Bạn đã tham gia thành công vào nhóm "${selfMember.familyName || 'Gia đình'}" với vai trò ${selfMember.relationship || (selfMember.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}.`,
                 timeLabel: formatSmartRelativeTimeVN(myJoinedDate),
                 icon: '🎉',
-                memberName: selfMember.display_name || 'Tôi',
+                memberName: selfMember.displayName || 'Tôi',
                 isRead: readIds.includes(myNotifId),
                 rawDate: myJoinedDate,
-                data: { familyId: selfMember.family_id },
+                data: { familyId: selfMember.familyId },
               });
             }
           }
@@ -739,14 +739,14 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
         // 2. Thông báo khi có thành viên KHÁC mới tham gia nhóm
         families.forEach((mem) => {
-          const joinedAt = (mem as any).joined_at || (mem as any).joinedAt || (mem as any).created_at;
+          const joinedAt = (mem as any).joinedAt || (mem as any).createdAt;
           if (!joinedAt) return;
           const memDate = new Date(joinedAt);
           if (isNaN(memDate.getTime())) return;
           const diffMs = now.getTime() - memDate.getTime();
           if (diffMs > 7 * 24 * 60 * 60 * 1000 || diffMs < 0) return;
           // Bỏ qua chính bản thân mình
-          if (mem.member_id === selfMember?.member_id || (mem.user_id && mem.user_id === user?.id)) return;
+          if (mem.id === selfMember?.id || (mem.userId && mem.userId === user?.id)) return;
 
           // QUAN TRỌNG: Chỉ hiện thông báo "Thành viên mới gia nhập" nếu thành viên này gia nhập SAU KHI chính người dùng đã ở trong nhóm.
           // Tránh bị ngược: người mới vào lại thấy người cũ trong nhóm là "vừa tham gia nhóm của bạn".
@@ -756,21 +756,21 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             }
           }
 
-          const notifId = `mem_joined_${mem.member_id}`;
+          const notifId = `mem_joined_${mem.id}`;
           if (completedNotifIds.includes(notifId)) return;
 
           aggregated.push({
             id: notifId,
             type: 'new_member',
             category: 'group',
-            title: `Thành viên mới: ${mem.display_name}`,
-            description: `${mem.display_name} vừa tham gia nhóm với vai trò ${mem.relationship || mem.role}.`,
+            title: `Thành viên mới: ${mem.displayName}`,
+            description: `${mem.displayName} vừa tham gia nhóm với vai trò ${mem.relationship || mem.role}.`,
             timeLabel: formatSmartRelativeTimeVN(memDate),
             icon: '👋',
-            memberName: mem.display_name || 'Gia đình',
+            memberName: mem.displayName || 'Gia đình',
             isRead: readIds.includes(notifId),
             rawDate: memDate,
-            data: { memberId: mem.member_id },
+            data: { memberId: mem.id },
           });
         });
       }
@@ -870,11 +870,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       // Duyệt qua tất cả lịch nhắc của thành viên đang chọn
       for (const rem of memberReminders) {
-        if (rem.is_active === false) continue;
+        if (rem.isActive === false) continue;
 
         if (!isReminderActiveOnDate(rem, now)) continue;
 
-        const times = rem.reminder_times || [];
+        const times = rem.reminderTimes || [];
 
         for (const timeStr of times) {
           const shortTime = timeStr.length >= 5 ? timeStr.substring(0, 5) : timeStr;
@@ -894,27 +894,27 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
           // Kiểm tra xem lịch nhắc này hôm nay đã hoàn tất ở backend chưa
           // Máy chủ trả giờ theo UTC (VD 01:00Z = 08:00 giờ VN) nên phải đổi sang giờ máy rồi mới so
-          const isDoneToday = (rem.recent_logs || []).some((log) => logMatchesSlot(log, todayYMD, shortTime));
+          const isDoneToday = (rem.recentLogs || []).some((log) => logMatchesSlot(log, todayYMD, shortTime));
           if (isDoneToday) continue;
 
           // Tự động kích hoạt nếu đúng phút hiện tại hoặc vừa đến hạn trong vòng 10 phút qua
           if (diffMin >= 0 && diffMin <= 10) {
             alarmedKeysRef.current.add(alarmKey);
 
-            const remMemberId = (rem as any).family_member_id || (rem as any).familyMemberId;
-            const remMember = families?.find((f) => f.member_id === remMemberId);
+            const remMemberId = (rem as any).familyMemberId;
+            const remMember = families?.find((f) => f.id === remMemberId);
             // Lịch của người phụ thuộc mà mình chăm sóc: ghi rõ tên để biết đang nhắc cho ai
-            const forDependent = Boolean(remMember?.is_dependent) && remMemberId !== selfMember?.member_id;
-            const whoPrefix = forDependent ? `[${remMember?.display_name}] ` : '';
-            const isMed = rem.reminder_type === 'medication';
+            const forDependent = Boolean(remMember?.isDependent) && remMemberId !== selfMember?.id;
+            const whoPrefix = forDependent ? `[${remMember?.displayName}] ` : '';
+            const isMed = rem.reminderType === 'medication';
             const alarmPayload = {
               id: notifId,
               reminderId: rem.id,
               title: rem.title,
               time: shortTime,
-              type: rem.reminder_type || 'medication',
+              type: rem.reminderType || 'medication',
               dosage: rem.notes || (isMed ? 'Đã đến giờ uống thuốc theo đơn' : 'Đã đến giờ thực hiện'),
-              memberName: remMember?.display_name || selfMember?.display_name || 'Bạn',
+              memberName: remMember?.displayName || selfMember?.displayName || 'Bạn',
             };
 
             // 1. Kích hoạt thông báo thẳng ra màn hình như báo thức
@@ -924,7 +924,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             sendReminderSystemNotification({
               title: `⏰ [Báo thức y tế] ${whoPrefix}${rem.title}`,
               body: forDependent
-                ? `Đến giờ ${shortTime}, nhắc ${remMember?.display_name}: ${alarmPayload.dosage}`
+                ? `Đến giờ ${shortTime}, nhắc ${remMember?.displayName}: ${alarmPayload.dosage}`
                 : `Đã đến giờ ${shortTime}: ${alarmPayload.dosage}`,
               reminderId: rem.id,
             });

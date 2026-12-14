@@ -6,16 +6,6 @@ export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sl
 export type WarningLevel = 'normal' | 'warning' | 'danger';
 export type RecordType = 'new_exam' | 're_exam' | 'periodic_exam' | 'vaccination' | 'lab_test' | 'inpatient';
 
-/** Một chỉ số trong phiếu kết quả xét nghiệm */
-export interface LabResultItem {
-  id?: string;
-  testName: string;
-  value: string;
-  unit?: string;
-  referenceRange?: string;
-  flag?: 'high' | 'low' | 'normal' | null;
-}
-
 /** Sinh hiệu đo lúc khám (ghi trên phiếu khám) */
 export interface VisitVitals {
   pulse?: number | null;
@@ -35,30 +25,27 @@ export type ReminderType = 'medication' | 'appointment' | 'checkup' | 'vital_che
 export type FrequencyType = 'none' | 'daily' | 'weekly' | 'monthly' | 'custom';
 export type ReminderStatus = 'pending' | 'completed' | 'skipped';
 
+/** Tài khoản người dùng (khớp model User ở backend). */
 export interface UserProfile {
   id: string;
-  fullName?: string;
-  full_name?: string;
-  email?: string;
-  phone?: string;
-  dateOfBirth?: string;
-  date_of_birth?: string;
-  gender?: 'male' | 'female' | 'other';
-  bloodType?: string;
-  blood_type?: string;
-  height?: number;
-  weight?: number;
-  allergies?: string;
-  underlyingConditions?: string;
-  underlying_conditions?: string;
-  emergencyPhone?: string;
-  emergency_phone?: string;
-  emergencyContactName?: string;
-  emergency_contact_name?: string;
+  fullName: string;
+  email?: string | null;
+  phone?: string | null;
+  dateOfBirth?: string | null;
+  gender?: 'male' | 'female' | 'other' | null;
+  bloodType?: string | null;
+  height?: number | null;
+  weight?: number | null;
+  allergies?: string | null;
+  underlyingConditions?: string | null;
+  emergencyPhone?: string | null;
+  emergencyContactName?: string | null;
   avatarUrl?: string | null;
-  created_at?: string;
+  isVerified?: boolean;
+  createdAt?: string;
 }
 
+/** Nhóm gia đình (khớp model Family). */
 export interface Family {
   id: string;
   name: string;
@@ -67,106 +54,64 @@ export interface Family {
   createdAt: string;
 }
 
+/** Hồ sơ thành viên trong nhóm (khớp model FamilyMember). familyId = null khi chưa vào nhóm. */
 export interface FamilyMember {
   id: string;
-  member_id?: string;
-  familyId?: string;
-  family_id?: string;
-  userId?: string;
-  user_id?: string;
-  displayName?: string;
-  display_name: string;
+  familyId: string | null;
+  userId: string | null;
+  displayName: string;
   role: UserRole;
-  isDependent?: boolean;
-  is_dependent?: boolean;
-  managedBy?: string;
-  managed_by?: string;
-  manager_ids?: string[];
-  managerIds?: string[];
-  manager_name?: string;
-  relationship?: string;
-  date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
-  joined_at?: string;
-  avatar_url?: string | null;
+  isDependent: boolean;
+  managedBy: string | null;
+  managerIds: string[];
+  relationship: string | null;
+  dateOfBirth: string | null;
+  joinedAt?: string;
+  vaccineHiddenDiseases?: string[];
+  avatarUrl?: string | null;
+  familyName?: string | null;
+  inviteCode?: string | null;
+  managerName?: string | null;
 }
 
-export interface MyFamilyItem {
-  family_id: string;
-  family_name: string;
-  invite_code: string;
-  member_id: string;
-  user_id?: string;
-  role: UserRole;
-  display_name: string;
-  relationship: string;
-  is_dependent?: boolean;
-  managed_by?: string;
-  manager_ids?: string[];
-  managerIds?: string[];
-  manager_name?: string;
-  date_of_birth?: string; // Ngày sinh riêng cho thành viên phụ thuộc
-  joined_at?: string;
-  avatar_url?: string | null;
-}
-
+/** Lần đo sinh hiệu (khớp model VitalSign). */
 export interface VitalSign {
   id: string;
-  familyMemberId?: string;
-  family_member_id?: string;
-  memberName?: string;
-  member_name?: string;
-  recordedBy?: string;
-  recorded_by?: string;
-  recorder_name?: string;
-  systolicBp?: number;
-  systolic_bp?: number;
-  diastolicBp?: number;
-  diastolic_bp?: number;
-  bloodGlucose?: number;
-  blood_glucose?: number;
-  glucoseState?: GlucoseState;
-  glucose_state?: GlucoseState;
-  heartRate?: number;
-  heart_rate?: number;
-  temperature?: number;
-  height?: number;
-  weight?: number;
-  bmi?: number;
-  spO2?: number;
-  spo2?: number;
-  customVitalName?: string;
-  custom_vital_name?: string;
-  customVitalValue?: string;
-  custom_vital_value?: string;
+  familyMemberId: string;
+  recordedBy?: string | null;
+  recorderName?: string | null;
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  bloodGlucose?: number | null;
+  glucoseState?: GlucoseState | null;
+  heartRate?: number | null;
+  temperature?: number | null;
+  spo2?: number | null;
+  height?: number | null;
+  weight?: number | null;
+  bmi?: number | null;
+  customVitalName?: string | null;
+  customVitalValue?: string | null;
   warningLevel: WarningLevel;
-  warning_level?: WarningLevel;
-  notes?: string;
-  measuredAt?: string;
-  measured_at?: string;
+  notes?: string | null;
+  measuredAt: string;
 }
 
+/** Thuốc trong đơn (khớp model Medication) kèm các trường của form tạo lịch nhắc. */
 export interface MedicationItem {
   id?: string;
-  prescription_id?: string;
+  prescriptionId?: string;
   name: string;
   dosage: string;
   frequency: string;
-  timing: {
-    morning: boolean;
-    noon: boolean;
-    evening: boolean;
-  } | string;
+  timing: { morning: boolean; noon: boolean; evening: boolean } | string;
   instructions: 'before_meal' | 'after_meal' | 'with_meal';
   /** Tổng số lượng kê trong đơn, VD "14 viên" */
-  quantity?: string;
-  total_quantity?: string | null;
+  totalQuantity?: string | null;
   /** Cách dùng ghi trong đơn */
-  usage?: string;
-  usage_instructions?: string | null;
+  usageInstructions?: string | null;
   startDate?: string;
-  start_date?: string;
-  endDate?: string;
-  end_date?: string;
+  endDate?: string | null;
   createReminder?: boolean;
   reminderTimes?: string[];
   reminderFrequency?: FrequencyType;
@@ -178,112 +123,92 @@ export interface MedicationItem {
   reminderId?: string;
 }
 
+/** Đơn thuốc (khớp model Prescription). */
 export interface Prescription {
   id: string;
-  prescription_name?: string;
+  medicalRecordId?: string;
   prescriptionName?: string;
-  medical_record_id?: string;
   medications: MedicationItem[];
 }
 
-export interface MedicalRecordExpense {
-  id?: string;
-  category?: string;
-  amount?: number;
-  consultation_fee?: number;
-  consultationFee?: number;
-  lab_test_fee?: number;
-  labTestFee?: number;
-  medicine_fee?: number;
-  medicineFee?: number;
-  total_amount?: number;
-  totalAmount?: number;
-  notes?: string;
-  receipt_url?: string;
-  expense_date?: string;
-}
+/** Ảnh giấy tờ đính kèm bệnh án. */
+export type DocumentImage = string | { uri: string; content?: string; conclusion?: string };
 
+/** Lần khám / bệnh án (khớp model MedicalRecord). */
 export interface MedicalRecord {
   id: string;
-  familyMemberId?: string;
-  family_member_id?: string;
+  familyMemberId: string;
   recordedBy?: string;
-  recorded_by?: string;
-  recorder_name?: string;
-  medicalFacility?: string;
-  medical_facility?: string;
-  recordType?: RecordType;
-  record_type?: RecordType;
-  reasonForVisit?: string;
-  reason_for_visit?: string;
-  preliminaryDiagnosis?: string;
-  preliminary_diagnosis?: string;
-  doctorConclusion?: string;
-  doctor_conclusion?: string;
-  documentImageUrl?: string;
-  document_image_url?: string;
-  documentImages?: Array<string | { uri: string; content?: string; conclusion?: string }>;
-  document_images?: Array<string | { uri: string; content?: string; conclusion?: string }>;
-  examinationDate?: string;
-  examination_date?: string;
-  prescriptions?: Prescription[];
-  expense?: MedicalRecordExpense;
-  expenses?: MedicalExpense[];
-  created_at?: string;
+  recorderName?: string | null;
+  medicalFacility: string;
+  recordType: RecordType;
+  reasonForVisit: string;
+  preliminaryDiagnosis?: string | null;
+  doctorConclusion?: string | null;
+  documentImages?: DocumentImage[];
+  examinationDate: string;
   department?: string | null;
-  doctor_name?: string | null;
-  icd_code?: string | null;
-  follow_up_date?: string | null;
-  admission_date?: string | null;
-  discharge_date?: string | null;
+  doctorName?: string | null;
+  icdCode?: string | null;
+  followUpDate?: string | null;
+  admissionDate?: string | null;
+  dischargeDate?: string | null;
   details?: MedicalRecordDetails | null;
-  lab_results?: { id?: string; test_name: string; result_value: string; unit?: string | null; reference_range?: string | null; flag?: string | null }[];
+  prescriptions?: Prescription[];
+  expenses?: MedicalExpense[];
+  labResults?: LabResult[];
+  createdAt?: string;
 }
 
+/** Một chỉ số xét nghiệm đã lưu (khớp model LabResult). */
+export interface LabResult {
+  id?: string;
+  medicalRecordId?: string;
+  testName: string;
+  resultValue: string;
+  unit?: string | null;
+  referenceRange?: string | null;
+  flag?: 'high' | 'low' | 'normal' | null;
+}
+
+/** Lịch sử xác nhận một lần nhắc (khớp model ReminderLog). */
 export interface ReminderLog {
   id: string;
-  reminder_id: string;
-  scheduled_time: string;
+  reminderId: string;
+  scheduledTime: string;
   status: ReminderStatus;
-  action_time: string;
+  actionTime: string | null;
 }
 
+/** Lịch nhắc (khớp model Reminder). */
 export interface Reminder {
   id: string;
-  family_member_id?: string;
-  created_by?: string;
-  creator_name?: string;
-  reminder_type: ReminderType;
+  familyMemberId: string;
+  createdBy?: string | null;
+  creatorName?: string | null;
+  medicalRecordId?: string | null;
+  reminderType: ReminderType;
   title: string;
-  notes?: string;
-  frequency_type: FrequencyType;
-  reminder_times: string[];
-  start_date?: string;
-  end_date?: string;
-  custom_days?: number[];
-  enable_notification?: boolean;
-  custom_type_label?: string;
-  /** Bệnh án sinh ra lịch nhắc này (tái khám, uống thuốc theo đơn) */
-  medical_record_id?: string | null;
-  is_active: boolean;
-  created_at: string;
-  recent_logs?: ReminderLog[];
+  notes?: string | null;
+  frequencyType: FrequencyType;
+  reminderTimes: string[];
+  customDays?: number[] | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  isActive: boolean;
+  createdAt: string;
+  recentLogs?: ReminderLog[];
 }
 
+/** Thuốc trong lộ trình điều trị (khớp model TreatmentMedication). */
 export interface TreatmentMedication {
   id?: string;
-  roadmap_id?: string;
+  roadmapId?: string;
   name: string;
   dosage: string;
-  timing: {
-    morning?: string;
-    noon?: string;
-    afternoon?: string;
-    evening?: string;
-    bedtime?: string;
-  } | string;
+  timing: { morning?: string; noon?: string; afternoon?: string; evening?: string; bedtime?: string } | string;
   instructions: 'before_meal' | 'after_meal' | 'with_meal' | 'before_sleep';
-  advance_alert_minutes?: number;
+  advanceAlertMinutes?: number;
 }
 
 export interface CycleStatus {
@@ -295,49 +220,53 @@ export interface CycleStatus {
   message: string;
 }
 
+/** Lộ trình điều trị dài ngày (khớp model TreatmentRoadmap). */
 export interface TreatmentRoadmap {
   id: string;
-  family_member_id: string;
-  created_by?: string;
-  creator_name?: string;
+  familyMemberId: string;
+  createdBy?: string | null;
+  creatorName?: string | null;
   title: string;
-  diagnosis?: string;
-  start_date: string;
-  end_date: string;
-  cycle_days_on?: number;
-  cycle_days_off?: number;
+  diagnosis?: string | null;
+  startDate: string;
+  endDate: string;
+  cycleDaysOn?: number;
+  cycleDaysOff?: number;
   status: 'active' | 'completed' | 'paused';
-  notes?: string;
+  notes?: string | null;
   medications?: TreatmentMedication[];
   cycleStatus?: CycleStatus;
   progressPercent?: number;
-  created_at?: string;
+  createdAt?: string;
 }
 
+/** Một mũi tiêm trong sổ tiêm chủng (khớp model VaccineSchedule). */
 export interface VaccineScheduleItem {
   id: string;
-  family_member_id: string;
-  member_name?: string;
-  vaccine_name: string;
-  disease_prevented: string;
-  dose_order: number;
-  dose_name: string;
-  target_age_months?: number;
-  target_age_group?: string;
-  scheduled_date: string;
+  familyMemberId: string;
+  memberName?: string;
+  medicalRecordId?: string | null;
+  catalogTemplateId?: string | null;
+  vaccineName: string;
+  diseasePrevented: string;
+  doseOrder: number;
+  doseName: string;
+  targetAgeMonths?: number | null;
+  targetAgeGroup?: string | null;
+  scheduledDate: string;
   status: 'completed' | 'upcoming' | 'overdue' | 'scheduled' | 'booster' | 'skipped';
-  administered_date?: string;
-  administered_location?: string;
-  batch_number?: string;
-  notes?: string;
-  advance_alert_days?: number;
-  catalog_template_id?: string;
-  is_custom?: boolean;
-  created_at?: string;
-  updated_at?: string;
+  administeredDate?: string | null;
+  administeredLocation?: string | null;
+  batchNumber?: string | null;
+  notes?: string | null;
+  advanceAlertDays?: number;
+  recurrenceMonths?: number | null;
+  isCustom?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
-// Response khi lấy lịch tiêm của thành viên
+/** Response khi lấy sổ tiêm của một thành viên. */
 export interface VaccineScheduleResponse {
   vaccines: VaccineScheduleItem[];
   hasProfile?: boolean;
@@ -346,51 +275,39 @@ export interface VaccineScheduleResponse {
   hiddenDiseases?: string[];
   memberName?: string;
   /** Ngày sinh từ hồ sơ tài khoản hoặc hồ sơ phụ thuộc, để người dùng xác nhận. */
-  birthDate?: string;
+  birthDate?: string | null;
   message?: string;
 }
 
-// Mũi tiêm sắp đến hạn (dùng cho widget trang chủ)
-export interface UpcomingVaccineItem {
-  id: string;
-  vaccine_name: string;
-  dose_name: string;
-  scheduled_date: string;
-  status: 'upcoming' | 'overdue' | 'scheduled';
-  advance_alert_days?: number;
-  member_id: string;
-  member_name: string;
-  is_dependent: boolean;
-}
-
+/** Khoản chi y tế (khớp model MedicalExpense). */
 export interface MedicalExpense {
   id: string;
-  family_member_id: string;
-  medical_record_id?: string | null;
+  familyMemberId: string;
+  medicalRecordId?: string | null;
   category?: string;
-  amount?: number;
-  consultation_fee: number;
-  lab_test_fee: number;
-  medicine_fee: number;
-  total_amount: number;
-  expense_date: string;
-  notes?: string;
-  receipt_url?: string;
+  consultationFee: number;
+  labTestFee: number;
+  medicineFee: number;
+  insuranceCovered?: number;
+  totalAmount: number;
+  expenseDate: string;
+  notes?: string | null;
+  receiptUrl?: string | null;
   /** Tên thành viên (khi lấy theo cả gia đình). */
-  member_name?: string;
+  memberName?: string | null;
   /** Thông tin lần khám nếu khoản chi lấy từ bệnh án. */
-  record_facility?: string | null;
-  record_type?: string | null;
-  record_reason?: string | null;
-  record_diagnosis?: string | null;
-  record_date?: string | null;
+  recordFacility?: string | null;
+  recordType?: string | null;
+  recordReason?: string | null;
+  recordDiagnosis?: string | null;
+  recordDate?: string | null;
 }
 
-export interface ExpenseSummary {
-  total_consultation: number;
-  total_lab_tests: number;
-  total_medicine: number;
-  total_amount: number;
+export interface ExpenseTotals {
+  totalConsultation: number;
+  totalLabTests: number;
+  totalMedicine: number;
+  totalAmount: number;
 }
 
 export interface MemberExpenseCategoryItem {
@@ -400,18 +317,13 @@ export interface MemberExpenseCategoryItem {
 }
 
 export interface MemberExpenseBreakdownItem {
-  member_id: string;
-  display_name: string;
-  member_total: number;
+  memberId: string;
+  displayName: string;
+  memberTotal: number;
 }
 
 export interface FamilyExpenseStats {
-  overall: {
-    total_consultation: number;
-    total_lab_tests: number;
-    total_medicine: number;
-    total_amount: number;
-  };
+  overall: ExpenseTotals;
   memberBreakdown: MemberExpenseBreakdownItem[];
   categoryBreakdown?: MemberExpenseCategoryItem[];
   allExpenses?: MedicalExpense[];
@@ -434,8 +346,8 @@ export interface OCRResultData {
   examinationDate?: string;
   followUpDate?: string;
   visitVitals?: VisitVitals;
-  medications?: (Partial<MedicationItem> & { name: string; quantity?: string; usage?: string })[];
-  labResults?: LabResultItem[];
+  medications?: (Partial<MedicationItem> & { name: string })[];
+  labResults?: LabResult[];
   admissionDate?: string;
   dischargeDate?: string;
   treatmentMethod?: string;
@@ -464,7 +376,7 @@ export interface AIChatMessage {
   role: 'user' | 'model' | 'assistant';
   content: string;
   intent?: string;
-  created_at?: string;
+  createdAt?: string;
   /** Nguồn dữ liệu / tri thức AI đã dùng (hồ sơ, thuốc đang dùng, sinh hiệu...) */
   sources?: string[];
   memberName?: string;

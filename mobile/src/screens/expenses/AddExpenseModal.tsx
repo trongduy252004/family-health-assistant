@@ -22,7 +22,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (values: ExpenseFormValues) => {
-    const targetMemberId = values.familyMemberId || activeMember?.memberId;
+    const targetMemberId = values.familyMemberId || activeMember?.id;
     if (!targetMemberId) {
       toast.showError('Vui lòng chọn thành viên.');
       return;
@@ -33,7 +33,7 @@ export const AddExpenseModal: React.FC<AddExpenseModalProps> = ({
       await expensesService.createExpense({
         familyMemberId: targetMemberId,
         category: values.category,
-        amount: values.amount,
+        totalAmount: values.amount,
         expenseDate: values.expenseDate,
         notes: values.notes,
         receiptUrl: values.receiptUrl,

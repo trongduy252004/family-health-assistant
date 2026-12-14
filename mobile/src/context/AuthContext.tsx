@@ -38,9 +38,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }
       // Kiểm tra xem người dùng đã có thông tin cá nhân cơ bản hay chưa
       const hasDetails = Boolean(
-        (currentUser.dateOfBirth || currentUser.date_of_birth) &&
+        (currentUser.dateOfBirth) &&
         currentUser.gender &&
-        (currentUser.height || currentUser.weight || currentUser.bloodType || currentUser.blood_type)
+        (currentUser.height || currentUser.weight || currentUser.bloodType)
       );
       setNeedsProfileSetup(!hasDetails);
     } catch {

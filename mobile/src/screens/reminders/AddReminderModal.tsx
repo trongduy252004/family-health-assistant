@@ -16,7 +16,7 @@ import { Modal } from '../../components/common/SafeModal';
 import { useFamily } from '../../context/FamilyContext';
 import { useToast } from '../../context/ToastContext';
 import { remindersService } from '../../api/reminders.service';
-import { Reminder, ReminderType, FrequencyType, MyFamilyItem } from '../../types';
+import { Reminder, ReminderType, FrequencyType, FamilyMember } from '../../types';
 import { colors, spacing } from '../../theme';
 import { confirmDialog } from '../../utils/confirmDialog';
 
@@ -76,10 +76,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   }, [families, canOperateMember]);
 
   // 1. Member selection
-  const [selectedMember, setSelectedMember] = useState<{
-    memberId: string;
-    displayName: string;
-  } | null>(null);
+  const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
 
   // 2. Type selection
   const [reminderType, setReminderType] = useState<ReminderType>('medication');
@@ -142,15 +139,9 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
   // Auto select active user on open
   useEffect(() => {
     if (activeMember && canOperateMember(activeMember)) {
-      setSelectedMember({
-        memberId: activeMember.memberId,
-        displayName: activeMember.displayName,
-      });
+      setSelectedMember(activeMember);
     } else if (operableFamilies && operableFamilies.length > 0) {
-      setSelectedMember({
-        memberId: operableFamilies[0].member_id,
-        displayName: operableFamilies[0].display_name,
-      });
+      setSelectedMember(operableFamilies[0]);
     } else {
       setSelectedMember(null);
     }
@@ -164,37 +155,37 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
         let cleanNotes = initialData.notes || '';
         cleanNotes = cleanNotes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim();
         setNotes(cleanNotes);
-        const type = initialData.reminder_type || 'medication';
+        const type = initialData.reminderType || 'medication';
         setReminderType(type);
         setFrequencyType(
-          initialData.frequency_type ||
+          initialData.frequencyType ||
           (type === 'checkup' || type === 'appointment' || type === 'other'
             ? 'none'
             : 'daily')
         );
         setReminderTimes(
-          initialData.reminder_times && initialData.reminder_times.length > 0
-            ? initialData.reminder_times.map((t) => (t.length >= 5 ? t.substring(0, 5) : t))
+          initialData.reminderTimes && initialData.reminderTimes.length > 0
+            ? initialData.reminderTimes.map((t) => (t.length >= 5 ? t.substring(0, 5) : t))
             : ['08:00']
         );
-        if (initialData.start_date) {
-          setStartDate(new Date(initialData.start_date));
+        if (initialData.startDate) {
+          setStartDate(new Date(initialData.startDate));
         } else {
           setStartDate(new Date());
         }
-        if (initialData.end_date) {
+        if (initialData.endDate) {
           setHasEndDate(true);
-          setEndDate(new Date(initialData.end_date));
+          setEndDate(new Date(initialData.endDate));
         } else {
           setHasEndDate(false);
           const defaultEnd = new Date();
           defaultEnd.setDate(defaultEnd.getDate() + 30);
           setEndDate(defaultEnd);
         }
-        setEnableNotification(initialData.enable_notification !== false);
-        setCustomTypeLabel(initialData.custom_type_label || '');
-        if (initialData.custom_days) {
-          setCustomDays(initialData.custom_days);
+        setEnableNotification(true);
+        setCustomTypeLabel('');
+        if (initialData.customDays) {
+          setCustomDays(initialData.customDays);
         }
       } else {
         setTitle('');
@@ -280,19 +271,9 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     }
   };
 
-  const handleSelectMember = (item: MyFamilyItem) => {
-    setSelectedMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-    });
-    setActiveMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      familyId: item.family_id,
-      familyName: item.family_name,
-      role: item.role,
-      relationship: item.relationship,
-    });
+  const handleSelectMember = (item: FamilyMember) => {
+    setSelectedMember(item);
+    setActiveMember(item);
     setPickerModal(null);
   };
 
@@ -326,12 +307,12 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
   const handleSubmit = async () => {
     // 1. Check member & permission
-    if (!selectedMember?.memberId) {
+    if (!selectedMember?.id) {
       showError('Vui lòng chọn thành viên cho lịch nhắc.');
       return;
     }
 
-    if (!canOperateMember(selectedMember.memberId)) {
+    if (!canOperateMember(selectedMember.id)) {
       showError('Chế độ chỉ xem: Bạn không có quyền thêm lịch nhắc cho thành viên này.');
       return;
     }
@@ -355,7 +336,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     setLoading(true);
     try {
       const payload = {
-        familyMemberId: selectedMember.memberId,
+        familyMemberId: selectedMember.id,
         reminderType,
         // Tiêu đề không bắt buộc: bỏ trống thì đặt theo loại nhắc
         title: title.trim() || (reminderType === 'other' ? customTypeLabel.trim() : '') || `Nhắc ${selectedTypeOption.label.toLowerCase()}`,
@@ -918,22 +899,22 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   {pickerModal === 'member' &&
                     operableFamilies.map((item) => (
                       <TouchableOpacity
-                        key={item.member_id}
+                        key={item.id}
                         style={[
                           styles.pickerOption,
-                          selectedMember?.memberId === item.member_id && styles.pickerOptionActive,
+                          selectedMember?.id === item.id && styles.pickerOptionActive,
                         ]}
                         onPress={() => handleSelectMember(item)}
                       >
                         <Text
                           style={[
                             styles.pickerOptionText,
-                            selectedMember?.memberId === item.member_id && styles.pickerOptionTextActive,
+                            selectedMember?.id === item.id && styles.pickerOptionTextActive,
                           ]}
                         >
-                          <AppIcon name="account-outline" /> {item.display_name} ({item.relationship || item.role})
+                          <AppIcon name="account-outline" /> {item.displayName} ({item.relationship || item.role})
                         </Text>
-                        {selectedMember?.memberId === item.member_id && (
+                        {selectedMember?.id === item.id && (
                           <AppIcon name="check" style={styles.checkmarkIcon} standalone />
                         )}
                       </TouchableOpacity>

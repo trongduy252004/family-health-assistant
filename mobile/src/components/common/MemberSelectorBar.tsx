@@ -26,10 +26,10 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
   const isSelf = React.useCallback(
     (m: any) =>
       Boolean(
-        (user?.id && m.user_id && String(m.user_id).toLowerCase() === String(user.id).toLowerCase()) ||
-          (selfMember?.member_id && m.member_id === selfMember.member_id)
+        (user?.id && m.userId && String(m.userId).toLowerCase() === String(user.id).toLowerCase()) ||
+          (selfMember?.id && m.id === selfMember.id)
       ),
-    [user?.id, selfMember?.member_id]
+    [user?.id, selfMember?.id]
   );
 
   // Tài khoản đang đăng nhập luôn đứng đầu, sau đó tới trưởng nhóm, rồi các thành viên còn lại
@@ -51,25 +51,25 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
         contentContainerStyle={styles.scrollContainer}
       >
         {sortedFamilies.map((m) => {
-          const isSelected = activeMember?.memberId === m.member_id;
-          const isDependent = m.is_dependent;
+          const isSelected = activeMember?.id === m.id;
+          const isDependent = m.isDependent;
           const isReadOnly = !canOperateMember(m);
 
           // Tên hiển thị sạch sẽ theo đúng yêu cầu
-          const displayNameText = m.display_name;
+          const displayNameText = m.displayName;
           const initialLetter = (displayNameText || '?').trim().charAt(0).toUpperCase();
 
           const isSelfMember = Boolean(
-            (user?.id && (m as any).user_id && String((m as any).user_id).toLowerCase() === String(user.id).toLowerCase()) ||
-            (selfMember?.member_id && m.member_id === selfMember.member_id)
+            (user?.id && (m as any).userId && String((m as any).userId).toLowerCase() === String(user.id).toLowerCase()) ||
+            (selfMember?.id && m.id === selfMember.id)
           );
-          const avatarUri = m.avatar_url || (isSelfMember ? user?.avatarUrl : null) || null;
+          const avatarUri = m.avatarUrl || (isSelfMember ? user?.avatarUrl : null) || null;
 
           const roleOrRel = memberLabel(m, isSelfMember);
 
           return (
             <TouchableOpacity
-              key={m.member_id}
+              key={m.id}
               activeOpacity={0.8}
               style={[
                 styles.memberChip,
@@ -77,19 +77,7 @@ export const MemberSelectorBar: React.FC<MemberSelectorBarProps> = ({ onAddPress
                 shadows.soft,
               ]}
               onPress={() => {
-                setActiveMember({
-                  memberId: m.member_id,
-                  displayName: m.display_name,
-                  familyId: m.family_id,
-                  familyName: m.family_name,
-                  role: m.role,
-                  relationship: m.relationship,
-                  userId: (m as any).user_id,
-                  dateOfBirth: (m as any).date_of_birth,
-                  isDependent: m.is_dependent,
-                  managedBy: m.managed_by,
-                  managerIds: m.manager_ids || m.managerIds,
-                });
+                setActiveMember(m);
               }}
             >
               <View

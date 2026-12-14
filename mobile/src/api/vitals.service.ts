@@ -10,14 +10,11 @@ export interface AddVitalSignPayload {
   glucoseState?: GlucoseState | string;
   temperature?: number;
   heartRate?: number;
-  spO2?: number;
   spo2?: number;
   height?: number;
   weight?: number;
   customVitalName?: string;
-  custom_vital_name?: string;
   customVitalValue?: string;
-  custom_vital_value?: string;
   notes?: string;
   measuredAt?: string;
 }

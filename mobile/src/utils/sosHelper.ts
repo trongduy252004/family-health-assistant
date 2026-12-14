@@ -108,8 +108,8 @@ export const getCurrentLocation = async (): Promise<LocationResult> => {
         if (timer) clearTimeout(timer);
         if (res.ok) {
           const data = await res.json();
-          if (data && data.display_name) {
-            resolvedAddress = data.display_name;
+          if (data && data.displayName) {
+            resolvedAddress = data.displayName;
           }
         }
       } catch (e) {
@@ -242,7 +242,7 @@ export const getCurrentLocation = async (): Promise<LocationResult> => {
 };
 
 export interface ExecuteSOSParams {
-  familyId?: string;
+  familyId?: string | null;
   memberId?: string;
   senderName?: string;
   user?: any;
@@ -272,7 +272,7 @@ export const executeEmergencySOS = async ({
 
   // 1. Lấy vị trí GPS thực tế
   const loc = await getCurrentLocation();
-  const name = senderName || user?.full_name || 'Thành viên gia đình';
+  const name = senderName || user?.fullName || 'Thành viên gia đình';
 
   let sosData: any = null;
 
@@ -350,7 +350,6 @@ export const executeEmergencySOS = async ({
   // 5. Tự động gọi cho số điện thoại khẩn cấp đã lưu trong trang cá nhân
   const emergencyPhone =
     user?.emergencyPhone ||
-    user?.emergency_phone ||
     families?.find((f) => f && f.role === 'owner' && f.phone)?.phone;
 
   if (emergencyPhone && String(emergencyPhone).trim()) {

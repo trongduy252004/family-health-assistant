@@ -109,16 +109,16 @@ export const MedicalRecordsScreen: React.FC = () => {
   // Reset về 10 khi đổi thành viên, tìm kiếm hoặc bộ lọc loại hồ sơ
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [activeMember?.memberId, searchQuery, selectedRecordType]);
+  }, [activeMember?.id, searchQuery, selectedRecordType]);
 
   // Chỉ nhận kết quả của lần tải mới nhất, tránh hồ sơ của thành viên trước ghi đè khi đổi nhanh
   const fetchSeqRef = useRef(0);
   const fetchRecords = useCallback(async () => {
-    if (!activeMember?.memberId) return;
+    if (!activeMember?.id) return;
     const seq = ++fetchSeqRef.current;
     setLoading(true);
     try {
-      const data = await recordsService.getMemberRecords(activeMember.memberId);
+      const data = await recordsService.getMemberRecords(activeMember.id);
       if (seq !== fetchSeqRef.current) return;
       setRecords(Array.isArray(data) ? data : []);
     } catch (e: any) {
@@ -132,7 +132,7 @@ export const MedicalRecordsScreen: React.FC = () => {
   // Đổi thành viên: xoá danh sách cũ ngay để không hiện lịch hẹn của người khác trong lúc tải
   useEffect(() => {
     setRecords([]);
-  }, [activeMember?.memberId]);
+  }, [activeMember?.id]);
 
   useEffect(() => {
     fetchRecords();
@@ -167,8 +167,8 @@ export const MedicalRecordsScreen: React.FC = () => {
     setShowAddModal(true);
   };
 
-  // Helper function to normalize record_type from various stored values (code, Vietnamese string, reason, etc.)
-  const normalizeRecordType = (typeStr?: string, reason?: string, diagnosis?: string): RecordType => {
+  // Helper function to normalize recordType from various stored values (code, Vietnamese string, reason, etc.)
+  const normalizeRecordType = (typeStr?: string | null, reason?: string | null, diagnosis?: string | null): RecordType => {
     if (!typeStr) return 'new_exam';
     if ((Object.keys(TYPE_META) as string[]).includes(typeStr)) return typeStr as RecordType;
     const s = `${typeStr} ${reason || ''} ${diagnosis || ''}`.toLowerCase().trim();
@@ -194,19 +194,19 @@ export const MedicalRecordsScreen: React.FC = () => {
   const filteredRecords = records.filter((r) => {
     // 1. Record type filter with normalization
     const rType = normalizeRecordType(
-      r.record_type || r.recordType,
-      r.reason_for_visit || r.reasonForVisit,
-      r.preliminary_diagnosis || r.preliminaryDiagnosis
+      r.recordType,
+      r.reasonForVisit,
+      r.preliminaryDiagnosis
     );
     if (selectedRecordType !== 'all' && rType !== selectedRecordType) return false;
 
     // 2. Keyword search
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase();
-    const facility = (r.medical_facility || r.medicalFacility || '').toLowerCase();
-    const reason = (r.reason_for_visit || r.reasonForVisit || '').toLowerCase();
-    const diagnosis = (r.preliminary_diagnosis || r.preliminaryDiagnosis || '').toLowerCase();
-    const extra = `${r.icd_code || ''} ${r.department || ''} ${r.doctor_name || ''} ${(r.lab_results || []).map((l) => l.test_name).join(' ')} ${(r.prescriptions?.[0]?.medications || []).map((m: any) => m.name).join(' ')}`.toLowerCase();
+    const facility = (r.medicalFacility || '').toLowerCase();
+    const reason = (r.reasonForVisit || '').toLowerCase();
+    const diagnosis = (r.preliminaryDiagnosis || '').toLowerCase();
+    const extra = `${r.icdCode || ''} ${r.department || ''} ${r.doctorName || ''} ${(r.labResults || []).map((l) => l.testName).join(' ')} ${(r.prescriptions?.[0]?.medications || []).map((m: any) => m.name).join(' ')}`.toLowerCase();
     return facility.includes(q) || reason.includes(q) || diagnosis.includes(q) || extra.includes(q);
   });
 
@@ -214,9 +214,9 @@ export const MedicalRecordsScreen: React.FC = () => {
   const periodicRecords = useMemo(
     () =>
       records.filter((r) => {
-        const t = normalizeRecordType(r.record_type || r.recordType, r.reason_for_visit, r.preliminary_diagnosis);
+        const t = normalizeRecordType(r.recordType, r.reasonForVisit, r.preliminaryDiagnosis);
         if (t !== 'periodic_exam' && t !== 'lab_test') return false;
-        return (r.lab_results || []).length > 0 || Boolean(r.details?.visitVitals);
+        return (r.labResults || []).length > 0 || Boolean(r.details?.visitVitals);
       }),
     [records]
   );
@@ -245,31 +245,31 @@ export const MedicalRecordsScreen: React.FC = () => {
   const upcomingFollowUps = useMemo(() => {
     return records
       // Hẹn mũi tiêm tiếp theo được hiển thị ở trang Sổ tiêm chủng
-      .filter((r) => normalizeRecordType(r.record_type, r.reason_for_visit || r.reasonForVisit, r.preliminary_diagnosis) !== 'vaccination')
-      .map((r) => ({ r, d: toLocalDate(r.follow_up_date) }))
+      .filter((r) => normalizeRecordType(r.recordType, r.reasonForVisit, r.preliminaryDiagnosis) !== 'vaccination')
+      .map((r) => ({ r, d: toLocalDate(r.followUpDate) }))
       .filter((x) => x.d && daysUntil(x.d as Date) >= 0)
       .sort((a, b) => (a.d as Date).getTime() - (b.d as Date).getTime())
       .slice(0, 2);
   }, [records]);
 
   const renderTimelineItem = ({ item, index }: { item: MedicalRecord; index: number }) => {
-    const examDateObj = toLocalDate(item.examination_date || item.examinationDate || item.created_at);
+    const examDateObj = toLocalDate(item.examinationDate || item.createdAt);
     const prev = index > 0 ? displayedRecords[index - 1] : null;
-    const prevDate = prev ? toLocalDate(prev.examination_date || prev.examinationDate || prev.created_at) : null;
+    const prevDate = prev ? toLocalDate(prev.examinationDate || prev.createdAt) : null;
     const showMonthHeader =
       !!examDateObj &&
       (!prevDate || prevDate.getMonth() !== examDateObj.getMonth() || prevDate.getFullYear() !== examDateObj.getFullYear());
 
-    const facility = item.medical_facility || item.medicalFacility || '';
-    const reason = item.reason_for_visit || item.reasonForVisit || '';
-    const diagnosis = item.preliminary_diagnosis || item.preliminaryDiagnosis || '';
-    const conclusion = item.doctor_conclusion || item.doctorConclusion || '';
+    const facility = item.medicalFacility || '';
+    const reason = item.reasonForVisit || '';
+    const diagnosis = item.preliminaryDiagnosis || '';
+    const conclusion = item.doctorConclusion || '';
     const meds: any[] = item.prescriptions?.[0]?.medications || [];
-    const labs = item.lab_results || [];
+    const labs = item.labResults || [];
     const abnormal = labs.filter((l) => l.flag === 'high' || l.flag === 'low');
     const details: any = item.details || {};
     const vac = details.vaccine;
-    const recordType = normalizeRecordType(item.record_type || item.recordType, reason, diagnosis);
+    const recordType = normalizeRecordType(item.recordType, reason, diagnosis);
     const meta = TYPE_META[recordType];
     const title =
       recordType === 'vaccination'
@@ -279,14 +279,12 @@ export const MedicalRecordsScreen: React.FC = () => {
         : recordType === 'lab_test'
           ? reason || 'Xét nghiệm'
           : diagnosis || reason;
-    const followUp = toLocalDate(item.follow_up_date);
-    const discharge = toLocalDate(item.discharge_date);
+    const followUp = toLocalDate(item.followUpDate);
+    const discharge = toLocalDate(item.dischargeDate);
     const expanded = expandedId === item.id;
-    const documentImgs = parseDocumentAttachments(
-      item.document_images || item.documentImages || item.document_image_url || item.documentImageUrl
-    );
-    const expList = item.expenses && item.expenses.length > 0 ? item.expenses : item.expense ? [item.expense] : [];
-    const totalCost = expList.reduce((sum: number, e: any) => sum + Number(e.total_amount ?? e.amount ?? 0), 0);
+    const documentImgs = parseDocumentAttachments(item.documentImages);
+    const expList = item.expenses || [];
+    const totalCost = expList.reduce((sum, e) => sum + Number(e.totalAmount || 0), 0);
 
     return (
       <View>
@@ -309,7 +307,7 @@ export const MedicalRecordsScreen: React.FC = () => {
                 <Text style={styles.recordTitle} numberOfLines={expanded ? undefined : 2}>
                   {title || meta.label}
                 </Text>
-                {item.icd_code ? <Text style={styles.icdBadge}>{item.icd_code}</Text> : null}
+                {item.icdCode ? <Text style={styles.icdBadge}>{item.icdCode}</Text> : null}
               </View>
               <Text style={styles.recordSub} numberOfLines={1}>
                 {facility}
@@ -359,7 +357,7 @@ export const MedicalRecordsScreen: React.FC = () => {
             <Text style={styles.abnormalPreview} numberOfLines={1}>
               {abnormal
                 .slice(0, 3)
-                .map((l) => `${l.test_name} ${l.result_value}${l.flag === 'high' ? '↑' : '↓'}`)
+                .map((l) => `${l.testName} ${l.resultValue}${l.flag === 'high' ? '↑' : '↓'}`)
                 .join(' · ')}
             </Text>
           ) : null}
@@ -379,10 +377,10 @@ export const MedicalRecordsScreen: React.FC = () => {
                   {diagnosis}
                 </Text>
               ) : null}
-              {item.doctor_name ? (
+              {item.doctorName ? (
                 <Text style={styles.detailLine}>
                   <Text style={styles.detailLabel}>Bác sĩ: </Text>
-                  {item.doctor_name}
+                  {item.doctorName}
                 </Text>
               ) : null}
               {details.visitVitals ? (
@@ -420,18 +418,18 @@ export const MedicalRecordsScreen: React.FC = () => {
                 <View style={styles.labTable}>
                   {labs.map((l, i) => (
                     <View key={i} style={[styles.labTableRow, i % 2 === 1 && styles.labTableRowAlt]}>
-                      <Text style={styles.labTableName} numberOfLines={1}>{l.test_name}</Text>
+                      <Text style={styles.labTableName} numberOfLines={1}>{l.testName}</Text>
                       <Text
                         style={[
                           styles.labTableValue,
                           l.flag === 'high' || l.flag === 'low' ? styles.labTableValueBad : null,
                         ]}
                       >
-                        {l.result_value}
+                        {l.resultValue}
                         {l.flag === 'high' ? ' ↑' : l.flag === 'low' ? ' ↓' : ''}
                       </Text>
                       <Text style={styles.labTableRef} numberOfLines={1}>
-                        {[l.unit, l.reference_range].filter(Boolean).join(' · ')}
+                        {[l.unit, l.referenceRange].filter(Boolean).join(' · ')}
                       </Text>
                     </View>
                   ))}
@@ -454,9 +452,9 @@ export const MedicalRecordsScreen: React.FC = () => {
                     <View key={mIdx} style={styles.medRow}>
                       <Text style={styles.medName}>
                         • {withIcons(med.name)}
-                        {med.total_quantity || med.quantity ? ` — SL: ${med.total_quantity || med.quantity}` : med.dosage ? ` (${med.dosage})` : ''}
+                        {med.totalQuantity ? ` — SL: ${med.totalQuantity}` : med.dosage ? ` (${med.dosage})` : ''}
                       </Text>
-                      <Text style={styles.medFreq}>{med.usage_instructions || med.usage || med.frequency}</Text>
+                      <Text style={styles.medFreq}>{med.usageInstructions || med.frequency}</Text>
                     </View>
                   ))}
                 </View>
@@ -588,7 +586,7 @@ export const MedicalRecordsScreen: React.FC = () => {
           <View key={r.id} style={styles.followUpBanner}>
             <Text style={styles.followUpText}>
               <AppIcon name="bell-outline" /> Hẹn tái khám
-              {r.medical_facility ? ` tại ${r.medical_facility}` : ''}
+              {r.medicalFacility ? ` tại ${r.medicalFacility}` : ''}
               {r.department ? ` · ${r.department}` : ''}
             </Text>
             <Text style={styles.followUpDate}>
@@ -740,7 +738,7 @@ export const MedicalRecordsScreen: React.FC = () => {
       <PeriodicCompareModal
         visible={showCompare}
         onClose={() => setShowCompare(false)}
-        memberId={activeMember?.memberId || ''}
+        memberId={activeMember?.id || ''}
         memberName={activeMember?.displayName || ''}
         records={periodicRecords}
       />
@@ -837,7 +835,7 @@ export const MedicalRecordsScreen: React.FC = () => {
               <AppIcon name="trash-can-outline" style={styles.deleteIcon} standalone />
               <Text style={styles.deleteTitle}>Xóa hồ sơ khám bệnh</Text>
               <Text style={styles.deleteSub}>
-                Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medical_facility || selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
+                Bạn có chắc chắn muốn xóa hồ sơ khám tại "{selectedRecordForAction?.medicalFacility}" không? Hành động này không thể hoàn tác.
               </Text>
               <View style={styles.deleteActions}>
                 <Button

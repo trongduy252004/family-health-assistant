@@ -5,6 +5,7 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { pool, isDatabaseConnected } from './config/db';
+import { toCamelDeep } from './utils/caseConvert';
 import authRoutes from './routes/auth.routes';
 import familyRoutes from './routes/family.routes';
 import vitalRoutes from './routes/vitalSign.routes';
@@ -27,6 +28,13 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+// Thống nhất một kiểu tên: mọi phản hồi JSON của API dùng camelCase
+app.use('/api', (_req: Request, res: Response, next: NextFunction) => {
+  const sendJson = res.json.bind(res);
+  res.json = (body?: unknown) => sendJson(toCamelDeep(body));
+  next();
+});
+
 // Middleware bảo vệ an toàn dữ liệu: Ngăn chặn tuyệt đối việc lưu tạm vào RAM khi mất kết nối Cloud Database
 // Giúp người dùng luôn biết chắc chắn 100% dữ liệu đã được lưu thành công trên Cloud PostgreSQL thật.
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
@@ -36,9 +44,9 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   }
 
   // Chặn các thao tác ghi dữ liệu (POST, PUT, DELETE, PATCH) nếu Cloud DB đang ngắt kết nối
-  if (!isDatabaseConnected() && process.env.ALLOW_IN_MEMORY_FALLBACK !== 'true') {
+  if (!isDatabaseConnected()) {
     return res.status(503).json({
-      message: 'Không thể kết nối đến Cơ sở dữ liệu Cloud PostgreSQL. Để đảm bảo an toàn dữ liệu của bạn không bị mất khi restart server hoặc pull code, hệ thống tạm thời từ chối lưu tạm vào RAM. Vui lòng kiểm tra lại kết nối mạng và thử lại sau ít phút.',
+      message: 'Không thể kết nối đến cơ sở dữ liệu. Vui lòng kiểm tra lại kết nối mạng và thử lại sau ít phút.',
       error: 'CLOUD_DATABASE_DISCONNECTED',
     });
   }

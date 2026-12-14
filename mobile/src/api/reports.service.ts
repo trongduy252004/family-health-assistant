@@ -16,9 +16,9 @@ export interface FamilySummaryReport {
     byCategory: { category: string; count: number; total: number }[];
   };
   visits: {
-    byType: { record_type: string; count: number }[];
+    byType: { recordType: string; count: number }[];
     monthly: { month: string; count: number }[];
-    topDiagnoses: { diagnosis: string; icd_code: string | null; count: number }[];
+    topDiagnoses: { diagnosis: string; icdCode: string | null; count: number }[];
   };
   vaccines: { completed: number; upcoming: number; overdue: number };
   upcomingAppointments: { id: string; title: string; type: string; date: string; memberName: string }[];

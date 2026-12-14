@@ -81,14 +81,13 @@ export const ProfileScreen: React.FC = () => {
   const [showDeleteConfirmModal, setShowDeleteConfirmModal] = useState(false);
   const [showDeleteOtpModal, setShowDeleteOtpModal] = useState(false);
   const [deleteOtpCode, setDeleteOtpCode] = useState('');
-  const [, setDeleteOtpPreview] = useState('');
   const [deleteAccountTarget, setDeleteAccountTarget] = useState('');
   const [isDeletingLoading, setIsDeletingLoading] = useState(false);
 
   // Form fields
-  const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
+  const [fullName, setFullName] = useState(user?.fullName || '');
   const [dateOfBirth, setDateOfBirth] = useState(() => {
-    const raw = user?.dateOfBirth || user?.date_of_birth;
+    const raw = user?.dateOfBirth;
     const parsed = parseVietnamDate(raw);
     if (parsed) {
       const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
@@ -100,18 +99,18 @@ export const ProfileScreen: React.FC = () => {
   const [gender, setGender] = useState<'male' | 'female'>(
     user?.gender === 'female' ? 'female' : 'male'
   );
-  const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'O');
+  const [bloodType, setBloodType] = useState(user?.bloodType || 'O');
   const [height, setHeight] = useState(user?.height ? String(Number(user.height)) : '');
   const [weight, setWeight] = useState(user?.weight ? String(Number(user.weight)) : '');
   const [allergies, setAllergies] = useState(user?.allergies || '');
   const [underlyingConditions, setUnderlyingConditions] = useState(
-    user?.underlyingConditions || user?.underlying_conditions || ''
+    user?.underlyingConditions || ''
   );
   const [emergencyPhone, setEmergencyPhone] = useState(
-    user?.emergencyPhone || user?.emergency_phone || ''
+    user?.emergencyPhone || ''
   );
   const [emergencyContactName, setEmergencyContactName] = useState(
-    user?.emergencyContactName || user?.emergency_contact_name || ''
+    user?.emergencyContactName || ''
   );
 
   // Date Picker Modal State
@@ -119,7 +118,7 @@ export const ProfileScreen: React.FC = () => {
   const [, setQuickYearInput] = useState('');
 
   const [dobDateObj, setDobDateObj] = useState<Date>(() => {
-    const rawDob = user?.dateOfBirth || user?.date_of_birth;
+    const rawDob = user?.dateOfBirth;
     const parsed = parseVietnamDate(rawDob);
     return parsed || new Date(1995, 0, 1);
   });
@@ -128,8 +127,8 @@ export const ProfileScreen: React.FC = () => {
 
   useEffect(() => {
     if (user) {
-      setFullName(user.fullName || user.full_name || '');
-      const rawDob = user.dateOfBirth || user.date_of_birth;
+      setFullName(user.fullName || '');
+      const rawDob = user.dateOfBirth;
       if (rawDob) {
         const parsed = parseVietnamDate(rawDob);
         if (parsed) {
@@ -142,19 +141,19 @@ export const ProfileScreen: React.FC = () => {
         }
       }
       setGender(user.gender === 'female' ? 'female' : 'male');
-      setBloodType(normalizeBloodType(user.bloodType || user.blood_type));
+      setBloodType(normalizeBloodType(user.bloodType));
       // Cột NUMERIC trả về "176.00": bỏ số 0 thừa khi điền vào ô nhập
       setHeight(user.height ? String(Number(user.height)) : '');
       setWeight(user.weight ? String(Number(user.weight)) : '');
       setAllergies(user.allergies || '');
-      setUnderlyingConditions(user.underlyingConditions || user.underlying_conditions || '');
-      setEmergencyPhone(user.emergencyPhone || user.emergency_phone || '');
-      setEmergencyContactName(user.emergencyContactName || user.emergency_contact_name || '');
+      setUnderlyingConditions(user.underlyingConditions || '');
+      setEmergencyPhone(user.emergencyPhone || '');
+      setEmergencyContactName(user.emergencyContactName || '');
       setAvatarUri(user.avatarUrl || null);
     }
   }, [user]);
 
-  const targetSelfMemberId = selfMember?.member_id || activeMember?.memberId;
+  const targetSelfMemberId = selfMember?.id || activeMember?.id;
 
   const handleChangeAvatar = async () => {
     try {
@@ -277,7 +276,6 @@ export const ProfileScreen: React.FC = () => {
       const res = await authService.requestDeleteAccount();
       setShowDeleteConfirmModal(false);
       setDeleteAccountTarget(res.account || user?.email || user?.phone || '');
-      setDeleteOtpPreview(res.previewOtp || '');
       setDeleteOtpCode('');
       setShowDeleteOtpModal(true);
       showSuccess('Mã xác thực OTP đã được gửi!');

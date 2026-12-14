@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
     activeMember?.familyId &&
     families &&
     families.length > 0 &&
-    families.some((f) => Boolean(f.family_id))
+    families.some((f) => Boolean(f.familyId))
   );
 
   return (
@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
         <View style={styles.activeUserPill}>
           <View style={styles.liveDot} />
           <Text style={[styles.activeUserText, { fontSize: scaleFont(11) }]} numberOfLines={1}>
-            Tài khoản: <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.fullName || user?.full_name || 'Đang đăng nhập'}</Text>
+            Tài khoản: <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.fullName || 'Đang đăng nhập'}</Text>
           </Text>
         </View>
       </View>

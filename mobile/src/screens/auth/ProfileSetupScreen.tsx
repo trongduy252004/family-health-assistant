@@ -24,14 +24,14 @@ export const ProfileSetupScreen: React.FC = () => {
   const { user, skipProfileSetup, completeProfileSetup } = useAuth();
   const { showSuccess, showError, showWarning } = useToast();
 
-  const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
+  const [fullName, setFullName] = useState(user?.fullName || '');
   const [gender, setGender] = useState<'male' | 'female'>(
     user?.gender === 'female' ? 'female' : 'male'
   );
   
   // Ngày sinh state
-  const initialDobDate = user?.dateOfBirth || user?.date_of_birth
-    ? new Date(user?.dateOfBirth || user?.date_of_birth || '')
+  const initialDobDate = user?.dateOfBirth
+    ? new Date(user?.dateOfBirth || '')
     : new Date(1995, 0, 1);
   const [dobObj, setDobObj] = useState<Date>(isNaN(initialDobDate.getTime()) ? new Date(1995, 0, 1) : initialDobDate);
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -39,9 +39,9 @@ export const ProfileSetupScreen: React.FC = () => {
   // Thể trạng
   const [height, setHeight] = useState(user?.height ? String(Number(user.height)) : '');
   const [weight, setWeight] = useState(user?.weight ? String(Number(user.weight)) : '');
-  const [bloodType, setBloodType] = useState(user?.bloodType || user?.blood_type || 'Chưa rõ');
+  const [bloodType, setBloodType] = useState(user?.bloodType || 'Chưa rõ');
   const [allergies, setAllergies] = useState(user?.allergies || '');
-  const [underlyingConditions, setUnderlyingConditions] = useState(user?.underlyingConditions || user?.underlying_conditions || '');
+  const [underlyingConditions, setUnderlyingConditions] = useState(user?.underlyingConditions || '');
   const [loading, setLoading] = useState(false);
 
   // Tính chỉ số BMI tự động

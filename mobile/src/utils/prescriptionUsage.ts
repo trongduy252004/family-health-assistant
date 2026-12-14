@@ -33,7 +33,7 @@ const toNumber = (s: string): number => {
 };
 
 /** Lấy số lượng ở đầu chuỗi tổng số lượng, VD "14 viên" → 14, "2 vỉ x 10 viên" → 20 */
-export const parseTotalQuantity = (quantity?: string): number | undefined => {
+export const parseTotalQuantity = (quantity?: string | null): number | undefined => {
   if (!quantity) return undefined;
   const q = normalize(quantity);
   const pack = q.match(/(\d+)\s*(?:vi|hop)\s*[x×*]\s*(\d+)/);
@@ -43,7 +43,7 @@ export const parseTotalQuantity = (quantity?: string): number | undefined => {
   return n > 0 ? n : undefined;
 };
 
-export const deriveScheduleFromUsage = (usage?: string, quantity?: string): UsageSchedule => {
+export const deriveScheduleFromUsage = (usage?: string | null, quantity?: string | null): UsageSchedule => {
   const u = normalize(usage || '');
 
   // Các buổi uống được nhắc tới, kèm lượng mỗi buổi nếu có ("sáng 1 viên", "S1 C1", "tối 1/2 viên")

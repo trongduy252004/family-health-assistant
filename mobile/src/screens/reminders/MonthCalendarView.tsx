@@ -75,11 +75,11 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
       .then((res: any) => {
         if (cancelled) return;
         const list = (res?.vaccines || [])
-          .filter((v: any) => v.scheduled_date && v.status !== 'completed' && v.status !== 'skipped')
+          .filter((v: any) => v.scheduledDate && v.status !== 'completed' && v.status !== 'skipped')
           .map((v: any) => ({
             id: String(v.id),
-            date: String(v.scheduled_date).slice(0, 10),
-            title: `${v.disease_prevented || v.vaccine_name} · ${v.dose_name || `mũi ${v.dose_order}`}`,
+            date: String(v.scheduledDate).slice(0, 10),
+            title: `${v.diseasePrevented || v.vaccineName} · ${v.doseName || `mũi ${v.doseOrder}`}`,
           }));
         setVaccineDoses(list);
       })
@@ -113,7 +113,7 @@ export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, select
           id: r.id,
           category: categoryOf(r),
           title: r.title,
-          time: (r.reminder_times || []).map((t) => String(t).slice(0, 5)).join(', '),
+          time: (r.reminderTimes || []).map((t) => String(t).slice(0, 5)).join(', '),
           notes: (r.notes || '').replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim(),
         });
       });

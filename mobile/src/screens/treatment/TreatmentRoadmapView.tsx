@@ -49,7 +49,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
   const otherMembers = React.useMemo(
     () =>
       families.filter(
-        (f) => f.family_id === activeMember?.familyId && f.member_id && f.member_id !== memberId
+        (f) => f.familyId === activeMember?.familyId && f.id && f.id !== memberId
       ),
     [families, activeMember?.familyId, memberId]
   );
@@ -329,7 +329,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                 <View style={styles.progressContainer}>
                   <View style={styles.progressHeader}>
                     <Text style={styles.progressLabel}>
-                      {cycleStatus?.message || `Chu kỳ: Uống ${rm.cycle_days_on || 7} ngày ➔ Nghỉ ${rm.cycle_days_off || 0} ngày`}
+                      {cycleStatus?.message || `Chu kỳ: Uống ${rm.cycleDaysOn || 7} ngày ➔ Nghỉ ${rm.cycleDaysOff || 0} ngày`}
                     </Text>
                     <Text style={styles.progressPct}>{pct}%</Text>
                   </View>
@@ -337,7 +337,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                     <View style={[styles.progressBarFill, { width: `${pct}%` }]} />
                   </View>
                   <Text style={styles.cycleNote}>
-                    <AppIcon name="calendar-month-outline" /> Thời gian đợt: {formatVNDate(rm.start_date)} ➔ {formatVNDate(rm.end_date)}
+                    <AppIcon name="calendar-month-outline" /> Thời gian đợt: {formatVNDate(rm.startDate)} ➔ {formatVNDate(rm.endDate)}
                   </Text>
                 </View>
 
@@ -381,9 +381,9 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                                   Array.isArray((rm as any).todayLogs) &&
                                   (rm as any).todayLogs.some(
                                     (l: any) =>
-                                      l.time_slot === slotKey &&
+                                      l.timeSlot === slotKey &&
                                       l.status === 'taken' &&
-                                      (!l.medication_id || l.medication_id === m.id)
+                                      (!l.medicationId || l.medicationId === m.id)
                                   );
                                 return (
                                   <TouchableOpacity
@@ -464,16 +464,16 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                       <Text style={[styles.applyChipText, styles.applyChipTextOn]}>{memberName}</Text>
                     </View>
                     {otherMembers.map((m) => {
-                      const on = extraMemberIds.includes(m.member_id);
+                      const on = extraMemberIds.includes(m.id);
                       return (
                         <TouchableOpacity
-                          key={m.member_id}
+                          key={m.id}
                           style={[styles.applyChip, on && styles.applyChipOn]}
-                          onPress={() => toggleExtraMember(m.member_id)}
+                          onPress={() => toggleExtraMember(m.id)}
                           activeOpacity={0.7}
                         >
                           {on && <AppIcon name="check" size={14} color="#FFFFFF" standalone />}
-                          <Text style={[styles.applyChipText, on && styles.applyChipTextOn]}>{m.display_name}</Text>
+                          <Text style={[styles.applyChipText, on && styles.applyChipTextOn]}>{m.displayName}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -481,7 +481,7 @@ export const TreatmentRoadmapView: React.FC<TreatmentRoadmapViewProps> = ({
                   <TouchableOpacity
                     onPress={() =>
                       setExtraMemberIds(
-                        extraMemberIds.length === otherMembers.length ? [] : otherMembers.map((m) => m.member_id)
+                        extraMemberIds.length === otherMembers.length ? [] : otherMembers.map((m) => m.id)
                       )
                     }
                   >

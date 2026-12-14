@@ -206,7 +206,7 @@ export const VoiceHealthLoggerModal: React.FC<VoiceHealthLoggerModalProps> = ({
           systolicBp: v.systolicBp,
           diastolicBp: v.diastolicBp,
           heartRate: v.heartRate,
-          spO2: (v as any).spO2 ?? (v as any).spo2,
+          spo2: (v as any).spo2,
           bloodGlucose: v.bloodGlucose,
           glucoseState: v.glucoseState,
           temperature: v.temperature,

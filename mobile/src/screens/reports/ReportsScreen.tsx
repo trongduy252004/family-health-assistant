@@ -59,7 +59,7 @@ export const ReportsScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const targetScopeId = activeMember?.familyId || activeMember?.memberId;
+  const targetScopeId = activeMember?.familyId || activeMember?.id;
 
   const load = useCallback(async () => {
     if (!targetScopeId) return;
@@ -210,8 +210,8 @@ export const ReportsScreen: React.FC = () => {
               </View>
               <View style={styles.typeChips}>
                 {report.visits.byType.map((t) => (
-                  <Text key={t.record_type} style={styles.typeChip}>
-                    {TYPE_LABEL[t.record_type] || t.record_type}: {t.count}
+                  <Text key={t.recordType} style={styles.typeChip}>
+                    {TYPE_LABEL[t.recordType] || t.recordType}: {t.count}
                   </Text>
                 ))}
               </View>
@@ -223,7 +223,7 @@ export const ReportsScreen: React.FC = () => {
                       <Text style={styles.diagName} numberOfLines={1}>
                         {d.diagnosis}
                       </Text>
-                      {d.icd_code ? <Text style={styles.icd}>{d.icd_code}</Text> : null}
+                      {d.icdCode ? <Text style={styles.icd}>{d.icdCode}</Text> : null}
                       <Text style={styles.diagCount}>×{d.count}</Text>
                     </View>
                   ))}

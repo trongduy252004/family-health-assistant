@@ -18,7 +18,7 @@ import { aiService } from '../../api/ai.service';
 import { buildReceiptNotes, receiptScanErrorMessage } from '../../utils/receiptScan';
 import { CalendarPicker } from '../common/CalendarPicker';
 import { useFamily } from '../../context/FamilyContext';
-import { MyFamilyItem } from '../../types';
+import { FamilyMember } from '../../types';
 
 import { AppIcon } from '../common/AppIcon';
 export interface ExpenseFormValues {
@@ -87,56 +87,24 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   const operableFamilies = useMemo(() => {
     const currentFamId = activeMember?.familyId || null;
     return families.filter(
-      (f) => (f.family_id || null) === currentFamId && canOperateMember(f)
+      (f) => (f.familyId || null) === currentFamId && canOperateMember(f)
     );
   }, [families, activeMember?.familyId, canOperateMember]);
 
-  const [selectedMember, setSelectedMember] = useState<{
-    memberId: string;
-    displayName: string;
-    relationship?: string;
-    role?: string;
-  } | null>(null);
+  const [selectedMember, setSelectedMember] = useState<FamilyMember | null>(null);
   const [showMemberModal, setShowMemberModal] = useState<boolean>(false);
 
   useEffect(() => {
     if (activeMember && canOperateMember(activeMember)) {
-      setSelectedMember({
-        memberId: activeMember.memberId,
-        displayName: activeMember.displayName,
-        relationship: activeMember.relationship,
-        role: activeMember.role,
-      });
+      setSelectedMember(activeMember);
     } else if (operableFamilies.length > 0) {
-      setSelectedMember({
-        memberId: operableFamilies[0].member_id,
-        displayName: operableFamilies[0].display_name,
-        relationship: operableFamilies[0].relationship,
-        role: operableFamilies[0].role,
-      });
+      setSelectedMember(operableFamilies[0]);
     }
-  }, [activeMember?.memberId, operableFamilies.length]);
+  }, [activeMember?.id, operableFamilies.length]);
 
-  const handleSelectMember = (item: MyFamilyItem) => {
-    setSelectedMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      relationship: item.relationship,
-      role: item.role,
-    });
-    setActiveMember({
-      memberId: item.member_id,
-      displayName: item.display_name,
-      familyId: item.family_id,
-      familyName: item.family_name,
-      role: item.role,
-      relationship: item.relationship,
-      userId: item.user_id,
-      dateOfBirth: item.date_of_birth,
-      isDependent: item.is_dependent,
-      managedBy: item.managed_by,
-      managerIds: item.manager_ids || item.managerIds,
-    });
+  const handleSelectMember = (item: FamilyMember) => {
+    setSelectedMember(item);
+    setActiveMember(item);
     setShowMemberModal(false);
   };
 
@@ -237,7 +205,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     if (hasError) return;
 
     await onSubmit({
-      familyMemberId: selectedMember?.memberId || activeMember?.memberId,
+      familyMemberId: selectedMember?.id || activeMember?.id,
       category,
       amount: numAmount,
       expenseDate,
@@ -472,18 +440,18 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
               </View>
               <ScrollView style={{ maxHeight: 320 }}>
                 {operableFamilies.map((item) => {
-                  const isSelected = selectedMember?.memberId === item.member_id;
+                  const isSelected = selectedMember?.id === item.id;
                   const roleLabel =
                     item.role === 'owner'
                       ? 'Trưởng nhóm'
                       : item.role === 'deputy'
                         ? 'Phó nhóm'
-                        : item.is_dependent
+                        : item.isDependent
                           ? 'Thành viên phụ thuộc'
                           : 'Thành viên';
                   return (
                     <TouchableOpacity
-                      key={item.member_id}
+                      key={item.id}
                       style={[
                         styles.memberPickerOption,
                         isSelected && styles.memberPickerOptionActive,
@@ -492,7 +460,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                     >
                       <View style={styles.memberPickerAvatar}>
                         <Text style={styles.memberPickerAvatarText}>
-                          {(item.display_name || '?').trim().slice(0, 1).toUpperCase()}
+                          {(item.displayName || '?').trim().slice(0, 1).toUpperCase()}
                         </Text>
                       </View>
                       <View style={{ flex: 1 }}>
@@ -502,7 +470,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
                             isSelected && styles.memberPickerNameActive,
                           ]}
                         >
-                          {item.display_name}
+                          {item.displayName}
                         </Text>
                         <Text style={styles.memberPickerRole}>
                           {item.relationship ? `${item.relationship} • ${roleLabel}` : roleLabel}

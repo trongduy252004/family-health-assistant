@@ -38,7 +38,7 @@ const toNum = (v: string): number | null => {
 
 /** Ngày khám YYYY-MM-DD theo giờ máy (chuỗi ISO giờ UTC được đổi về ngày địa phương). */
 const dateKey = (r: MedicalRecord) => {
-  const raw = String(r.examination_date || r.examinationDate || r.created_at || '');
+  const raw = String(r.examinationDate || r.createdAt || '');
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const d = new Date(raw);
   if (isNaN(d.getTime())) return raw.slice(0, 10);
@@ -110,14 +110,14 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
       if (v.pulse) ensure('pulse', 'Mạch (lần/phút)', 'vitals').cells[idx] = { value: String(v.pulse), num: Number(v.pulse) };
       if (v.weight) ensure('weight', 'Cân nặng (kg)', 'vitals').cells[idx] = { value: String(Number(v.weight)), num: Number(v.weight) };
       if (v.spo2) ensure('spo2', 'SpO₂ (%)', 'vitals').cells[idx] = { value: String(v.spo2), num: Number(v.spo2) };
-      (r.lab_results || []).forEach((l) => {
-        const key = `lab:${l.test_name.trim().toLowerCase()}`;
-        ensure(key, l.test_name.trim(), 'lab').cells[idx] = {
-          value: l.result_value,
-          num: toNum(l.result_value),
+      (r.labResults || []).forEach((l) => {
+        const key = `lab:${l.testName.trim().toLowerCase()}`;
+        ensure(key, l.testName.trim(), 'lab').cells[idx] = {
+          value: l.resultValue,
+          num: toNum(l.resultValue),
           flag: l.flag,
           unit: l.unit,
-          ref: l.reference_range,
+          ref: l.referenceRange,
         };
       });
     });
@@ -238,7 +238,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
                       <View key={r.id} style={styles.tdCol}>
                         <Text style={styles.th}>{fmt(dateKey(r))}</Text>
                         <Text style={styles.thSub} numberOfLines={1}>
-                          {r.medical_facility || r.medicalFacility || ''}
+                          {r.medicalFacility || ''}
                         </Text>
                       </View>
                     ))}

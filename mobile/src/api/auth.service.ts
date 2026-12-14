@@ -18,12 +18,9 @@ export interface AuthResponse {
   token?: string;
   user?: UserProfile;
   requiresOtp?: boolean;
-  requireOtp?: boolean;
   requiresRestore?: boolean;
   daysRemaining?: number;
   account?: string;
-  otpCode?: string;
-  previewOtp?: string;
   isPermanentlyDeleted?: boolean;
   deletedAt?: string;
 }
@@ -72,7 +69,6 @@ export const authService = {
   async verifyRegisterOtp(account: string, otpCode: string): Promise<AuthResponse> {
     const response = await apiClient.post<AuthResponse>('/auth/verify-register-otp', {
       account,
-      email: account,
       otpCode,
     });
     if (response.data.token) {
@@ -81,22 +77,18 @@ export const authService = {
     return response.data;
   },
 
-  async forgotPassword(email: string, purpose?: string): Promise<{ message: string; previewOtp?: string }> {
-    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/forgot-password', {
-      email,
-      account: email,
-      purpose,
-    });
+  async forgotPassword(account: string, purpose?: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/forgot-password', { account, purpose });
     return response.data;
   },
 
-  async verifyForgotPasswordOtp(email: string, otpCode: string): Promise<{ message: string }> {
-    const response = await apiClient.post<{ message: string }>('/auth/verify-otp', { email, otpCode });
+  async verifyForgotPasswordOtp(account: string, otpCode: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/verify-otp', { account, otpCode });
     return response.data;
   },
 
-  async resetPassword(email: string, otpCode: string, newPassword: string): Promise<{ message: string }> {
-    const response = await apiClient.post<{ message: string }>('/auth/reset-password', { email, otpCode, newPassword });
+  async resetPassword(account: string, otpCode: string, newPassword: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/reset-password', { account, otpCode, newPassword });
     return response.data;
   },
 
@@ -104,8 +96,8 @@ export const authService = {
     await storage.deleteItem(TOKEN_KEY);
   },
 
-  async requestDeleteAccount(): Promise<{ message: string; account?: string; previewOtp?: string }> {
-    const response = await apiClient.post<{ message: string; account?: string; previewOtp?: string }>('/auth/request-delete-account');
+  async requestDeleteAccount(): Promise<{ message: string; account?: string }> {
+    const response = await apiClient.post<{ message: string; account?: string }>('/auth/request-delete-account');
     return response.data;
   },
 
@@ -116,10 +108,8 @@ export const authService = {
     return response.data;
   },
 
-  async sendRestoreOtp(account: string): Promise<{ message: string; previewOtp?: string }> {
-    const response = await apiClient.post<{ message: string; previewOtp?: string }>('/auth/send-restore-otp', {
-      account,
-    });
+  async sendRestoreOtp(account: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>('/auth/send-restore-otp', { account });
     return response.data;
   },
 
