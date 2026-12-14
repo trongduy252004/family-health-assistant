@@ -12,6 +12,8 @@ export interface TrackingDisease {
   hint?: string;
 }
 
+const normalizeDiseaseKey = (value: string) => value.normalize('NFC').trim().toLowerCase();
+
 interface Props {
   visible: boolean;
   memberName?: string;
@@ -38,26 +40,27 @@ export const VaccineTrackingModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (!visible) return;
-    const hidden = new Set(hiddenDiseases);
-    setSelected(new Set(diseases.filter((d) => !hidden.has(d.key)).map((d) => d.key)));
+    const hidden = new Set(hiddenDiseases.map(normalizeDiseaseKey));
+    setSelected(new Set(diseases.filter((d) => !hidden.has(normalizeDiseaseKey(d.key))).map((d) => normalizeDiseaseKey(d.key))));
   }, [visible, diseases, hiddenDiseases]);
 
   const allSelected = diseases.length > 0 && selected.size === diseases.length;
   const toggle = (key: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
+      const normalizedKey = normalizeDiseaseKey(key);
+      if (next.has(normalizedKey)) next.delete(normalizedKey);
+      else next.add(normalizedKey);
       return next;
     });
-  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(diseases.map((d) => d.key)));
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(diseases.map((d) => normalizeDiseaseKey(d.key))));
 
   const summary = useMemo(() => `Đang chọn ${selected.size}/${diseases.length} bệnh`, [selected.size, diseases.length]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      await onSave(diseases.filter((d) => !selected.has(d.key)).map((d) => d.key));
+      await onSave(diseases.filter((d) => !selected.has(normalizeDiseaseKey(d.key))).map((d) => normalizeDiseaseKey(d.key)));
     } finally {
       setSaving(false);
     }
@@ -91,7 +94,7 @@ export const VaccineTrackingModal: React.FC<Props> = ({
 
           <ScrollView style={styles.list} contentContainerStyle={{ paddingBottom: 8 }}>
             {diseases.map((d) => {
-              const on = selected.has(d.key);
+              const on = selected.has(normalizeDiseaseKey(d.key));
               return (
                 <TouchableOpacity key={d.key} style={styles.row} onPress={() => toggle(d.key)} activeOpacity={0.7}>
                   <View style={[styles.checkbox, on && styles.checkboxOn]}>

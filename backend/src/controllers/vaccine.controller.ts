@@ -79,7 +79,7 @@ async function loadVaccineScheduleTemplates() {
  * Kiểm tra user có quyền truy cập thành viên trong gia đình không
  */
 /** Chuẩn hóa tên bệnh để so khớp danh sách bệnh người dùng không theo dõi. */
-const normDisease = (v?: string | null): string => String(v || '').trim().toLowerCase();
+const normDisease = (v?: string | null): string => String(v || '').normalize('NFC').trim().toLowerCase();
 
 async function checkMemberAccess(memberId: string, userId: string): Promise<boolean> {
   const res = await pool.query(
@@ -156,8 +156,9 @@ export const getMemberVaccineSchedule = async (req: AuthRequest, res: Response):
     // 1. Nếu thành viên đã có lịch tiêm trong DB -> trả về các mũi thuộc bệnh đang theo dõi
     if (existing.rows.length > 0) {
       const items = existing.rows
-        .filter((row) => !hiddenSet.has(normDisease(row.disease_prevented || row.vaccine_name)))
+        .filter((row) => !row.catalog_template_id || !hiddenSet.has(normDisease(row.disease_prevented || row.vaccine_name)))
         .map((row) => {
+          row.is_custom = !row.catalog_template_id;
           if (row.status !== 'completed' && row.status !== 'skipped') {
             row.status = computeDynamicStatus(row.scheduled_date);
           }
@@ -631,7 +632,7 @@ export const addCustomVaccine = async (req: AuthRequest, res: Response): Promise
 };
 
 /**
- * 5. Xóa mũi tiêm — có kiểm tra quyền và không cho xóa mũi đã completed
+ * 5. Xóa mũi tiêm tự tạo — phác đồ chuẩn đã tiêm không thể bị xóa.
  */
 export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<void> => {
   const id = String(req.params.id);
@@ -639,7 +640,7 @@ export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<vo
 
   try {
     const shotRes = await pool.query(
-      `SELECT family_member_id, status FROM vaccine_schedules WHERE id = $1`,
+      `SELECT family_member_id, status, catalog_template_id FROM vaccine_schedules WHERE id = $1`,
       [id]
     );
 
@@ -648,7 +649,8 @@ export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    const { family_member_id, status } = shotRes.rows[0];
+    const { family_member_id, status, catalog_template_id } = shotRes.rows[0];
+    const isCustom = !catalog_template_id;
 
     const perm = await checkMemberOperationPermission(userId!, family_member_id);
     if (!perm.allowed) {
@@ -656,7 +658,7 @@ export const deleteVaccine = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
 
-    if (status === 'completed') {
+    if (status === 'completed' && !isCustom) {
       res.status(400).json({ message: 'Không thể xóa mũi tiêm đã được ghi nhận. Vui lòng cập nhật thông tin nếu cần.' });
       return;
     }

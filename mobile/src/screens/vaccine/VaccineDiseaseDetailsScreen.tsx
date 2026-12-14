@@ -179,14 +179,13 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
   const [newDoseNotes, setNewDoseNotes] = useState('');
   const [showNewDoseDatePicker, setShowNewDoseDatePicker] = useState(false);
   const [savingNewDose, setSavingNewDose] = useState(false);
+  const [deletingCustomPlan, setDeletingCustomPlan] = useState(false);
 
   const loadSchedule = useCallback(async (force = true) => {
     try {
       const response = await vaccineService.getMemberSchedule(memberId, force);
       const filtered = response.vaccines.filter((item) => matchesSelectedDisease(item, diseaseName));
-      if (filtered.length > 0) {
-        setItems(filtered.sort((a, b) => Number(a.dose_order) - Number(b.dose_order) || a.scheduled_date.localeCompare(b.scheduled_date)));
-      }
+      setItems(filtered.sort((a, b) => Number(a.dose_order) - Number(b.dose_order) || (a.scheduled_date || '').localeCompare(b.scheduled_date || '')));
     } catch (error: any) {
       if (!initialItems || initialItems.length === 0) {
         Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể tải chi tiết lịch tiêm.');
@@ -237,6 +236,35 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
     setLocation(item.administered_location || '');
     setBatchNumber(item.batch_number || '');
     setNotes(item.notes || '');
+  };
+
+  const customDoses = items.filter(
+    (item) => (item.is_custom || (!item.catalog_template_id && !item.id.startsWith('catalog-')))
+      && !item.id.startsWith('catalog-')
+  );
+
+  const handleDeleteCustomPlan = () => {
+    if (!canEdit || customDoses.length === 0) return;
+    confirmDialog(
+      'Xóa phác đồ tự tạo',
+      `Bạn có chắc muốn xóa phác đồ "${diseaseName}" gồm ${customDoses.length} mũi tiêm tự tạo?`,
+      async () => {
+        setDeletingCustomPlan(true);
+        try {
+          for (const dose of customDoses) {
+            await vaccineService.deleteVaccine(dose.id);
+          }
+          await loadSchedule(true);
+          navigation.goBack();
+        } catch (error: any) {
+          await loadSchedule(true);
+          Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể xóa toàn bộ phác đồ tự tạo.');
+        } finally {
+          setDeletingCustomPlan(false);
+        }
+      },
+      'Xóa phác đồ'
+    );
   };
 
   const executeSaveRecord = async () => {
@@ -471,6 +499,23 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
               {progress.complete}/{progress.total} mũi hoàn thành
             </Text>
           </View>
+          {canEdit && customDoses.length > 0 && (
+            <TouchableOpacity
+              style={styles.deleteCustomPlanButton}
+              onPress={handleDeleteCustomPlan}
+              disabled={deletingCustomPlan}
+              accessibilityRole="button"
+            >
+              {deletingCustomPlan ? (
+                <ActivityIndicator size="small" color="#B91C1C" />
+              ) : (
+                <>
+                  <AppIcon name="delete-outline" size={16} color="#B91C1C" standalone />
+                  <Text style={styles.deleteCustomPlanText}>Xóa phác đồ tự tạo</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          )}
 
           {items.length === 0 ? (
             <View style={styles.emptyCard}>
@@ -480,34 +525,38 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             items.map((item) => {
               const isDone = item.status === 'completed';
               return (
-                <TouchableOpacity
+                <View
                   key={item.id}
                   style={[styles.doseRow, isDone && styles.doseRowDone]}
-                  activeOpacity={0.7}
-                  onPress={() => startRecording(item)}
                 >
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.doseRowTop}>
-                      <Text style={styles.doseTitle}>
-                        Mũi {item.dose_order}
-                        {item.dose_name && !/mũi\s*\d+/i.test(item.dose_name)
-                          ? ` (${item.dose_name.replace(/\((.*?)\)/, '$1')})`
-                          : ''}
-                      </Text>
-                      <View style={[styles.statusBadge, isDone ? styles.statusBadgeDone : styles.statusBadgePending]}>
-                        <Text style={[styles.doseStatus, isDone && styles.done]}>
-                          {isDone ? <><AppIcon name="check" />{" Đã tiêm"}</> : 'Chưa tiêm'}
+                  <TouchableOpacity
+                    style={styles.doseRowContent}
+                    activeOpacity={0.7}
+                    onPress={() => startRecording(item)}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.doseRowTop}>
+                        <Text style={styles.doseTitle}>
+                          Mũi {item.dose_order}
+                          {item.dose_name && !/mũi\s*\d+/i.test(item.dose_name)
+                            ? ` (${item.dose_name.replace(/\((.*?)\)/, '$1')})`
+                            : ''}
                         </Text>
+                        <View style={[styles.statusBadge, isDone ? styles.statusBadgeDone : styles.statusBadgePending]}>
+                          <Text style={[styles.doseStatus, isDone && styles.done]}>
+                            {isDone ? <><AppIcon name="check" />{" Đã tiêm"}</> : 'Chưa tiêm'}
+                          </Text>
+                        </View>
                       </View>
+                      <Text style={styles.detailLine}>Độ tuổi: {ageLabel(item)}</Text>
+                      <Text style={styles.detailLine}>{getDoseScheduleLabel(item)}</Text>
+                      {isDone && item.administered_location ? (
+                        <Text style={styles.detailLineSub}><AppIcon name="map-marker-outline" /> Nơi tiêm: {item.administered_location}</Text>
+                      ) : null}
                     </View>
-                    <Text style={styles.detailLine}>Độ tuổi: {ageLabel(item)}</Text>
-                    <Text style={styles.detailLine}>{getDoseScheduleLabel(item)}</Text>
-                    {isDone && item.administered_location ? (
-                      <Text style={styles.detailLineSub}><AppIcon name="map-marker-outline" /> Nơi tiêm: {item.administered_location}</Text>
-                    ) : null}
-                  </View>
-                  <Text style={styles.chevron}>›</Text>
-                </TouchableOpacity>
+                    <Text style={styles.chevron}>›</Text>
+                  </TouchableOpacity>
+                </View>
               );
             })
           )}
@@ -601,10 +650,13 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
 
       {/* MODAL FORM ĐIỀN THÔNG TIN / CẬP NHẬT MŨI TIÊM */}
       <Modal
-        visible={Boolean(selected)}
+        visible={Boolean(selected) || showCalendar}
         transparent
         animationType="slide"
-        onRequestClose={() => setSelected(null)}
+        onRequestClose={() => {
+          if (showCalendar) setShowCalendar(false);
+          else setSelected(null);
+        }}
       >
         <TouchableOpacity
           style={styles.calendarOverlay}
@@ -719,43 +771,48 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             </View>
           </TouchableWithoutFeedback>
         </TouchableOpacity>
-      </Modal>
-
-      {/* Modal chọn ngày tiêm cho form ghi nhận mũi đã chọn */}
-      <Modal visible={showCalendar} transparent animationType="slide" onRequestClose={() => setShowCalendar(false)}>
-        <TouchableOpacity
-          style={styles.calendarOverlay}
-          activeOpacity={1}
-          onPress={() => setShowCalendar(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.calendarCard}>
-              <View style={styles.calendarHeader}>
-                <Text style={styles.calendarTitle}>Chọn ngày tiêm thực tế</Text>
-                <TouchableOpacity onPress={() => setShowCalendar(false)}>
-                  <AppIcon name="close" style={styles.closeText} standalone />
-                </TouchableOpacity>
-              </View>
-              <CalendarPicker
-                value={administeredDate || getDateKey(new Date())}
-                maxDate={getDateKey(new Date())}
-                locale="vi"
-                onDateChange={(date) => {
-                  if (date > getDateKey(new Date())) {
-                    Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                    return;
-                  }
-                  setAdministeredDate(date);
-                  setShowCalendar(false);
-                }}
-              />
+        {showCalendar && (
+          <View style={[styles.calendarOverlay, styles.calendarOverlayLayer]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowCalendar(false)}
+          />
+          <View style={styles.calendarCard}>
+            <View style={styles.calendarHeader}>
+              <Text style={styles.calendarTitle}>Chọn ngày tiêm thực tế</Text>
+              <TouchableOpacity onPress={() => setShowCalendar(false)}>
+                <AppIcon name="close" style={styles.closeText} standalone />
+              </TouchableOpacity>
             </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
+            <CalendarPicker
+              value={administeredDate || getDateKey(new Date())}
+              maxDate={getDateKey(new Date())}
+              locale="vi"
+              onDateChange={(date) => {
+                if (date > getDateKey(new Date())) {
+                  Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                  return;
+                }
+                setAdministeredDate(date);
+                setShowCalendar(false);
+              }}
+            />
+          </View>
+          </View>
+        )}
       </Modal>
 
       {/* MODAL THÊM MŨI TIÊM MỚI CHO BỆNH NÀY */}
-      <Modal visible={showAddDoseModal} transparent animationType="slide" onRequestClose={() => setShowAddDoseModal(false)}>
+      <Modal
+        visible={showAddDoseModal || showNewDoseDatePicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (showNewDoseDatePicker) setShowNewDoseDatePicker(false);
+          else setShowAddDoseModal(false);
+        }}
+      >
         <TouchableOpacity
           style={styles.calendarOverlay}
           activeOpacity={1}
@@ -874,41 +931,38 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
             </View>
           </TouchableWithoutFeedback>
         </TouchableOpacity>
-      </Modal>
-
-      {/* Date picker cho Modal thêm mũi mới */}
-      <Modal visible={showNewDoseDatePicker} transparent animationType="slide" onRequestClose={() => setShowNewDoseDatePicker(false)}>
-        <TouchableOpacity
-          style={styles.calendarOverlay}
-          activeOpacity={1}
-          onPress={() => setShowNewDoseDatePicker(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.calendarCard}>
-              <View style={styles.calendarHeader}>
-                <Text style={styles.calendarTitle}>
-                  {newDoseIsCompleted ? 'Chọn ngày đã tiêm' : 'Chọn ngày dự kiến tiêm'}
-                </Text>
-                <TouchableOpacity onPress={() => setShowNewDoseDatePicker(false)}>
-                  <AppIcon name="close" style={styles.closeText} standalone />
-                </TouchableOpacity>
-              </View>
-              <CalendarPicker
-                value={newDoseDate || getDateKey(new Date())}
-                maxDate={newDoseIsCompleted ? getDateKey(new Date()) : undefined}
-                locale="vi"
-                onDateChange={(date) => {
-                  if (newDoseIsCompleted && date > getDateKey(new Date())) {
-                    Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                    return;
-                  }
-                  setNewDoseDate(date);
-                  setShowNewDoseDatePicker(false);
-                }}
-              />
+        {showNewDoseDatePicker && (
+          <View style={[styles.calendarOverlay, styles.calendarOverlayLayer]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowNewDoseDatePicker(false)}
+          />
+          <View style={styles.calendarCard}>
+            <View style={styles.calendarHeader}>
+              <Text style={styles.calendarTitle}>
+                {newDoseIsCompleted ? 'Chọn ngày đã tiêm' : 'Chọn ngày dự kiến tiêm'}
+              </Text>
+              <TouchableOpacity onPress={() => setShowNewDoseDatePicker(false)}>
+                <AppIcon name="close" style={styles.closeText} standalone />
+              </TouchableOpacity>
             </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
+            <CalendarPicker
+              value={newDoseDate || getDateKey(new Date())}
+              maxDate={newDoseIsCompleted ? getDateKey(new Date()) : undefined}
+              locale="vi"
+              onDateChange={(date) => {
+                if (newDoseIsCompleted && date > getDateKey(new Date())) {
+                  Alert.alert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                  return;
+                }
+                setNewDoseDate(date);
+                setShowNewDoseDatePicker(false);
+              }}
+            />
+          </View>
+          </View>
+        )}
       </Modal>
     </View>
   );
@@ -970,6 +1024,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
+  doseRowContent: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  deleteCustomPlanButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 9,
+    marginBottom: 10,
+    borderRadius: 10,
+    backgroundColor: '#FEF2F2',
+  },
+  deleteCustomPlanText: { fontSize: 12, fontWeight: '700', color: '#B91C1C' },
   doseRowDone: {
     backgroundColor: '#F0FDF4',
     borderColor: '#86EFAC',
@@ -1223,6 +1289,7 @@ const styles = StyleSheet.create({
 
   disabled: { opacity: 0.6 },
   calendarOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  calendarOverlayLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, elevation: 10 },
   calendarCard: { padding: 16, backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   calendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
   calendarTitle: { fontSize: 16, fontWeight: '800', color: '#0F172A' },

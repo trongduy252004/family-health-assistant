@@ -25,7 +25,9 @@ export const ProfileSetupScreen: React.FC = () => {
   const { showSuccess, showError, showWarning } = useToast();
 
   const [fullName, setFullName] = useState(user?.fullName || user?.full_name || '');
-  const [gender, setGender] = useState<'male' | 'female' | 'other'>(user?.gender || 'male');
+  const [gender, setGender] = useState<'male' | 'female'>(
+    user?.gender === 'female' ? 'female' : 'male'
+  );
   
   // Ngày sinh state
   const initialDobDate = user?.dateOfBirth || user?.date_of_birth
@@ -164,17 +166,16 @@ export const ProfileSetupScreen: React.FC = () => {
           {/* Giới tính */}
           <Text style={[styles.fieldLabel, { marginTop: spacing.md }]}>Giới tính *</Text>
           <View style={styles.genderRow}>
-            {[
+            {([
               { key: 'male', label: '👨 Nam' },
               { key: 'female', label: '👩 Nữ' },
-              { key: 'other', label: '⚧ Khác' },
-            ].map((g) => {
+            ] as const).map((g) => {
               const isSelected = gender === g.key;
               return (
                 <TouchableOpacity
                   key={g.key}
                   style={[styles.genderChip, isSelected && styles.genderChipActive]}
-                  onPress={() => setGender(g.key as any)}
+                  onPress={() => setGender(g.key)}
                 >
                   <Text style={[styles.genderChipText, isSelected && styles.genderChipTextActive]}>
                     {withIcons(g.label)}

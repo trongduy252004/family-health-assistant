@@ -2627,6 +2627,26 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
     return { rows: m ? [m] : [], rowCount: m ? 1 : 0 };
   }
 
+  if (sql.includes('UPDATE family_members SET vaccine_hidden_diseases = $1 WHERE id = $2')) {
+    const hiddenDiseases = Array.isArray(params[0]) ? params[0] : [];
+    const memberId = params[1];
+    const member = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    if (member) member.vaccine_hidden_diseases = [...hiddenDiseases];
+    return { rows: member ? [member] : [], rowCount: member ? 1 : 0 };
+  }
+
+  if (sql.includes('UPDATE family_members') && sql.includes('SET vaccine_hidden_diseases = ARRAY(')) {
+    const memberId = params[0];
+    const disease = String(params[1] || '').normalize('NFC').trim().toLowerCase();
+    const member = inMemoryStore.familyMembers.find((item) => item.id === memberId);
+    if (member) {
+      member.vaccine_hidden_diseases = (member.vaccine_hidden_diseases || []).filter(
+        (hiddenDisease: string) => hiddenDisease.normalize('NFC').trim().toLowerCase() !== disease
+      );
+    }
+    return { rows: member ? [member] : [], rowCount: member ? 1 : 0 };
+  }
+
   // checkMemberAccess in vaccine.controller.ts
   if (
     sql.includes('SELECT fm.id FROM family_members') ||

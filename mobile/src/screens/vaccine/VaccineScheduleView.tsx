@@ -78,6 +78,7 @@ function getSingleDiseaseNames(value: string): string[] {
     if (/nhóm A,\s*C,\s*W,\s*Y/i.test(normalized)) return ['Bệnh do não mô cầu các nhóm A, C, W và Y'];
     return ['Bệnh do não mô cầu'];
   }
+
   if (/viêm gan A\s+và\s+B/i.test(normalized)) return ['Viêm gan siêu vi A', 'Viêm gan siêu vi B'];
   const fullNames: Record<string, string> = {
     'lao': 'Bệnh lao',
@@ -105,6 +106,8 @@ function getSingleDiseaseNames(value: string): string[] {
     return fullNames[name.toLocaleLowerCase('vi')] || name;
   }).filter(Boolean))];
 }
+
+const normalizeDiseaseKey = (value: string) => value.normalize('NFC').trim().toLowerCase();
 
 function isNonFixedAgeDisease(disease?: string, group?: string): boolean {
   const d = (disease || '').toLowerCase();
@@ -470,9 +473,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
       // Tìm xem thành viên đã có ghi nhận mũi này chưa
       const matched = schedules.find((s) => {
-        if (s.catalog_template_id && s.catalog_template_id === t.id) return true;
-        const sDis = (s.disease_prevented || s.vaccine_name || '').toLowerCase().trim();
-        return sDis === tDis && Number(s.dose_order) === Number(t.dose_order);
+        return s.catalog_template_id === t.id;
       });
 
       if (matched) {
@@ -524,8 +525,8 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   }, [catalogTemplates, schedules, suggestedBirthDate, memberId, hasProfile]);
 
   // Khóa bệnh (tên bệnh riêng lẻ viết thường) người dùng đã bỏ theo dõi
-  const hiddenSet = useMemo(() => new Set(hiddenDiseases.map((d) => d.toLocaleLowerCase('vi').trim())), [hiddenDiseases]);
-  const isHiddenName = useCallback((name: string) => hiddenSet.has(name.toLocaleLowerCase('vi').trim()), [hiddenSet]);
+  const hiddenSet = useMemo(() => new Set(hiddenDiseases.map(normalizeDiseaseKey)), [hiddenDiseases]);
+  const isHiddenName = useCallback((name: string) => hiddenSet.has(normalizeDiseaseKey(name)), [hiddenSet]);
 
   // Chỉ giữ mũi tiêm còn ít nhất một bệnh đang theo dõi (vắc-xin phối hợp phòng nhiều bệnh)
   const lifetimeVaccines = useMemo(
@@ -543,7 +544,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     const map = new Map<string, { label: string; doses: number; ages: Set<string> }>();
     allLifetimeVaccines.forEach((item) => {
       getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).forEach((name) => {
-        const key = name.toLocaleLowerCase('vi').trim();
+        const key = normalizeDiseaseKey(name);
         if (!key) return;
         const cur = map.get(key) || { label: name, doses: 0, ages: new Set<string>() };
         cur.doses += 1;
@@ -665,7 +666,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
     lifetimeVaccines.forEach((item) => {
       getSingleDiseaseNames(item.disease_prevented || item.vaccine_name).forEach((name) => {
         if (isHiddenName(name)) return;
-        const key = name.toLocaleLowerCase('vi');
+        const key = normalizeDiseaseKey(name);
         if (!groups.has(key)) groups.set(key, { name, items: [] });
         groups.get(key)!.items.push(item);
       });
@@ -1486,7 +1487,19 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       </Modal>
 
       {/* MODAL THÊM PHÁC ĐỒ MỚI */}
-      <Modal visible={showAddCustomModal} transparent animationType="slide" onRequestClose={() => setShowAddCustomModal(false)}>
+      <Modal
+        visible={showAddCustomModal || showCustomDatePicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          if (showCustomDatePicker) {
+            setShowCustomDatePicker(false);
+            setEditingCustomDoseIdx(null);
+          } else {
+            setShowAddCustomModal(false);
+          }
+        }}
+      >
         <TouchableOpacity
           style={styles.modalOverlay}
           activeOpacity={1}
@@ -1708,104 +1721,97 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
             </View>
           </TouchableWithoutFeedback>
         </TouchableOpacity>
-      </Modal>
-
-      {/* DATE PICKER CHO PHÁC ĐỒ TÙY CHỈNH */}
-      <Modal
-        visible={showCustomDatePicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          setShowCustomDatePicker(false);
-          setEditingCustomDoseIdx(null);
-        }}
-      >
-        <TouchableOpacity
-          style={styles.customCalendarOverlay}
-          activeOpacity={1}
-          onPress={() => {
-            setShowCustomDatePicker(false);
-            setEditingCustomDoseIdx(null);
-          }}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.customCalendarCard}>
-              <View style={styles.customCalendarHeader}>
-                <Text style={styles.modalTitle}>
-                  {editingCustomDoseIdx !== null
-                    ? `Chọn ngày cho Mũi ${editingCustomDoseIdx + 1}`
-                    : customIsCompleted
-                      ? 'Chọn ngày đã tiêm mũi 1'
-                      : 'Chọn ngày dự kiến tiêm mũi 1'}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowCustomDatePicker(false);
-                    setEditingCustomDoseIdx(null);
-                  }}
-                >
-                  <AppIcon name="close" style={styles.modalClose} standalone />
-                </TouchableOpacity>
-              </View>
-              <CalendarPicker
-                value={
-                  editingCustomDoseIdx !== null
-                    ? (customDosesList[editingCustomDoseIdx]?.date || toLocalYMD())
-                    : (customScheduledDate || toLocalYMD())
-                }
-                maxDate={
-                  editingCustomDoseIdx !== null
-                    ? (customDosesList[editingCustomDoseIdx]?.completed ? toLocalYMD() : undefined)
-                    : (customIsCompleted ? toLocalYMD() : undefined)
-                }
-                locale="vi"
-                onDateChange={(date) => {
-                  const todayIso = toLocalYMD();
-                  if (editingCustomDoseIdx !== null) {
-                    const targetDose = customDosesList[editingCustomDoseIdx];
-                    if (targetDose?.completed && date > todayIso) {
-                      showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế của mũi đã tiêm không thể ở tương lai.');
-                      return;
-                    }
-                    setCustomDosesList((prev) =>
-                      prev.map((d, i) => (i === editingCustomDoseIdx ? { ...d, date } : d))
-                    );
-                    if (editingCustomDoseIdx === 0) {
-                      setCustomScheduledDate(date);
-                    }
-                    setEditingCustomDoseIdx(null);
-                    setShowCustomDatePicker(false);
-                    return;
-                  }
-                  if (customIsCompleted && date > todayIso) {
-                    showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                    return;
-                  }
-                  setCustomScheduledDate(date);
-                  setCustomAdministeredDate(date);
-                  setCustomDosesList((prev) =>
-                    prev.map((d, i) => (i === 0 ? { ...d, date } : d))
-                  );
+        {showCustomDatePicker && (
+          <View style={[styles.customCalendarOverlay, styles.calendarOverlayLayer]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => {
+              setShowCustomDatePicker(false);
+              setEditingCustomDoseIdx(null);
+            }}
+          />
+          <View style={styles.customCalendarCard}>
+            <View style={styles.customCalendarHeader}>
+              <Text style={styles.modalTitle}>
+                {editingCustomDoseIdx !== null
+                  ? `Chọn ngày cho Mũi ${editingCustomDoseIdx + 1}`
+                  : customIsCompleted
+                    ? 'Chọn ngày đã tiêm mũi 1'
+                    : 'Chọn ngày dự kiến tiêm mũi 1'}
+              </Text>
+              <TouchableOpacity
+                onPress={() => {
                   setShowCustomDatePicker(false);
+                  setEditingCustomDoseIdx(null);
                 }}
-              />
+              >
+                <AppIcon name="close" style={styles.modalClose} standalone />
+              </TouchableOpacity>
             </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
+            <CalendarPicker
+              value={
+                editingCustomDoseIdx !== null
+                  ? (customDosesList[editingCustomDoseIdx]?.date || toLocalYMD())
+                  : (customScheduledDate || toLocalYMD())
+              }
+              maxDate={
+                editingCustomDoseIdx !== null
+                  ? (customDosesList[editingCustomDoseIdx]?.completed ? toLocalYMD() : undefined)
+                  : (customIsCompleted ? toLocalYMD() : undefined)
+              }
+              locale="vi"
+              onDateChange={(date) => {
+                const todayIso = toLocalYMD();
+                if (editingCustomDoseIdx !== null) {
+                  const targetDose = customDosesList[editingCustomDoseIdx];
+                  if (targetDose?.completed && date > todayIso) {
+                    showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế của mũi đã tiêm không thể ở tương lai.');
+                    return;
+                  }
+                  setCustomDosesList((prev) =>
+                    prev.map((d, i) => (i === editingCustomDoseIdx ? { ...d, date } : d))
+                  );
+                  if (editingCustomDoseIdx === 0) {
+                    setCustomScheduledDate(date);
+                  }
+                  setEditingCustomDoseIdx(null);
+                  setShowCustomDatePicker(false);
+                  return;
+                }
+                if (customIsCompleted && date > todayIso) {
+                  showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                  return;
+                }
+                setCustomScheduledDate(date);
+                setCustomAdministeredDate(date);
+                setCustomDosesList((prev) =>
+                  prev.map((d, i) => (i === 0 ? { ...d, date } : d))
+                );
+                setShowCustomDatePicker(false);
+              }}
+            />
+          </View>
+          </View>
+        )}
       </Modal>
 
       {/* MODAL GHI NHẬN / ĐIỀN THÔNG TIN MŨI TIÊM (TÊN VẮC-XIN, SỐ LÔ, CƠ SỞ, NGÀY, GHI CHÚ) */}
       <Modal
-        visible={Boolean(selectedDoseItem)}
+        visible={Boolean(selectedDoseItem) || showDoseDatePicker}
         transparent
         animationType="slide"
-        onRequestClose={() => setSelectedDoseItem(null)}
+        onRequestClose={() => {
+          if (showDoseDatePicker) setShowDoseDatePicker(false);
+          else setSelectedDoseItem(null);
+        }}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setSelectedDoseItem(null)}
-        >
+        {Boolean(selectedDoseItem) && (
+          <TouchableOpacity
+            style={styles.modalOverlay}
+            activeOpacity={1}
+            onPress={() => setSelectedDoseItem(null)}
+          >
           <TouchableWithoutFeedback>
             <View style={styles.modalContainer}>
               <View style={styles.modalHeader}>
@@ -1922,41 +1928,39 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
               </ScrollView>
             </View>
           </TouchableWithoutFeedback>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* DATE PICKER CHO DOSE MODAL */}
-      <Modal visible={showDoseDatePicker} transparent animationType="slide" onRequestClose={() => setShowDoseDatePicker(false)}>
-        <TouchableOpacity
-          style={styles.customCalendarOverlay}
-          activeOpacity={1}
-          onPress={() => setShowDoseDatePicker(false)}
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.customCalendarCard}>
-              <View style={styles.customCalendarHeader}>
-                <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
-                <TouchableOpacity onPress={() => setShowDoseDatePicker(false)}>
-                  <AppIcon name="close" style={styles.modalClose} standalone />
-                </TouchableOpacity>
-              </View>
-              <CalendarPicker
-                value={doseModalDate || toLocalYMD()}
-                maxDate={toLocalYMD()}
-                locale="vi"
-                onDateChange={(date) => {
-                  const todayStr = toLocalYMD();
-                  if (date > todayStr) {
-                    showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
-                    return;
-                  }
-                  setDoseModalDate(date);
-                  setShowDoseDatePicker(false);
-                }}
-              />
+          </TouchableOpacity>
+        )}
+        {showDoseDatePicker && (
+          <View style={[styles.customCalendarOverlay, styles.calendarOverlayLayer]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => setShowDoseDatePicker(false)}
+          />
+          <View style={styles.customCalendarCard}>
+            <View style={styles.customCalendarHeader}>
+              <Text style={styles.modalTitle}>Chọn ngày tiêm</Text>
+              <TouchableOpacity onPress={() => setShowDoseDatePicker(false)}>
+                <AppIcon name="close" style={styles.modalClose} standalone />
+              </TouchableOpacity>
             </View>
-          </TouchableWithoutFeedback>
-        </TouchableOpacity>
+            <CalendarPicker
+              value={doseModalDate || toLocalYMD()}
+              maxDate={toLocalYMD()}
+              locale="vi"
+              onDateChange={(date) => {
+                const todayStr = toLocalYMD();
+                if (date > todayStr) {
+                  showAppAlert('Ngày không hợp lệ', 'Ngày tiêm thực tế không thể ở tương lai.');
+                  return;
+                }
+                setDoseModalDate(date);
+                setShowDoseDatePicker(false);
+              }}
+            />
+          </View>
+          </View>
+        )}
       </Modal>
 
       {/* MODAL THÊM MŨI THEO TỪNG BỆNH & HÃNG VẮC-XIN */}
@@ -3258,6 +3262,7 @@ const styles = StyleSheet.create({
   customDatePlaceholder: { fontSize: 13, color: '#94A3B8' },
   customDateIcon: { fontSize: 18, color: '#0D9488' },
   customCalendarOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+  calendarOverlayLayer: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, elevation: 10 },
   customCalendarCard: { padding: 16, backgroundColor: '#FFFFFF', borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   customCalendarHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
 

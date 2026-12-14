@@ -124,6 +124,12 @@ export const vaccineService = {
     return res.data.vaccine;
   },
 
+  async deleteVaccine(id: string): Promise<{ message: string }> {
+    const res = await apiClient.delete<{ message: string }>(`/vaccine/${id}`);
+    memberScheduleCache.clear();
+    return res.data;
+  },
+
   /**
    * Thêm mũi tiêm tùy chỉnh ngoài phác đồ hoặc theo hãng/liều lượng cụ thể.
    */
