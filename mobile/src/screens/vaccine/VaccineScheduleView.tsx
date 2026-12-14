@@ -57,6 +57,8 @@ import { toLocalYMD } from '../../utils/datetime';
 interface VaccineScheduleViewProps {
   memberId: string;
   memberName: string;
+  memberRelationship?: string | null;
+  onChangeMember?: () => void;
   canEdit?: boolean;
 }
 
@@ -212,6 +214,8 @@ const isVaccinationRecord = (r: MedicalRecord) => {
 export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
   memberId,
   memberName,
+  memberRelationship,
+  onChangeMember,
   canEdit = true,
 }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -1145,6 +1149,31 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+        {/* THẺ THÀNH VIÊN ĐANG XEM: tên + tuổi để biết sổ tiêm chủng đang hiển thị của ai */}
+        <TouchableOpacity
+          style={styles.selectedMemberCard}
+          onPress={onChangeMember}
+          disabled={!onChangeMember}
+          activeOpacity={0.8}
+        >
+          <View style={styles.selectedMemberAvatar}>
+            <Text style={styles.selectedMemberAvatarText}>{(memberName.trim()[0] || '?').toUpperCase()}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.selectedMemberLabel}>Đang xem sổ tiêm chủng của</Text>
+            <Text style={styles.selectedMemberName} numberOfLines={1}>
+              {memberName}
+              {memberRelationship ? <Text style={styles.selectedMemberRelation}> · {memberRelationship}</Text> : null}
+            </Text>
+            <Text style={styles.selectedMemberAge}>
+              {memberAgeInfo
+                ? `${memberAgeInfo.ageDisplay} · Sinh ngày ${memberAgeInfo.dobFormatted}`
+                : 'Chưa có ngày sinh'}
+            </Text>
+          </View>
+          {onChangeMember && <Text style={styles.selectedMemberChange}>Đổi</Text>}
+        </TouchableOpacity>
+
         {nextDoseAppointments.map((a) => {
           const n = daysFromToday(a.date);
           return (
@@ -1981,6 +2010,31 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 };
 
 const styles = StyleSheet.create({
+  selectedMemberCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 14,
+    padding: 12,
+    marginBottom: 12,
+  },
+  selectedMemberAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#0F766E',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedMemberAvatarText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  selectedMemberLabel: { fontSize: 11, color: '#64748B' },
+  selectedMemberName: { fontSize: 16, fontWeight: '800', color: '#0F172A', marginTop: 1 },
+  selectedMemberRelation: { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  selectedMemberAge: { fontSize: 13, fontWeight: '600', color: '#0F766E', marginTop: 2 },
+  selectedMemberChange: { fontSize: 13, fontWeight: '700', color: '#0F766E' },
   applyBox: {
     backgroundColor: '#F0FDFA',
     borderWidth: 1,

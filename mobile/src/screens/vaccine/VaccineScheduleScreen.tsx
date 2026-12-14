@@ -27,6 +27,8 @@ export const VaccineScheduleScreen: React.FC<Props> = ({ navigation }) => {
         <VaccineScheduleView
           memberId={activeMember?.id || ''}
           memberName={activeMember?.displayName || 'Thành viên'}
+          memberRelationship={activeMember?.relationship}
+          onChangeMember={() => setShowFamilyModal(true)}
           canEdit={canOperateActiveMember}
         />
       </View>
