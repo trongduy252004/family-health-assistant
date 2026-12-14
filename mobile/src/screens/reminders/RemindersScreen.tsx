@@ -23,7 +23,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { useNotifications } from '../../context/NotificationContext';
 import { remindersService } from '../../api/reminders.service';
 import { treatmentService } from '../../api/treatment.service';
-import { Reminder, MainTabParamList } from '../../types';
+import { Reminder, MainTabParamList, VaccineScheduleItem } from '../../types';
 import { colors, spacing } from '../../theme';
 import { DrugInteractionBanner } from '../../components/common/DrugInteractionBanner';
 import { getReminderDateRange, isReminderActiveOnDate } from '../../utils/datetime';
@@ -34,6 +34,7 @@ import { confirmDialog } from '../../utils/confirmDialog';
 import { MonthCalendarView } from './MonthCalendarView';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 import { REMINDER_COLORS } from '../../utils/reminderColors';
+import { VaccineDueSection, vaccineDateKeys } from '../../components/reminders/VaccineDueSection';
 import {
   ReminderPeriodControl,
   ReminderPeriodMode,
@@ -105,7 +106,7 @@ const isFutureDate = (targetDate: Date): boolean => {
 };
 
 // Helper tính toán các chấm màu sự kiện theo 4 loại: Uống thuốc, Khám bệnh, Đo chỉ số, Khác
-const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => {
+const getEventDotsForDate = (date: Date, allReminders: Reminder[], vaccineDates?: Set<string>): string[] => {
   const dots: string[] = [];
   const hasMed = allReminders.some(
     (r) => r.reminderType === 'medication' && isReminderActiveOnDate(r, date)
@@ -127,9 +128,10 @@ const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => 
   );
   if (hasOther) dots.push(REMINDER_COLORS.other);
 
-  const hasVaccine = allReminders.some(
-    (r) => r.reminderType === 'vaccination' && isReminderActiveOnDate(r, date)
-  );
+  // Mũi tiêm: lịch nhắc loại tiêm chủng hoặc mũi hẹn trong Sổ tiêm chủng
+  const hasVaccine =
+    allReminders.some((r) => r.reminderType === 'vaccination' && isReminderActiveOnDate(r, date)) ||
+    Boolean(vaccineDates?.has(getDateKey(date)));
   if (hasVaccine) dots.push(REMINDER_COLORS.vaccine);
 
   return dots;
@@ -180,7 +182,9 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   } | null>(null);
   // Badge số lượng chưa xác nhận hoàn thành trên 3 phân hệ
   const [uncompletedTreatmentCount, setUncompletedTreatmentCount] = useState(0);
-  const [, setUncompletedVaccineCount] = useState(0);
+  // Mũi tiêm của Sổ tiêm chủng (hiện ở mục "Lịch tiêm chủng" và chấm màu trên dải tuần)
+  const [vaccineDoses, setVaccineDoses] = useState<VaccineScheduleItem[]>([]);
+  const vaccineDates = useMemo(() => vaccineDateKeys(vaccineDoses), [vaccineDoses]);
   const selectedDateRef = useRef(selectedDate);
   // Hoàn tác: chỉ giữ 1 thao tác gần nhất, tự ẩn sau 6 giây
   const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
@@ -272,28 +276,19 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     }
   }, [activeMember?.id]);
 
-  // Đếm số mũi tiêm chưa xác nhận hoàn thành của Tiêm chủng (quá hạn hoặc đến hạn vào ngày này)
-  const fetchVaccineCount = useCallback(async () => {
+  // Lấy Sổ tiêm chủng của thành viên đang chọn để nhắc các mũi đến hạn / quá hạn ngay trong trang Lịch nhắc
+  const fetchVaccineDoses = useCallback(async () => {
     if (!activeMember?.id) {
-      setUncompletedVaccineCount(0);
+      setVaccineDoses([]);
       return;
     }
     try {
       const response = await vaccineService.getMemberSchedule(activeMember.id);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
       if (activeMemberIdRef.current !== activeMember.id) return;
-      const dateKey = getDateKey(selectedDateRef.current);
-      const vaccines = response.vaccines || [];
-      const count = vaccines.filter((v: any) => {
-        if (v.status === 'completed') return false;
-        if (v.status === 'overdue') return true;
-        const dueStr = v.dueDate;
-        if (dueStr && getDateKey(new Date(dueStr)) === dateKey) return true;
-        return false;
-      }).length;
-      setUncompletedVaccineCount(count);
+      setVaccineDoses(response.vaccines || []);
     } catch {
-      setUncompletedVaccineCount(0);
+      setVaccineDoses([]);
     }
   }, [activeMember?.id]);
 
@@ -310,8 +305,8 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       }
       fetchReminders();
       fetchTreatmentCount();
-      fetchVaccineCount();
-    }, [route.params?.stream, route.params?.selectedDate, fetchReminders, fetchTreatmentCount, fetchVaccineCount])
+      fetchVaccineDoses();
+    }, [route.params?.stream, route.params?.selectedDate, fetchReminders, fetchTreatmentCount, fetchVaccineDoses])
   );
 
   const onRefresh = async () => {
@@ -319,7 +314,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
     await Promise.all([
       fetchReminders(),
       fetchTreatmentCount(),
-      fetchVaccineCount(),
+      fetchVaccineDoses(),
       refreshNotifications(),
     ]);
     setRefreshing(false);
@@ -999,6 +994,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   </View>
                 )}
               </View>
+              <VaccineDueSection vaccines={vaccineDoses} selectedDate={selectedDate} sectionStyle={styles.sectionContainer} />
             </>
           ) : (
             <>
@@ -1021,7 +1017,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                     const isSelected = getDateKey(d) === getDateKey(selectedDate);
                     const isToday = getDateKey(d) === getDateKey(new Date());
                     const dayLabel = DAY_SHORT_NAMES[d.getDay()];
-                    const dayDots = getEventDotsForDate(d, reminders);
+                    const dayDots = getEventDotsForDate(d, reminders, vaccineDates);
                     return (
                       <TouchableOpacity
                         key={offset}
@@ -1121,6 +1117,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   </View>
                 )}
               </View>
+              <VaccineDueSection vaccines={vaccineDoses} selectedDate={selectedDate} sectionStyle={styles.sectionContainer} />
 
               {/* Chân trang (Footer) */}
             </>
