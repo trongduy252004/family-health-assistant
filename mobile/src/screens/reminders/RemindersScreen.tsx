@@ -104,8 +104,6 @@ const isFutureDate = (targetDate: Date): boolean => {
   return startOfTarget > startOfToday;
 };
 
-// Check if reminder is due on baseDate or requires 1-day advance notice (Nhắc trước 1 ngày)
-
 // Helper tính toán các chấm màu sự kiện theo 4 loại: Uống thuốc, Khám bệnh, Đo chỉ số, Khác
 const getEventDotsForDate = (date: Date, allReminders: Reminder[]): string[] => {
   const dots: string[] = [];
@@ -993,7 +991,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
               <View style={styles.sectionContainer}>
                 <View style={styles.sectionTitleRow}>
                   <Text style={styles.sectionTitle}>Lịch khám bệnh</Text>
-                  <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
                 </View>
                 {appointmentReminders.length > 0 ? (
                   appointmentSlots.map(renderVaccinationCard)
@@ -1111,11 +1108,10 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
 
               </View>
 
-              {/* Mục Lịch khám bệnh (Nhắc trước 1 ngày) */}
+              {/* Mục Lịch khám bệnh */}
               <View style={styles.sectionContainer}>
                 <View style={styles.sectionTitleRow}>
                   <Text style={styles.sectionTitle}>Lịch khám bệnh</Text>
-                  <Text style={styles.sectionSubBadge}>Nhắc trước 1 ngày</Text>
                 </View>
 
                 {appointmentReminders.length > 0 ? (

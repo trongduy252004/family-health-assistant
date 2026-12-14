@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Keyboard,
   View,
   Text,
   StyleSheet,
@@ -25,6 +26,16 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visibl
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    const showListener = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideListener = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showListener.remove();
+      hideListener.remove();
+    };
+  }, []);
 
   const handleSubmit = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
@@ -60,9 +71,12 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ visibl
       <TouchableOpacity
         style={styles.overlay}
         activeOpacity={1}
-        onPress={onClose}
+        onPress={() => {
+          if (keyboardVisible) Keyboard.dismiss();
+          else onClose();
+        }}
       >
-        <TouchableWithoutFeedback>
+        <TouchableWithoutFeedback onPress={() => Keyboard.dismiss()} accessible={false}>
           <View style={styles.modalContent}>
             <View style={styles.header}>
               <Text style={styles.title}>Đổi mật khẩu</Text>
