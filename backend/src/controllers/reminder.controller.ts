@@ -57,6 +57,18 @@ const resolveScheduleDates = (
   return { start, end };
 };
 
+// Lịch nhắc uống thuốc tạo từ bệnh án được gắn medical_record_id để bệnh án đọc lại và sửa đúng lịch đó.
+// Trả về null khi không gắn, false khi bệnh án không thuộc thành viên.
+const resolveLinkedRecordId = async (medicalRecordId: unknown, familyMemberId: string): Promise<string | null | false> => {
+  if (medicalRecordId === undefined || medicalRecordId === null || medicalRecordId === '') return null;
+  if (typeof medicalRecordId !== 'string') return false;
+  const found = await pool.query('SELECT id FROM medical_records WHERE id = $1 AND family_member_id = $2', [
+    medicalRecordId,
+    familyMemberId,
+  ]);
+  return found.rows.length ? medicalRecordId : false;
+};
+
 // 1. Tạo lịch nhắc nhở mới
 export const createReminder = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user?.userId;
@@ -71,6 +83,7 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
     endDate,
     customTypeLabel,
     customDays,
+    medicalRecordId,
   } = req.body;
 
   if (!familyMemberId || !reminderType || !title || !frequencyType || !reminderTimes || reminderTimes.length === 0) {
@@ -105,12 +118,17 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
       res.status(400).json({ message: 'Tần suất tùy chỉnh cần chọn ít nhất 1 ngày trong tuần.' });
       return;
     }
+    const recordId = await resolveLinkedRecordId(medicalRecordId, familyMemberId);
+    if (recordId === false) {
+      res.status(400).json({ message: 'Bệnh án gắn với lịch nhắc không thuộc thành viên này.' });
+      return;
+    }
 
     const result = await pool.query(
       `INSERT INTO reminders (
         family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times,
-        start_date, end_date, custom_days
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        start_date, end_date, custom_days, medical_record_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
       RETURNING *`,
       [
         familyMemberId,
@@ -123,6 +141,7 @@ export const createReminder = async (req: AuthRequest, res: Response): Promise<v
         start,
         end,
         days,
+        recordId,
       ]
     );
 
@@ -334,6 +353,19 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
       }
     }
 
+    let linkRecordId: string | null = null;
+    if (req.body.medicalRecordId) {
+      const owner = await pool.query('SELECT family_member_id FROM reminders WHERE id = $1', [reminderId]);
+      const resolved = owner.rows.length
+        ? await resolveLinkedRecordId(req.body.medicalRecordId, owner.rows[0].family_member_id)
+        : false;
+      if (resolved === false) {
+        res.status(400).json({ message: 'Bệnh án gắn với lịch nhắc không thuộc thành viên này.' });
+        return;
+      }
+      linkRecordId = resolved;
+    }
+
     const {
       reminderType,
       title,
@@ -383,7 +415,8 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
              WHEN $4 = 'custom' THEN $10
              WHEN $4 IS NOT NULL THEN NULL
              ELSE custom_days
-           END
+           END,
+           medical_record_id = COALESCE($12, medical_record_id)
        WHERE id = $11
        RETURNING *`,
       [
@@ -399,6 +432,7 @@ export const updateReminder = async (req: AuthRequest, res: Response): Promise<v
         Boolean((freq && freq !== 'none' && !endDate) || (endDate === null && freq !== 'none')),
         days,
         reminderId,
+        linkRecordId,
       ]
     );
 

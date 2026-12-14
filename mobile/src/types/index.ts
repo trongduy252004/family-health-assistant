@@ -174,6 +174,8 @@ export interface MedicationItem {
   hasEndDate?: boolean;
   endDateDays?: number;
   enableNotification?: boolean;
+  /** Lịch nhắc uống thuốc đã lưu cho thuốc này (khi sửa bệnh án) */
+  reminderId?: string;
 }
 
 export interface Prescription {
@@ -261,6 +263,8 @@ export interface Reminder {
   custom_days?: number[];
   enable_notification?: boolean;
   custom_type_label?: string;
+  /** Bệnh án sinh ra lịch nhắc này (tái khám, uống thuốc theo đơn) */
+  medical_record_id?: string | null;
   is_active: boolean;
   created_at: string;
   recent_logs?: ReminderLog[];

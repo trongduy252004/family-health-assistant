@@ -2458,6 +2458,7 @@ async function executeInMemoryQuery(text: string, params: any[] = []): Promise<{
       start_date: params[7] ?? null,
       end_date: params[8] ?? null,
       custom_days: params[9] ?? null,
+      medical_record_id: params[10] ?? null,
       is_active: true,
       created_at: new Date().toISOString(),
     };

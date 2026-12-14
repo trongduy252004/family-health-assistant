@@ -13,6 +13,8 @@ export interface CreateReminderPayload {
   customDays?: number[];
   enableNotification?: boolean;
   customTypeLabel?: string;
+  /** Gắn lịch nhắc với bệnh án (lịch nhắc uống thuốc theo đơn) */
+  medicalRecordId?: string;
 }
 
 export const remindersService = {

@@ -164,8 +164,11 @@ export const saveRecordExtras = async (
     }
   }
 
-  // 2. Lịch nhắc tái khám gắn với bệnh án (tạo / cập nhật / xoá theo ngày hẹn)
-  await client.query(`DELETE FROM reminders WHERE medical_record_id = $1`, [opts.recordId]);
+  // 2. Lịch nhắc tái khám gắn với bệnh án (tạo / cập nhật / xoá theo ngày hẹn).
+  // Lịch nhắc uống thuốc cũng gắn với bệnh án nhưng do app tự đồng bộ theo đơn thuốc, không xoá ở đây.
+  await client.query(`DELETE FROM reminders WHERE medical_record_id = $1 AND reminder_type <> 'medication'`, [
+    opts.recordId,
+  ]);
   if (opts.followUpDate && opts.followUpDate >= new Date().toISOString().slice(0, 10)) {
     await client.query(
       `INSERT INTO reminders (
