@@ -1,5 +1,5 @@
 import { Db, DbRow, toText } from './base';
-import type { MedicalRecord } from './MedicalRecord';
+import { MedicalRecord } from './MedicalRecord';
 
 export type LabFlag = 'high' | 'low' | 'normal';
 
@@ -29,43 +29,86 @@ export const computeLabFlag = (value: string, referenceRange?: string | null): L
   return null;
 };
 
-/** Một chỉ số trong phiếu kết quả xét nghiệm. */
+/** Một chỉ số trong phiếu kết quả xét nghiệm (bảng lab_results). */
 export class LabResult {
-  private id: string;
-  private medicalRecordId: string;
-  private medicalRecord: MedicalRecord | null;
-  private testName: string;
-  private resultValue: string;
-  private unit: string | null;
-  private referenceRange: string | null;
-  private flag: LabFlag | null;
-  private sortOrder: number;
-  private createdAt: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected medicalRecord: MedicalRecord | null; // medical_record_id → medical_records.id
+  protected testName: string;
+  protected resultValue: string;
+  protected unit: string | null;
+  protected referenceRange: string | null;
+  protected flag: LabFlag | null;
+  protected sortOrder: number;
+  protected createdAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.medicalRecordId = row.medical_record_id;
-    this.medicalRecord = row.medical_record ?? null;
-    this.testName = row.test_name;
-    this.resultValue = row.result_value;
-    this.unit = row.unit ?? null;
-    this.referenceRange = row.reference_range ?? null;
-    this.flag = row.flag ?? null;
-    this.sortOrder = row.sort_order ?? 0;
-    this.createdAt = row.created_at ?? null;
+  constructor();
+  constructor(
+    medicalRecord: MedicalRecord | null,
+    testName: string,
+    resultValue: string,
+    unit: string | null,
+    referenceRange: string | null,
+    flag: LabFlag | null,
+    sortOrder: number,
+    createdAt: Date | null
+  );
+  constructor(
+    medicalRecord: MedicalRecord | null = null,
+    testName = '',
+    resultValue = '',
+    unit: string | null = null,
+    referenceRange: string | null = null,
+    flag: LabFlag | null = null,
+    sortOrder = 0,
+    createdAt: Date | null = null
+  ) {
+    this.id = '';
+    this.medicalRecord = medicalRecord;
+    this.testName = testName;
+    this.resultValue = resultValue;
+    this.unit = unit;
+    this.referenceRange = referenceRange;
+    this.flag = flag;
+    this.sortOrder = sortOrder;
+    this.createdAt = createdAt;
+  }
+
+  /** Ánh xạ một dòng của bảng lab_results thành đối tượng. */
+  static fromRow(row: DbRow): LabResult {
+    const result = new LabResult(
+      row.medical_record_id ? MedicalRecord.fromRow({ id: row.medical_record_id }) : null,
+      row.test_name,
+      row.result_value,
+      row.unit ?? null,
+      row.reference_range ?? null,
+      row.flag ?? null,
+      row.sort_order ?? 0,
+      row.created_at ?? null
+    );
+    result.id = row.id;
+    return result;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getMedicalRecord(): MedicalRecord | null {
     return this.medicalRecord;
   }
 
-  setMedicalRecord(record: MedicalRecord | null): void {
-    this.medicalRecord = record;
-  }
-
   toJSON() {
-    const { medicalRecord, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      medicalRecordId: this.medicalRecord?.getId(),
+      testName: this.testName,
+      resultValue: this.resultValue,
+      unit: this.unit,
+      referenceRange: this.referenceRange,
+      flag: this.flag,
+      sortOrder: this.sortOrder,
+      createdAt: this.createdAt,
+    };
   }
 
   /** Chuẩn hoá danh sách chỉ số gửi lên: bỏ dòng thiếu tên/giá trị, tự tính cờ, tối đa 60 chỉ số. */

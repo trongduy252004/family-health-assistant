@@ -1,43 +1,56 @@
 import { pool } from '../config/db';
 import { DbRow } from './base';
-import type { User } from './User';
+import { User } from './User';
 
 export type ChatRole = 'user' | 'assistant';
 
 const MAX_CONTENT = 2000;
 const MAX_MESSAGES_PER_USER = 300;
 
-/** Một tin nhắn trong cuộc trò chuyện giữa người dùng và trợ lý AI. */
+/** Một tin nhắn trong cuộc trò chuyện giữa người dùng và trợ lý AI (bảng ai_conversations). */
 export class AIConversation {
-  private id: string;
-  private userId: string;
-  private user: User | null;
-  private role: ChatRole;
-  private content: string;
-  private intent: string | null;
-  private createdAt: Date;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected user: User | null; // user_id → users.id
+  protected role: ChatRole;
+  protected content: string;
+  protected intent: string | null;
+  protected createdAt: Date;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.userId = row.user_id;
-    this.user = row.user ?? null;
-    this.role = row.role;
-    this.content = row.content;
-    this.intent = row.intent ?? null;
-    this.createdAt = row.created_at;
+  constructor();
+  constructor(user: User | null, role: ChatRole, content: string, intent: string | null, createdAt: Date);
+  constructor(user: User | null = null, role: ChatRole = 'user', content = '', intent: string | null = null, createdAt: Date = new Date()) {
+    this.id = '';
+    this.user = user;
+    this.role = role;
+    this.content = content;
+    this.intent = intent;
+    this.createdAt = createdAt;
+  }
+
+  /** Ánh xạ một dòng của bảng ai_conversations thành đối tượng. */
+  static fromRow(row: DbRow): AIConversation {
+    const message = new AIConversation(row.user_id ? User.fromRow({ id: row.user_id }) : null, row.role, row.content, row.intent ?? null, row.created_at);
+    message.id = row.id;
+    return message;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getUser(): User | null {
     return this.user;
   }
 
-  setUser(user: User | null): void {
-    this.user = user;
-  }
-
   toJSON() {
-    const { user, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      userId: this.user?.getId(),
+      role: this.role,
+      content: this.content,
+      intent: this.intent,
+      createdAt: this.createdAt,
+    };
   }
 
   getRole(): ChatRole {
@@ -83,7 +96,7 @@ export class AIConversation {
   /** Vài tin gần nhất (cũ trước, mới sau) để AI hiểu câu hỏi nối tiếp. */
   static async findRecent(userId: string, count = 6): Promise<AIConversation[]> {
     const result = await pool.query('SELECT * FROM ai_conversations WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2', [userId, count]);
-    return result.rows.reverse().map((row) => new AIConversation(row));
+    return result.rows.reverse().map((row) => AIConversation.fromRow(row));
   }
 
   /** Một trang lịch sử chat (cũ trước, mới sau), lấy các tin trước mốc `before` hoặc theo offset. */
@@ -99,6 +112,6 @@ export class AIConversation {
     );
     const hasMore = result.rows.length > limit;
     const rows = hasMore ? result.rows.slice(-limit) : result.rows;
-    return { messages: rows.map((row) => new AIConversation(row)), hasMore };
+    return { messages: rows.map((row) => AIConversation.fromRow(row)), hasMore };
   }
 }

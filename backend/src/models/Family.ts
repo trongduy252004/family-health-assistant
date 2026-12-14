@@ -1,27 +1,31 @@
 import crypto from 'crypto';
 import { pool } from '../config/db';
 import { Db, DbRow } from './base';
-import type { FamilyMember } from './FamilyMember';
-import type { User } from './User';
+import { User } from './User';
 
-/** Nhóm gia đình. */
+/** Nhóm gia đình (bảng families). */
 export class Family {
-  private id: string;
-  private name: string;
-  private inviteCode: string;
-  private createdBy: string | null;
-  private creator: User | null;
-  private members: FamilyMember[];
-  private createdAt: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected name: string;
+  protected inviteCode: string;
+  protected creator: User | null; // created_by → users.id (người tạo nhóm)
+  protected createdAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.name = row.name;
-    this.inviteCode = row.invite_code;
-    this.createdBy = row.created_by ?? null;
-    this.creator = row.creator ?? null;
-    this.members = row.members ?? [];
-    this.createdAt = row.created_at ?? null;
+  constructor();
+  constructor(name: string, inviteCode: string, creator: User | null, createdAt: Date | null);
+  constructor(name = '', inviteCode = '', creator: User | null = null, createdAt: Date | null = null) {
+    this.id = '';
+    this.name = name;
+    this.inviteCode = inviteCode;
+    this.creator = creator;
+    this.createdAt = createdAt;
+  }
+
+  /** Ánh xạ một dòng của bảng families thành đối tượng; khoá ngoại created_by thành đối tượng User. */
+  static fromRow(row: DbRow): Family {
+    const family = new Family(row.name, row.invite_code, row.created_by ? User.fromRow({ id: row.created_by }) : null, row.created_at ?? null);
+    family.id = row.id;
+    return family;
   }
 
   getId(): string {
@@ -40,25 +44,18 @@ export class Family {
     return this.creator;
   }
 
-  setCreator(creator: User | null): void {
-    this.creator = creator;
-  }
-
-  getMembers(): FamilyMember[] {
-    return this.members;
-  }
-
-  setMembers(members: FamilyMember[]): void {
-    this.members = members;
-  }
-
   toJSON() {
-    const { creator, members, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      name: this.name,
+      inviteCode: this.inviteCode,
+      createdBy: this.creator?.getId() ?? null,
+      createdAt: this.createdAt,
+    };
   }
 
   isCreatedBy(userId: string | undefined): boolean {
-    return Boolean(userId) && this.createdBy === userId;
+    return Boolean(userId) && this.creator?.getId() === userId;
   }
 
   /** Nội dung mã QR mời vào nhóm. */
@@ -87,17 +84,17 @@ export class Family {
       inviteCode,
       createdBy,
     ]);
-    return new Family(result.rows[0]);
+    return Family.fromRow(result.rows[0]);
   }
 
   static async findById(id: string): Promise<Family | null> {
     const result = await pool.query('SELECT * FROM families WHERE id = $1', [id]);
-    return result.rows[0] ? new Family(result.rows[0]) : null;
+    return result.rows[0] ? Family.fromRow(result.rows[0]) : null;
   }
 
   static async findByInviteCode(inviteCode: string): Promise<Family | null> {
     const result = await pool.query('SELECT * FROM families WHERE UPPER(TRIM(invite_code)) = UPPER(TRIM($1))', [inviteCode]);
-    return result.rows[0] ? new Family(result.rows[0]) : null;
+    return result.rows[0] ? Family.fromRow(result.rows[0]) : null;
   }
 
   static async setCreator(id: string, userId: string): Promise<void> {

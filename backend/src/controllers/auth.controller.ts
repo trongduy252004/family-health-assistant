@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { AuthRequest } from '../middlewares/auth.middleware';
 import { FamilyMember } from '../models/FamilyMember';
+import { PendingRegistration } from '../models/PendingRegistration';
 import { ACCOUNT_RESTORE_DAYS, User } from '../models/User';
 import { emailService, verifyEmailDomainExists } from '../services/email.service';
 import { serverError } from '../utils/http';
@@ -76,7 +77,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const otpCode = await User.savePendingRegistration({
+    const otpCode = await PendingRegistration.save({
       fullName: cleanFullName,
       email: cleanEmail,
       phone: cleanPhone,
@@ -108,7 +109,7 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
   const email = String(account).trim().toLowerCase();
 
   try {
-    const pending = await User.findPendingRegistration(email);
+    const pending = await PendingRegistration.findByEmail(email);
     if (!pending) {
       // Tài khoản cũ được tạo trước khi có vùng chờ: OTP nằm ngay trong bảng users
       const user = await User.findByAccount(email);
@@ -121,22 +122,27 @@ export const verifyRegisterOtp = async (req: Request, res: Response): Promise<vo
       res.status(200).json({ message: 'Xác thực OTP thành công. Kích hoạt tài khoản thành công!', token: signToken(user), user });
       return;
     }
-    if (pending.otpCode !== String(otpCode).trim()) {
+    if (pending.getOtpCode() !== String(otpCode).trim()) {
       res.status(400).json({ message: 'Mã OTP không chính xác. Vui lòng kiểm tra lại hộp thư Gmail.' });
       return;
     }
-    if (Date.now() > pending.otpExpiresAt.getTime()) {
+    if (Date.now() > pending.getOtpExpiresAt().getTime()) {
       res.status(400).json({ message: 'Mã OTP đã hết hạn. Vui lòng bấm gửi lại mã OTP mới.' });
       return;
     }
-    if (await User.isAccountTaken({ email: pending.email, phone: pending.phone })) {
-      await User.deletePendingRegistration(email);
+    if (await User.isAccountTaken({ email: pending.getEmail(), phone: pending.getPhone() })) {
+      await PendingRegistration.deleteByEmail(email);
       res.status(409).json({ message: 'Email hoặc số điện thoại này đã được kích hoạt trên hệ thống.' });
       return;
     }
 
-    const user = await User.create(pending);
-    await User.deletePendingRegistration(email);
+    const user = await User.create({
+      fullName: pending.getFullName(),
+      email: pending.getEmail(),
+      phone: pending.getPhone(),
+      passwordHash: pending.getPasswordHash(),
+    });
+    await PendingRegistration.deleteByEmail(email);
     await FamilyMember.ensurePersonal(user.getId(), user.getFullName());
     res.status(200).json({ message: 'Xác thực OTP thành công. Tạo tài khoản mới thành công!', token: signToken(user), user });
   } catch (error) {
@@ -155,11 +161,11 @@ export const forgotPassword = async (req: Request, res: Response): Promise<void>
 
   try {
     if (purpose === 'register_resend') {
-      const pending = await User.findPendingRegistration(cleanAccount);
+      const pending = await PendingRegistration.findByEmail(cleanAccount);
       if (pending) {
-        const otpCode = await User.renewPendingOtp(cleanAccount);
-        await sendOtpEmail(pending.email, otpCode, 'register');
-        res.status(200).json({ message: `Đã gửi lại mã xác thực OTP 6 chữ số đến email ${pending.email}.`, account: pending.email });
+        const otpCode = await PendingRegistration.renewOtp(cleanAccount);
+        await sendOtpEmail(pending.getEmail(), otpCode, 'register');
+        res.status(200).json({ message: `Đã gửi lại mã xác thực OTP 6 chữ số đến email ${pending.getEmail()}.`, account: pending.getEmail() });
         return;
       }
     }

@@ -1,7 +1,7 @@
 import { pool } from '../config/db';
 import { DateString, DbRow, toDateString } from './base';
-import type { TreatmentMedication } from './TreatmentMedication';
-import type { TreatmentRoadmap } from './TreatmentRoadmap';
+import { TreatmentMedication } from './TreatmentMedication';
+import { TreatmentRoadmap } from './TreatmentRoadmap';
 
 export type DoseStatus = 'taken' | 'skipped' | 'missed' | string;
 
@@ -13,49 +13,78 @@ export type DoseLogInput = {
   status?: DoseStatus;
 };
 
-/** Một lần điểm danh uống thuốc theo lộ trình. */
+/** Một lần điểm danh uống thuốc theo lộ trình (bảng treatment_dose_logs). */
 export class TreatmentDoseLog {
-  private id: string;
-  private roadmapId: string;
-  private roadmap: TreatmentRoadmap | null;
-  private medicationId: string | null;
-  private medication: TreatmentMedication | null;
-  private logDate: DateString;
-  private timeSlot: string;
-  private status: DoseStatus;
-  private loggedAt: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected roadmap: TreatmentRoadmap | null; // roadmap_id → treatment_roadmaps.id
+  protected medication: TreatmentMedication | null; // medication_id → treatment_medications.id
+  protected logDate: DateString;
+  protected timeSlot: string;
+  protected status: DoseStatus;
+  protected loggedAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.roadmapId = row.roadmap_id;
-    this.roadmap = row.roadmap ?? null;
-    this.medicationId = row.medication_id ?? null;
-    this.medication = row.medication ?? null;
-    this.logDate = toDateString(row.log_date)!;
-    this.timeSlot = row.time_slot;
-    this.status = row.status;
-    this.loggedAt = row.logged_at ?? null;
+  constructor();
+  constructor(
+    roadmap: TreatmentRoadmap | null,
+    medication: TreatmentMedication | null,
+    logDate: DateString,
+    timeSlot: string,
+    status: DoseStatus,
+    loggedAt: Date | null
+  );
+  constructor(
+    roadmap: TreatmentRoadmap | null = null,
+    medication: TreatmentMedication | null = null,
+    logDate: DateString = '',
+    timeSlot = '',
+    status: DoseStatus = 'taken',
+    loggedAt: Date | null = null
+  ) {
+    this.id = '';
+    this.roadmap = roadmap;
+    this.medication = medication;
+    this.logDate = logDate;
+    this.timeSlot = timeSlot;
+    this.status = status;
+    this.loggedAt = loggedAt;
+  }
+
+  /** Ánh xạ một dòng của bảng treatment_dose_logs thành đối tượng. */
+  static fromRow(row: DbRow): TreatmentDoseLog {
+    const log = new TreatmentDoseLog(
+      row.roadmap_id ? TreatmentRoadmap.fromRow({ id: row.roadmap_id }) : null,
+      row.medication_id ? TreatmentMedication.fromRow({ id: row.medication_id }) : null,
+      toDateString(row.log_date)!,
+      row.time_slot,
+      row.status,
+      row.logged_at ?? null
+    );
+    log.id = row.id;
+    return log;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getRoadmap(): TreatmentRoadmap | null {
     return this.roadmap;
   }
 
-  setRoadmap(roadmap: TreatmentRoadmap | null): void {
-    this.roadmap = roadmap;
-  }
-
   getMedication(): TreatmentMedication | null {
     return this.medication;
   }
 
-  setMedication(medication: TreatmentMedication | null): void {
-    this.medication = medication;
-  }
-
   toJSON() {
-    const { roadmap, medication, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      roadmapId: this.roadmap?.getId(),
+      medicationId: this.medication?.getId() ?? null,
+      logDate: this.logDate,
+      timeSlot: this.timeSlot,
+      status: this.status,
+      loggedAt: this.loggedAt,
+    };
   }
 
   /** Ghi (hoặc ghi đè) điểm danh của một khung giờ trong ngày. */
@@ -75,7 +104,7 @@ export class TreatmentDoseLog {
           `INSERT INTO treatment_dose_logs (roadmap_id, medication_id, log_date, time_slot, status) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
           [...key, input.status || 'taken']
         );
-    return new TreatmentDoseLog(result.rows[0]);
+    return TreatmentDoseLog.fromRow(result.rows[0]);
   }
 
   /** 100 lần điểm danh gần nhất của một lộ trình. */
@@ -84,6 +113,6 @@ export class TreatmentDoseLog {
       'SELECT * FROM treatment_dose_logs WHERE roadmap_id = $1 ORDER BY log_date DESC, logged_at DESC LIMIT 100',
       [roadmapId]
     );
-    return result.rows.map((row) => new TreatmentDoseLog(row));
+    return result.rows.map((row) => TreatmentDoseLog.fromRow(row));
   }
 }

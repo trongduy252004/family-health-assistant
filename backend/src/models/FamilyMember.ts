@@ -1,13 +1,7 @@
 import { pool } from '../config/db';
 import { DateString, Db, DbRow, toDateString } from './base';
 import { Family } from './Family';
-import type { MedicalExpense } from './MedicalExpense';
-import type { MedicalRecord } from './MedicalRecord';
-import type { Reminder } from './Reminder';
-import type { TreatmentRoadmap } from './TreatmentRoadmap';
-import type { User } from './User';
-import type { VaccineSchedule } from './VaccineSchedule';
-import type { VitalSign } from './VitalSign';
+import { User } from './User';
 
 export type FamilyRole = 'owner' | 'deputy' | 'member';
 
@@ -49,72 +43,110 @@ const SELECT_MEMBER_SQL = `
 
 const ORDER_SQL = `ORDER BY CASE fm.role WHEN 'owner' THEN 1 WHEN 'deputy' THEN 2 ELSE 3 END, fm.is_dependent ASC, fm.joined_at ASC`;
 
-/** Một hồ sơ sức khoẻ trong gia đình: người có tài khoản hoặc người phụ thuộc. */
+/**
+ * Một hồ sơ sức khoẻ trong gia đình: người có tài khoản hoặc người phụ thuộc (bảng family_members).
+ * Tên nhóm, mã mời, ảnh đại diện, tên người quản lý không phải cột của bảng này:
+ * chúng nằm trong các đối tượng được tham chiếu (family, user, manager) nạp từ câu JOIN.
+ */
 export class FamilyMember {
-  private id: string;
-  private familyId: string | null;
-  private userId: string | null;
-  private displayName: string;
-  private role: FamilyRole;
-  private isDependent: boolean;
-  private managedBy: string | null;
-  private managerIds: string[];
-  private relationship: string | null;
-  private dateOfBirth: DateString | null;
-  private joinedAt: Date | null;
-  private vaccineHiddenDiseases: string[];
-  private avatarUrl: string | null;
-  private familyName: string | null;
-  private inviteCode: string | null;
-  private managerName: string | null;
-  private family: Family | null;
-  private user: User | null;
-  private manager: User | null;
-  private medicalRecords: MedicalRecord[];
-  private medicalExpenses: MedicalExpense[];
-  private vitalSigns: VitalSign[];
-  private reminders: Reminder[];
-  private treatmentRoadmaps: TreatmentRoadmap[];
-  private vaccineSchedules: VaccineSchedule[];
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected family: Family | null; // family_id → families.id
+  protected user: User | null; // user_id → users.id (null nếu là người phụ thuộc)
+  protected displayName: string;
+  protected role: FamilyRole;
+  protected isDependent: boolean;
+  protected manager: User | null; // managed_by → users.id
+  protected relationship: string | null;
+  protected dateOfBirth: DateString | null;
+  protected joinedAt: Date | null;
+  protected managerIds: string[]; // cột manager_ids UUID[]
+  protected vaccineHiddenDiseases: string[]; // cột vaccine_hidden_diseases TEXT[]
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.familyId = row.family_id ?? null;
-    this.userId = row.user_id ?? null;
-    this.displayName = row.display_name;
-    this.role = row.role || 'member';
-    this.isDependent = Boolean(row.is_dependent);
-    this.managedBy = row.managed_by ?? null;
-    this.managerIds = Array.isArray(row.manager_ids) ? row.manager_ids : [];
-    this.relationship = row.relationship ?? null;
-    this.dateOfBirth = toDateString(row.date_of_birth);
-    this.joinedAt = row.joined_at ?? null;
-    this.vaccineHiddenDiseases = row.vaccine_hidden_diseases || [];
-    this.avatarUrl = row.avatar_url ?? null;
-    this.familyName = row.family_name ?? null;
-    this.inviteCode = row.invite_code ?? null;
-    this.managerName = row.manager_name ?? null;
-    this.family = row.family ?? null;
-    this.user = row.user ?? null;
-    this.manager = row.manager ?? null;
-    this.medicalRecords = row.medical_records ?? [];
-    this.medicalExpenses = row.medical_expenses ?? [];
-    this.vitalSigns = row.vital_signs ?? [];
-    this.reminders = row.reminders ?? [];
-    this.treatmentRoadmaps = row.treatment_roadmaps ?? [];
-    this.vaccineSchedules = row.vaccine_schedules ?? [];
+  constructor();
+  constructor(
+    family: Family | null,
+    user: User | null,
+    displayName: string,
+    role: FamilyRole,
+    isDependent: boolean,
+    manager: User | null,
+    relationship: string | null,
+    dateOfBirth: DateString | null,
+    joinedAt: Date | null,
+    managerIds: string[],
+    vaccineHiddenDiseases: string[]
+  );
+  constructor(
+    family: Family | null = null,
+    user: User | null = null,
+    displayName = '',
+    role: FamilyRole = 'member',
+    isDependent = false,
+    manager: User | null = null,
+    relationship: string | null = null,
+    dateOfBirth: DateString | null = null,
+    joinedAt: Date | null = null,
+    managerIds: string[] = [],
+    vaccineHiddenDiseases: string[] = []
+  ) {
+    this.id = '';
+    this.family = family;
+    this.user = user;
+    this.displayName = displayName;
+    this.role = role;
+    this.isDependent = isDependent;
+    this.manager = manager;
+    this.relationship = relationship;
+    this.dateOfBirth = dateOfBirth;
+    this.joinedAt = joinedAt;
+    this.managerIds = managerIds;
+    this.vaccineHiddenDiseases = vaccineHiddenDiseases;
+  }
+
+  /**
+   * Ánh xạ một dòng của SELECT_MEMBER_SQL thành đối tượng. Các khoá ngoại thành đối tượng tham chiếu,
+   * kèm cột lấy từ bảng JOIN (tên và mã mời của nhóm, ảnh đại diện, tên người quản lý).
+   */
+  static fromRow(row: DbRow): FamilyMember {
+    const member = new FamilyMember(
+      row.family_id ? Family.fromRow({ id: row.family_id, name: row.family_name ?? null, invite_code: row.invite_code ?? null }) : null,
+      row.user_id ? User.fromRow({ id: row.user_id, avatar_url: row.avatar_url ?? null }) : null,
+      row.display_name,
+      row.role || 'member',
+      Boolean(row.is_dependent),
+      row.managed_by ? User.fromRow({ id: row.managed_by, full_name: row.manager_name ?? null }) : null,
+      row.relationship ?? null,
+      toDateString(row.date_of_birth),
+      row.joined_at ?? null,
+      Array.isArray(row.manager_ids) ? row.manager_ids : [],
+      row.vaccine_hidden_diseases || []
+    );
+    member.id = row.id;
+    return member;
   }
 
   getId(): string {
     return this.id;
   }
 
+  getFamily(): Family | null {
+    return this.family;
+  }
+
+  getUser(): User | null {
+    return this.user;
+  }
+
+  getManager(): User | null {
+    return this.manager;
+  }
+
   getFamilyId(): string | null {
-    return this.familyId;
+    return this.family?.getId() ?? null;
   }
 
   getUserId(): string | null {
-    return this.userId;
+    return this.user?.getId() ?? null;
   }
 
   getDisplayName(): string {
@@ -134,7 +166,7 @@ export class FamilyMember {
   }
 
   getFamilyName(): string | null {
-    return this.familyName;
+    return this.family?.getName() ?? null;
   }
 
   getDateOfBirth(): DateString | null {
@@ -149,101 +181,36 @@ export class FamilyMember {
   /** Danh sách người quản lý (user id); hồ sơ cũ chỉ có managed_by. */
   getManagerIds(): string[] {
     if (this.managerIds.length) return this.managerIds;
-    return this.managedBy ? [this.managedBy] : [];
+    return this.manager ? [this.manager.getId()] : [];
   }
 
   /** Người dùng (hoặc hồ sơ thành viên của họ) có là người quản lý hồ sơ phụ thuộc này không. */
   isManagedBy(userId: string | undefined, memberId?: string | null): boolean {
     const ids = [userId, memberId].filter(Boolean) as string[];
-    return ids.some((id) => this.managedBy === id || this.managerIds.includes(id));
+    return ids.some((id) => this.manager?.getId() === id || this.managerIds.includes(id));
   }
 
-  getFamily(): Family | null {
-    return this.family;
-  }
-
-  setFamily(family: Family | null): void {
-    this.family = family;
-  }
-
-  getUser(): User | null {
-    return this.user;
-  }
-
-  setUser(user: User | null): void {
-    this.user = user;
-  }
-
-  getManager(): User | null {
-    return this.manager;
-  }
-
-  setManager(manager: User | null): void {
-    this.manager = manager;
-  }
-
-  getMedicalRecords(): MedicalRecord[] {
-    return this.medicalRecords;
-  }
-
-  setMedicalRecords(records: MedicalRecord[]): void {
-    this.medicalRecords = records;
-  }
-
-  getMedicalExpenses(): MedicalExpense[] {
-    return this.medicalExpenses;
-  }
-
-  setMedicalExpenses(expenses: MedicalExpense[]): void {
-    this.medicalExpenses = expenses;
-  }
-
-  getVitalSigns(): VitalSign[] {
-    return this.vitalSigns;
-  }
-
-  setVitalSigns(vitals: VitalSign[]): void {
-    this.vitalSigns = vitals;
-  }
-
-  getReminders(): Reminder[] {
-    return this.reminders;
-  }
-
-  setReminders(reminders: Reminder[]): void {
-    this.reminders = reminders;
-  }
-
-  getTreatmentRoadmaps(): TreatmentRoadmap[] {
-    return this.treatmentRoadmaps;
-  }
-
-  setTreatmentRoadmaps(roadmaps: TreatmentRoadmap[]): void {
-    this.treatmentRoadmaps = roadmaps;
-  }
-
-  getVaccineSchedules(): VaccineSchedule[] {
-    return this.vaccineSchedules;
-  }
-
-  setVaccineSchedules(schedules: VaccineSchedule[]): void {
-    this.vaccineSchedules = schedules;
-  }
-
+  /** Dữ liệu gửi cho ứng dụng (giữ nguyên định dạng API cũ: khoá ngoại dạng id, kèm tên nhóm và người quản lý). */
   toJSON() {
-    const {
-      family,
-      user,
-      manager,
-      medicalRecords,
-      medicalExpenses,
-      vitalSigns,
-      reminders,
-      treatmentRoadmaps,
-      vaccineSchedules,
-      ...data
-    } = this;
-    return data;
+    return {
+      id: this.id,
+      familyId: this.getFamilyId(),
+      userId: this.getUserId(),
+      displayName: this.displayName,
+      role: this.role,
+      isDependent: this.isDependent,
+      managedBy: this.manager?.getId() ?? null,
+      managerIds: this.managerIds,
+      relationship: this.relationship,
+      dateOfBirth: this.dateOfBirth,
+      joinedAt: this.joinedAt,
+      vaccineHiddenDiseases: this.vaccineHiddenDiseases,
+      avatarUrl: this.user?.getAvatarUrl() ?? null,
+      familyName: this.getFamilyName(),
+      inviteCode: this.family?.getInviteCode() ?? null,
+      // Hồ sơ trong nhóm mà chưa có người quản lý riêng thì do Trưởng nhóm quản lý
+      managerName: this.family ? (this.manager?.getFullName() ?? 'Trưởng nhóm') : null,
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -252,7 +219,7 @@ export class FamilyMember {
 
   static async findById(id: string, db: Db = pool): Promise<FamilyMember | null> {
     const result = await db.query(`${SELECT_MEMBER_SQL} WHERE fm.id = $1`, [id]);
-    return result.rows[0] ? new FamilyMember(result.rows[0]) : null;
+    return result.rows[0] ? FamilyMember.fromRow(result.rows[0]) : null;
   }
 
   /** Tìm theo mã hồ sơ, hoặc theo user id của người có tài khoản. */
@@ -260,14 +227,14 @@ export class FamilyMember {
     const result = await pool.query(`${SELECT_MEMBER_SQL} WHERE fm.id = $1 OR fm.user_id = $1 ORDER BY (fm.id = $1) DESC LIMIT 1`, [
       idOrUserId,
     ]);
-    return result.rows[0] ? new FamilyMember(result.rows[0]) : null;
+    return result.rows[0] ? FamilyMember.fromRow(result.rows[0]) : null;
   }
 
   /** Hồ sơ của một người dùng trong một nhóm. */
   static async findInFamily(familyId: string, userId: string | undefined): Promise<FamilyMember | null> {
     if (!familyId || !userId) return null;
     const result = await pool.query(`${SELECT_MEMBER_SQL} WHERE fm.family_id = $1 AND fm.user_id = $2`, [familyId, userId]);
-    return result.rows[0] ? new FamilyMember(result.rows[0]) : null;
+    return result.rows[0] ? FamilyMember.fromRow(result.rows[0]) : null;
   }
 
   /** Người dùng đã có hồ sơ sức khoẻ nào chưa (tài khoản đã dùng thật). */
@@ -279,12 +246,12 @@ export class FamilyMember {
   /** Hồ sơ của người dùng ở nhóm gia đình đang còn tồn tại (mỗi người chỉ ở một nhóm). */
   static async findCurrentMembership(userId: string): Promise<FamilyMember | null> {
     const result = await pool.query(`${SELECT_MEMBER_SQL} WHERE fm.user_id = $1 AND f.id IS NOT NULL LIMIT 1`, [userId]);
-    return result.rows[0] ? new FamilyMember(result.rows[0]) : null;
+    return result.rows[0] ? FamilyMember.fromRow(result.rows[0]) : null;
   }
 
   static async listByFamily(familyId: string): Promise<FamilyMember[]> {
     const result = await pool.query(`${SELECT_MEMBER_SQL} WHERE fm.family_id = $1 ${ORDER_SQL}`, [familyId]);
-    return result.rows.map((row) => new FamilyMember(row));
+    return result.rows.map((row) => FamilyMember.fromRow(row));
   }
 
   /** Các hồ sơ người dùng được xem: cả nhóm gia đình, hoặc hồ sơ cá nhân nếu chưa vào nhóm. */
@@ -297,7 +264,7 @@ export class FamilyMember {
        ) ${ORDER_SQL}`,
       [userId]
     );
-    if (result.rows.length) return result.rows.map((row) => new FamilyMember(row));
+    if (result.rows.length) return result.rows.map((row) => FamilyMember.fromRow(row));
     return [await FamilyMember.ensurePersonal(userId, fullName)];
   }
 
@@ -342,12 +309,12 @@ export class FamilyMember {
        ORDER BY CASE fm.role WHEN 'deputy' THEN 1 WHEN 'member' THEN 2 ELSE 3 END, fm.joined_at ASC`,
       [familyId, excludeMemberId]
     );
-    return result.rows.map((row) => new FamilyMember(row));
+    return result.rows.map((row) => FamilyMember.fromRow(row));
   }
 
   static async listDependents(familyId: string): Promise<FamilyMember[]> {
     const result = await pool.query(`${SELECT_MEMBER_SQL} WHERE fm.family_id = $1 AND fm.is_dependent = TRUE`, [familyId]);
-    return result.rows.map((row) => new FamilyMember(row));
+    return result.rows.map((row) => FamilyMember.fromRow(row));
   }
 
   /** Lọc ra user id của những người có tài khoản trong nhóm (nhận cả mã hồ sơ lẫn user id). */
@@ -530,10 +497,10 @@ export class FamilyMember {
     try {
       const target = await FamilyMember.findByIdOrUser(familyMemberId);
       if (!target) return { allowed: false, reason: 'Không tìm thấy hồ sơ thành viên gia đình.' };
-      if (target.userId === userId) return { allowed: true };
-      if (!target.familyId) return { allowed: false, reason: 'Bạn không có quyền thao tác trên hồ sơ của người khác.' };
+      if (target.getUserId() === userId) return { allowed: true };
+      if (!target.getFamilyId()) return { allowed: false, reason: 'Bạn không có quyền thao tác trên hồ sơ của người khác.' };
 
-      const caller = await FamilyMember.findInFamily(target.familyId, userId);
+      const caller = await FamilyMember.findInFamily(target.getFamilyId()!, userId);
       if (!caller) return { allowed: false, reason: 'Bạn không thuộc nhóm gia đình của thành viên này.' };
 
       if (caller.role === 'owner') return { allowed: true };

@@ -2,9 +2,8 @@ import { pool } from '../config/db';
 import { formatVNDate } from '../utils/vnDate';
 import { DateString, DbRow, toDateString, withTransaction } from './base';
 import { TreatmentMedication, TreatmentMedicationInput } from './TreatmentMedication';
-import type { FamilyMember } from './FamilyMember';
-import type { TreatmentDoseLog } from './TreatmentDoseLog';
-import type { User } from './User';
+import { FamilyMember } from './FamilyMember';
+import { User } from './User';
 
 export type RoadmapStatus = 'active' | 'paused' | 'completed' | string;
 export type CyclePhase = 'on' | 'off' | 'regular' | 'completed' | 'not_started';
@@ -34,87 +33,135 @@ export type TreatmentRoadmapInput = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Lộ trình điều trị dài ngày (có thể uống theo chu kỳ uống / nghỉ). */
+/**
+ * Lộ trình điều trị dài ngày, có thể uống theo chu kỳ uống / nghỉ (bảng treatment_roadmaps).
+ * Trạng thái chu kỳ hôm nay và phần trăm tiến độ không lưu trong CSDL: được tính khi gửi cho ứng dụng.
+ */
 export class TreatmentRoadmap {
-  private id: string;
-  private familyMemberId: string;
-  private familyMember: FamilyMember | null;
-  private createdBy: string | null;
-  private creator: User | null;
-  private title: string;
-  private diagnosis: string | null;
-  private startDate: DateString;
-  private endDate: DateString;
-  private cycleDaysOn: number;
-  private cycleDaysOff: number;
-  private status: RoadmapStatus;
-  private notes: string | null;
-  private createdAt: Date | null;
-  private updatedAt: Date | null;
-  private creatorName: string | null;
-  private medications: TreatmentMedication[];
-  private doseLogs: TreatmentDoseLog[];
-  private cycleStatus: CycleStatus;
-  private progressPercent: number;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected familyMember: FamilyMember | null; // family_member_id → family_members.id
+  protected creator: User | null; // created_by → users.id
+  protected title: string;
+  protected diagnosis: string | null;
+  protected startDate: DateString;
+  protected endDate: DateString;
+  protected cycleDaysOn: number;
+  protected cycleDaysOff: number;
+  protected status: RoadmapStatus;
+  protected notes: string | null;
+  protected createdAt: Date | null;
+  protected updatedAt: Date | null;
+  protected medications: TreatmentMedication[]; // quan hệ hợp thành: thuốc của lộ trình (treatment_medications.roadmap_id)
 
-  constructor(row: DbRow, medications: TreatmentMedication[] = []) {
-    this.id = row.id;
-    this.familyMemberId = row.family_member_id;
-    this.familyMember = row.family_member ?? null;
-    this.createdBy = row.created_by ?? null;
-    this.creator = row.creator ?? null;
-    this.title = row.title;
-    this.diagnosis = row.diagnosis ?? null;
-    this.startDate = toDateString(row.start_date)!;
-    this.endDate = toDateString(row.end_date)!;
-    this.cycleDaysOn = Number(row.cycle_days_on || 0);
-    this.cycleDaysOff = Number(row.cycle_days_off || 0);
-    this.status = row.status;
-    this.notes = row.notes ?? null;
-    this.createdAt = row.created_at ?? null;
-    this.updatedAt = row.updated_at ?? null;
-    this.creatorName = row.creator_name ?? null;
+  constructor();
+  constructor(
+    familyMember: FamilyMember | null,
+    creator: User | null,
+    title: string,
+    diagnosis: string | null,
+    startDate: DateString,
+    endDate: DateString,
+    cycleDaysOn: number,
+    cycleDaysOff: number,
+    status: RoadmapStatus,
+    notes: string | null,
+    createdAt: Date | null,
+    updatedAt: Date | null,
+    medications: TreatmentMedication[]
+  );
+  constructor(
+    familyMember: FamilyMember | null = null,
+    creator: User | null = null,
+    title = '',
+    diagnosis: string | null = null,
+    startDate: DateString = '',
+    endDate: DateString = '',
+    cycleDaysOn = 0,
+    cycleDaysOff = 0,
+    status: RoadmapStatus = 'active',
+    notes: string | null = null,
+    createdAt: Date | null = null,
+    updatedAt: Date | null = null,
+    medications: TreatmentMedication[] = []
+  ) {
+    this.id = '';
+    this.familyMember = familyMember;
+    this.creator = creator;
+    this.title = title;
+    this.diagnosis = diagnosis;
+    this.startDate = startDate;
+    this.endDate = endDate;
+    this.cycleDaysOn = cycleDaysOn;
+    this.cycleDaysOff = cycleDaysOff;
+    this.status = status;
+    this.notes = notes;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
     this.medications = medications;
-    this.doseLogs = row.dose_logs ?? [];
-    this.cycleStatus = this.computeCycleStatus(new Date());
-    this.progressPercent = this.computeProgress(new Date());
+  }
+
+  /** Ánh xạ một dòng của bảng treatment_roadmaps (kèm tên người tạo và mảng thuốc nếu có) thành đối tượng. */
+  static fromRow(row: DbRow): TreatmentRoadmap {
+    const roadmap = new TreatmentRoadmap(
+      row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
+      row.created_by ? User.fromRow({ id: row.created_by, full_name: row.creator_name ?? null }) : null,
+      row.title,
+      row.diagnosis ?? null,
+      toDateString(row.start_date)!,
+      toDateString(row.end_date)!,
+      Number(row.cycle_days_on || 0),
+      Number(row.cycle_days_off || 0),
+      row.status,
+      row.notes ?? null,
+      row.created_at ?? null,
+      row.updated_at ?? null,
+      (row.medications || []).map((m: DbRow) => TreatmentMedication.fromRow(m))
+    );
+    roadmap.id = row.id;
+    return roadmap;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getFamilyMemberId(): string {
-    return this.familyMemberId;
+    return this.familyMember?.getId() ?? '';
   }
 
   getFamilyMember(): FamilyMember | null {
     return this.familyMember;
   }
 
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
   getCreator(): User | null {
     return this.creator;
-  }
-
-  setCreator(creator: User | null): void {
-    this.creator = creator;
   }
 
   getMedications(): TreatmentMedication[] {
     return this.medications;
   }
 
-  getDoseLogs(): TreatmentDoseLog[] {
-    return this.doseLogs;
-  }
-
-  setDoseLogs(logs: TreatmentDoseLog[]): void {
-    this.doseLogs = logs;
-  }
-
   toJSON() {
-    const { familyMember, creator, doseLogs, ...data } = this;
-    return data;
+    const now = new Date();
+    return {
+      id: this.id,
+      familyMemberId: this.familyMember?.getId(),
+      createdBy: this.creator?.getId() ?? null,
+      title: this.title,
+      diagnosis: this.diagnosis,
+      startDate: this.startDate,
+      endDate: this.endDate,
+      cycleDaysOn: this.cycleDaysOn,
+      cycleDaysOff: this.cycleDaysOff,
+      status: this.status,
+      notes: this.notes,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+      creatorName: this.creator?.getFullName() ?? null,
+      medications: this.medications,
+      cycleStatus: this.computeCycleStatus(now),
+      progressPercent: this.computeProgress(now),
+    };
   }
 
   private daysSinceStart(now: Date): number {
@@ -175,7 +222,7 @@ export class TreatmentRoadmap {
 
   static async findById(id: string): Promise<TreatmentRoadmap | null> {
     const result = await pool.query('SELECT * FROM treatment_roadmaps WHERE id = $1', [id]);
-    return result.rows[0] ? new TreatmentRoadmap(result.rows[0]) : null;
+    return result.rows[0] ? TreatmentRoadmap.fromRow(result.rows[0]) : null;
   }
 
   /** Lộ trình của một thành viên kèm thuốc (mới nhất trước). */
@@ -189,7 +236,7 @@ export class TreatmentRoadmap {
        ORDER BY tr.start_date DESC, tr.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((row) => new TreatmentRoadmap(row, row.medications.map((m: DbRow) => new TreatmentMedication(m))));
+    return result.rows.map((row) => TreatmentRoadmap.fromRow(row));
   }
 
   /** Tạo cùng một lộ trình (kèm thuốc) cho từng thành viên trong danh sách. */
@@ -215,7 +262,9 @@ export class TreatmentRoadmap {
         );
         const meds: TreatmentMedication[] = [];
         for (const med of medications) meds.push(await TreatmentMedication.create(client, result.rows[0].id, med));
-        created.push(new TreatmentRoadmap(result.rows[0], meds));
+        const roadmap = TreatmentRoadmap.fromRow(result.rows[0]);
+        roadmap.medications = meds;
+        created.push(roadmap);
       }
       return created;
     });
@@ -242,7 +291,7 @@ export class TreatmentRoadmap {
         id,
       ]
     );
-    return result.rows[0] ? new TreatmentRoadmap(result.rows[0]) : null;
+    return result.rows[0] ? TreatmentRoadmap.fromRow(result.rows[0]) : null;
   }
 
   static async delete(id: string): Promise<void> {

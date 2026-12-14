@@ -1,41 +1,53 @@
 import { pool } from '../config/db';
 import { DbRow } from './base';
-import type { Reminder } from './Reminder';
+import { Reminder } from './Reminder';
 
 export type ReminderLogStatus = 'completed' | 'skipped';
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
 const RETENTION_DAYS = 90;
 
-/** Một lần xác nhận đã làm / bỏ qua của một mốc nhắc. */
+/** Một lần xác nhận đã làm / bỏ qua của một mốc nhắc (bảng reminder_logs). */
 export class ReminderLog {
-  private id: string;
-  private reminderId: string;
-  private reminder: Reminder | null;
-  private scheduledTime: Date;
-  private status: ReminderLogStatus;
-  private actionTime: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected reminder: Reminder | null; // reminder_id → reminders.id
+  protected scheduledTime: Date;
+  protected status: ReminderLogStatus;
+  protected actionTime: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.reminderId = row.reminder_id;
-    this.reminder = row.reminder ?? null;
-    this.scheduledTime = row.scheduled_time;
-    this.status = row.status;
-    this.actionTime = row.action_time ?? null;
+  constructor();
+  constructor(reminder: Reminder | null, scheduledTime: Date, status: ReminderLogStatus, actionTime: Date | null);
+  constructor(reminder: Reminder | null = null, scheduledTime: Date = new Date(), status: ReminderLogStatus = 'completed', actionTime: Date | null = null) {
+    this.id = '';
+    this.reminder = reminder;
+    this.scheduledTime = scheduledTime;
+    this.status = status;
+    this.actionTime = actionTime;
+  }
+
+  /** Ánh xạ một dòng của bảng reminder_logs thành đối tượng. */
+  static fromRow(row: DbRow): ReminderLog {
+    const log = new ReminderLog(row.reminder_id ? Reminder.fromRow({ id: row.reminder_id }) : null, row.scheduled_time, row.status, row.action_time ?? null);
+    log.id = row.id;
+    return log;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getReminder(): Reminder | null {
     return this.reminder;
   }
 
-  setReminder(reminder: Reminder | null): void {
-    this.reminder = reminder;
-  }
-
   toJSON() {
-    const { reminder, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      reminderId: this.reminder?.getId(),
+      scheduledTime: this.scheduledTime,
+      status: this.status,
+      actionTime: this.actionTime,
+    };
   }
 
   /**
@@ -74,7 +86,7 @@ export class ReminderLog {
       `DELETE FROM reminder_logs WHERE reminder_id = $1 AND scheduled_time < CURRENT_TIMESTAMP - ($2 || ' days')::interval`,
       [reminderId, RETENTION_DAYS]
     );
-    return new ReminderLog(result.rows[0]);
+    return ReminderLog.fromRow(result.rows[0]);
   }
 
   /** Hoàn tác xác nhận của một mốc nhắc. */

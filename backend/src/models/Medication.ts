@@ -1,6 +1,6 @@
 import { pool } from '../config/db';
 import { DateString, Db, DbRow, todayString, toText } from './base';
-import type { Prescription } from './Prescription';
+import { Prescription } from './Prescription';
 
 export type MedicationTiming = { morning: boolean; noon: boolean; evening: boolean };
 export type MedicationInstruction = 'before_meal' | 'after_meal' | 'with_meal';
@@ -19,47 +19,98 @@ export type MedicationInput = {
 
 const DEFAULT_TIMING: MedicationTiming = { morning: true, noon: false, evening: true };
 
-/** Một loại thuốc trong đơn thuốc. */
+/** Một loại thuốc trong đơn thuốc (bảng medications). */
 export class Medication {
-  private id: string;
-  private prescriptionId: string;
-  private prescription: Prescription | null;
-  private name: string;
-  private dosage: string;
-  private frequency: string;
-  private timing: MedicationTiming;
-  private instructions: MedicationInstruction;
-  private totalQuantity: string | null;
-  private usageInstructions: string | null;
-  private startDate: DateString;
-  private endDate: DateString | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected prescription: Prescription | null; // prescription_id → prescriptions.id
+  protected name: string;
+  protected dosage: string;
+  protected frequency: string;
+  protected timing: MedicationTiming; // cột JSONB
+  protected instructions: MedicationInstruction;
+  protected totalQuantity: string | null;
+  protected usageInstructions: string | null;
+  protected startDate: DateString;
+  protected endDate: DateString | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.prescriptionId = row.prescription_id;
-    this.prescription = row.prescription ?? null;
-    this.name = row.name;
-    this.dosage = row.dosage;
-    this.frequency = row.frequency;
-    this.timing = typeof row.timing === 'string' ? JSON.parse(row.timing) : row.timing || DEFAULT_TIMING;
-    this.instructions = row.instructions;
-    this.totalQuantity = row.total_quantity ?? null;
-    this.usageInstructions = row.usage_instructions ?? null;
-    this.startDate = row.start_date;
-    this.endDate = row.end_date ?? null;
+  constructor();
+  constructor(
+    prescription: Prescription | null,
+    name: string,
+    dosage: string,
+    frequency: string,
+    timing: MedicationTiming,
+    instructions: MedicationInstruction,
+    totalQuantity: string | null,
+    usageInstructions: string | null,
+    startDate: DateString,
+    endDate: DateString | null
+  );
+  constructor(
+    prescription: Prescription | null = null,
+    name = '',
+    dosage = '',
+    frequency = '',
+    timing: MedicationTiming = DEFAULT_TIMING,
+    instructions: MedicationInstruction = 'after_meal',
+    totalQuantity: string | null = null,
+    usageInstructions: string | null = null,
+    startDate: DateString = '',
+    endDate: DateString | null = null
+  ) {
+    this.id = '';
+    this.prescription = prescription;
+    this.name = name;
+    this.dosage = dosage;
+    this.frequency = frequency;
+    this.timing = timing;
+    this.instructions = instructions;
+    this.totalQuantity = totalQuantity;
+    this.usageInstructions = usageInstructions;
+    this.startDate = startDate;
+    this.endDate = endDate;
+  }
+
+  /** Ánh xạ một dòng của bảng medications thành đối tượng. */
+  static fromRow(row: DbRow): Medication {
+    const medication = new Medication(
+      row.prescription_id ? Prescription.fromRow({ id: row.prescription_id }) : null,
+      row.name,
+      row.dosage,
+      row.frequency,
+      typeof row.timing === 'string' ? JSON.parse(row.timing) : row.timing || DEFAULT_TIMING,
+      row.instructions,
+      row.total_quantity ?? null,
+      row.usage_instructions ?? null,
+      row.start_date,
+      row.end_date ?? null
+    );
+    medication.id = row.id;
+    return medication;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getPrescription(): Prescription | null {
     return this.prescription;
   }
 
-  setPrescription(prescription: Prescription | null): void {
-    this.prescription = prescription;
-  }
-
   toJSON() {
-    const { prescription, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      prescriptionId: this.prescription?.getId(),
+      name: this.name,
+      dosage: this.dosage,
+      frequency: this.frequency,
+      timing: this.timing,
+      instructions: this.instructions,
+      totalQuantity: this.totalQuantity,
+      usageInstructions: this.usageInstructions,
+      startDate: this.startDate,
+      endDate: this.endDate,
+    };
   }
 
   static async create(db: Db, prescriptionId: string, input: MedicationInput, defaultStartDate?: DateString): Promise<Medication> {
@@ -82,7 +133,7 @@ export class Medication {
         toText(input.usageInstructions),
       ]
     );
-    return new Medication(result.rows[0]);
+    return Medication.fromRow(result.rows[0]);
   }
 
   /** Các thuốc trong những lần khám gần nhất của một thành viên (dùng cho thẻ y tế khẩn cấp). */
@@ -95,6 +146,6 @@ export class Medication {
        ORDER BY mr.examination_date DESC LIMIT $2`,
       [familyMemberId, limit]
     );
-    return result.rows.map((row) => new Medication(row));
+    return result.rows.map((row) => Medication.fromRow(row));
   }
 }

@@ -1,9 +1,9 @@
 import { pool } from '../config/db';
 import { DateString, DbRow, toDateString } from './base';
 import { ReminderLog } from './ReminderLog';
-import type { FamilyMember } from './FamilyMember';
-import type { MedicalRecord } from './MedicalRecord';
-import type { User } from './User';
+import { FamilyMember } from './FamilyMember';
+import { MedicalRecord } from './MedicalRecord';
+import { User } from './User';
 
 export const REMINDER_TYPES = ['medication', 'lab_test', 'appointment', 'checkup', 'vital_check', 'vaccination', 'buy_medicine', 'other'] as const;
 export const FREQUENCY_TYPES = ['none', 'daily', 'weekly', 'monthly', 'custom'] as const;
@@ -44,76 +44,114 @@ const parseCustomDays = (days: unknown): number[] | null => {
 const buildNotes = (notes?: string | null, customTypeLabel?: string): string | null =>
   (customTypeLabel ? `[Loại: ${customTypeLabel}] ${notes || ''}` : notes || '').trim() || null;
 
-/** Lịch nhắc (uống thuốc, tái khám, tiêm chủng, đo chỉ số...). */
+/** Lịch nhắc: uống thuốc, tái khám, tiêm chủng, đo chỉ số... (bảng reminders). */
 export class Reminder {
-  private id: string;
-  private familyMemberId: string;
-  private familyMember: FamilyMember | null;
-  private createdBy: string | null;
-  private creator: User | null;
-  private medicalRecordId: string | null;
-  private medicalRecord: MedicalRecord | null;
-  private reminderType: ReminderType;
-  private title: string;
-  private notes: string | null;
-  private frequencyType: FrequencyType;
-  private reminderTimes: string[];
-  private customDays: number[] | null;
-  private startDate: DateString | null;
-  private endDate: DateString | null;
-  private isActive: boolean;
-  private createdAt: Date | null;
-  private creatorName: string | null;
-  private recentLogs: ReminderLog[];
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected familyMember: FamilyMember | null; // family_member_id → family_members.id
+  protected creator: User | null; // created_by → users.id
+  protected medicalRecord: MedicalRecord | null; // medical_record_id → medical_records.id (có thể trống)
+  protected reminderType: ReminderType;
+  protected title: string;
+  protected notes: string | null;
+  protected frequencyType: FrequencyType;
+  protected reminderTimes: string[]; // cột reminder_times TIME[]
+  protected customDays: number[] | null; // cột custom_days INTEGER[]
+  protected startDate: DateString | null;
+  protected endDate: DateString | null;
+  protected isActive: boolean;
+  protected createdAt: Date | null;
+  protected recentLogs: ReminderLog[]; // quan hệ hợp thành: nhật ký xác nhận (reminder_logs.reminder_id)
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.familyMemberId = row.family_member_id;
-    this.familyMember = row.family_member ?? null;
-    this.createdBy = row.created_by ?? null;
-    this.creator = row.creator ?? null;
-    this.medicalRecordId = row.medical_record_id ?? null;
-    this.medicalRecord = row.medical_record ?? null;
-    this.reminderType = row.reminder_type;
-    this.title = row.title;
-    this.notes = row.notes ?? null;
-    this.frequencyType = row.frequency_type;
-    this.reminderTimes = row.reminder_times || [];
-    this.customDays = row.custom_days ?? null;
-    this.startDate = toDateString(row.start_date);
-    this.endDate = toDateString(row.end_date);
-    this.isActive = row.is_active !== false;
-    this.createdAt = row.created_at ?? null;
-    this.creatorName = row.creator_name ?? null;
-    this.recentLogs = (row.recent_logs || []).map((log: DbRow) => new ReminderLog(log));
+  constructor();
+  constructor(
+    familyMember: FamilyMember | null,
+    creator: User | null,
+    medicalRecord: MedicalRecord | null,
+    reminderType: ReminderType,
+    title: string,
+    notes: string | null,
+    frequencyType: FrequencyType,
+    reminderTimes: string[],
+    customDays: number[] | null,
+    startDate: DateString | null,
+    endDate: DateString | null,
+    isActive: boolean,
+    createdAt: Date | null,
+    recentLogs: ReminderLog[]
+  );
+  constructor(
+    familyMember: FamilyMember | null = null,
+    creator: User | null = null,
+    medicalRecord: MedicalRecord | null = null,
+    reminderType: ReminderType = 'other',
+    title = '',
+    notes: string | null = null,
+    frequencyType: FrequencyType = 'none',
+    reminderTimes: string[] = [],
+    customDays: number[] | null = null,
+    startDate: DateString | null = null,
+    endDate: DateString | null = null,
+    isActive = true,
+    createdAt: Date | null = null,
+    recentLogs: ReminderLog[] = []
+  ) {
+    this.id = '';
+    this.familyMember = familyMember;
+    this.creator = creator;
+    this.medicalRecord = medicalRecord;
+    this.reminderType = reminderType;
+    this.title = title;
+    this.notes = notes;
+    this.frequencyType = frequencyType;
+    this.reminderTimes = reminderTimes;
+    this.customDays = customDays;
+    this.startDate = startDate;
+    this.endDate = endDate;
+    this.isActive = isActive;
+    this.createdAt = createdAt;
+    this.recentLogs = recentLogs;
+  }
+
+  /** Ánh xạ một dòng của bảng reminders (kèm tên người tạo và nhật ký nếu câu truy vấn có gom) thành đối tượng. */
+  static fromRow(row: DbRow): Reminder {
+    const reminder = new Reminder(
+      row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
+      row.created_by ? User.fromRow({ id: row.created_by, full_name: row.creator_name ?? null }) : null,
+      row.medical_record_id ? MedicalRecord.fromRow({ id: row.medical_record_id }) : null,
+      row.reminder_type,
+      row.title,
+      row.notes ?? null,
+      row.frequency_type,
+      row.reminder_times || [],
+      row.custom_days ?? null,
+      toDateString(row.start_date),
+      toDateString(row.end_date),
+      row.is_active !== false,
+      row.created_at ?? null,
+      (row.recent_logs || []).map((log: DbRow) => ReminderLog.fromRow(log))
+    );
+    reminder.id = row.id;
+    return reminder;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getFamilyMemberId(): string {
-    return this.familyMemberId;
+    return this.familyMember?.getId() ?? '';
   }
 
   getFamilyMember(): FamilyMember | null {
     return this.familyMember;
   }
 
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
   getCreator(): User | null {
     return this.creator;
   }
 
-  setCreator(creator: User | null): void {
-    this.creator = creator;
-  }
-
   getMedicalRecord(): MedicalRecord | null {
     return this.medicalRecord;
-  }
-
-  setMedicalRecord(record: MedicalRecord | null): void {
-    this.medicalRecord = record;
   }
 
   getRecentLogs(): ReminderLog[] {
@@ -121,8 +159,24 @@ export class Reminder {
   }
 
   toJSON() {
-    const { familyMember, creator, medicalRecord, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      familyMemberId: this.familyMember?.getId(),
+      createdBy: this.creator?.getId() ?? null,
+      medicalRecordId: this.medicalRecord?.getId() ?? null,
+      reminderType: this.reminderType,
+      title: this.title,
+      notes: this.notes,
+      frequencyType: this.frequencyType,
+      reminderTimes: this.reminderTimes,
+      customDays: this.customDays,
+      startDate: this.startDate,
+      endDate: this.endDate,
+      isActive: this.isActive,
+      createdAt: this.createdAt,
+      creatorName: this.creator?.getFullName() ?? null,
+      recentLogs: this.recentLogs,
+    };
   }
 
   /**
@@ -155,7 +209,7 @@ export class Reminder {
 
   static async findById(id: string): Promise<Reminder | null> {
     const result = await pool.query('SELECT * FROM reminders WHERE id = $1', [id]);
-    return result.rows[0] ? new Reminder(result.rows[0]) : null;
+    return result.rows[0] ? Reminder.fromRow(result.rows[0]) : null;
   }
 
   /** Lịch nhắc đang bật của một thành viên, kèm nhật ký xác nhận. */
@@ -171,7 +225,7 @@ export class Reminder {
        ORDER BY r.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((row) => new Reminder(row));
+    return result.rows.map((row) => Reminder.fromRow(row));
   }
 
   static async create(input: ReminderInput, createdBy: string, schedule: { start: DateString | null; end: DateString | null; days: number[] | null }): Promise<Reminder> {
@@ -193,7 +247,7 @@ export class Reminder {
         input.medicalRecordId || null,
       ]
     );
-    return new Reminder(result.rows[0]);
+    return Reminder.fromRow(result.rows[0]);
   }
 
   /**
@@ -240,7 +294,7 @@ export class Reminder {
         id,
       ]
     );
-    return result.rows[0] ? new Reminder(result.rows[0]) : null;
+    return result.rows[0] ? Reminder.fromRow(result.rows[0]) : null;
   }
 
   static async delete(id: string): Promise<void> {

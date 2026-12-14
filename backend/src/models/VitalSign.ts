@@ -1,7 +1,7 @@
 import { pool } from '../config/db';
 import { DbRow, toNumber } from './base';
-import type { FamilyMember } from './FamilyMember';
-import type { User } from './User';
+import { FamilyMember } from './FamilyMember';
+import { User } from './User';
 
 export type GlucoseState = 'fasting' | 'after_meal' | 'random';
 export type WarningLevel = 'normal' | 'warning' | 'danger';
@@ -60,77 +60,149 @@ const FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 const present = (value: unknown) => value !== undefined && value !== null && value !== '';
 
-/** Một lần đo chỉ số sinh hiệu. */
+/** Một lần đo chỉ số sinh hiệu (bảng vital_signs). */
 export class VitalSign {
-  private id: string;
-  private familyMemberId: string;
-  private familyMember: FamilyMember | null;
-  private recordedBy: string | null;
-  private recorder: User | null;
-  private systolicBp: number | null;
-  private diastolicBp: number | null;
-  private bloodGlucose: number | null;
-  private glucoseState: GlucoseState | null;
-  private heartRate: number | null;
-  private temperature: number | null;
-  private spo2: number | null;
-  private height: number | null;
-  private weight: number | null;
-  private bmi: number | null;
-  private customVitalName: string | null;
-  private customVitalValue: string | null;
-  private warningLevel: WarningLevel;
-  private notes: string | null;
-  private measuredAt: Date;
-  private recorderName: string | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected familyMember: FamilyMember | null; // family_member_id → family_members.id
+  protected recorder: User | null; // recorded_by → users.id (người ghi nhận)
+  protected systolicBp: number | null;
+  protected diastolicBp: number | null;
+  protected bloodGlucose: number | null;
+  protected glucoseState: GlucoseState | null;
+  protected heartRate: number | null;
+  protected temperature: number | null;
+  protected spo2: number | null;
+  protected height: number | null;
+  protected weight: number | null;
+  protected bmi: number | null;
+  protected customVitalName: string | null;
+  protected customVitalValue: string | null;
+  protected warningLevel: WarningLevel;
+  protected notes: string | null;
+  protected measuredAt: Date;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.familyMemberId = row.family_member_id;
-    this.familyMember = row.family_member ?? null;
-    this.recordedBy = row.recorded_by ?? null;
-    this.recorder = row.recorder ?? null;
-    this.systolicBp = toNumber(row.systolic_bp);
-    this.diastolicBp = toNumber(row.diastolic_bp);
-    this.bloodGlucose = toNumber(row.blood_glucose);
-    this.glucoseState = row.glucose_state ?? null;
-    this.heartRate = toNumber(row.heart_rate);
-    this.temperature = toNumber(row.temperature);
-    this.spo2 = toNumber(row.spo2);
-    this.height = toNumber(row.height);
-    this.weight = toNumber(row.weight);
-    this.bmi = toNumber(row.bmi);
-    this.customVitalName = row.custom_vital_name ?? null;
-    this.customVitalValue = row.custom_vital_value ?? null;
-    this.warningLevel = row.warning_level || 'normal';
-    this.notes = row.notes ?? null;
-    this.measuredAt = row.measured_at;
-    this.recorderName = row.recorder_name ?? null;
+  constructor();
+  constructor(
+    familyMember: FamilyMember | null,
+    recorder: User | null,
+    systolicBp: number | null,
+    diastolicBp: number | null,
+    bloodGlucose: number | null,
+    glucoseState: GlucoseState | null,
+    heartRate: number | null,
+    temperature: number | null,
+    spo2: number | null,
+    height: number | null,
+    weight: number | null,
+    bmi: number | null,
+    customVitalName: string | null,
+    customVitalValue: string | null,
+    warningLevel: WarningLevel,
+    notes: string | null,
+    measuredAt: Date
+  );
+  constructor(
+    familyMember: FamilyMember | null = null,
+    recorder: User | null = null,
+    systolicBp: number | null = null,
+    diastolicBp: number | null = null,
+    bloodGlucose: number | null = null,
+    glucoseState: GlucoseState | null = null,
+    heartRate: number | null = null,
+    temperature: number | null = null,
+    spo2: number | null = null,
+    height: number | null = null,
+    weight: number | null = null,
+    bmi: number | null = null,
+    customVitalName: string | null = null,
+    customVitalValue: string | null = null,
+    warningLevel: WarningLevel = 'normal',
+    notes: string | null = null,
+    measuredAt: Date = new Date()
+  ) {
+    this.id = '';
+    this.familyMember = familyMember;
+    this.recorder = recorder;
+    this.systolicBp = systolicBp;
+    this.diastolicBp = diastolicBp;
+    this.bloodGlucose = bloodGlucose;
+    this.glucoseState = glucoseState;
+    this.heartRate = heartRate;
+    this.temperature = temperature;
+    this.spo2 = spo2;
+    this.height = height;
+    this.weight = weight;
+    this.bmi = bmi;
+    this.customVitalName = customVitalName;
+    this.customVitalValue = customVitalValue;
+    this.warningLevel = warningLevel;
+    this.notes = notes;
+    this.measuredAt = measuredAt;
+  }
+
+  /** Ánh xạ một dòng của bảng vital_signs (kèm tên người ghi nếu có JOIN users) thành đối tượng. */
+  static fromRow(row: DbRow): VitalSign {
+    const vital = new VitalSign(
+      row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
+      row.recorded_by ? User.fromRow({ id: row.recorded_by, full_name: row.recorder_name ?? null }) : null,
+      toNumber(row.systolic_bp),
+      toNumber(row.diastolic_bp),
+      toNumber(row.blood_glucose),
+      row.glucose_state ?? null,
+      toNumber(row.heart_rate),
+      toNumber(row.temperature),
+      toNumber(row.spo2),
+      toNumber(row.height),
+      toNumber(row.weight),
+      toNumber(row.bmi),
+      row.custom_vital_name ?? null,
+      row.custom_vital_value ?? null,
+      row.warning_level || 'normal',
+      row.notes ?? null,
+      row.measured_at
+    );
+    vital.id = row.id;
+    return vital;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getFamilyMemberId(): string {
-    return this.familyMemberId;
+    return this.familyMember?.getId() ?? '';
   }
 
   getFamilyMember(): FamilyMember | null {
     return this.familyMember;
   }
 
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
   getRecorder(): User | null {
     return this.recorder;
   }
 
-  setRecorder(recorder: User | null): void {
-    this.recorder = recorder;
-  }
-
   toJSON() {
-    const { familyMember, recorder, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      familyMemberId: this.familyMember?.getId(),
+      recordedBy: this.recorder?.getId() ?? null,
+      systolicBp: this.systolicBp,
+      diastolicBp: this.diastolicBp,
+      bloodGlucose: this.bloodGlucose,
+      glucoseState: this.glucoseState,
+      heartRate: this.heartRate,
+      temperature: this.temperature,
+      spo2: this.spo2,
+      height: this.height,
+      weight: this.weight,
+      bmi: this.bmi,
+      customVitalName: this.customVitalName,
+      customVitalValue: this.customVitalValue,
+      warningLevel: this.warningLevel,
+      notes: this.notes,
+      measuredAt: this.measuredAt,
+      recorderName: this.recorder?.getFullName() ?? null,
+    };
   }
 
   /** Kiểm tra giá trị nhập; trả về thông báo lỗi hoặc null nếu hợp lệ. */
@@ -225,7 +297,7 @@ export class VitalSign {
 
   static async findById(id: string): Promise<VitalSign | null> {
     const result = await pool.query('SELECT * FROM vital_signs WHERE id = $1', [id]);
-    return result.rows[0] ? new VitalSign(result.rows[0]) : null;
+    return result.rows[0] ? VitalSign.fromRow(result.rows[0]) : null;
   }
 
   /** 100 lần đo gần nhất của một thành viên. */
@@ -236,7 +308,7 @@ export class VitalSign {
        WHERE vs.family_member_id = $1 ORDER BY vs.measured_at DESC LIMIT 100`,
       [familyMemberId]
     );
-    return result.rows.map((row) => new VitalSign(row));
+    return result.rows.map((row) => VitalSign.fromRow(row));
   }
 
   static async create(input: VitalSignInput, recordedBy: string): Promise<VitalSign> {
@@ -248,7 +320,7 @@ export class VitalSign {
        RETURNING *`,
       [...VitalSign.values(VitalSign.measurements(input)), input.familyMemberId, recordedBy, input.notes || null, input.measuredAt || null]
     );
-    return new VitalSign(result.rows[0]);
+    return VitalSign.fromRow(result.rows[0]);
   }
 
   static async update(id: string, input: Partial<VitalSignInput>): Promise<VitalSign | null> {
@@ -260,7 +332,7 @@ export class VitalSign {
        WHERE id = $16 RETURNING *`,
       [...VitalSign.values(VitalSign.measurements(input)), input.notes || null, input.measuredAt || null, id]
     );
-    return result.rows[0] ? new VitalSign(result.rows[0]) : null;
+    return result.rows[0] ? VitalSign.fromRow(result.rows[0]) : null;
   }
 
   static async delete(id: string): Promise<void> {

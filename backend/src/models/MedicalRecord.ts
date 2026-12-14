@@ -5,10 +5,8 @@ import { DateString, Db, DbRow, todayString, toDateString, toText, withTransacti
 import { LabResult, LabResultInput } from './LabResult';
 import { MedicalExpense, MedicalExpenseInput } from './MedicalExpense';
 import { Prescription, PrescriptionInput } from './Prescription';
-import type { FamilyMember } from './FamilyMember';
-import type { Reminder } from './Reminder';
-import type { User } from './User';
-import type { VaccineSchedule } from './VaccineSchedule';
+import { FamilyMember } from './FamilyMember';
+import { User } from './User';
 
 export const RECORD_TYPES = ['new_exam', 're_exam', 'periodic_exam', 'lab_test', 'inpatient', 'vaccination'] as const;
 export type RecordType = (typeof RECORD_TYPES)[number];
@@ -130,64 +128,129 @@ const SELECT_RECORD_SQL = `
   FROM medical_records mr
   LEFT JOIN users u ON mr.recorded_by = u.id`;
 
-/** Hồ sơ một lần khám chữa bệnh của thành viên gia đình. */
+/** Hồ sơ một lần khám chữa bệnh của thành viên gia đình (bảng medical_records). */
 export class MedicalRecord {
-  private id: string;
-  private familyMemberId: string;
-  private familyMember: FamilyMember | null;
-  private recordedBy: string;
-  private recorder: User | null;
-  private recorderName: string | null;
-  private medicalFacility: string;
-  private recordType: RecordType;
-  private reasonForVisit: string;
-  private preliminaryDiagnosis: string | null;
-  private doctorConclusion: string | null;
-  private documentImages: DocumentImage[];
-  private examinationDate: DateString;
-  private department: string | null;
-  private doctorName: string | null;
-  private icdCode: string | null;
-  private followUpDate: DateString | null;
-  private admissionDate: DateString | null;
-  private dischargeDate: DateString | null;
-  private details: RecordDetails | null;
-  private prescriptions: Prescription[];
-  private expenses: MedicalExpense[];
-  private labResults: LabResult[];
-  private reminders: Reminder[];
-  private vaccineSchedules: VaccineSchedule[];
-  private createdAt: Date | null;
-  private updatedAt: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected familyMember: FamilyMember | null; // family_member_id → family_members.id
+  protected recorder: User | null; // recorded_by → users.id (người ghi bệnh án)
+  protected medicalFacility: string;
+  protected recordType: RecordType;
+  protected reasonForVisit: string;
+  protected preliminaryDiagnosis: string | null;
+  protected doctorConclusion: string | null;
+  protected documentImageUrl: string | null; // cột TEXT chứa mảng JSON ảnh giấy tờ
+  protected examinationDate: DateString;
+  protected department: string | null;
+  protected doctorName: string | null;
+  protected icdCode: string | null;
+  protected followUpDate: DateString | null;
+  protected admissionDate: DateString | null;
+  protected dischargeDate: DateString | null;
+  protected details: RecordDetails | null; // cột JSONB
+  protected createdAt: Date | null;
+  protected updatedAt: Date | null;
+  protected prescriptions: Prescription[]; // quan hệ hợp thành: đơn thuốc (prescriptions.medical_record_id)
+  protected labResults: LabResult[]; // quan hệ hợp thành: chỉ số xét nghiệm (lab_results.medical_record_id)
+  protected expenses: MedicalExpense[]; // khoản chi gắn với lần khám (medical_expenses.medical_record_id)
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.familyMemberId = row.family_member_id;
-    this.familyMember = row.family_member ?? null;
-    this.recordedBy = row.recorded_by;
-    this.recorder = row.recorder ?? null;
-    this.recorderName = row.recorder_name ?? null;
-    this.medicalFacility = row.medical_facility;
-    this.recordType = row.record_type;
-    this.reasonForVisit = row.reason_for_visit;
-    this.preliminaryDiagnosis = row.preliminary_diagnosis ?? null;
-    this.doctorConclusion = row.doctor_conclusion ?? null;
-    this.documentImages = parseImages(row.document_image_url);
-    this.examinationDate = row.examination_date;
-    this.department = row.department ?? null;
-    this.doctorName = row.doctor_name ?? null;
-    this.icdCode = row.icd_code ?? null;
-    this.followUpDate = row.follow_up_date ?? null;
-    this.admissionDate = row.admission_date ?? null;
-    this.dischargeDate = row.discharge_date ?? null;
-    this.details = row.details ?? null;
-    this.prescriptions = (row.prescriptions || []).map((p: DbRow) => new Prescription(p));
-    this.expenses = (row.expenses || []).map((e: DbRow) => new MedicalExpense(e));
-    this.labResults = (row.lab_results || []).map((l: DbRow) => new LabResult(l));
-    this.reminders = row.reminders ?? [];
-    this.vaccineSchedules = row.vaccine_schedules ?? [];
-    this.createdAt = row.created_at ?? null;
-    this.updatedAt = row.updated_at ?? null;
+  constructor();
+  constructor(
+    familyMember: FamilyMember | null,
+    recorder: User | null,
+    medicalFacility: string,
+    recordType: RecordType,
+    reasonForVisit: string,
+    preliminaryDiagnosis: string | null,
+    doctorConclusion: string | null,
+    documentImageUrl: string | null,
+    examinationDate: DateString,
+    department: string | null,
+    doctorName: string | null,
+    icdCode: string | null,
+    followUpDate: DateString | null,
+    admissionDate: DateString | null,
+    dischargeDate: DateString | null,
+    details: RecordDetails | null,
+    createdAt: Date | null,
+    updatedAt: Date | null,
+    prescriptions: Prescription[],
+    labResults: LabResult[],
+    expenses: MedicalExpense[]
+  );
+  constructor(
+    familyMember: FamilyMember | null = null,
+    recorder: User | null = null,
+    medicalFacility = '',
+    recordType: RecordType = 'new_exam',
+    reasonForVisit = '',
+    preliminaryDiagnosis: string | null = null,
+    doctorConclusion: string | null = null,
+    documentImageUrl: string | null = null,
+    examinationDate: DateString = '',
+    department: string | null = null,
+    doctorName: string | null = null,
+    icdCode: string | null = null,
+    followUpDate: DateString | null = null,
+    admissionDate: DateString | null = null,
+    dischargeDate: DateString | null = null,
+    details: RecordDetails | null = null,
+    createdAt: Date | null = null,
+    updatedAt: Date | null = null,
+    prescriptions: Prescription[] = [],
+    labResults: LabResult[] = [],
+    expenses: MedicalExpense[] = []
+  ) {
+    this.id = '';
+    this.familyMember = familyMember;
+    this.recorder = recorder;
+    this.medicalFacility = medicalFacility;
+    this.recordType = recordType;
+    this.reasonForVisit = reasonForVisit;
+    this.preliminaryDiagnosis = preliminaryDiagnosis;
+    this.doctorConclusion = doctorConclusion;
+    this.documentImageUrl = documentImageUrl;
+    this.examinationDate = examinationDate;
+    this.department = department;
+    this.doctorName = doctorName;
+    this.icdCode = icdCode;
+    this.followUpDate = followUpDate;
+    this.admissionDate = admissionDate;
+    this.dischargeDate = dischargeDate;
+    this.details = details;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+    this.prescriptions = prescriptions;
+    this.labResults = labResults;
+    this.expenses = expenses;
+  }
+
+  /** Ánh xạ một dòng của SELECT_RECORD_SQL (kèm đơn thuốc, chi phí, xét nghiệm đã gom) thành đối tượng. */
+  static fromRow(row: DbRow): MedicalRecord {
+    const record = new MedicalRecord(
+      row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
+      row.recorded_by ? User.fromRow({ id: row.recorded_by, full_name: row.recorder_name ?? null }) : null,
+      row.medical_facility,
+      row.record_type,
+      row.reason_for_visit,
+      row.preliminary_diagnosis ?? null,
+      row.doctor_conclusion ?? null,
+      row.document_image_url ?? null,
+      row.examination_date,
+      row.department ?? null,
+      row.doctor_name ?? null,
+      row.icd_code ?? null,
+      row.follow_up_date ?? null,
+      row.admission_date ?? null,
+      row.discharge_date ?? null,
+      row.details ?? null,
+      row.created_at ?? null,
+      row.updated_at ?? null,
+      (row.prescriptions || []).map((p: DbRow) => Prescription.fromRow(p)),
+      (row.lab_results || []).map((l: DbRow) => LabResult.fromRow(l)),
+      (row.expenses || []).map((e: DbRow) => MedicalExpense.fromRow(e))
+    );
+    record.id = row.id;
+    return record;
   }
 
   getId(): string {
@@ -195,23 +258,40 @@ export class MedicalRecord {
   }
 
   getFamilyMemberId(): string {
-    return this.familyMemberId;
+    return this.familyMember?.getId() ?? '';
   }
 
   getFamilyMember(): FamilyMember | null {
     return this.familyMember;
   }
 
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
   getRecorder(): User | null {
     return this.recorder;
   }
 
-  setRecorder(recorder: User | null): void {
-    this.recorder = recorder;
+  getMedicalFacility(): string {
+    return this.medicalFacility;
+  }
+
+  getRecordType(): RecordType {
+    return this.recordType;
+  }
+
+  getReasonForVisit(): string {
+    return this.reasonForVisit;
+  }
+
+  getPreliminaryDiagnosis(): string | null {
+    return this.preliminaryDiagnosis;
+  }
+
+  getExaminationDate(): DateString {
+    return this.examinationDate;
+  }
+
+  /** Ảnh giấy tờ đọc từ cột document_image_url. */
+  getDocumentImages(): DocumentImage[] {
+    return parseImages(this.documentImageUrl);
   }
 
   getPrescriptions(): Prescription[] {
@@ -226,25 +306,32 @@ export class MedicalRecord {
     return this.labResults;
   }
 
-  getReminders(): Reminder[] {
-    return this.reminders;
-  }
-
-  setReminders(reminders: Reminder[]): void {
-    this.reminders = reminders;
-  }
-
-  getVaccineSchedules(): VaccineSchedule[] {
-    return this.vaccineSchedules;
-  }
-
-  setVaccineSchedules(schedules: VaccineSchedule[]): void {
-    this.vaccineSchedules = schedules;
-  }
-
   toJSON() {
-    const { familyMember, recorder, reminders, vaccineSchedules, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      familyMemberId: this.familyMember?.getId(),
+      recordedBy: this.recorder?.getId(),
+      recorderName: this.recorder?.getFullName() ?? null,
+      medicalFacility: this.medicalFacility,
+      recordType: this.recordType,
+      reasonForVisit: this.reasonForVisit,
+      preliminaryDiagnosis: this.preliminaryDiagnosis,
+      doctorConclusion: this.doctorConclusion,
+      documentImages: this.getDocumentImages(),
+      examinationDate: this.examinationDate,
+      department: this.department,
+      doctorName: this.doctorName,
+      icdCode: this.icdCode,
+      followUpDate: this.followUpDate,
+      admissionDate: this.admissionDate,
+      dischargeDate: this.dischargeDate,
+      details: this.details,
+      prescriptions: this.prescriptions,
+      expenses: this.expenses,
+      labResults: this.labResults,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+    };
   }
 
   /** Kiểm tra dữ liệu nhập: trường bắt buộc, ngày khám, ngày tái khám, ngày ra viện, ghi chú ảnh. Trả về lỗi hoặc null. */
@@ -275,7 +362,7 @@ export class MedicalRecord {
 
   static async findById(id: string): Promise<MedicalRecord | null> {
     const result = await pool.query(`${SELECT_RECORD_SQL} WHERE mr.id = $1`, [id]);
-    return result.rows[0] ? new MedicalRecord(result.rows[0]) : null;
+    return result.rows[0] ? MedicalRecord.fromRow(result.rows[0]) : null;
   }
 
   static async findByMember(familyMemberId: string): Promise<MedicalRecord[]> {
@@ -283,7 +370,7 @@ export class MedicalRecord {
       `${SELECT_RECORD_SQL} WHERE mr.family_member_id = $1 ORDER BY mr.examination_date DESC, mr.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((r) => new MedicalRecord(r));
+    return result.rows.map((r) => MedicalRecord.fromRow(r));
   }
 
   /** Tạo bệnh án kèm đơn thuốc, chi phí, chỉ số xét nghiệm, lịch tái khám và mũi tiêm (một giao dịch). */

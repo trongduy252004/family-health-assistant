@@ -1,7 +1,7 @@
 import { pool } from '../config/db';
 import { DateString, Db, DbRow, toNumber, toText } from './base';
-import type { FamilyMember } from './FamilyMember';
-import type { MedicalRecord } from './MedicalRecord';
+import { FamilyMember } from './FamilyMember';
+import { MedicalRecord } from './MedicalRecord';
 
 export type ExpenseCategory = 'Khám bệnh' | 'Mua thuốc' | 'Xét nghiệm' | 'Nằm viện' | 'Khác' | string;
 
@@ -46,77 +46,139 @@ const toTotals = (row: DbRow = {}): ExpenseTotals => ({
   totalAmount: Number(row.total_amount || 0),
 });
 
-/** Khoản chi phí khám chữa bệnh (gia đình tự chi trả). */
+/**
+ * Khoản chi phí khám chữa bệnh do gia đình tự chi trả (bảng medical_expenses).
+ * Tên thành viên và thông tin lần khám (nơi khám, chẩn đoán...) không phải cột của bảng này:
+ * chúng nằm trong các đối tượng familyMember, medicalRecord nạp từ câu JOIN.
+ */
 export class MedicalExpense {
-  private id: string;
-  private familyMemberId: string;
-  private familyMember: FamilyMember | null;
-  private medicalRecordId: string | null;
-  private medicalRecord: MedicalRecord | null;
-  private category: ExpenseCategory;
-  private consultationFee: number;
-  private labTestFee: number;
-  private medicineFee: number;
-  private insuranceCovered: number;
-  private totalAmount: number;
-  private expenseDate: DateString;
-  private notes: string | null;
-  private receiptUrl: string | null;
-  private createdAt: Date | null;
-  private memberName: string | null;
-  private recordFacility: string | null;
-  private recordType: string | null;
-  private recordReason: string | null;
-  private recordDiagnosis: string | null;
-  private recordDate: DateString | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected medicalRecord: MedicalRecord | null; // medical_record_id → medical_records.id (có thể trống)
+  protected familyMember: FamilyMember | null; // family_member_id → family_members.id
+  protected category: ExpenseCategory;
+  protected consultationFee: number;
+  protected labTestFee: number;
+  protected medicineFee: number;
+  protected insuranceCovered: number;
+  protected totalAmount: number;
+  protected expenseDate: DateString;
+  protected notes: string | null;
+  protected receiptUrl: string | null;
+  protected createdAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.familyMemberId = row.family_member_id;
-    this.familyMember = row.family_member ?? null;
-    this.medicalRecordId = row.medical_record_id ?? null;
-    this.medicalRecord = row.medical_record ?? null;
-    this.category = row.category || 'Khác';
-    this.consultationFee = toNumber(row.consultation_fee) ?? 0;
-    this.labTestFee = toNumber(row.lab_test_fee) ?? 0;
-    this.medicineFee = toNumber(row.medicine_fee) ?? 0;
-    this.insuranceCovered = toNumber(row.insurance_covered) ?? 0;
-    this.totalAmount = toNumber(row.total_amount) ?? 0;
-    this.expenseDate = row.expense_date;
-    this.notes = row.notes ?? null;
-    this.receiptUrl = row.receipt_url ?? null;
-    this.createdAt = row.created_at ?? null;
-    this.memberName = row.member_name ?? null;
-    this.recordFacility = row.record_facility ?? null;
-    this.recordType = row.record_type ?? null;
-    this.recordReason = row.record_reason ?? null;
-    this.recordDiagnosis = row.record_diagnosis ?? null;
-    this.recordDate = row.record_date ?? null;
+  constructor();
+  constructor(
+    medicalRecord: MedicalRecord | null,
+    familyMember: FamilyMember | null,
+    category: ExpenseCategory,
+    consultationFee: number,
+    labTestFee: number,
+    medicineFee: number,
+    insuranceCovered: number,
+    totalAmount: number,
+    expenseDate: DateString,
+    notes: string | null,
+    receiptUrl: string | null,
+    createdAt: Date | null
+  );
+  constructor(
+    medicalRecord: MedicalRecord | null = null,
+    familyMember: FamilyMember | null = null,
+    category: ExpenseCategory = 'Khác',
+    consultationFee = 0,
+    labTestFee = 0,
+    medicineFee = 0,
+    insuranceCovered = 0,
+    totalAmount = 0,
+    expenseDate: DateString = '',
+    notes: string | null = null,
+    receiptUrl: string | null = null,
+    createdAt: Date | null = null
+  ) {
+    this.id = '';
+    this.medicalRecord = medicalRecord;
+    this.familyMember = familyMember;
+    this.category = category;
+    this.consultationFee = consultationFee;
+    this.labTestFee = labTestFee;
+    this.medicineFee = medicineFee;
+    this.insuranceCovered = insuranceCovered;
+    this.totalAmount = totalAmount;
+    this.expenseDate = expenseDate;
+    this.notes = notes;
+    this.receiptUrl = receiptUrl;
+    this.createdAt = createdAt;
+  }
+
+  /** Ánh xạ một dòng của bảng medical_expenses (kèm cột JOIN của thành viên và lần khám nếu có) thành đối tượng. */
+  static fromRow(row: DbRow): MedicalExpense {
+    const expense = new MedicalExpense(
+      row.medical_record_id
+        ? MedicalRecord.fromRow({
+            id: row.medical_record_id,
+            medical_facility: row.record_facility ?? null,
+            record_type: row.record_type ?? null,
+            reason_for_visit: row.record_reason ?? null,
+            preliminary_diagnosis: row.record_diagnosis ?? null,
+            examination_date: row.record_date ?? null,
+          })
+        : null,
+      row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id, display_name: row.member_name ?? null }) : null,
+      row.category || 'Khác',
+      toNumber(row.consultation_fee) ?? 0,
+      toNumber(row.lab_test_fee) ?? 0,
+      toNumber(row.medicine_fee) ?? 0,
+      toNumber(row.insurance_covered) ?? 0,
+      toNumber(row.total_amount) ?? 0,
+      row.expense_date,
+      row.notes ?? null,
+      row.receipt_url ?? null,
+      row.created_at ?? null
+    );
+    expense.id = row.id;
+    return expense;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getFamilyMemberId(): string {
-    return this.familyMemberId;
+    return this.familyMember?.getId() ?? '';
   }
 
   getFamilyMember(): FamilyMember | null {
     return this.familyMember;
   }
 
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
   getMedicalRecord(): MedicalRecord | null {
     return this.medicalRecord;
   }
 
-  setMedicalRecord(record: MedicalRecord | null): void {
-    this.medicalRecord = record;
-  }
-
+  /** Dữ liệu gửi cho ứng dụng (giữ nguyên định dạng API cũ: kèm tên thành viên và thông tin lần khám). */
   toJSON() {
-    const { familyMember, medicalRecord, ...data } = this;
-    return data;
+    const record = this.medicalRecord;
+    return {
+      id: this.id,
+      familyMemberId: this.familyMember?.getId(),
+      medicalRecordId: this.medicalRecord?.getId() ?? null,
+      category: this.category,
+      consultationFee: this.consultationFee,
+      labTestFee: this.labTestFee,
+      medicineFee: this.medicineFee,
+      insuranceCovered: this.insuranceCovered,
+      totalAmount: this.totalAmount,
+      expenseDate: this.expenseDate,
+      notes: this.notes,
+      receiptUrl: this.receiptUrl,
+      createdAt: this.createdAt,
+      memberName: this.familyMember?.getDisplayName() ?? null,
+      recordFacility: record?.getMedicalFacility() ?? null,
+      recordType: record?.getRecordType() ?? null,
+      recordReason: record?.getReasonForVisit() ?? null,
+      recordDiagnosis: record?.getPreliminaryDiagnosis() ?? null,
+      recordDate: record?.getExaminationDate() ?? null,
+    };
   }
 
   /** Ghi nhận khoản chi. Nếu chỉ nhập tổng tiền thì tự xếp vào phí tương ứng với loại chi. */
@@ -155,12 +217,12 @@ export class MedicalExpense {
         toText(input.receiptUrl),
       ]
     );
-    return new MedicalExpense(result.rows[0]);
+    return MedicalExpense.fromRow(result.rows[0]);
   }
 
   static async findById(id: string): Promise<MedicalExpense | null> {
     const result = await pool.query('SELECT * FROM medical_expenses WHERE id = $1', [id]);
-    return result.rows[0] ? new MedicalExpense(result.rows[0]) : null;
+    return result.rows[0] ? MedicalExpense.fromRow(result.rows[0]) : null;
   }
 
   static async findByMember(familyMemberId: string): Promise<MedicalExpense[]> {
@@ -172,7 +234,7 @@ export class MedicalExpense {
        ORDER BY me.expense_date DESC`,
       [familyMemberId]
     );
-    return result.rows.map((r) => new MedicalExpense(r));
+    return result.rows.map((r) => MedicalExpense.fromRow(r));
   }
 
   static async findByFamily(familyId: string): Promise<MedicalExpense[]> {
@@ -185,7 +247,7 @@ export class MedicalExpense {
        ORDER BY me.expense_date DESC, me.id`,
       [familyId]
     );
-    return result.rows.map((r) => new MedicalExpense(r));
+    return result.rows.map((r) => MedicalExpense.fromRow(r));
   }
 
   static async totalsByMember(familyMemberId: string): Promise<ExpenseTotals> {

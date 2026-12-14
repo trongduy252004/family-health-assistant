@@ -1,54 +1,123 @@
 import { pool } from '../config/db';
 import { DbRow } from './base';
 import { VaccineDiseaseInfo } from './VaccineDiseaseInfo';
-import type { VaccineSchedule } from './VaccineSchedule';
 
-/** Một mốc tiêm trong lịch tiêm chủng chuẩn (Thông tư 52/2025/TT-BYT và vắc-xin dịch vụ). */
+/**
+ * Một mốc tiêm trong lịch tiêm chủng chuẩn, Thông tư 52/2025/TT-BYT và vắc-xin dịch vụ (bảng vaccine_schedule_catalog).
+ * Quan hệ n - n với VaccineDiseaseInfo qua bảng nối vaccine_schedule_catalog_diseases.
+ */
 export class VaccineScheduleCatalog {
-  private id: string;
-  private templateKey: string | null;
-  private planKey: string | null;
-  private diseaseName: string;
-  private diseaseKeys: string[];
-  private vaccineLabel: string | null;
-  private doseOrder: number;
-  private doseCount: number | null;
-  private doseName: string | null;
-  private targetAgeMonths: number;
-  private targetAgeDays: number;
-  private targetAgeGroup: string | null;
-  private route: string | null;
-  private advanceAlertDays: number | null;
-  private recurrenceMonths: number | null;
-  private isActive: boolean;
-  private isDeprecated: boolean;
-  private createdAt: Date | null;
-  private updatedAt: Date | null;
-  private diseaseInfo: VaccineDiseaseInfo[];
-  private vaccineSchedules: VaccineSchedule[];
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected templateKey: string | null;
+  protected planKey: string | null;
+  protected diseaseName: string;
+  protected diseaseKeys: string[]; // cột disease_keys TEXT[]
+  protected vaccineLabel: string | null;
+  protected doseOrder: number;
+  protected doseCount: number | null;
+  protected doseName: string | null;
+  protected targetAgeMonths: number;
+  protected targetAgeDays: number;
+  protected targetAgeGroup: string | null;
+  protected route: string | null;
+  protected advanceAlertDays: number | null;
+  protected recurrenceMonths: number | null;
+  protected isActive: boolean;
+  protected isDeprecated: boolean;
+  protected createdAt: Date | null;
+  protected updatedAt: Date | null;
+  protected diseaseInfo: VaccineDiseaseInfo[]; // n - n qua vaccine_schedule_catalog_diseases
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.templateKey = row.template_key ?? null;
-    this.planKey = row.plan_key ?? null;
-    this.diseaseName = row.disease_name;
-    this.diseaseKeys = row.disease_keys || [];
-    this.vaccineLabel = row.vaccine_label ?? null;
-    this.doseOrder = Number(row.dose_order || 1);
-    this.doseCount = row.dose_count ?? null;
-    this.doseName = row.dose_name ?? null;
-    this.targetAgeMonths = Number(row.target_age_months || 0);
-    this.targetAgeDays = Number(row.target_age_days || 0);
-    this.targetAgeGroup = row.target_age_group ?? null;
-    this.route = row.route ?? null;
-    this.advanceAlertDays = row.advance_alert_days ?? null;
-    this.recurrenceMonths = row.recurrence_months ?? null;
-    this.isActive = row.is_active !== false;
-    this.isDeprecated = Boolean(row.is_deprecated);
-    this.createdAt = row.created_at ?? null;
-    this.updatedAt = row.updated_at ?? null;
-    this.diseaseInfo = (row.disease_info || []).map((d: DbRow) => new VaccineDiseaseInfo(d));
-    this.vaccineSchedules = row.vaccine_schedules ?? [];
+  constructor();
+  constructor(
+    templateKey: string | null,
+    planKey: string | null,
+    diseaseName: string,
+    diseaseKeys: string[],
+    vaccineLabel: string | null,
+    doseOrder: number,
+    doseCount: number | null,
+    doseName: string | null,
+    targetAgeMonths: number,
+    targetAgeDays: number,
+    targetAgeGroup: string | null,
+    route: string | null,
+    advanceAlertDays: number | null,
+    recurrenceMonths: number | null,
+    isActive: boolean,
+    isDeprecated: boolean,
+    createdAt: Date | null,
+    updatedAt: Date | null,
+    diseaseInfo: VaccineDiseaseInfo[]
+  );
+  constructor(
+    templateKey: string | null = null,
+    planKey: string | null = null,
+    diseaseName = '',
+    diseaseKeys: string[] = [],
+    vaccineLabel: string | null = null,
+    doseOrder = 1,
+    doseCount: number | null = null,
+    doseName: string | null = null,
+    targetAgeMonths = 0,
+    targetAgeDays = 0,
+    targetAgeGroup: string | null = null,
+    route: string | null = null,
+    advanceAlertDays: number | null = null,
+    recurrenceMonths: number | null = null,
+    isActive = true,
+    isDeprecated = false,
+    createdAt: Date | null = null,
+    updatedAt: Date | null = null,
+    diseaseInfo: VaccineDiseaseInfo[] = []
+  ) {
+    this.id = '';
+    this.templateKey = templateKey;
+    this.planKey = planKey;
+    this.diseaseName = diseaseName;
+    this.diseaseKeys = diseaseKeys;
+    this.vaccineLabel = vaccineLabel;
+    this.doseOrder = doseOrder;
+    this.doseCount = doseCount;
+    this.doseName = doseName;
+    this.targetAgeMonths = targetAgeMonths;
+    this.targetAgeDays = targetAgeDays;
+    this.targetAgeGroup = targetAgeGroup;
+    this.route = route;
+    this.advanceAlertDays = advanceAlertDays;
+    this.recurrenceMonths = recurrenceMonths;
+    this.isActive = isActive;
+    this.isDeprecated = isDeprecated;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+    this.diseaseInfo = diseaseInfo;
+  }
+
+  /** Ánh xạ một dòng của bảng vaccine_schedule_catalog (kèm thông tin bệnh gom từ bảng nối) thành đối tượng. */
+  static fromRow(row: DbRow): VaccineScheduleCatalog {
+    const template = new VaccineScheduleCatalog(
+      row.template_key ?? null,
+      row.plan_key ?? null,
+      row.disease_name,
+      row.disease_keys || [],
+      row.vaccine_label ?? null,
+      Number(row.dose_order || 1),
+      row.dose_count ?? null,
+      row.dose_name ?? null,
+      Number(row.target_age_months || 0),
+      Number(row.target_age_days || 0),
+      row.target_age_group ?? null,
+      row.route ?? null,
+      row.advance_alert_days ?? null,
+      row.recurrence_months ?? null,
+      row.is_active !== false,
+      Boolean(row.is_deprecated),
+      row.created_at ?? null,
+      row.updated_at ?? null,
+      (row.disease_info || []).map((d: DbRow) => VaccineDiseaseInfo.fromRow(d))
+    );
+    template.id = row.id;
+    return template;
   }
 
   getId(): string {
@@ -83,17 +152,29 @@ export class VaccineScheduleCatalog {
     return this.diseaseInfo;
   }
 
-  getVaccineSchedules(): VaccineSchedule[] {
-    return this.vaccineSchedules;
-  }
-
-  setVaccineSchedules(schedules: VaccineSchedule[]): void {
-    this.vaccineSchedules = schedules;
-  }
-
   toJSON() {
-    const { vaccineSchedules, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      templateKey: this.templateKey,
+      planKey: this.planKey,
+      diseaseName: this.diseaseName,
+      diseaseKeys: this.diseaseKeys,
+      vaccineLabel: this.vaccineLabel,
+      doseOrder: this.doseOrder,
+      doseCount: this.doseCount,
+      doseName: this.doseName,
+      targetAgeMonths: this.targetAgeMonths,
+      targetAgeDays: this.targetAgeDays,
+      targetAgeGroup: this.targetAgeGroup,
+      route: this.route,
+      advanceAlertDays: this.advanceAlertDays,
+      recurrenceMonths: this.recurrenceMonths,
+      isActive: this.isActive,
+      isDeprecated: this.isDeprecated,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+      diseaseInfo: this.diseaseInfo,
+    };
   }
 
   private static cache: VaccineScheduleCatalog[] | null = null;
@@ -110,7 +191,7 @@ export class VaccineScheduleCatalog {
        WHERE c.is_deprecated = FALSE
        ORDER BY c.target_age_months, c.target_age_days, c.disease_name, c.dose_order`
     );
-    VaccineScheduleCatalog.cache = result.rows.map((row) => new VaccineScheduleCatalog(row));
+    VaccineScheduleCatalog.cache = result.rows.map((row) => VaccineScheduleCatalog.fromRow(row));
     return VaccineScheduleCatalog.cache;
   }
 

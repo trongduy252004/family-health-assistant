@@ -1,6 +1,5 @@
 import { Db, DbRow } from './base';
-import type { TreatmentDoseLog } from './TreatmentDoseLog';
-import type { TreatmentRoadmap } from './TreatmentRoadmap';
+import { TreatmentRoadmap } from './TreatmentRoadmap';
 
 /** Giờ uống trong ngày, VD { morning: '08:00', evening: '18:00' }. */
 export type DoseTiming = Partial<Record<'morning' | 'noon' | 'afternoon' | 'evening' | 'night', string>>;
@@ -13,51 +12,80 @@ export type TreatmentMedicationInput = {
   advanceAlertMinutes?: number;
 };
 
-/** Thuốc trong một lộ trình điều trị. */
+/** Thuốc trong một lộ trình điều trị (bảng treatment_medications). */
 export class TreatmentMedication {
-  private id: string;
-  private roadmapId: string;
-  private roadmap: TreatmentRoadmap | null;
-  private name: string;
-  private dosage: string;
-  private timing: DoseTiming;
-  private instructions: string;
-  private advanceAlertMinutes: number;
-  private doseLogs: TreatmentDoseLog[];
-  private createdAt: Date | null;
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected roadmap: TreatmentRoadmap | null; // roadmap_id → treatment_roadmaps.id
+  protected name: string;
+  protected dosage: string;
+  protected timing: DoseTiming; // cột JSONB
+  protected instructions: string;
+  protected advanceAlertMinutes: number;
+  protected createdAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.roadmapId = row.roadmap_id;
-    this.roadmap = row.roadmap ?? null;
-    this.name = row.name;
-    this.dosage = row.dosage;
-    this.timing = row.timing || {};
-    this.instructions = row.instructions;
-    this.advanceAlertMinutes = Number(row.advance_alert_minutes ?? 15);
-    this.doseLogs = row.dose_logs ?? [];
-    this.createdAt = row.created_at ?? null;
+  constructor();
+  constructor(
+    roadmap: TreatmentRoadmap | null,
+    name: string,
+    dosage: string,
+    timing: DoseTiming,
+    instructions: string,
+    advanceAlertMinutes: number,
+    createdAt: Date | null
+  );
+  constructor(
+    roadmap: TreatmentRoadmap | null = null,
+    name = '',
+    dosage = '',
+    timing: DoseTiming = {},
+    instructions = 'after_meal',
+    advanceAlertMinutes = 15,
+    createdAt: Date | null = null
+  ) {
+    this.id = '';
+    this.roadmap = roadmap;
+    this.name = name;
+    this.dosage = dosage;
+    this.timing = timing;
+    this.instructions = instructions;
+    this.advanceAlertMinutes = advanceAlertMinutes;
+    this.createdAt = createdAt;
+  }
+
+  /** Ánh xạ một dòng của bảng treatment_medications thành đối tượng. */
+  static fromRow(row: DbRow): TreatmentMedication {
+    const medication = new TreatmentMedication(
+      row.roadmap_id ? TreatmentRoadmap.fromRow({ id: row.roadmap_id }) : null,
+      row.name,
+      row.dosage,
+      row.timing || {},
+      row.instructions,
+      Number(row.advance_alert_minutes ?? 15),
+      row.created_at ?? null
+    );
+    medication.id = row.id;
+    return medication;
+  }
+
+  getId(): string {
+    return this.id;
   }
 
   getRoadmap(): TreatmentRoadmap | null {
     return this.roadmap;
   }
 
-  setRoadmap(roadmap: TreatmentRoadmap | null): void {
-    this.roadmap = roadmap;
-  }
-
-  getDoseLogs(): TreatmentDoseLog[] {
-    return this.doseLogs;
-  }
-
-  setDoseLogs(logs: TreatmentDoseLog[]): void {
-    this.doseLogs = logs;
-  }
-
   toJSON() {
-    const { roadmap, doseLogs, ...data } = this;
-    return data;
+    return {
+      id: this.id,
+      roadmapId: this.roadmap?.getId(),
+      name: this.name,
+      dosage: this.dosage,
+      timing: this.timing,
+      instructions: this.instructions,
+      advanceAlertMinutes: this.advanceAlertMinutes,
+      createdAt: this.createdAt,
+    };
   }
 
   static async create(db: Db, roadmapId: string, input: TreatmentMedicationInput): Promise<TreatmentMedication> {
@@ -74,6 +102,6 @@ export class TreatmentMedication {
         Number(input.advanceAlertMinutes) || 15,
       ]
     );
-    return new TreatmentMedication(result.rows[0]);
+    return TreatmentMedication.fromRow(result.rows[0]);
   }
 }

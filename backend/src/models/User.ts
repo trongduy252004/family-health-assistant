@@ -1,16 +1,9 @@
 import bcrypt from 'bcrypt';
 import { pool } from '../config/db';
 import { DateString, Db, DbRow, toDateString, toNumber } from './base';
-import type { AIConversation } from './AIConversation';
-import type { Family } from './Family';
-import type { FamilyMember } from './FamilyMember';
-import type { MedicalRecord } from './MedicalRecord';
-import type { Reminder } from './Reminder';
-import type { TreatmentRoadmap } from './TreatmentRoadmap';
-import type { VitalSign } from './VitalSign';
 
 const SALT_ROUNDS = 10;
-const OTP_LIFETIME_MS = 10 * 60 * 1000;
+export const OTP_LIFETIME_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const ACCOUNT_RESTORE_DAYS = 30;
 
@@ -41,82 +34,135 @@ export type UserProfileInput = {
   emergencyContactName?: string;
 };
 
-/** Đăng ký đang chờ nhập mã OTP (chưa thành tài khoản). */
-export type PendingRegistration = {
-  fullName: string;
-  email: string;
-  phone: string | null;
-  passwordHash: string;
-  otpCode: string;
-  otpExpiresAt: Date;
-};
+export const generateOtpCode = (): string => Math.floor(100000 + Math.random() * 900000).toString();
 
-const generateOtpCode = (): string => Math.floor(100000 + Math.random() * 900000).toString();
-
-/** Người dùng có tài khoản đăng nhập. */
+/**
+ * Người dùng có tài khoản đăng nhập (bảng users).
+ * Mỗi thuộc tính ứng với đúng một cột của bảng; phía "1" của các quan hệ 1 - n không giữ danh sách,
+ * lớp ở phía "n" giữ tham chiếu tới User (VD Family.creator, FamilyMember.user).
+ */
 export class User {
-  private id: string;
-  private fullName: string;
-  private email: string | null;
-  private phone: string | null;
-  private passwordHash: string;
-  private dateOfBirth: DateString | null;
-  private gender: Gender | null;
-  private bloodType: string | null;
-  private height: number | null;
-  private weight: number | null;
-  private allergies: string | null;
-  private underlyingConditions: string | null;
-  private emergencyPhone: string | null;
-  private emergencyContactName: string | null;
-  private avatarUrl: string | null;
-  private otpCode: string | null;
-  private otpExpiresAt: Date | null;
-  private isVerified: boolean;
-  private isDeleted: boolean;
-  private deletedAt: Date | null;
-  private createdAt: Date | null;
-  private updatedAt: Date | null;
-  private familyMember: FamilyMember | null;
-  private createdFamilies: Family[];
-  private managedMembers: FamilyMember[];
-  private aiConversations: AIConversation[];
-  private recordedMedicalRecords: MedicalRecord[];
-  private recordedVitalSigns: VitalSign[];
-  private createdReminders: Reminder[];
-  private createdRoadmaps: TreatmentRoadmap[];
+  protected id: string; // id UUID (khoá chính, tự sinh)
+  protected fullName: string;
+  protected email: string | null;
+  protected phone: string | null;
+  protected passwordHash: string;
+  protected dateOfBirth: DateString | null;
+  protected gender: Gender | null;
+  protected bloodType: string | null;
+  protected height: number | null;
+  protected weight: number | null;
+  protected allergies: string | null;
+  protected underlyingConditions: string | null;
+  protected emergencyPhone: string | null;
+  protected emergencyContactName: string | null;
+  protected avatarUrl: string | null;
+  protected otpCode: string | null;
+  protected otpExpiresAt: Date | null;
+  protected isVerified: boolean;
+  protected isDeleted: boolean;
+  protected deletedAt: Date | null;
+  protected createdAt: Date | null;
+  protected updatedAt: Date | null;
 
-  constructor(row: DbRow) {
-    this.id = row.id;
-    this.fullName = row.full_name;
-    this.email = row.email ?? null;
-    this.phone = row.phone ?? null;
-    this.passwordHash = row.password_hash ?? '';
-    this.dateOfBirth = toDateString(row.date_of_birth);
-    this.gender = row.gender ?? null;
-    this.bloodType = row.blood_type ?? null;
-    this.height = toNumber(row.height);
-    this.weight = toNumber(row.weight);
-    this.allergies = row.allergies ?? null;
-    this.underlyingConditions = row.underlying_conditions ?? null;
-    this.emergencyPhone = row.emergency_phone ?? null;
-    this.emergencyContactName = row.emergency_contact_name ?? null;
-    this.avatarUrl = row.avatar_url ?? null;
-    this.otpCode = row.otp_code ?? null;
-    this.otpExpiresAt = row.otp_expires_at ? new Date(row.otp_expires_at) : null;
-    this.isVerified = Boolean(row.is_verified);
-    this.isDeleted = Boolean(row.is_deleted);
-    this.deletedAt = row.deleted_at ? new Date(row.deleted_at) : null;
-    this.createdAt = row.created_at ?? null;
-    this.updatedAt = row.updated_at ?? null;
-    this.familyMember = row.family_member ?? null;
-    this.createdFamilies = row.created_families ?? [];
-    this.managedMembers = row.managed_members ?? [];
-    this.aiConversations = row.ai_conversations ?? [];
-    this.recordedMedicalRecords = row.recorded_medical_records ?? [];
-    this.recordedVitalSigns = row.recorded_vital_signs ?? [];
-    this.createdReminders = row.created_reminders ?? [];
-    this.createdRoadmaps = row.created_roadmaps ?? [];
+  constructor();
+  constructor(
+    fullName: string,
+    email: string | null,
+    phone: string | null,
+    passwordHash: string,
+    dateOfBirth: DateString | null,
+    gender: Gender | null,
+    bloodType: string | null,
+    height: number | null,
+    weight: number | null,
+    allergies: string | null,
+    underlyingConditions: string | null,
+    emergencyPhone: string | null,
+    emergencyContactName: string | null,
+    avatarUrl: string | null,
+    otpCode: string | null,
+    otpExpiresAt: Date | null,
+    isVerified: boolean,
+    isDeleted: boolean,
+    deletedAt: Date | null,
+    createdAt: Date | null,
+    updatedAt: Date | null
+  );
+  constructor(
+    fullName = '',
+    email: string | null = null,
+    phone: string | null = null,
+    passwordHash = '',
+    dateOfBirth: DateString | null = null,
+    gender: Gender | null = null,
+    bloodType: string | null = null,
+    height: number | null = null,
+    weight: number | null = null,
+    allergies: string | null = null,
+    underlyingConditions: string | null = null,
+    emergencyPhone: string | null = null,
+    emergencyContactName: string | null = null,
+    avatarUrl: string | null = null,
+    otpCode: string | null = null,
+    otpExpiresAt: Date | null = null,
+    isVerified = false,
+    isDeleted = false,
+    deletedAt: Date | null = null,
+    createdAt: Date | null = null,
+    updatedAt: Date | null = null
+  ) {
+    this.id = '';
+    this.fullName = fullName;
+    this.email = email;
+    this.phone = phone;
+    this.passwordHash = passwordHash;
+    this.dateOfBirth = dateOfBirth;
+    this.gender = gender;
+    this.bloodType = bloodType;
+    this.height = height;
+    this.weight = weight;
+    this.allergies = allergies;
+    this.underlyingConditions = underlyingConditions;
+    this.emergencyPhone = emergencyPhone;
+    this.emergencyContactName = emergencyContactName;
+    this.avatarUrl = avatarUrl;
+    this.otpCode = otpCode;
+    this.otpExpiresAt = otpExpiresAt;
+    this.isVerified = isVerified;
+    this.isDeleted = isDeleted;
+    this.deletedAt = deletedAt;
+    this.createdAt = createdAt;
+    this.updatedAt = updatedAt;
+  }
+
+  /** Ánh xạ một dòng của bảng users (tên cột snake_case) thành đối tượng. */
+  static fromRow(row: DbRow): User {
+    const user = new User(
+      row.full_name,
+      row.email ?? null,
+      row.phone ?? null,
+      row.password_hash ?? '',
+      toDateString(row.date_of_birth),
+      row.gender ?? null,
+      row.blood_type ?? null,
+      toNumber(row.height),
+      toNumber(row.weight),
+      row.allergies ?? null,
+      row.underlying_conditions ?? null,
+      row.emergency_phone ?? null,
+      row.emergency_contact_name ?? null,
+      row.avatar_url ?? null,
+      row.otp_code ?? null,
+      row.otp_expires_at ? new Date(row.otp_expires_at) : null,
+      Boolean(row.is_verified),
+      Boolean(row.is_deleted),
+      row.deleted_at ? new Date(row.deleted_at) : null,
+      row.created_at ?? null,
+      row.updated_at ?? null
+    );
+    user.id = row.id;
+    return user;
   }
 
   getId(): string {
@@ -129,6 +175,10 @@ export class User {
 
   getEmail(): string | null {
     return this.email;
+  }
+
+  getAvatarUrl(): string | null {
+    return this.avatarUrl;
   }
 
   getAccount(): string {
@@ -156,71 +206,29 @@ export class User {
     };
   }
 
-  getFamilyMember(): FamilyMember | null {
-    return this.familyMember;
-  }
-
-  setFamilyMember(member: FamilyMember | null): void {
-    this.familyMember = member;
-  }
-
-  getCreatedFamilies(): Family[] {
-    return this.createdFamilies;
-  }
-
-  setCreatedFamilies(families: Family[]): void {
-    this.createdFamilies = families;
-  }
-
-  getManagedMembers(): FamilyMember[] {
-    return this.managedMembers;
-  }
-
-  setManagedMembers(members: FamilyMember[]): void {
-    this.managedMembers = members;
-  }
-
-  getAiConversations(): AIConversation[] {
-    return this.aiConversations;
-  }
-
-  setAiConversations(conversations: AIConversation[]): void {
-    this.aiConversations = conversations;
-  }
-
-  getRecordedMedicalRecords(): MedicalRecord[] {
-    return this.recordedMedicalRecords;
-  }
-
-  getRecordedVitalSigns(): VitalSign[] {
-    return this.recordedVitalSigns;
-  }
-
-  getCreatedReminders(): Reminder[] {
-    return this.createdReminders;
-  }
-
-  getCreatedRoadmaps(): TreatmentRoadmap[] {
-    return this.createdRoadmaps;
-  }
-
-  /** Dữ liệu gửi cho ứng dụng: không bao giờ kèm mật khẩu băm, mã OTP và các liên kết chưa nạp. */
+  /** Dữ liệu gửi cho ứng dụng: không bao giờ kèm mật khẩu băm và mã OTP. */
   toJSON() {
-    const {
-      passwordHash,
-      otpCode,
-      otpExpiresAt,
-      familyMember,
-      createdFamilies,
-      managedMembers,
-      aiConversations,
-      recordedMedicalRecords,
-      recordedVitalSigns,
-      createdReminders,
-      createdRoadmaps,
-      ...profile
-    } = this;
-    return profile;
+    return {
+      id: this.id,
+      fullName: this.fullName,
+      email: this.email,
+      phone: this.phone,
+      dateOfBirth: this.dateOfBirth,
+      gender: this.gender,
+      bloodType: this.bloodType,
+      height: this.height,
+      weight: this.weight,
+      allergies: this.allergies,
+      underlyingConditions: this.underlyingConditions,
+      emergencyPhone: this.emergencyPhone,
+      emergencyContactName: this.emergencyContactName,
+      avatarUrl: this.avatarUrl,
+      isVerified: this.isVerified,
+      isDeleted: this.isDeleted,
+      deletedAt: this.deletedAt,
+      createdAt: this.createdAt,
+      updatedAt: this.updatedAt,
+    };
   }
 
   checkPassword(password: string): Promise<boolean> {
@@ -259,7 +267,7 @@ export class User {
 
   static async findById(id: string): Promise<User | null> {
     const result = await pool.query('SELECT * FROM users WHERE id = $1', [id]);
-    return result.rows[0] ? new User(result.rows[0]) : null;
+    return result.rows[0] ? User.fromRow(result.rows[0]) : null;
   }
 
   /** Tìm theo email (không phân biệt hoa thường) hoặc số điện thoại. */
@@ -268,7 +276,7 @@ export class User {
       `SELECT * FROM users WHERE (LOWER(email) = LOWER($1) OR phone = $1) ${onlyDeleted ? 'AND is_deleted = TRUE' : ''} LIMIT 1`,
       [String(account).trim()]
     );
-    return result.rows[0] ? new User(result.rows[0]) : null;
+    return result.rows[0] ? User.fromRow(result.rows[0]) : null;
   }
 
   /** Tách chuỗi tài khoản thành email hoặc số điện thoại; null nếu không hợp lệ. */
@@ -295,7 +303,7 @@ export class User {
       `SELECT * FROM users WHERE (email IS NOT NULL AND LOWER(email) = LOWER($1)) OR ($2::text IS NOT NULL AND phone = $2)`,
       [email, phone]
     );
-    return result.rows.map((row) => new User(row));
+    return result.rows.map((row) => User.fromRow(row));
   }
 
   static hashPassword(password: string): Promise<string> {
@@ -310,7 +318,7 @@ export class User {
        VALUES ($1, $2, $3, $4, $5, TRUE) RETURNING *`,
       [input.fullName, input.email, input.phone, passwordHash, input.dateOfBirth || null]
     );
-    return new User(result.rows[0]);
+    return User.fromRow(result.rows[0]);
   }
 
   static async updateProfile(id: string, input: UserProfileInput): Promise<User | null> {
@@ -347,7 +355,7 @@ export class User {
     if (input.dateOfBirth) {
       await pool.query('UPDATE family_members SET date_of_birth = $1 WHERE user_id = $2', [input.dateOfBirth, id]);
     }
-    return new User(result.rows[0]);
+    return User.fromRow(result.rows[0]);
   }
 
   static async setAvatar(id: string, avatarUrl: string | null): Promise<void> {
@@ -378,50 +386,5 @@ export class User {
 
   static async delete(id: string): Promise<void> {
     await pool.query('DELETE FROM users WHERE id = $1', [id]);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Đăng ký chờ xác thực OTP (bảng pending_registrations)
-  // ---------------------------------------------------------------------------
-
-  static async savePendingRegistration(input: Omit<PendingRegistration, 'otpCode' | 'otpExpiresAt'>): Promise<string> {
-    const otpCode = generateOtpCode();
-    await pool.query(
-      `INSERT INTO pending_registrations (email, full_name, phone, password_hash, otp_code, otp_expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (email) DO UPDATE
-       SET full_name = EXCLUDED.full_name, phone = EXCLUDED.phone, password_hash = EXCLUDED.password_hash,
-           otp_code = EXCLUDED.otp_code, otp_expires_at = EXCLUDED.otp_expires_at, created_at = CURRENT_TIMESTAMP`,
-      [input.email, input.fullName, input.phone, input.passwordHash, otpCode, new Date(Date.now() + OTP_LIFETIME_MS)]
-    );
-    return otpCode;
-  }
-
-  static async findPendingRegistration(email: string): Promise<PendingRegistration | null> {
-    const result = await pool.query('SELECT * FROM pending_registrations WHERE LOWER(email) = LOWER($1) LIMIT 1', [email]);
-    const row = result.rows[0];
-    if (!row) return null;
-    return {
-      fullName: row.full_name,
-      email: row.email,
-      phone: row.phone,
-      passwordHash: row.password_hash,
-      otpCode: String(row.otp_code).trim(),
-      otpExpiresAt: new Date(row.otp_expires_at),
-    };
-  }
-
-  static async renewPendingOtp(email: string): Promise<string> {
-    const otpCode = generateOtpCode();
-    await pool.query('UPDATE pending_registrations SET otp_code = $1, otp_expires_at = $2 WHERE LOWER(email) = LOWER($3)', [
-      otpCode,
-      new Date(Date.now() + OTP_LIFETIME_MS),
-      email,
-    ]);
-    return otpCode;
-  }
-
-  static async deletePendingRegistration(email: string): Promise<void> {
-    await pool.query('DELETE FROM pending_registrations WHERE LOWER(email) = LOWER($1)', [email]);
   }
 }
