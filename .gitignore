@@ -40,3 +40,6 @@ Thumbs.db
 # Python
 __pycache__/
 *.pyc
+
+# So do thiet ke (giu o may, khong dua len Git)
+/diagrams/

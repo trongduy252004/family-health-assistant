@@ -21,7 +21,6 @@ Khóa luận tốt nghiệp chuyên ngành Kỹ thuật phần mềm – Khoa C�
 8. [Kiểm thử](#kiểm-thử)
 9. [Đóng gói và triển khai](#đóng-gói-và-triển-khai)
 10. [Trợ lý AI](#trợ-lý-ai)
-11. [Tài liệu thiết kế](#tài-liệu-thiết-kế)
 
 ---
 
@@ -104,7 +103,6 @@ family-health-assistant/
 │       ├── context/            # Đăng nhập, gia đình, thông báo, chế độ người cao tuổi, giao diện
 │       ├── navigation/         # Điều hướng
 │       └── theme/  types/  utils/  data/
-├── diagrams/                   # Sơ đồ use case, lớp, cơ sở dữ liệu, kiến trúc (draw.io, Visual Paradigm)
 ├── Dockerfile                  # Image triển khai backend kèm bản web
 ├── docker-compose.yml          # Chạy trên máy: backend + PostgreSQL
 └── railway.json                # Cấu hình triển khai Railway
@@ -241,9 +239,5 @@ Thông tin đăng nhập trong `docker-compose.yml` chỉ dành cho local/demo.
 | **Gemini Embedding (mặc định)** | **97,5%** | **100%** |
 
 ---
-
-## Tài liệu thiết kế
-
-Thư mục [`diagrams/`](./diagrams) chứa sơ đồ use case tổng quát và chi tiết (draw.io), sơ đồ lớp thực thể, mô hình cơ sở dữ liệu quan hệ và sơ đồ kiến trúc client – server; tệp gốc Visual Paradigm nằm trong [`diagrams/visual-paradigm/`](./diagrams/visual-paradigm).
 
 > Nội dung tư vấn của trợ lý AI chỉ mang tính tham khảo, không thay thế chẩn đoán của bác sĩ.
