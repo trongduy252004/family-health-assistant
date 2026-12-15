@@ -345,10 +345,6 @@ export const parseDocumentAttachments = (rawDocs: any): DocumentAttachment[] => 
   return parseLegacyDocumentImages(rawDocs).map((uri) => ({ uri }));
 };
 
-/** Chỉ lấy đường dẫn ảnh. */
-export const parseDocumentImages = (rawDocs: any): string[] =>
-  parseDocumentAttachments(rawDocs).map((a) => a.uri);
-
 const parseLegacyDocumentImages = (rawDocs: any): string[] => {
   if (!rawDocs) return [];
   if (Array.isArray(rawDocs)) {

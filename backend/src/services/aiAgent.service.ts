@@ -19,6 +19,7 @@ import { recordVaccineShot } from '../controllers/vaccine.controller';
 import { assignRole, createDependentProfile } from '../controllers/family.controller';
 import { FamilyMember } from '../models/FamilyMember';
 import { AIConversation } from '../models/AIConversation';
+import { getJwtSecret } from '../config/jwt';
 
 export interface AgentAction {
   tool: string;
@@ -457,7 +458,7 @@ const KIND_TABLE: Record<ItemKind, string> = {
 };
 const KIND_VI: Record<ItemKind, string> = { vital: 'lần đo sinh hiệu', reminder: 'lịch nhắc', expense: 'khoản chi phí', record: 'lần khám' };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const AGENT_CONFIRM_SECRET = () => `${process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt'}:agent-confirm`;
+const AGENT_CONFIRM_SECRET = () => `${getJwtSecret()}:agent-confirm`;
 
 const vnDateTime = (v: any, withTime = true) => {
   if (!v) return '';

@@ -4,7 +4,7 @@ import { FamilyMember } from '../models/FamilyMember';
 import { AIConversation } from '../models/AIConversation';
 import { vnDatesInText } from '../utils/vnDate';
 import { AuthRequest } from '../middlewares/auth.middleware';
-import { generateHealthAdvice, scanMedicalDocumentImage, scanPrescriptionImage, scanExpenseReceiptImage } from '../services/ai.service';
+import { generateHealthAdvice, scanPrescriptionImage, scanExpenseReceiptImage } from '../services/ai.service';
 import { VisionError } from '../services/geminiVision';
 
 const sendVisionError = (res: Response, error: unknown, fallbackMessage: string) => {
@@ -218,12 +218,12 @@ export const transcribeAudioHandler = async (req: AuthRequest, res: Response): P
 };
 
 export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { text, audioBase64, mimeType, memberId } = req.body;
+  const { text, audioBase64, mimeType } = req.body;
 
   if (audioBase64 && typeof audioBase64 === 'string') {
     try {
       const { parseHealthLogFromAudioBase64 } = await import('../services/aiAutomation.service');
-      const result = await parseHealthLogFromAudioBase64(audioBase64, mimeType || 'audio/mp4', memberId);
+      const result = await parseHealthLogFromAudioBase64(audioBase64, mimeType || 'audio/mp4');
       res.status(200).json({ success: true, data: result });
       return;
     } catch (error) {
@@ -239,7 +239,7 @@ export const voiceHealthParseHandler = async (req: AuthRequest, res: Response): 
 
   try {
     const { parseHealthLogFromVoiceText } = await import('../services/aiAutomation.service');
-    const result = await parseHealthLogFromVoiceText(text, memberId);
+    const result = await parseHealthLogFromVoiceText(text);
     res.status(200).json({ success: true, data: result });
   } catch (error) {
     res.status(500).json({ message: 'Lỗi khi phân tích ngữ nghĩa y tế bằng AI.', error: (error as Error).message });

@@ -5,7 +5,6 @@ import { Button } from '../common/Button';
 import { SwipeableItem } from '../common/SwipeableItem';
 import { useSeniorMode } from '../../context/SeniorModeContext';
 import { colors, borderRadius } from '../../theme';
-import { getReminderDateRange } from '../../utils/datetime';
 import { REMINDER_COLORS, getReminderColorCategory } from '../../utils/reminderColors';
 
 import { withIcons } from '../common/AppIcon';
@@ -19,9 +18,7 @@ interface ReminderCardProps {
   selectedDate?: Date;
   onCheckIn?: (status: 'completed' | 'skipped', date?: Date) => void | Promise<void>;
   onOpenMenu: (reminder: Reminder, targetDate?: Date, reminderTime?: string) => void;
-  onViewDetails?: (reminder: Reminder) => void;
   onEdit?: (reminder: Reminder) => void;
-  onDelete?: (reminder: Reminder) => void;
 }
 
 const formatTimeHHMM = (timeStr?: string): string => {
@@ -46,16 +43,12 @@ export const ReminderCard: React.FC<ReminderCardProps> = ({
   selectedDate = new Date(),
   onCheckIn,
   onOpenMenu,
-  onViewDetails,
   onEdit,
-  onDelete,
 }) => {
   const { scaleFont } = useSeniorMode();
   const timeDisplay = formatTimeHHMM(reminderTime);
   const cardTargetDate = targetDate || selectedDate;
   const isFuture = isFutureDate(cardTargetDate);
-
-  getReminderDateRange(item);
 
   const cleanNotes = item.notes
     ? item.notes.replace(/\[Loại:.*?\]/g, '').replace(/\[Hạn:.*?\]/g, '').trim()

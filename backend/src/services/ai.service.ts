@@ -1,5 +1,4 @@
 import { GoogleGenAI } from '@google/genai';
-import { pool } from '../config/db';
 import { VN_DATE_RULE, vnDatesInText } from '../utils/vnDate';
 import fs from 'fs';
 import path from 'path';

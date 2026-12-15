@@ -6,12 +6,12 @@ import { PendingRegistration } from '../models/PendingRegistration';
 import { ACCOUNT_RESTORE_DAYS, User } from '../models/User';
 import { emailService, verifyEmailDomainExists } from '../services/email.service';
 import { serverError } from '../utils/http';
+import { getJwtSecret } from '../config/jwt';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt';
 const MAX_AVATAR_CHARS = 600_000;
 const EMAIL_TIMEOUT_MS = 12_000;
 
-const signToken = (user: User) => jwt.sign({ userId: user.getId(), email: user.getEmail() }, JWT_SECRET, { expiresIn: '7d' });
+const signToken = (user: User) => jwt.sign({ userId: user.getId(), email: user.getEmail() }, getJwtSecret(), { expiresIn: '7d' });
 
 /** Gửi email OTP, chờ tối đa 12 giây; trả về false nếu không gửi được. */
 const sendOtpEmail = (email: string, otpCode: string, type: Parameters<typeof emailService.sendOtpEmail>[2]) =>

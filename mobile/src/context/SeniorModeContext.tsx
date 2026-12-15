@@ -5,11 +5,7 @@ import { applySeniorTypography } from '../theme/typography';
 export const SENIOR_FONT_SCALE = 1.25;
 export const SENIOR_SPACING_SCALE = 1.2;
 
-let currentSeniorModeState = false;
-export const getGlobalSeniorMode = () => currentSeniorModeState;
-
 const syncGlobalSeniorMode = (enabled: boolean) => {
-  currentSeniorModeState = enabled;
   (globalThis as any).__FHA_SENIOR_MODE__ = enabled;
   applySeniorTypography(enabled);
   if (typeof document !== 'undefined' && document.documentElement) {

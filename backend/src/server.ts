@@ -67,7 +67,7 @@ app.use('/api/emergency', emergencyRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/insights', insightsRoutes);
 
-app.get('/api/health', async (req: Request, res: Response) => {
+app.get('/api/health', async (_req: Request, res: Response) => {
   try {
     const isConnected = isDatabaseConnected();
     if (!isConnected) {

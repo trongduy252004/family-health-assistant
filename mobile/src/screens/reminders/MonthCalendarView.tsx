@@ -46,11 +46,10 @@ interface Props {
   reminders: Reminder[];
   selectedDate: Date;
   onSelectDate: (d: Date) => void;
-  onOpenDay: (d: Date) => void;
   hideHeader?: boolean;
 }
 
-export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, selectedDate, onSelectDate, onOpenDay, hideHeader = false }) => {
+export const MonthCalendarView: React.FC<Props> = ({ memberId, reminders, selectedDate, onSelectDate, hideHeader = false }) => {
   const [cursor, setCursor] = useState(() => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
   const [vaccineDoses, setVaccineDoses] = useState<{ id: string; date: string; title: string }[]>([]);
 

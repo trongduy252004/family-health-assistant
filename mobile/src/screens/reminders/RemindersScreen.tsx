@@ -191,7 +191,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const undoEntryRef = useRef<UndoEntry | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Lịch nhắc đang chờ xoá thật (còn trong thời gian hoàn tác) không được hiện lại khi tải lại danh sách
-  const pendingDeleteIdsRef = useRef<Set<string>>(new Set());
 
   const routeStream = route.params?.stream;
   const routeSelectedDate = route.params?.selectedDate;
@@ -223,7 +222,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
       const data = await remindersService.getMemberReminders(activeMember.id);
       // Bỏ kết quả trả về muộn của thành viên trước khi người dùng đã đổi sang người khác
       if (activeMemberIdRef.current !== activeMember.id) return;
-      setReminders(data.filter((r) => !pendingDeleteIdsRef.current.has(r.id)));
+      setReminders(data);
     } catch (e) {
       console.warn('Lỗi lấy danh sách nhắc nhở:', e);
     } finally {
@@ -361,49 +360,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const handleEditReminder = (reminder: Reminder) => {
     setEditingReminder(reminder);
     setShowAddModal(true);
-  };
-
-  const handleViewReminderDetails = (reminder: Reminder) => {
-    const dateLabel = reminder.startDate || (reminder as any).startDate || 'Không có';
-    const times = (reminder.reminderTimes || []).map((t) => formatTimeHHMM(t)).join(', ') || 'Không có';
-    const noteText = reminder.notes?.trim() || 'Không có ghi chú';
-
-    Alert.alert(
-      'Chi tiết lịch nhắc',
-      `Tiêu đề: ${reminder.title}\nLoại: ${reminder.reminderType}\nNgày bắt đầu: ${dateLabel}\nGiờ nhắc: ${times}\nGhi chú: ${noteText}`
-    );
-  };
-
-  const handleDeleteReminder = (reminder: Reminder) => {
-    confirmDialog(
-      'Xác nhận xóa',
-      `Bạn có chắc muốn xóa lịch nhắc "${reminder.title}"?`,
-      () => {
-        // Ẩn ngay trên giao diện, chỉ xoá thật trên máy chủ khi hết thời gian hoàn tác
-        pendingDeleteIdsRef.current.add(reminder.id);
-        setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
-        showUndo(
-          `Đã xoá "${reminder.title}"`,
-          () => {
-            pendingDeleteIdsRef.current.delete(reminder.id);
-            setReminders((prev) => (prev.some((r) => r.id === reminder.id) ? prev : [...prev, reminder]));
-          },
-          async () => {
-            try {
-              await remindersService.deleteReminder(reminder.id);
-              refreshNotifications();
-            } catch (e: any) {
-              console.error('Lỗi khi xóa lịch nhắc:', e);
-              Alert.alert('Lỗi', 'Không thể xóa lịch nhắc.');
-              fetchReminders();
-            } finally {
-              pendingDeleteIdsRef.current.delete(reminder.id);
-            }
-          }
-        );
-      },
-      'Xóa'
-    );
   };
 
   const handleEndReminderFromMenu = (reminder: Reminder) => {
@@ -825,9 +781,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           selectedDate={selectedDate}
           onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, time, st, date) : undefined}
           onOpenMenu={(r, date, cardTime) => handleCardMenu(r, date || selectedDate, cardTime || time)}
-          onViewDetails={handleViewReminderDetails}
           onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
-          onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
         />
       );
   };
@@ -845,9 +799,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
           selectedDate={selectedDate}
           onCheckIn={canOperateActiveMember ? (st, date) => handleCheckIn(item.id, time, st, date) : undefined}
           onOpenMenu={(r, date, cardTime) => handleCardMenu(r, date || targetDate, cardTime || time)}
-          onViewDetails={handleViewReminderDetails}
           onEdit={canOperateActiveMember ? (r) => handleEditReminder(r) : undefined}
-          onDelete={canOperateActiveMember ? handleDeleteReminder : undefined}
         />
       );
   };
@@ -970,7 +922,6 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 hideHeader
-                onOpenDay={(d) => setSelectedDate(d)}
               />
               </View>
               <View style={styles.sectionContainer}>

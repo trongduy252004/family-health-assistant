@@ -1,7 +1,7 @@
 import { PoolClient } from 'pg';
 import { pool } from '../config/db';
 import { OCRScanParams, scanMedicalDocumentImage } from '../services/ai.service';
-import { DateString, Db, DbRow, todayString, toDateString, toText, withTransaction } from './base';
+import { DateString, DbRow, todayString, toDateString, toText, withTransaction } from './base';
 import { LabResult, LabResultInput } from './LabResult';
 import { MedicalExpense, MedicalExpenseInput } from './MedicalExpense';
 import { Prescription, PrescriptionInput } from './Prescription';

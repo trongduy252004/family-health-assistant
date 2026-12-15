@@ -501,7 +501,6 @@ export const VitalsScreen: React.FC = () => {
                     title="Xu hướng chỉ số"
                     data={chartData}
                     unit={currentVitalOption.unit}
-                    type="line"
                     onRangeChange={(range) => setTimeframe(range)}
                     headerRight={
                       <TouchableOpacity

@@ -267,9 +267,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
 
   // AI Voice & Camera extraction handler
   const applyExtractedVitalsToForm = (
-    extracted?: ParsedHealthLogResult['extractedVitals'],
-    clinicalNote?: string,
-    source: 'voice' | 'camera' = 'voice'
+    extracted?: ParsedHealthLogResult['extractedVitals']
   ) => {
     if (!extracted) return false;
 
@@ -331,7 +329,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
         setIsListeningLive(false);
         if (voiceTranscript.trim()) {
           const localV = extractVitalsFromTextLocal(voiceTranscript);
-          applyExtractedVitalsToForm(localV, undefined, 'voice');
+          applyExtractedVitalsToForm(localV);
         }
         return;
       }
@@ -356,11 +354,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               setVoiceTranscript(transcriptText);
             }
             if (res?.extractedVitals) {
-              const ok = applyExtractedVitalsToForm(
-                res.extractedVitals,
-                res.clinicalNote || (res as any)?.aiPhysicianNote,
-                'voice'
-              );
+              const ok = applyExtractedVitalsToForm(res.extractedVitals);
               if (ok) return;
             }
             if (res?.clinicalNote?.includes('QUOTA_EXCEEDED')) {
@@ -407,7 +401,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
               setVoiceTranscript(cleaned);
               const localV = extractVitalsFromTextLocal(cleaned);
               if (localV && Object.keys(localV).length > 0) {
-                applyExtractedVitalsToForm(localV, undefined, 'voice');
+                applyExtractedVitalsToForm(localV);
               }
             }
           };
@@ -477,7 +471,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                         ? 'heart_rate'
                         : null;
         if (detectedType) setVitalType(detectedType);
-        const ok = applyExtractedVitalsToForm(ev, res.clinicalNote, 'camera');
+        const ok = applyExtractedVitalsToForm(ev);
         if (ok) {
           setAiStatusBanner(`✅ Đã đọc: ${res.displayText || 'chỉ số từ máy đo'}. Vui lòng kiểm tra lại trước khi lưu.`);
         } else {
@@ -1009,7 +1003,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                     setVoiceTranscript(txt);
                     const localV = extractVitalsFromTextLocal(txt);
                     if (localV && Object.keys(localV).length > 0) {
-                      applyExtractedVitalsToForm(localV, undefined, 'voice');
+                      applyExtractedVitalsToForm(localV);
                     }
                   }}
                 />
@@ -1029,7 +1023,7 @@ export const AddVitalModal: React.FC<AddVitalModalProps> = ({
                       onPress={() => {
                         setVoiceTranscript(sample);
                         const localV = extractVitalsFromTextLocal(sample);
-                        applyExtractedVitalsToForm(localV, undefined, 'voice');
+                        applyExtractedVitalsToForm(localV);
                       }}
                     >
                       <Text style={styles.sampleVoiceTagText}><AppIcon name="account-voice" /> &quot;{sample}&quot;</Text>

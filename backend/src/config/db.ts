@@ -537,7 +537,7 @@ const initDbSchema = async () => {
 let reconnectTimeout: NodeJS.Timeout | null = null;
 
 export const connectWithRetry = () => {
-  pool.connect((err, client, done) => {
+  pool.connect((err, _client, done) => {
     if (err) {
       const pgError = err as NodeJS.ErrnoException;
       isPgConnected = false;

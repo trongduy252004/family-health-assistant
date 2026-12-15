@@ -52,22 +52,6 @@ export const LoadingState: React.FC<LoadingStateProps> = ({ message = 'Đang t�
   );
 };
 
-interface ErrorBannerProps {
-  message: string;
-  onRetry?: () => void;
-  style?: ViewStyle;
-}
-
-export const ErrorBanner: React.FC<ErrorBannerProps> = ({ message, onRetry, style }) => {
-  return (
-    <View style={[styles.errorContainer, style]}>
-      <Text style={styles.errorText}><AppIcon name="alert-outline" color="#D97706" /> {message}</Text>
-      {onRetry ? (
-        <Button title="Thử lại" onPress={onRetry} size="sm" variant="outline" style={styles.retryBtn} />
-      ) : null}
-    </View>
-  );
-};
 
 const styles = StyleSheet.create({
   emptyContainer: {
@@ -116,21 +100,5 @@ const styles = StyleSheet.create({
     ...typography.bodyRegular,
     color: colors.textSecondary,
     marginTop: spacing.sm,
-  },
-  errorContainer: {
-    backgroundColor: colors.statusDangerBg,
-    padding: spacing.md,
-    borderRadius: borderRadius.md,
-    marginVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.statusDanger + '30',
-  },
-  errorText: {
-    ...typography.bodyRegular,
-    color: colors.error,
-  },
-  retryBtn: {
-    marginTop: spacing.xs + 2,
-    alignSelf: 'flex-start',
   },
 });

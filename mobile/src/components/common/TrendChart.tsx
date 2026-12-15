@@ -34,8 +34,6 @@ export interface ChartDataPoint {
   warningLevel?: 'normal' | 'warning' | 'danger' | string;
 }
 
-export type DataPoint = ChartDataPoint;
-
 export interface TargetRange {
   min: number;
   max: number;
@@ -50,7 +48,6 @@ interface TrendChartProps {
   data: ChartDataPoint[];
   primaryColor?: string;
   secondaryColor?: string;
-  type?: 'line' | 'bar';
   targetRange?: TargetRange;
   onRangeChange?: (range: TimeRange) => void;
   headerRight?: React.ReactNode;
@@ -62,7 +59,6 @@ export const TrendChart: React.FC<TrendChartProps> = ({
   data,
   primaryColor = '#0D9488', // Teal modern
   secondaryColor = '#6366F1', // Indigo modern
-  type = 'line',
   targetRange,
   onRangeChange,
   headerRight,

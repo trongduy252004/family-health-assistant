@@ -83,40 +83,6 @@ export const formatDateTimeVN = (dateInput?: string | Date | number | null): str
 };
 
 /**
- * Định dạng có từ nối: HH:mm ngày DD/MM/YYYY (Ví dụ: 11:16 ngày 03/10/2026)
- */
-export const formatDateTimeVNWithText = (dateInput?: string | Date | number | null): string => {
-  if (!dateInput) return '';
-  const d = parseVietnamDate(dateInput);
-  if (!d) return '';
-
-  try {
-    const timeFormatter = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    const dateFormatter = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
-    return `${timeFormatter.format(d)} ngày ${dateFormatter.format(d)}`;
-  } catch (e) {
-    const utc = d.getTime() + d.getTimezoneOffset() * 60000;
-    const vnDate = new Date(utc + 7 * 3600000);
-    const hh = String(vnDate.getHours()).padStart(2, '0');
-    const mm = String(vnDate.getMinutes()).padStart(2, '0');
-    const DD = String(vnDate.getDate()).padStart(2, '0');
-    const MM = String(vnDate.getMonth() + 1).padStart(2, '0');
-    const YYYY = vnDate.getFullYear();
-    return `${hh}:${mm} ngày ${DD}/${MM}/${YYYY}`;
-  }
-};
-
-/**
  * Định dạng chỉ ngày: DD/MM/YYYY (Ví dụ: 03/10/2026)
  */
 export const formatDateVN = (dateInput?: string | Date | number | null): string => {
@@ -139,68 +105,6 @@ export const formatDateVN = (dateInput?: string | Date | number | null): string 
     const MM = String(vnDate.getMonth() + 1).padStart(2, '0');
     const YYYY = vnDate.getFullYear();
     return `${DD}/${MM}/${YYYY}`;
-  }
-};
-
-/**
- * Định dạng ngày chi tiết: ngày DD tháng MM, YYYY (Ví dụ: ngày 15 tháng 05, 1982)
- */
-export const formatDateVNDetailed = (dateInput?: string | Date | number | null): string => {
-  if (!dateInput) return '';
-  const d = parseVietnamDate(dateInput);
-  if (!d) return '';
-
-  const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
-  return `ngày ${pad(d.getDate())} tháng ${pad(d.getMonth() + 1)}, ${d.getFullYear()}`;
-};
-
-/**
- * Định dạng chỉ giờ: HH:mm (Ví dụ: 11:16)
- */
-export const formatTimeVN = (dateInput?: string | Date | number | null): string => {
-  if (!dateInput) return '';
-  const d = parseVietnamDate(dateInput);
-  if (!d) return '';
-
-  try {
-    const formatter = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    return formatter.format(d);
-  } catch (e) {
-    const utc = d.getTime() + d.getTimezoneOffset() * 60000;
-    const vnDate = new Date(utc + 7 * 3600000);
-    const hh = String(vnDate.getHours()).padStart(2, '0');
-    const mm = String(vnDate.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
-  }
-};
-
-/**
- * Định dạng giờ ngắn: HH:mm (Ví dụ: 11:16)
- */
-export const formatTimeShortVN = (dateInput?: string | Date | number | null): string => {
-  if (!dateInput) return '';
-  const d = parseVietnamDate(dateInput);
-  if (!d) return '';
-
-  try {
-    const formatter = new Intl.DateTimeFormat('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-    return formatter.format(d);
-  } catch (e) {
-    const utc = d.getTime() + d.getTimezoneOffset() * 60000;
-    const vnDate = new Date(utc + 7 * 3600000);
-    const hh = String(vnDate.getHours()).padStart(2, '0');
-    const mm = String(vnDate.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
   }
 };
 
@@ -369,51 +273,3 @@ export const isReminderActiveOnDate = (rem: any, targetDate: Date): boolean => {
 
   return true;
 };
-
-/**
- * Tính tuổi và định dạng ngày sinh chuẩn y tế Việt Nam
- * Hỗ trợ:
- * - Dưới 1 tuổi: "X tháng" hoặc "Sơ sinh"
- * - Từ 1 tuổi trở lên: "X tuổi"
- * - Kèm ngày sinh định dạng DD/MM/YYYY
- */
-export interface AgeAndDobInfo {
-  ageText: string;
-  dobFormatted: string;
-  displaySummary: string; // VD: "46 tuổi (12/05/1980)"
-}
-
-export const formatAgeAndDob = (dateInput?: string | Date | number | null): AgeAndDobInfo | null => {
-  if (!dateInput) return null;
-  const d = parseVietnamDate(dateInput);
-  if (!d) return null;
-
-  const today = getVietnamDate();
-  let years = today.getFullYear() - d.getFullYear();
-  const m = today.getMonth() - d.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < d.getDate())) {
-    years--;
-  }
-
-  const day = String(d.getDate()).padStart(2, '0');
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const year = d.getFullYear();
-  const dobFormatted = `${day}/${month}/${year}`;
-
-  let ageText = '';
-  if (years <= 0) {
-    const totalMonths = (today.getFullYear() - d.getFullYear()) * 12 + (today.getMonth() - d.getMonth());
-    ageText = totalMonths > 0 ? `${totalMonths} tháng` : 'Sơ sinh';
-  } else {
-    ageText = `${years} tuổi`;
-  }
-
-  return {
-    ageText,
-    dobFormatted,
-    displaySummary: `${ageText} (${dobFormatted})`,
-  };
-};
-
-
-

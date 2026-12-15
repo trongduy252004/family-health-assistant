@@ -1,5 +1,3 @@
-export type StandardRelationship = 'Ông' | 'Bà' | 'Bố' | 'Mẹ' | 'Con' | 'Cháu' | 'Chắt' | string;
-export const STANDARD_RELATIONSHIPS: StandardRelationship[] = ['Ông', 'Bà', 'Bố', 'Mẹ', 'Con', 'Cháu', 'Chắt'];
 
 export type UserRole = 'owner' | 'caregiver' | 'deputy' | 'monitored_member' | 'member';
 export type GlucoseState = 'fasting' | 'before_meal' | 'after_meal' | 'before_sleep' | 'random' | 'other';
@@ -385,12 +383,6 @@ export interface AIChatMessage {
   actions?: AIAgentAction[];
   /** Ảnh người dùng gửi kèm để AI tư vấn (chỉ giữ trong phiên chat hiện tại) */
   imageUri?: string;
-}
-
-export interface AIChatResponse {
-  answer: string;
-  intent?: string;
-  disclaimer?: string;
 }
 
 // Navigation Param Lists

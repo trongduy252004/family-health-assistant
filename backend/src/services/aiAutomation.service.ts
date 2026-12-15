@@ -90,8 +90,7 @@ export interface ParsedHealthLog {
 
 export const parseHealthLogFromAudioBase64 = async (
   audioBase64: string,
-  mimeType: string = 'audio/mp4',
-  memberId?: string
+  mimeType: string = 'audio/mp4'
 ): Promise<ParsedHealthLog> => {
   const cleanBase64 = audioBase64.replace(/^data:audio\/[a-zA-Z0-9+.-]+;base64,/, '');
 
@@ -142,7 +141,7 @@ export const parseHealthLogFromAudioBase64 = async (
       if (match) {
         const parsed = JSON.parse(match[0]);
         if (parsed.transcript && (!parsed.extractedVitals || Object.values(parsed.extractedVitals).every((v) => v === null))) {
-          const fallbackParsed = await parseHealthLogFromVoiceText(parsed.transcript, memberId);
+          const fallbackParsed = await parseHealthLogFromVoiceText(parsed.transcript);
           return { ...fallbackParsed, transcript: parsed.transcript };
         }
         return parsed;
@@ -175,10 +174,7 @@ export const parseHealthLogFromAudioBase64 = async (
   };
 };
 
-export const parseHealthLogFromVoiceText = async (
-  text: string,
-  memberId?: string
-): Promise<ParsedHealthLog> => {
+export const parseHealthLogFromVoiceText = async (text: string): Promise<ParsedHealthLog> => {
   const cleanText = text.trim();
 
   // 1. Ưu tiên Gemini AI nếu có API key

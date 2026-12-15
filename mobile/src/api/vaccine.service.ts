@@ -32,12 +32,6 @@ let cachedDiseaseInfo: VaccineDiseaseInfo[] | null = null;
 let cachedCatalog: any[] | null = null;
 const memberScheduleCache = new Map<string, { data: VaccineScheduleResponse; time: number }>();
 
-export const clearVaccineClientCache = () => {
-  cachedDiseaseInfo = null;
-  cachedCatalog = null;
-  memberScheduleCache.clear();
-};
-
 export const vaccineService = {
   async getDiseaseInfo(force = false): Promise<VaccineDiseaseInfo[]> {
     if (!force && cachedDiseaseInfo) {

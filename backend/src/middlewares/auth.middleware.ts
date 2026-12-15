@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -18,8 +19,7 @@ export const authenticateToken = (req: AuthRequest, res: Response, next: NextFun
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'family_health_secret_key_2026_jwt';
-    const decoded = jwt.verify(token, secret) as { userId: string; email?: string };
+    const decoded = jwt.verify(token, getJwtSecret()) as { userId: string; email?: string };
     req.user = decoded;
     next();
   } catch (error) {
