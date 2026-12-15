@@ -222,6 +222,12 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   const [ownedMedReminderIds, setOwnedMedReminderIds] = useState<string[]>([]);
   // Đang sửa giờ nhắc của thuốc nào trong bảng (null = ô thêm thuốc mới)
   const [editingMedRow, setEditingMedRow] = useState<number | null>(null);
+  const [editingMedDetail, setEditingMedDetail] = useState<{
+    row: number;
+    name: string;
+    totalQuantity: string;
+    usageInstructions: string;
+  } | null>(null);
   // Đang chọn tần suất / ngày kết thúc riêng cho thuốc nào (null = lịch nhắc chung của cả đơn)
   const [rowPickerTarget, setRowPickerTarget] = useState<number | null>(null);
   // Người dùng vừa chỉnh lịch nhắc chung thì áp dụng cho mọi thuốc trong đơn
@@ -424,6 +430,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           setMedications(normalizedMeds);
         } else {
           setMedications([]);
+          setEditingMedDetail(null);
         }
 
         // Nạp danh sách viện phí / chi phí y tế đã đính kèm hồ sơ
@@ -487,6 +494,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setPreliminaryDiagnosis(initialData.preliminaryDiagnosis || '');
         setDoctorConclusion(initialData.doctorConclusion || '');
         setMedications([]);
+        setEditingMedDetail(null);
         if (initialData.medicalFacility) setMedicalFacility(initialData.medicalFacility);
         if (initialData.reasonForVisit) setReasonForVisit(initialData.reasonForVisit);
         if (initialData.preliminaryDiagnosis) setPreliminaryDiagnosis(initialData.preliminaryDiagnosis);
@@ -535,6 +543,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setPreliminaryDiagnosis('');
         setDoctorConclusion('');
         setMedications([]);
+        setEditingMedDetail(null);
         setAttachments([]);
         setExpensesList([]);
         setExpAmount('');
@@ -974,6 +983,66 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     const next = [...medications];
     next.splice(index, 1);
     setMedications(next);
+    setEditingMedDetail(null);
+  };
+
+  // Sửa tên / số lượng / cách dùng của một thuốc đã có trong bảng (VD: AI quét đơn đọc sai)
+  const startEditMedDetail = (index: number) => {
+    const med = medications[index];
+    if (!med) return;
+    setEditingMedDetail({
+      row: index,
+      name: med.name || '',
+      totalQuantity: med.totalQuantity || '',
+      usageInstructions: med.usageInstructions || '',
+    });
+  };
+
+  const saveEditMedDetail = () => {
+    if (!editingMedDetail) return;
+    const { row } = editingMedDetail;
+    const med = medications[row];
+    if (!med) {
+      setEditingMedDetail(null);
+      return;
+    }
+    const name = editingMedDetail.name.trim();
+    const totalQuantity = editingMedDetail.totalQuantity.trim();
+    const usageInstructions = editingMedDetail.usageInstructions.trim();
+    if (!name) {
+      toast.showWarning('Vui lòng nhập tên thuốc.');
+      return;
+    }
+
+    const patch: Partial<MedicationItem> = { name, totalQuantity, usageInstructions };
+    const scheduleChanged =
+      totalQuantity !== (med.totalQuantity || '').trim() ||
+      usageInstructions !== (med.usageInstructions || '').trim();
+
+    // Cách dùng / số lượng đổi thì tính lại giờ nhắc và số ngày dùng như lúc quét đơn
+    if (scheduleChanged && usageInstructions) {
+      const schedule = deriveScheduleFromUsage(usageInstructions, totalQuantity);
+      patch.frequency = schedule.frequencyLabel;
+      patch.timing = schedule.timing;
+      patch.instructions = schedule.instructions;
+      patch.reminderTimes = schedule.reminderTimes;
+      if (schedule.days) {
+        const start = parseLocalDate(med.startDate) || new Date(examDateObj);
+        const endD = new Date(start);
+        endD.setDate(endD.getDate() + schedule.days - 1);
+        patch.hasEndDate = true;
+        patch.endDateDays = schedule.days;
+        patch.endDate = formatDateISO(endD);
+      }
+    }
+
+    updateMedRow(row, patch);
+    setEditingMedDetail(null);
+    toast.showSuccess(
+      scheduleChanged && usageInstructions
+        ? `Đã cập nhật thuốc ${name} và tính lại lịch nhắc theo cách dùng mới.`
+        : `Đã cập nhật thuốc ${name}.`
+    );
   };
 
   const handleScanPrescription = async (source: 'camera' | 'gallery') => {
@@ -1445,6 +1514,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       setPreliminaryDiagnosis('');
       setDoctorConclusion('');
       setMedications([]);
+      setEditingMedDetail(null);
       setAttachments([]);
       setExpensesList([]);
       setExpAmount('');
@@ -2074,10 +2144,19 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                 ) : null}
 
                 {medications.map((med, index) => (
-                  <View key={index} style={styles.medCard}>
-                    <View style={styles.medNameColumn}>
+                  <React.Fragment key={index}>
+                  <View style={styles.medCard}>
+                    <TouchableOpacity
+                      style={styles.medNameColumn}
+                      onPress={() => startEditMedDetail(index)}
+                      accessibilityLabel={`Sửa thông tin thuốc ${med.name}`}
+                      activeOpacity={0.7}
+                    >
                       <Text style={styles.medTitle}>{withIcons(med.name)}</Text>
-                    </View>
+                      <Text style={styles.medEditHint}>
+                        <AppIcon name="pencil-outline" /> Sửa
+                      </Text>
+                    </TouchableOpacity>
                     <View style={styles.medDosageColumn}>
                       {med.totalQuantity ? <Text style={styles.medSub}>SL: {med.totalQuantity}</Text> : null}
                       {med.usageInstructions ? <Text style={styles.medSub}>{med.usageInstructions}</Text> : null}
@@ -2175,6 +2254,61 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       <Text style={styles.removeText}>×</Text>
                     </TouchableOpacity>
                   </View>
+                  {editingMedDetail?.row === index ? (
+                    <View style={styles.medEditPanel}>
+                      <Text style={styles.medEditPanelTitle}>Sửa thông tin thuốc</Text>
+                      <Text style={styles.subLabel}>Tên thuốc</Text>
+                      <TextInput
+                        style={styles.textInputInline}
+                        value={editingMedDetail.name}
+                        onChangeText={(v) => setEditingMedDetail((d) => (d ? { ...d, name: v } : d))}
+                        placeholder="VD: Paracetamol 500mg"
+                        placeholderTextColor="#A0AEC0"
+                        accessibilityLabel="Tên thuốc"
+                      />
+                      <View style={{ height: 8 }} />
+                      <Text style={styles.subLabel}>Tổng số lượng</Text>
+                      <TextInput
+                        style={styles.textInputInline}
+                        value={editingMedDetail.totalQuantity}
+                        onChangeText={(v) => setEditingMedDetail((d) => (d ? { ...d, totalQuantity: v } : d))}
+                        placeholder="VD: 14 viên"
+                        placeholderTextColor="#A0AEC0"
+                        accessibilityLabel="Tổng số lượng"
+                      />
+                      <View style={{ height: 8 }} />
+                      <Text style={styles.subLabel}>Cách dùng</Text>
+                      <TextInput
+                        style={styles.textInputInline}
+                        value={editingMedDetail.usageInstructions}
+                        onChangeText={(v) => setEditingMedDetail((d) => (d ? { ...d, usageInstructions: v } : d))}
+                        placeholder="VD: Uống sáng 1 viên, tối 1 viên sau ăn"
+                        placeholderTextColor="#A0AEC0"
+                        multiline
+                        accessibilityLabel="Cách dùng"
+                      />
+                      <Text style={styles.medTimeHint}>
+                        Đổi cách dùng hoặc số lượng thì giờ nhắc và số ngày dùng sẽ được tính lại.
+                      </Text>
+                      <View style={styles.medEditActions}>
+                        <TouchableOpacity
+                          style={[styles.medEditBtn, styles.medEditBtnCancel]}
+                          onPress={() => setEditingMedDetail(null)}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.medEditBtnCancelText}>Huỷ</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.medEditBtn, styles.medEditBtnSave]}
+                          onPress={saveEditMedDetail}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={styles.medEditBtnSaveText}>Lưu thay đổi</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ) : null}
+                  </React.Fragment>
                 ))}
 
                 <View style={styles.addMedFormInline}>
@@ -3417,6 +3551,53 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#0F172A',
+  },
+  medEditHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#2563EB',
+    marginTop: 4,
+  },
+  medEditPanel: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 12,
+    padding: 12,
+    marginVertical: 8,
+  },
+  medEditPanelTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 8,
+  },
+  medEditActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    marginTop: 10,
+  },
+  medEditBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    marginLeft: 8,
+  },
+  medEditBtnCancel: {
+    backgroundColor: '#F1F5F9',
+  },
+  medEditBtnCancelText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#475569',
+  },
+  medEditBtnSave: {
+    backgroundColor: '#2563EB',
+  },
+  medEditBtnSaveText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   medReminderToggleBtn: {
     alignSelf: 'flex-start',
