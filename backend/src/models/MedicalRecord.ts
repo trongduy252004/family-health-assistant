@@ -128,6 +128,8 @@ const SELECT_RECORD_SQL = `
   FROM medical_records mr
   LEFT JOIN users u ON mr.recorded_by = u.id`;
 
+export type MedicalRecordDetail = ReturnType<typeof MedicalRecord.toDetailJSON>;
+
 /** Hồ sơ một lần khám chữa bệnh của thành viên gia đình (bảng medical_records). */
 export class MedicalRecord {
   protected id: string; // id UUID (khoá chính, tự sinh)
@@ -149,9 +151,6 @@ export class MedicalRecord {
   protected details: RecordDetails | null; // cột JSONB
   protected createdAt: Date | null;
   protected updatedAt: Date | null;
-  protected prescriptions: Prescription[]; // quan hệ hợp thành: đơn thuốc (prescriptions.medical_record_id)
-  protected labResults: LabResult[]; // quan hệ hợp thành: chỉ số xét nghiệm (lab_results.medical_record_id)
-  protected expenses: MedicalExpense[]; // khoản chi gắn với lần khám (medical_expenses.medical_record_id)
 
   constructor();
   constructor(
@@ -172,10 +171,7 @@ export class MedicalRecord {
     dischargeDate: DateString | null,
     details: RecordDetails | null,
     createdAt: Date | null,
-    updatedAt: Date | null,
-    prescriptions: Prescription[],
-    labResults: LabResult[],
-    expenses: MedicalExpense[]
+    updatedAt: Date | null
   );
   constructor(
     familyMember: FamilyMember | null = null,
@@ -195,10 +191,7 @@ export class MedicalRecord {
     dischargeDate: DateString | null = null,
     details: RecordDetails | null = null,
     createdAt: Date | null = null,
-    updatedAt: Date | null = null,
-    prescriptions: Prescription[] = [],
-    labResults: LabResult[] = [],
-    expenses: MedicalExpense[] = []
+    updatedAt: Date | null = null
   ) {
     this.id = '';
     this.familyMember = familyMember;
@@ -219,12 +212,9 @@ export class MedicalRecord {
     this.details = details;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
-    this.prescriptions = prescriptions;
-    this.labResults = labResults;
-    this.expenses = expenses;
   }
 
-  /** Ánh xạ một dòng của SELECT_RECORD_SQL (kèm đơn thuốc, chi phí, xét nghiệm đã gom) thành đối tượng. */
+  /** Ánh xạ một dòng của bảng medical_records (kèm tên người ghi) thành đối tượng. */
   static fromRow(row: DbRow): MedicalRecord {
     const record = new MedicalRecord(
       row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
@@ -244,10 +234,7 @@ export class MedicalRecord {
       row.discharge_date ?? null,
       row.details ?? null,
       row.created_at ?? null,
-      row.updated_at ?? null,
-      (row.prescriptions || []).map((p: DbRow) => Prescription.fromRow(p)),
-      (row.lab_results || []).map((l: DbRow) => LabResult.fromRow(l)),
-      (row.expenses || []).map((e: DbRow) => MedicalExpense.fromRow(e))
+      row.updated_at ?? null
     );
     record.id = row.id;
     return record;
@@ -294,18 +281,6 @@ export class MedicalRecord {
     return parseImages(this.documentImageUrl);
   }
 
-  getPrescriptions(): Prescription[] {
-    return this.prescriptions;
-  }
-
-  getExpenses(): MedicalExpense[] {
-    return this.expenses;
-  }
-
-  getLabResults(): LabResult[] {
-    return this.labResults;
-  }
-
   toJSON() {
     return {
       id: this.id,
@@ -326,11 +301,21 @@ export class MedicalRecord {
       admissionDate: this.admissionDate,
       dischargeDate: this.dischargeDate,
       details: this.details,
-      prescriptions: this.prescriptions,
-      expenses: this.expenses,
-      labResults: this.labResults,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
+    };
+  }
+
+  /**
+   * Dữ liệu trả về cho ứng dụng: bệnh án kèm đơn thuốc, chi phí và chỉ số xét nghiệm.
+   * Các bản ghi con không lưu trong lớp mà do SELECT_RECORD_SQL gom sẵn từ bảng con.
+   */
+  static toDetailJSON(row: DbRow) {
+    return {
+      ...MedicalRecord.fromRow(row).toJSON(),
+      prescriptions: ((row.prescriptions || []) as DbRow[]).map((p) => Prescription.toDetailJSON(p)),
+      expenses: ((row.expenses || []) as DbRow[]).map((e) => MedicalExpense.fromRow(e).toJSON()),
+      labResults: ((row.lab_results || []) as DbRow[]).map((l) => LabResult.fromRow(l).toJSON()),
     };
   }
 
@@ -365,16 +350,22 @@ export class MedicalRecord {
     return result.rows[0] ? MedicalRecord.fromRow(result.rows[0]) : null;
   }
 
-  static async findByMember(familyMemberId: string): Promise<MedicalRecord[]> {
+  /** Bệnh án kèm bản ghi con, dạng dữ liệu trả về cho ứng dụng. */
+  static async findDetailById(id: string): Promise<MedicalRecordDetail | null> {
+    const result = await pool.query(`${SELECT_RECORD_SQL} WHERE mr.id = $1`, [id]);
+    return result.rows[0] ? MedicalRecord.toDetailJSON(result.rows[0]) : null;
+  }
+
+  static async findByMember(familyMemberId: string): Promise<MedicalRecordDetail[]> {
     const result = await pool.query(
       `${SELECT_RECORD_SQL} WHERE mr.family_member_id = $1 ORDER BY mr.examination_date DESC, mr.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((r) => MedicalRecord.fromRow(r));
+    return result.rows.map((r) => MedicalRecord.toDetailJSON(r));
   }
 
   /** Tạo bệnh án kèm đơn thuốc, chi phí, chỉ số xét nghiệm, lịch tái khám và mũi tiêm (một giao dịch). */
-  static async create(input: MedicalRecordInput, recordedBy: string): Promise<MedicalRecord> {
+  static async create(input: MedicalRecordInput, recordedBy: string): Promise<MedicalRecordDetail> {
     return withTransaction(async (client) => {
       const details = normalizeDetails(input.details);
       const images = parseImages(input.documentImages);
@@ -407,11 +398,11 @@ export class MedicalRecord {
       const id: string = inserted.rows[0].id;
       await MedicalRecord.saveChildren(client, id, input, recordedBy, { labResults: true, prescription: true, expenses: true, extras: true });
       return id;
-    }).then((id) => MedicalRecord.findById(id) as Promise<MedicalRecord>);
+    }).then((id) => MedicalRecord.findDetailById(id) as Promise<MedicalRecordDetail>);
   }
 
   /** Cập nhật bệnh án. Trường nào không gửi lên thì giữ nguyên. */
-  static async update(id: string, input: MedicalRecordInput, updatedBy: string): Promise<MedicalRecord | null> {
+  static async update(id: string, input: MedicalRecordInput, updatedBy: string): Promise<MedicalRecordDetail | null> {
     const has = (key: keyof MedicalRecordInput) => input[key] !== undefined;
     return withTransaction(async (client) => {
       const details = normalizeDetails(input.details);
@@ -463,7 +454,7 @@ export class MedicalRecord {
         extras: ['followUpDate', 'details', 'recordType', 'examinationDate', 'medicalFacility'].some((k) => has(k as keyof MedicalRecordInput)),
       });
       return id;
-    }).then((recordId) => (recordId ? MedicalRecord.findById(recordId) : null));
+    }).then((recordId) => (recordId ? MedicalRecord.findDetailById(recordId) : null));
   }
 
   /** Xoá bệnh án cùng đơn thuốc; khoản chi được giữ lại trong thống kê nhưng gỡ liên kết. */

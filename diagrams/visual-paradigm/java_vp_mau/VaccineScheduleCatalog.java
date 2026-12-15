@@ -25,12 +25,11 @@ public class VaccineScheduleCatalog {
     protected boolean isDeprecated;
     protected LocalDateTime createdAt;
     protected LocalDateTime updatedAt;
-    protected List<VaccineDiseaseInfo> diseaseInfo;  // n - n
 
     public VaccineScheduleCatalog() {
     }
 
-    public VaccineScheduleCatalog(String templateKey, String planKey, String diseaseName, List<String> diseaseKeys, String vaccineLabel, int doseOrder, int doseCount, String doseName, int targetAgeMonths, int targetAgeDays, String targetAgeGroup, String route, int advanceAlertDays, int recurrenceMonths, boolean isActive, boolean isDeprecated, LocalDateTime createdAt, LocalDateTime updatedAt, List<VaccineDiseaseInfo> diseaseInfo) {
+    public VaccineScheduleCatalog(String templateKey, String planKey, String diseaseName, List<String> diseaseKeys, String vaccineLabel, int doseOrder, int doseCount, String doseName, int targetAgeMonths, int targetAgeDays, String targetAgeGroup, String route, int advanceAlertDays, int recurrenceMonths, boolean isActive, boolean isDeprecated, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.templateKey = templateKey;
         this.planKey = planKey;
         this.diseaseName = diseaseName;
@@ -49,6 +48,5 @@ public class VaccineScheduleCatalog {
         this.isDeprecated = isDeprecated;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
-        this.diseaseInfo = diseaseInfo;
     }
 }

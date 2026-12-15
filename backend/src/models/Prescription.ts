@@ -13,25 +13,22 @@ export class Prescription {
   protected medicalRecord: MedicalRecord | null; // medical_record_id → medical_records.id
   protected prescriptionName: string;
   protected createdAt: Date | null;
-  protected medications: Medication[]; // quan hệ hợp thành: thuốc thuộc đơn (medications.prescription_id)
 
   constructor();
-  constructor(medicalRecord: MedicalRecord | null, prescriptionName: string, createdAt: Date | null, medications: Medication[]);
-  constructor(medicalRecord: MedicalRecord | null = null, prescriptionName = '', createdAt: Date | null = null, medications: Medication[] = []) {
+  constructor(medicalRecord: MedicalRecord | null, prescriptionName: string, createdAt: Date | null);
+  constructor(medicalRecord: MedicalRecord | null = null, prescriptionName = '', createdAt: Date | null = null) {
     this.id = '';
     this.medicalRecord = medicalRecord;
     this.prescriptionName = prescriptionName;
     this.createdAt = createdAt;
-    this.medications = medications;
   }
 
-  /** Ánh xạ một dòng của bảng prescriptions (kèm mảng thuốc nếu câu truy vấn có gom) thành đối tượng. */
+  /** Ánh xạ một dòng của bảng prescriptions thành đối tượng. */
   static fromRow(row: DbRow): Prescription {
     const prescription = new Prescription(
       row.medical_record_id ? MedicalRecord.fromRow({ id: row.medical_record_id }) : null,
       row.prescription_name,
-      row.created_at ?? null,
-      (row.medications || []).map((m: DbRow) => Medication.fromRow(m))
+      row.created_at ?? null
     );
     prescription.id = row.id;
     return prescription;
@@ -45,31 +42,33 @@ export class Prescription {
     return this.medicalRecord;
   }
 
-  getMedications(): Medication[] {
-    return this.medications;
-  }
-
   toJSON() {
     return {
       id: this.id,
       medicalRecordId: this.medicalRecord?.getId(),
       prescriptionName: this.prescriptionName,
-      medications: this.medications,
       createdAt: this.createdAt,
     };
   }
 
+  /** Dữ liệu trả về cho ứng dụng: đơn thuốc kèm các thuốc thuộc đơn (row.medications do câu truy vấn gom từ bảng medications). */
+  static toDetailJSON(row: DbRow) {
+    return {
+      ...Prescription.fromRow(row).toJSON(),
+      medications: ((row.medications || []) as DbRow[]).map((m) => Medication.fromRow(m).toJSON()),
+    };
+  }
+
   /** Tạo đơn thuốc kèm danh sách thuốc cho bệnh án. */
-  static async create(db: Db, medicalRecordId: string, input: PrescriptionInput, defaultStartDate?: DateString): Promise<Prescription> {
+  static async create(db: Db, medicalRecordId: string, input: PrescriptionInput, defaultStartDate?: DateString): Promise<void> {
     const result = await db.query(
       `INSERT INTO prescriptions (medical_record_id, prescription_name) VALUES ($1, $2) RETURNING *`,
       [medicalRecordId, input.prescriptionName || 'Đơn thuốc điều trị']
     );
-    const prescription = Prescription.fromRow(result.rows[0]);
+    const prescriptionId: string = result.rows[0].id;
     for (const item of input.medications) {
-      prescription.medications.push(await Medication.create(db, prescription.id, item, defaultStartDate));
+      await Medication.create(db, prescriptionId, item, defaultStartDate);
     }
-    return prescription;
   }
 
   /** Xoá toàn bộ đơn thuốc (và thuốc) của bệnh án. */

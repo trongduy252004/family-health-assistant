@@ -1,5 +1,4 @@
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * Thông tin một bệnh có vắc-xin phòng, nguồn Bộ Y tế / VNVC (bảng vaccine_disease_info).
@@ -16,12 +15,11 @@ public class VaccineDiseaseInfo {
     protected String sourceUrl;
     protected String strainDetails;
     protected LocalDateTime updatedAt;
-    protected List<VaccineScheduleCatalog> catalogTemplates;  // n - n
 
     public VaccineDiseaseInfo() {
     }
 
-    public VaccineDiseaseInfo(String diseaseKey, String summary, String transmission, String concern, String causativeAgent, String recommendedAge, String vaccineScheduleDetail, String sourceUrl, String strainDetails, LocalDateTime updatedAt, List<VaccineScheduleCatalog> catalogTemplates) {
+    public VaccineDiseaseInfo(String diseaseKey, String summary, String transmission, String concern, String causativeAgent, String recommendedAge, String vaccineScheduleDetail, String sourceUrl, String strainDetails, LocalDateTime updatedAt) {
         this.diseaseKey = diseaseKey;
         this.summary = summary;
         this.transmission = transmission;
@@ -32,6 +30,5 @@ public class VaccineDiseaseInfo {
         this.sourceUrl = sourceUrl;
         this.strainDetails = strainDetails;
         this.updatedAt = updatedAt;
-        this.catalogTemplates = catalogTemplates;
     }
 }

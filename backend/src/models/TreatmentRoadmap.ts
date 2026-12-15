@@ -33,6 +33,8 @@ export type TreatmentRoadmapInput = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+export type TreatmentRoadmapDetail = ReturnType<typeof TreatmentRoadmap.toDetailJSON>;
+
 /**
  * Lộ trình điều trị dài ngày, có thể uống theo chu kỳ uống / nghỉ (bảng treatment_roadmaps).
  * Trạng thái chu kỳ hôm nay và phần trăm tiến độ không lưu trong CSDL: được tính khi gửi cho ứng dụng.
@@ -51,7 +53,6 @@ export class TreatmentRoadmap {
   protected notes: string | null;
   protected createdAt: Date | null;
   protected updatedAt: Date | null;
-  protected medications: TreatmentMedication[]; // quan hệ hợp thành: thuốc của lộ trình (treatment_medications.roadmap_id)
 
   constructor();
   constructor(
@@ -66,8 +67,7 @@ export class TreatmentRoadmap {
     status: RoadmapStatus,
     notes: string | null,
     createdAt: Date | null,
-    updatedAt: Date | null,
-    medications: TreatmentMedication[]
+    updatedAt: Date | null
   );
   constructor(
     familyMember: FamilyMember | null = null,
@@ -81,8 +81,7 @@ export class TreatmentRoadmap {
     status: RoadmapStatus = 'active',
     notes: string | null = null,
     createdAt: Date | null = null,
-    updatedAt: Date | null = null,
-    medications: TreatmentMedication[] = []
+    updatedAt: Date | null = null
   ) {
     this.id = '';
     this.familyMember = familyMember;
@@ -97,10 +96,9 @@ export class TreatmentRoadmap {
     this.notes = notes;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
-    this.medications = medications;
   }
 
-  /** Ánh xạ một dòng của bảng treatment_roadmaps (kèm tên người tạo và mảng thuốc nếu có) thành đối tượng. */
+  /** Ánh xạ một dòng của bảng treatment_roadmaps (kèm tên người tạo nếu có) thành đối tượng. */
   static fromRow(row: DbRow): TreatmentRoadmap {
     const roadmap = new TreatmentRoadmap(
       row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
@@ -114,8 +112,7 @@ export class TreatmentRoadmap {
       row.status,
       row.notes ?? null,
       row.created_at ?? null,
-      row.updated_at ?? null,
-      (row.medications || []).map((m: DbRow) => TreatmentMedication.fromRow(m))
+      row.updated_at ?? null
     );
     roadmap.id = row.id;
     return roadmap;
@@ -137,10 +134,6 @@ export class TreatmentRoadmap {
     return this.creator;
   }
 
-  getMedications(): TreatmentMedication[] {
-    return this.medications;
-  }
-
   toJSON() {
     const now = new Date();
     return {
@@ -158,9 +151,16 @@ export class TreatmentRoadmap {
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
       creatorName: this.creator?.getFullName() ?? null,
-      medications: this.medications,
       cycleStatus: this.computeCycleStatus(now),
       progressPercent: this.computeProgress(now),
+    };
+  }
+
+  /** Dữ liệu trả về cho ứng dụng: lộ trình kèm các thuốc của lộ trình (lấy từ bảng treatment_medications). */
+  static toDetailJSON(row: DbRow, medications: TreatmentMedication[] = ((row.medications || []) as DbRow[]).map((m) => TreatmentMedication.fromRow(m))) {
+    return {
+      ...TreatmentRoadmap.fromRow(row).toJSON(),
+      medications: medications.map((m) => m.toJSON()),
     };
   }
 
@@ -226,7 +226,7 @@ export class TreatmentRoadmap {
   }
 
   /** Lộ trình của một thành viên kèm thuốc (mới nhất trước). */
-  static async findByMember(familyMemberId: string): Promise<TreatmentRoadmap[]> {
+  static async findByMember(familyMemberId: string): Promise<TreatmentRoadmapDetail[]> {
     const result = await pool.query(
       `SELECT tr.*, u.full_name AS creator_name,
          COALESCE((SELECT json_agg(tm.* ORDER BY tm.created_at) FROM treatment_medications tm WHERE tm.roadmap_id = tr.id), '[]'::json) AS medications
@@ -236,14 +236,14 @@ export class TreatmentRoadmap {
        ORDER BY tr.start_date DESC, tr.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((row) => TreatmentRoadmap.fromRow(row));
+    return result.rows.map((row) => TreatmentRoadmap.toDetailJSON(row));
   }
 
   /** Tạo cùng một lộ trình (kèm thuốc) cho từng thành viên trong danh sách. */
-  static async createForMembers(memberIds: string[], input: TreatmentRoadmapInput, createdBy: string): Promise<TreatmentRoadmap[]> {
+  static async createForMembers(memberIds: string[], input: TreatmentRoadmapInput, createdBy: string): Promise<TreatmentRoadmapDetail[]> {
     const medications = (input.medications || []).filter((m) => m?.name);
     return withTransaction(async (client) => {
-      const created: TreatmentRoadmap[] = [];
+      const created: TreatmentRoadmapDetail[] = [];
       for (const memberId of memberIds) {
         const result = await client.query(
           `INSERT INTO treatment_roadmaps (family_member_id, created_by, title, diagnosis, start_date, end_date, cycle_days_on, cycle_days_off, status, notes)
@@ -262,15 +262,13 @@ export class TreatmentRoadmap {
         );
         const meds: TreatmentMedication[] = [];
         for (const med of medications) meds.push(await TreatmentMedication.create(client, result.rows[0].id, med));
-        const roadmap = TreatmentRoadmap.fromRow(result.rows[0]);
-        roadmap.medications = meds;
-        created.push(roadmap);
+        created.push(TreatmentRoadmap.toDetailJSON(result.rows[0], meds));
       }
       return created;
     });
   }
 
-  static async update(id: string, input: Partial<TreatmentRoadmapInput>): Promise<TreatmentRoadmap | null> {
+  static async update(id: string, input: Partial<TreatmentRoadmapInput>): Promise<TreatmentRoadmapDetail | null> {
     const optionalInt = (value: unknown) => (value === undefined || value === null || value === '' ? null : Number(value));
     const result = await pool.query(
       `UPDATE treatment_roadmaps SET
@@ -291,7 +289,7 @@ export class TreatmentRoadmap {
         id,
       ]
     );
-    return result.rows[0] ? TreatmentRoadmap.fromRow(result.rows[0]) : null;
+    return result.rows[0] ? TreatmentRoadmap.toDetailJSON(result.rows[0]) : null;
   }
 
   static async delete(id: string): Promise<void> {

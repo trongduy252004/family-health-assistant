@@ -2,6 +2,8 @@ import { pool } from '../config/db';
 import { DbRow } from './base';
 import { VaccineDiseaseInfo } from './VaccineDiseaseInfo';
 
+export type VaccineScheduleCatalogDetail = ReturnType<typeof VaccineScheduleCatalog.toDetailJSON>;
+
 /**
  * Một mốc tiêm trong lịch tiêm chủng chuẩn, Thông tư 52/2025/TT-BYT và vắc-xin dịch vụ (bảng vaccine_schedule_catalog).
  * Quan hệ n - n với VaccineDiseaseInfo qua bảng nối vaccine_schedule_catalog_diseases.
@@ -26,7 +28,6 @@ export class VaccineScheduleCatalog {
   protected isDeprecated: boolean;
   protected createdAt: Date | null;
   protected updatedAt: Date | null;
-  protected diseaseInfo: VaccineDiseaseInfo[]; // n - n qua vaccine_schedule_catalog_diseases
 
   constructor();
   constructor(
@@ -47,8 +48,7 @@ export class VaccineScheduleCatalog {
     isActive: boolean,
     isDeprecated: boolean,
     createdAt: Date | null,
-    updatedAt: Date | null,
-    diseaseInfo: VaccineDiseaseInfo[]
+    updatedAt: Date | null
   );
   constructor(
     templateKey: string | null = null,
@@ -68,8 +68,7 @@ export class VaccineScheduleCatalog {
     isActive = true,
     isDeprecated = false,
     createdAt: Date | null = null,
-    updatedAt: Date | null = null,
-    diseaseInfo: VaccineDiseaseInfo[] = []
+    updatedAt: Date | null = null
   ) {
     this.id = '';
     this.templateKey = templateKey;
@@ -90,7 +89,6 @@ export class VaccineScheduleCatalog {
     this.isDeprecated = isDeprecated;
     this.createdAt = createdAt;
     this.updatedAt = updatedAt;
-    this.diseaseInfo = diseaseInfo;
   }
 
   /** Ánh xạ một dòng của bảng vaccine_schedule_catalog (kèm thông tin bệnh gom từ bảng nối) thành đối tượng. */
@@ -114,7 +112,6 @@ export class VaccineScheduleCatalog {
       Boolean(row.is_deprecated),
       row.created_at ?? null,
       row.updated_at ?? null,
-      (row.disease_info || []).map((d: DbRow) => VaccineDiseaseInfo.fromRow(d))
     );
     template.id = row.id;
     return template;
@@ -148,10 +145,6 @@ export class VaccineScheduleCatalog {
     return this.recurrenceMonths;
   }
 
-  getDiseaseInfo(): VaccineDiseaseInfo[] {
-    return this.diseaseInfo;
-  }
-
   toJSON() {
     return {
       id: this.id,
@@ -173,15 +166,23 @@ export class VaccineScheduleCatalog {
       isDeprecated: this.isDeprecated,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
-      diseaseInfo: this.diseaseInfo,
     };
   }
 
+  /** Dữ liệu trả về cho ứng dụng: mốc tiêm kèm thông tin các bệnh được phòng (row.disease_info gom qua bảng nối n - n). */
+  static toDetailJSON(row: DbRow) {
+    return {
+      ...VaccineScheduleCatalog.fromRow(row).toJSON(),
+      diseaseInfo: ((row.disease_info || []) as DbRow[]).map((d) => VaccineDiseaseInfo.toDetailJSON(d)),
+    };
+  }
+
+  private static cacheRows: DbRow[] | null = null;
   private static cache: VaccineScheduleCatalog[] | null = null;
 
-  /** Toàn bộ mốc tiêm còn dùng, kèm thông tin bệnh (dữ liệu tĩnh, lưu đệm trong bộ nhớ). */
-  static async findAll(): Promise<VaccineScheduleCatalog[]> {
-    if (VaccineScheduleCatalog.cache) return VaccineScheduleCatalog.cache;
+  /** Đọc (một lần) mọi mốc tiêm còn dùng kèm thông tin bệnh; dữ liệu tĩnh nên lưu đệm trong bộ nhớ. */
+  private static async loadRows(): Promise<DbRow[]> {
+    if (VaccineScheduleCatalog.cacheRows) return VaccineScheduleCatalog.cacheRows;
     const result = await pool.query(
       `SELECT c.*,
          COALESCE((SELECT json_agg(i.* ORDER BY i.disease_key)
@@ -191,8 +192,19 @@ export class VaccineScheduleCatalog {
        WHERE c.is_deprecated = FALSE
        ORDER BY c.target_age_months, c.target_age_days, c.disease_name, c.dose_order`
     );
-    VaccineScheduleCatalog.cache = result.rows.map((row) => VaccineScheduleCatalog.fromRow(row));
+    VaccineScheduleCatalog.cacheRows = result.rows;
+    return result.rows;
+  }
+
+  /** Toàn bộ mốc tiêm còn dùng. */
+  static async findAll(): Promise<VaccineScheduleCatalog[]> {
+    if (!VaccineScheduleCatalog.cache) VaccineScheduleCatalog.cache = (await VaccineScheduleCatalog.loadRows()).map((row) => VaccineScheduleCatalog.fromRow(row));
     return VaccineScheduleCatalog.cache;
+  }
+
+  /** Toàn bộ mốc tiêm còn dùng kèm thông tin bệnh, dạng dữ liệu trả về cho ứng dụng. */
+  static async findAllDetails(): Promise<VaccineScheduleCatalogDetail[]> {
+    return (await VaccineScheduleCatalog.loadRows()).map((row) => VaccineScheduleCatalog.toDetailJSON(row));
   }
 
   /** Các mốc đang áp dụng, dùng để sinh lịch tiêm cho một người. */

@@ -44,6 +44,8 @@ const parseCustomDays = (days: unknown): number[] | null => {
 const buildNotes = (notes?: string | null, customTypeLabel?: string): string | null =>
   (customTypeLabel ? `[Loại: ${customTypeLabel}] ${notes || ''}` : notes || '').trim() || null;
 
+export type ReminderDetail = ReturnType<typeof Reminder.toDetailJSON>;
+
 /** Lịch nhắc: uống thuốc, tái khám, tiêm chủng, đo chỉ số... (bảng reminders). */
 export class Reminder {
   protected id: string; // id UUID (khoá chính, tự sinh)
@@ -60,7 +62,6 @@ export class Reminder {
   protected endDate: DateString | null;
   protected isActive: boolean;
   protected createdAt: Date | null;
-  protected recentLogs: ReminderLog[]; // quan hệ hợp thành: nhật ký xác nhận (reminder_logs.reminder_id)
 
   constructor();
   constructor(
@@ -76,8 +77,7 @@ export class Reminder {
     startDate: DateString | null,
     endDate: DateString | null,
     isActive: boolean,
-    createdAt: Date | null,
-    recentLogs: ReminderLog[]
+    createdAt: Date | null
   );
   constructor(
     familyMember: FamilyMember | null = null,
@@ -92,8 +92,7 @@ export class Reminder {
     startDate: DateString | null = null,
     endDate: DateString | null = null,
     isActive = true,
-    createdAt: Date | null = null,
-    recentLogs: ReminderLog[] = []
+    createdAt: Date | null = null
   ) {
     this.id = '';
     this.familyMember = familyMember;
@@ -109,10 +108,9 @@ export class Reminder {
     this.endDate = endDate;
     this.isActive = isActive;
     this.createdAt = createdAt;
-    this.recentLogs = recentLogs;
   }
 
-  /** Ánh xạ một dòng của bảng reminders (kèm tên người tạo và nhật ký nếu câu truy vấn có gom) thành đối tượng. */
+  /** Ánh xạ một dòng của bảng reminders (kèm tên người tạo nếu có) thành đối tượng. */
   static fromRow(row: DbRow): Reminder {
     const reminder = new Reminder(
       row.family_member_id ? FamilyMember.fromRow({ id: row.family_member_id }) : null,
@@ -127,8 +125,7 @@ export class Reminder {
       toDateString(row.start_date),
       toDateString(row.end_date),
       row.is_active !== false,
-      row.created_at ?? null,
-      (row.recent_logs || []).map((log: DbRow) => ReminderLog.fromRow(log))
+      row.created_at ?? null
     );
     reminder.id = row.id;
     return reminder;
@@ -154,10 +151,6 @@ export class Reminder {
     return this.medicalRecord;
   }
 
-  getRecentLogs(): ReminderLog[] {
-    return this.recentLogs;
-  }
-
   toJSON() {
     return {
       id: this.id,
@@ -175,7 +168,14 @@ export class Reminder {
       isActive: this.isActive,
       createdAt: this.createdAt,
       creatorName: this.creator?.getFullName() ?? null,
-      recentLogs: this.recentLogs,
+    };
+  }
+
+  /** Dữ liệu trả về cho ứng dụng: lịch nhắc kèm nhật ký xác nhận (row.recent_logs do câu truy vấn gom từ bảng reminder_logs). */
+  static toDetailJSON(row: DbRow) {
+    return {
+      ...Reminder.fromRow(row).toJSON(),
+      recentLogs: ((row.recent_logs || []) as DbRow[]).map((log) => ReminderLog.fromRow(log).toJSON()),
     };
   }
 
@@ -213,7 +213,7 @@ export class Reminder {
   }
 
   /** Lịch nhắc đang bật của một thành viên, kèm nhật ký xác nhận. */
-  static async findByMember(familyMemberId: string): Promise<Reminder[]> {
+  static async findByMember(familyMemberId: string): Promise<ReminderDetail[]> {
     const result = await pool.query(
       `SELECT r.*, u.full_name AS creator_name,
          COALESCE(json_agg(rl.* ORDER BY rl.action_time DESC, rl.scheduled_time DESC) FILTER (WHERE rl.id IS NOT NULL), '[]'::json) AS recent_logs
@@ -225,10 +225,10 @@ export class Reminder {
        ORDER BY r.created_at DESC`,
       [familyMemberId]
     );
-    return result.rows.map((row) => Reminder.fromRow(row));
+    return result.rows.map((row) => Reminder.toDetailJSON(row));
   }
 
-  static async create(input: ReminderInput, createdBy: string, schedule: { start: DateString | null; end: DateString | null; days: number[] | null }): Promise<Reminder> {
+  static async create(input: ReminderInput, createdBy: string, schedule: { start: DateString | null; end: DateString | null; days: number[] | null }): Promise<ReminderDetail> {
     const result = await pool.query(
       `INSERT INTO reminders (family_member_id, created_by, reminder_type, title, notes, frequency_type, reminder_times,
          start_date, end_date, custom_days, medical_record_id)
@@ -247,7 +247,7 @@ export class Reminder {
         input.medicalRecordId || null,
       ]
     );
-    return Reminder.fromRow(result.rows[0]);
+    return Reminder.toDetailJSON(result.rows[0]);
   }
 
   /**
@@ -258,7 +258,7 @@ export class Reminder {
     id: string,
     input: Partial<ReminderInput>,
     schedule: { start: DateString | null; end: DateString | null; days: number[] | null }
-  ): Promise<Reminder | null> {
+  ): Promise<ReminderDetail | null> {
     const freq = input.frequencyType ?? null;
     const clearEnd = Boolean((freq && freq !== 'none' && !input.endDate) || (input.endDate === null && freq !== 'none'));
     const result = await pool.query(
@@ -294,7 +294,7 @@ export class Reminder {
         id,
       ]
     );
-    return result.rows[0] ? Reminder.fromRow(result.rows[0]) : null;
+    return result.rows[0] ? Reminder.toDetailJSON(result.rows[0]) : null;
   }
 
   static async delete(id: string): Promise<void> {

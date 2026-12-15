@@ -1,6 +1,5 @@
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * Hồ sơ một lần khám chữa bệnh của thành viên gia đình (bảng medical_records).
@@ -26,14 +25,11 @@ public class MedicalRecord {
     protected String details;  // cột JSONB
     protected LocalDateTime createdAt;
     protected LocalDateTime updatedAt;
-    protected List<Prescription> prescriptions;  // hợp thành
-    protected List<LabResult> labResults;  // hợp thành
-    protected List<MedicalExpense> expenses;  // kết tập
 
     public MedicalRecord() {
     }
 
-    public MedicalRecord(FamilyMember familyMember, User recorder, String medicalFacility, String recordType, String reasonForVisit, String preliminaryDiagnosis, String doctorConclusion, String documentImageUrl, LocalDate examinationDate, String department, String doctorName, String icdCode, LocalDate followUpDate, LocalDate admissionDate, LocalDate dischargeDate, String details, LocalDateTime createdAt, LocalDateTime updatedAt, List<Prescription> prescriptions, List<LabResult> labResults, List<MedicalExpense> expenses) {
+    public MedicalRecord(FamilyMember familyMember, User recorder, String medicalFacility, String recordType, String reasonForVisit, String preliminaryDiagnosis, String doctorConclusion, String documentImageUrl, LocalDate examinationDate, String department, String doctorName, String icdCode, LocalDate followUpDate, LocalDate admissionDate, LocalDate dischargeDate, String details, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.familyMember = familyMember;
         this.recorder = recorder;
         this.medicalFacility = medicalFacility;
@@ -52,8 +48,5 @@ public class MedicalRecord {
         this.details = details;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
-        this.prescriptions = prescriptions;
-        this.labResults = labResults;
-        this.expenses = expenses;
     }
 }

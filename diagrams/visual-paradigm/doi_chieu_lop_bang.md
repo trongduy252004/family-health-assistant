@@ -4,7 +4,7 @@ Sinh tự động từ `backend/src/models/*.ts` và lược đồ PostgreSQL đ
 mỗi thuộc tính ứng đúng 1 cột, cột nào cũng có thuộc tính, mọi khoá ngoại là thuộc tính đối tượng, constructor đầy đủ nhận mọi thuộc tính trừ `id`.
 
 Quy ước (theo mẫu của cô): thuộc tính `#` (protected); khoá ngoại → thuộc tính đối tượng (vd. `# familyMember: FamilyMember`);
-mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất cả thuộc tính trừ id)`; danh sách `List<…>` chỉ giữ cho quan hệ hợp thành / n‑n mà ứng dụng thật sự dùng.
+mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất cả thuộc tính trừ id)`; phía "1" của quan hệ **không có** thuộc tính `List<…>` (bản ghi con được nạp từ bảng con khi trả dữ liệu, qua hàm tĩnh `toDetailJSON`).
 
 ## AIConversation ↔ `ai_conversations`
 
@@ -99,9 +99,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # details | String | details | JSONB |  |
 | # createdAt | LocalDateTime | created_at | TIMESTAMPTZ |  |
 | # updatedAt | LocalDateTime | updated_at | TIMESTAMPTZ |  |
-| # prescriptions | List&lt;Prescription&gt; | — | — | hợp thành (không có cột, nạp từ bảng con) |
-| # labResults | List&lt;LabResult&gt; | — | — | hợp thành (không có cột, nạp từ bảng con) |
-| # expenses | List&lt;MedicalExpense&gt; | — | — | kết tập (không có cột, nạp từ bảng con) |
 
 ## Medication ↔ `medications`
 
@@ -139,7 +136,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # medicalRecord | MedicalRecord | medical_record_id | UUID | FK → medical_records, NOT NULL |
 | # prescriptionName | String | prescription_name | VARCHAR(150) |  |
 | # createdAt | LocalDateTime | created_at | TIMESTAMPTZ |  |
-| # medications | List&lt;Medication&gt; | — | — | hợp thành (không có cột, nạp từ bảng con) |
 
 ## Reminder ↔ `reminders`
 
@@ -159,7 +155,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # endDate | LocalDate | end_date | DATE |  |
 | # isActive | boolean | is_active | BOOLEAN |  |
 | # createdAt | LocalDateTime | created_at | TIMESTAMPTZ |  |
-| # recentLogs | List&lt;ReminderLog&gt; | — | — | hợp thành (không có cột, nạp từ bảng con) |
 
 ## ReminderLog ↔ `reminder_logs`
 
@@ -213,7 +208,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # notes | String | notes | TEXT |  |
 | # createdAt | LocalDateTime | created_at | TIMESTAMPTZ |  |
 | # updatedAt | LocalDateTime | updated_at | TIMESTAMPTZ |  |
-| # medications | List&lt;TreatmentMedication&gt; | — | — | hợp thành (không có cột, nạp từ bảng con) |
 
 ## User ↔ `users`
 
@@ -256,7 +250,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # sourceUrl | String | source_url | TEXT |  |
 | # strainDetails | String | strain_details | TEXT |  |
 | # updatedAt | LocalDateTime | updated_at | TIMESTAMPTZ |  |
-| # catalogTemplates | List&lt;VaccineScheduleCatalog&gt; | — | — | n‑n qua `vaccine_schedule_catalog_diseases` (không có cột, nạp từ bảng con) |
 
 ## VaccineSchedule ↔ `vaccine_schedules`
 
@@ -306,7 +299,6 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 | # isDeprecated | boolean | is_deprecated | BOOLEAN | NOT NULL |
 | # createdAt | LocalDateTime | created_at | TIMESTAMPTZ |  |
 | # updatedAt | LocalDateTime | updated_at | TIMESTAMPTZ |  |
-| # diseaseInfo | List&lt;VaccineDiseaseInfo&gt; | — | — | n‑n qua `vaccine_schedule_catalog_diseases` (không có cột, nạp từ bảng con) |
 
 ## VitalSign ↔ `vital_signs`
 
@@ -333,7 +325,7 @@ mỗi lớp có 2 phương thức khởi tạo `+ Lớp()` và `+ Lớp(tất c�
 
 ## Bảng nối n‑n `vaccine_schedule_catalog_diseases`
 
-Không có lớp riêng: là quan hệ n‑n giữa `VaccineScheduleCatalog.diseaseInfo` và `VaccineDiseaseInfo.catalogTemplates`.
+Không có lớp riêng và không có thuộc tính trong lớp: là quan hệ n‑n (0..* — 0..*) giữa `VaccineScheduleCatalog` và `VaccineDiseaseInfo`.
 
 | Cột | Kiểu | Ghi chú |
 |---|---|---|

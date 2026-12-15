@@ -33,7 +33,7 @@ export const getMemberMedicalRecords = async (req: AuthRequest, res: Response): 
 // 3. Chi tiết một hồ sơ khám bệnh
 export const getMedicalRecordDetail = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const medicalRecord = await MedicalRecord.findById(req.params.id as string);
+    const medicalRecord = await MedicalRecord.findDetailById(req.params.id as string);
     if (!medicalRecord) {
       res.status(404).json({ message: 'Không tìm thấy hồ sơ khám bệnh.' });
       return;

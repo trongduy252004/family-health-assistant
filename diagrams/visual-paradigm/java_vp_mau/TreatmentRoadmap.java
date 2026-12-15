@@ -1,6 +1,5 @@
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * Lộ trình điều trị dài ngày, có thể uống theo chu kỳ uống / nghỉ (bảng treatment_roadmaps).
@@ -20,12 +19,11 @@ public class TreatmentRoadmap {
     protected String notes;
     protected LocalDateTime createdAt;
     protected LocalDateTime updatedAt;
-    protected List<TreatmentMedication> medications;  // hợp thành
 
     public TreatmentRoadmap() {
     }
 
-    public TreatmentRoadmap(FamilyMember familyMember, User creator, String title, String diagnosis, LocalDate startDate, LocalDate endDate, int cycleDaysOn, int cycleDaysOff, String status, String notes, LocalDateTime createdAt, LocalDateTime updatedAt, List<TreatmentMedication> medications) {
+    public TreatmentRoadmap(FamilyMember familyMember, User creator, String title, String diagnosis, LocalDate startDate, LocalDate endDate, int cycleDaysOn, int cycleDaysOff, String status, String notes, LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.familyMember = familyMember;
         this.creator = creator;
         this.title = title;
@@ -38,6 +36,5 @@ public class TreatmentRoadmap {
         this.notes = notes;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
-        this.medications = medications;
     }
 }

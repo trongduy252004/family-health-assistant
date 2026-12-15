@@ -204,7 +204,7 @@ export const updateVaccineTracking = async (req: AuthRequest, res: Response): Pr
 // 8. Thông tin các bệnh có vắc-xin phòng
 export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
-    res.status(200).json({ diseases: await VaccineDiseaseInfo.findAll() });
+    res.status(200).json({ diseases: await VaccineDiseaseInfo.findAllDetails() });
   } catch (error) {
     serverError(res, 'Không thể tải thông tin bệnh.', error);
   }
@@ -213,7 +213,7 @@ export const getVaccineDiseaseInfo = async (_req: AuthRequest, res: Response): P
 // 9. Danh mục mốc tiêm chuẩn
 export const getVaccineScheduleCatalog = async (_req: AuthRequest, res: Response): Promise<void> => {
   try {
-    res.status(200).json({ templates: await VaccineScheduleCatalog.findAll() });
+    res.status(200).json({ templates: await VaccineScheduleCatalog.findAllDetails() });
   } catch (error) {
     serverError(res, 'Không thể tải danh mục lịch tiêm chuẩn.', error);
   }

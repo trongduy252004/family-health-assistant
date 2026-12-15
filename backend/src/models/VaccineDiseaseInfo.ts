@@ -2,10 +2,12 @@ import { pool } from '../config/db';
 import { DbRow } from './base';
 import { VaccineScheduleCatalog } from './VaccineScheduleCatalog';
 
+export type VaccineDiseaseInfoDetail = ReturnType<typeof VaccineDiseaseInfo.toDetailJSON>;
+
 /**
  * Thông tin một bệnh có vắc-xin phòng, nguồn Bộ Y tế / VNVC (bảng vaccine_disease_info).
  * Quan hệ n - n với VaccineScheduleCatalog qua bảng nối vaccine_schedule_catalog_diseases,
- * nên không có cột khoá ngoại; danh sách catalogTemplates được nạp từ bảng nối.
+ * nên không có cột khoá ngoại; các mốc tiêm liên quan được nạp từ bảng nối khi trả dữ liệu.
  */
 export class VaccineDiseaseInfo {
   protected diseaseKey: string; // disease_key (khoá chính)
@@ -18,7 +20,6 @@ export class VaccineDiseaseInfo {
   protected sourceUrl: string | null;
   protected strainDetails: string | null;
   protected updatedAt: Date | null;
-  protected catalogTemplates: VaccineScheduleCatalog[]; // n - n qua vaccine_schedule_catalog_diseases
 
   constructor();
   constructor(
@@ -31,8 +32,7 @@ export class VaccineDiseaseInfo {
     vaccineScheduleDetail: string | null,
     sourceUrl: string | null,
     strainDetails: string | null,
-    updatedAt: Date | null,
-    catalogTemplates: VaccineScheduleCatalog[]
+    updatedAt: Date | null
   );
   constructor(
     diseaseKey = '',
@@ -44,8 +44,7 @@ export class VaccineDiseaseInfo {
     vaccineScheduleDetail: string | null = null,
     sourceUrl: string | null = null,
     strainDetails: string | null = null,
-    updatedAt: Date | null = null,
-    catalogTemplates: VaccineScheduleCatalog[] = []
+    updatedAt: Date | null = null
   ) {
     this.diseaseKey = diseaseKey;
     this.summary = summary;
@@ -57,10 +56,9 @@ export class VaccineDiseaseInfo {
     this.sourceUrl = sourceUrl;
     this.strainDetails = strainDetails;
     this.updatedAt = updatedAt;
-    this.catalogTemplates = catalogTemplates;
   }
 
-  /** Ánh xạ một dòng của bảng vaccine_disease_info (kèm các mốc tiêm gom từ bảng nối) thành đối tượng. */
+  /** Ánh xạ một dòng của bảng vaccine_disease_info thành đối tượng. */
   static fromRow(row: DbRow): VaccineDiseaseInfo {
     return new VaccineDiseaseInfo(
       row.disease_key,
@@ -72,17 +70,12 @@ export class VaccineDiseaseInfo {
       row.vaccine_schedule_detail ?? null,
       row.source_url ?? null,
       row.strain_details ?? null,
-      row.updated_at ?? null,
-      (row.catalog_templates || []).map((t: DbRow) => VaccineScheduleCatalog.fromRow(t))
+      row.updated_at ?? null
     );
   }
 
   getDiseaseKey(): string {
     return this.diseaseKey;
-  }
-
-  getCatalogTemplates(): VaccineScheduleCatalog[] {
-    return this.catalogTemplates;
   }
 
   toJSON() {
@@ -97,15 +90,22 @@ export class VaccineDiseaseInfo {
       strainDetails: this.strainDetails,
       sourceUrl: this.sourceUrl,
       updatedAt: this.updatedAt,
-      catalogTemplates: this.catalogTemplates,
     };
   }
 
-  private static cache: VaccineDiseaseInfo[] | null = null;
+  /** Dữ liệu trả về cho ứng dụng: bệnh kèm các mốc tiêm phòng bệnh đó (row.catalog_templates gom qua bảng nối n - n). */
+  static toDetailJSON(row: DbRow): object {
+    return {
+      ...VaccineDiseaseInfo.fromRow(row).toJSON(),
+      catalogTemplates: ((row.catalog_templates || []) as DbRow[]).map((t) => VaccineScheduleCatalog.toDetailJSON(t)),
+    };
+  }
 
-  /** Mọi bệnh kèm các mốc tiêm chuẩn phòng bệnh đó (dữ liệu tĩnh, lưu đệm trong bộ nhớ). */
-  static async findAll(): Promise<VaccineDiseaseInfo[]> {
-    if (VaccineDiseaseInfo.cache) return VaccineDiseaseInfo.cache;
+  private static cacheRows: DbRow[] | null = null;
+
+  /** Mọi bệnh kèm các mốc tiêm chuẩn phòng bệnh đó, dạng dữ liệu trả về (dữ liệu tĩnh, lưu đệm trong bộ nhớ). */
+  static async findAllDetails(): Promise<VaccineDiseaseInfoDetail[]> {
+    if (VaccineDiseaseInfo.cacheRows) return VaccineDiseaseInfo.cacheRows.map((row) => VaccineDiseaseInfo.toDetailJSON(row));
     const result = await pool.query(
       `SELECT i.*,
          COALESCE((SELECT json_agg(c.* ORDER BY c.plan_key, c.dose_order)
@@ -113,7 +113,7 @@ export class VaccineDiseaseInfo {
                    WHERE cd.disease_key = i.disease_key AND c.is_deprecated = FALSE), '[]'::json) AS catalog_templates
        FROM vaccine_disease_info i ORDER BY i.disease_key`
     );
-    VaccineDiseaseInfo.cache = result.rows.map((row) => VaccineDiseaseInfo.fromRow(row));
-    return VaccineDiseaseInfo.cache;
+    VaccineDiseaseInfo.cacheRows = result.rows;
+    return result.rows.map((row) => VaccineDiseaseInfo.toDetailJSON(row));
   }
 }

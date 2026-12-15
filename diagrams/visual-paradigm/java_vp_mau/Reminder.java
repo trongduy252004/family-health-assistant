@@ -22,12 +22,11 @@ public class Reminder {
     protected LocalDate endDate;
     protected boolean isActive;
     protected LocalDateTime createdAt;
-    protected List<ReminderLog> recentLogs;  // hợp thành
 
     public Reminder() {
     }
 
-    public Reminder(FamilyMember familyMember, User creator, MedicalRecord medicalRecord, String reminderType, String title, String notes, String frequencyType, List<LocalTime> reminderTimes, List<Integer> customDays, LocalDate startDate, LocalDate endDate, boolean isActive, LocalDateTime createdAt, List<ReminderLog> recentLogs) {
+    public Reminder(FamilyMember familyMember, User creator, MedicalRecord medicalRecord, String reminderType, String title, String notes, String frequencyType, List<LocalTime> reminderTimes, List<Integer> customDays, LocalDate startDate, LocalDate endDate, boolean isActive, LocalDateTime createdAt) {
         this.familyMember = familyMember;
         this.creator = creator;
         this.medicalRecord = medicalRecord;
@@ -41,6 +40,5 @@ public class Reminder {
         this.endDate = endDate;
         this.isActive = isActive;
         this.createdAt = createdAt;
-        this.recentLogs = recentLogs;
     }
 }
