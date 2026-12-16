@@ -192,7 +192,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     await executeOcrAnalysis(
       pages.map((pg) => (pg.base64.startsWith('data:') ? pg.base64 : `data:image/jpeg;base64,${pg.base64}`)),
       documentType,
-      pages[0].uri
+      pages.map((pg) => pg.uri)
     );
   };
 
@@ -201,7 +201,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     await executeOcrAnalysis(null, documentType);
   };
 
-  const executeOcrAnalysis = async (images: string[] | null, docType: DocHint = 'auto', imageUri?: string) => {
+  const executeOcrAnalysis = async (images: string[] | null, docType: DocHint = 'auto', imageUris: string[] = []) => {
     const requestId = ++requestIdRef.current;
     setIsProcessing(true);
     try {
@@ -212,7 +212,8 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       if (requestId !== requestIdRef.current) return; // đã huỷ
       resetState();
       onClose();
-      onScanCompleted({ ...result, scannedImageUri: imageUri });
+      // Gửi kèm mọi trang đã chụp để form bệnh án đính kèm đủ, không chỉ trang đầu
+      onScanCompleted({ ...result, scannedImageUri: imageUris[0], scannedImageUris: imageUris });
     } catch (err: any) {
       if (requestId !== requestIdRef.current) return;
       setIsProcessing(false);

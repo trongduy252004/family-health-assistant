@@ -352,6 +352,8 @@ export interface OCRResultData {
   vaccine?: { name?: string; disease?: string; doseOrder?: number; lotNumber?: string };
   /** Ảnh vừa quét, để tự đính kèm vào bệnh án */
   scannedImageUri?: string;
+  /** Tất cả các trang vừa quét (giấy tờ nhiều trang), theo đúng thứ tự trang */
+  scannedImageUris?: string[];
   isSample?: boolean;
 }
 

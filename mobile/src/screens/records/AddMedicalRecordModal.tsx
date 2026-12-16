@@ -485,7 +485,15 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
         setLabResults(
           (initialData.labResults || []).map((r) => ({ ...r, flag: computeLabFlag(r.resultValue, r.referenceRange) }))
         );
-        setAttachments(initialData.scannedImageUri ? [{ uri: initialData.scannedImageUri }] : []);
+        {
+          // Đính kèm đủ các trang đã quét (giấy tờ nhiều trang), giữ đúng thứ tự
+          const scanned = initialData.scannedImageUris?.length
+            ? initialData.scannedImageUris
+            : initialData.scannedImageUri
+              ? [initialData.scannedImageUri]
+              : [];
+          setAttachments(scanned.map((uri) => ({ uri })));
+        }
         setShowMoreDetails(Boolean(initialData.department || initialData.doctorName || initialData.visitVitals));
         setAiFilled(filled);
         setMedicalFacility(initialData.medicalFacility || '');
