@@ -32,6 +32,7 @@ import { useSeniorMode } from '../../context/SeniorModeContext';
 import { SymptomCheckerModal } from '../../components/common/SymptomCheckerModal';
 import { SOSModal } from '../../components/common/SOSModal';
 import { SOSHoldingOverlay } from '../../components/common/SOSHoldingOverlay';
+import { DraggableFloatingButton } from '../../components/common/DraggableFloatingButton';
 import { startHoldVibration, stopHoldVibration, executeEmergencySOS } from '../../utils/sosHelper';
 import { confirmDialog } from '../../utils/confirmDialog';
 import { VoiceHealthLoggerModal } from '../../components/ai/VoiceHealthLoggerModal';
@@ -151,7 +152,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     }, INTERVAL_STEP);
   };
 
-  const handleSOSPressOut = () => {
+  const handleSOSPressOut = (wasDragged = false) => {
     stopHoldVibration();
     if (holdIntervalRef.current) {
       clearInterval(holdIntervalRef.current);
@@ -161,7 +162,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
     setHoldingSOS(false);
 
     // Nếu nhấp nhanh dưới 400ms -> mở hộp thoại SOS bình thường
-    if (elapsed < 400 && !sosTriggered) {
+    if (elapsed < 400 && !sosTriggered && !wasDragged) {
       setShowSOSModal(true);
     }
   };
@@ -883,8 +884,13 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       />
 
       {/* Nút SOS Khẩn cấp (Trên Web: click mở ngay hộp thoại SOS; trên Mobile: hỗ trợ nhấn giữ 2-3s hoặc chạm nhanh) */}
-      <TouchableOpacity
-        activeOpacity={0.85}
+      {/* Kéo để dời nút khi nút che nội dung; thả ra nút tự hít vào mép và nhớ vị trí */}
+      <DraggableFloatingButton
+        storageKey="fha_sos_position"
+        size={56}
+        right={20}
+        bottom={24}
+        accessibilityLabel="Nút SOS khẩn cấp"
         onPress={Platform.OS === 'web' ? () => setShowSOSModal(true) : undefined}
         onPressIn={Platform.OS === 'web' ? undefined : handleSOSPressIn}
         onPressOut={Platform.OS === 'web' ? undefined : handleSOSPressOut}
@@ -892,7 +898,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
       >
         <AppIcon color="#FFFFFF" name="alarm-light-outline" style={styles.floatingSosIcon} />
         <Text style={styles.floatingSosText}>SOS</Text>
-      </TouchableOpacity>
+      </DraggableFloatingButton>
 
       {/* Hiệu ứng hiển thị đếm ngược & tiến trình khi nhấn giữ nút SOS */}
       <SOSHoldingOverlay
@@ -1217,9 +1223,6 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   floatingSosBtn: {
-    position: 'absolute',
-    bottom: 24,
-    right: 20,
     width: 56,
     height: 56,
     borderRadius: 28,
@@ -1233,7 +1236,6 @@ const styles = StyleSheet.create({
     elevation: 8,
     borderWidth: 2.5,
     borderColor: '#FFFFFF',
-    zIndex: 999,
   },
   floatingSosIcon: {
     fontSize: 16,

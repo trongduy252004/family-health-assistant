@@ -1454,9 +1454,8 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
           reminderType: 'medication' as const,
           title: `Nhắc uống thuốc: ${med.name}`,
           notes: [
+            // Ghi chú lịch nhắc chỉ cần cách dùng; tổng số lượng của đơn không có ích khi nhắc từng lần uống
             med.usageInstructions ? `Cách dùng: ${med.usageInstructions}` : '',
-            med.totalQuantity ? `Số lượng: ${med.totalQuantity}` : '',
-            `Theo đơn khám bệnh tại ${medicalFacility.trim()}`,
           ].filter(Boolean).join(' • '),
           frequencyType: med.reminderFrequency || 'daily',
           reminderTimes: formattedTimes,
@@ -2250,11 +2249,22 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           <Text style={styles.medTimeHint}>Bấm để chỉnh riêng cho thuốc này</Text>
                         </View>
                       ) : (
-                        <View style={styles.medNoReminderBadge}>
+                        // Chưa bật nhắc: vẫn hiện giờ gợi ý suy ra từ cách dùng (VD "sáng 1" → 08:00), chạm để bật
+                        <TouchableOpacity
+                          style={styles.medNoReminderBadge}
+                          onPress={() => toggleMedicationReminder(index)}
+                          accessibilityLabel={`Đặt lịch nhắc cho ${med.name}`}
+                          activeOpacity={0.7}
+                        >
                           <Text style={styles.medNoReminderBadgeText}>
-                            Không đặt lịch nhắc
+                            {(() => {
+                              const suggested = deriveScheduleFromUsage(med.usageInstructions, med.totalQuantity).reminderTimes;
+                              return med.usageInstructions?.trim()
+                                ? `Gợi ý nhắc: ${suggested.join(', ')}\nChạm để đặt lịch nhắc`
+                                : 'Không đặt lịch nhắc';
+                            })()}
                           </Text>
-                        </View>
+                        </TouchableOpacity>
                       )}
                     </View>
 

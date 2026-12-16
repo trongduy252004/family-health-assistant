@@ -547,7 +547,7 @@ Trường chung (mọi loại):
 Theo loại:
 - exam / prescription: "reasonForVisit" (lý do khám / triệu chứng), "isFollowUpVisit" (true nếu là lần tái khám),
   "visitVitals": {"pulse","systolicBp","diastolicBp","temperature","weight","spo2"} (số, đọc từ phần sinh hiệu nếu có),
-  "medications": [{"name": tên thuốc + hàm lượng, "quantity": tổng số lượng kèm đơn vị, "usage": cách dùng}]
+  "medications": [{"name": tên thuốc + hàm lượng, "quantity": tổng số lượng kèm đơn vị, "usage": cách dùng, giữ nguyên lượng mỗi lần/mỗi buổi như trong đơn, VD "Sáng 1 viên, tối 1 viên sau ăn" hoặc "1 sáng 1 tối"}]
 - periodic: "reasonForVisit", "visitVitals" như trên (thêm cân nặng), "labResults" như lab_test (mọi chỉ số xét nghiệm kèm theo), "diagnosis" = kết luận / phân loại sức khỏe, "doctorAdvice" = đề nghị của bác sĩ
 - lab_test: "labResults": [{"testName": tên chỉ số, "value": kết quả (chỉ số, giữ dấu thập phân), "unit": đơn vị, "referenceRange": khoảng tham chiếu / trị số bình thường như ghi trong phiếu}]
 - discharge: "admissionDate", "dischargeDate" (YYYY-MM-DD), "reasonForVisit" (lý do vào viện), "treatmentMethod" (phương pháp điều trị), "medications" như trên (thuốc ra viện)
@@ -942,7 +942,7 @@ Bạn là dược sĩ người Việt, chuyên đọc đơn thuốc (chữ in v�
 
 1. "name": tên thuốc kèm hàm lượng/dạng bào chế như trong đơn (VD "Amlodipin 5mg", "Augmentin 1g", "Siro Atussin 60ml"). Được sửa lỗi chính tả rõ ràng của tên biệt dược phổ biến.
 2. "quantity": TỔNG số lượng thuốc được kê kèm đơn vị (VD "14 viên", "2 vỉ", "1 chai", "30 gói"). Thường nằm ở cột "SL" / "Số lượng" hoặc cuối dòng thuốc. Không có thì để "".
-3. "usage": cách dùng như bác sĩ ghi (liều mỗi lần, số lần/buổi trong ngày, trước/sau ăn, đường dùng...). VD "Uống sáng 1 viên, chiều 1 viên sau ăn", "Ngày uống 3 lần, mỗi lần 5ml". Không có thì để "".
+3. "usage": cách dùng như bác sĩ ghi, luôn giữ lượng dùng mỗi lần/mỗi buổi (VD "sáng 1", "1 sáng 1 tối") (liều mỗi lần, số lần/buổi trong ngày, trước/sau ăn, đường dùng...). VD "Uống sáng 1 viên, chiều 1 viên sau ăn", "Ngày uống 3 lần, mỗi lần 5ml". Không có thì để "".
 
 Bỏ qua mọi thông tin khác (tên bệnh nhân, bác sĩ, cơ sở khám, chẩn đoán, ngày, chữ ký, lời dặn chung, tổng tiền...).
 Nếu ảnh KHÔNG phải đơn thuốc hoặc không đọc được thuốc nào, trả {"medications": []}.

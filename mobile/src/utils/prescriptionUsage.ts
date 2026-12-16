@@ -54,7 +54,18 @@ export const deriveScheduleFromUsage = (usage?: string | null, quantity?: string
     { key: 'evening', re: /(?:\btoi\b|\bt(?=\s*\d)|truoc (?:khi )?ngu)\s*:?\s*(\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?)?/ },
   ];
   const slots: { key: string; amount: number }[] = [];
+  // Kiểu ghi lượng đứng trước buổi: "1 sáng 1 tối", "1 viên sáng", "uống 1/2 viên buổi tối"
+  const NUM = '(\\d+(?:[.,]\\d+)?(?:\\s*\\/\\s*\\d+)?)';
+  const amountFirst = new RegExp(`^\\s*(?:uong\\s*)?${NUM}\\s*(?:vien|goi|ong|ml|giot)?\\s*(?:vao\\s*)?(?:buoi\\s*)?(?:sang|trua|chieu|toi)\\b`).test(u);
+  const slotWords: Record<string, string> = { morning: 'sang', noon: 'trua', afternoon: 'chieu', evening: 'toi' };
   for (const def of slotDefs) {
+    if (amountFirst) {
+      const m = u.match(new RegExp(`${NUM}\\s*(?:vien|goi|ong|ml|giot)?\\s*(?:vao\\s*)?(?:buoi\\s*)?${slotWords[def.key]}\\b`));
+      if (m) {
+        slots.push({ key: def.key, amount: toNumber(m[1]) });
+        continue;
+      }
+    }
     const m = u.match(def.re);
     if (m) slots.push({ key: def.key, amount: m[1] ? toNumber(m[1]) : 0 });
   }
