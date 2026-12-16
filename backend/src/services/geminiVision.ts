@@ -78,7 +78,7 @@ export const extractJson = <T = any>(raw: string): T | null => {
  * Gửi 1 ảnh + prompt lên Gemini Vision và trả về JSON đã parse.
  * Ném VisionError khi không có API key, mọi model đều lỗi, hoặc model không trả JSON.
  */
-export const runVisionJson = async <T = any>(prompt: string, imageBase64: string, timeoutMs = 28000): Promise<T> => {
+export const runVisionJson = async <T = any>(prompt: string, imageBase64: string | string[], timeoutMs = 28000): Promise<T> => {
   const client = getClient();
   if (!client) {
     throw new VisionError(
@@ -88,7 +88,9 @@ export const runVisionJson = async <T = any>(prompt: string, imageBase64: string
     );
   }
 
-  const imagePart = toInlineImagePart(imageBase64);
+  // Nhiều ảnh (các trang của cùng một giấy tờ) được gửi chung trong một yêu cầu
+  const images = Array.isArray(imageBase64) ? imageBase64 : [imageBase64];
+  const imageParts = images.map(toInlineImagePart);
   let lastError: any = null;
   let quotaExceeded = false;
 
@@ -103,7 +105,7 @@ export const runVisionJson = async <T = any>(prompt: string, imageBase64: string
       const response: any = await Promise.race([
         client.models.generateContent({
           model,
-          contents: [{ role: 'user', parts: [{ text: prompt }, imagePart] }],
+          contents: [{ role: 'user', parts: [{ text: prompt }, ...imageParts] }],
           config: { temperature: 0.1, responseMimeType: 'application/json' },
         }),
         new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout ${model}`)), timeoutMs)),

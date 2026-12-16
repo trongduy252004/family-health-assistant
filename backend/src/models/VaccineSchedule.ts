@@ -32,6 +32,8 @@ export type CustomVaccineInput = {
   applyToAll?: boolean;
   memberIds?: string[];
   checkInterval?: boolean;
+  /** Mũi mẫu của danh mục chuẩn được ghi nhận lần đầu: giữ liên kết để không thành mũi tự tạo. */
+  catalogTemplateId?: string;
 };
 
 /** Thông tin bảo vệ của vắc-xin, trả về khi thêm mũi. */
@@ -461,6 +463,13 @@ export class VaccineSchedule {
     const disease = input.diseasePrevented?.trim() || vaccineName;
     const scheduledDate = input.scheduledDate || input.administeredDate || todayString();
     let primary: VaccineSchedule | null = null;
+    let catalogTemplateId: string | null = null;
+    let catalogAgeMonths: number | null = null;
+    if (input.catalogTemplateId && /^[0-9a-f-]{36}$/i.test(input.catalogTemplateId)) {
+      const found = await pool.query('SELECT id, target_age_months FROM vaccine_schedule_catalog WHERE id = $1', [input.catalogTemplateId]);
+      catalogTemplateId = found.rows[0]?.id ?? null;
+      catalogAgeMonths = found.rows[0]?.target_age_months ?? null;
+    }
 
     for (const memberId of memberIds) {
       const isPrimary = memberId === input.familyMemberId;
@@ -486,6 +495,9 @@ export class VaccineSchedule {
         administered_location: isPrimary ? input.administeredLocation?.trim() || null : null,
         batch_number: isPrimary ? input.batchNumber?.trim() || null : null,
         notes: isPrimary ? input.notes?.trim() || null : 'Mũi tiêm đăng ký chung cho gia đình',
+        ...(isPrimary && catalogTemplateId
+          ? { catalog_template_id: catalogTemplateId, target_age_months: catalogAgeMonths }
+          : {}),
       });
       if (isPrimary) primary = shot;
       await pool.query(

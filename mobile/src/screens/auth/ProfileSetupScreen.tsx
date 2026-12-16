@@ -90,6 +90,14 @@ export const ProfileSetupScreen: React.FC = () => {
       showError('Vui lòng nhập họ và tên của bạn.');
       return;
     }
+    if (height.trim() && (isNaN(hNum) || hNum < 30 || hNum > 250)) {
+      showError('Chiều cao phải từ 30 đến 250 cm.');
+      return;
+    }
+    if (weight.trim() && (isNaN(wNum) || wNum < 1 || wNum > 350)) {
+      showError('Cân nặng phải từ 1 đến 350 kg.');
+      return;
+    }
 
     setLoading(true);
     try {

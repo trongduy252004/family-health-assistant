@@ -724,8 +724,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 id: myNotifId,
                 type: 'group_info',
                 category: 'group',
-                title: `🎉 Bạn đã tham gia nhóm ${selfMember.familyName || 'gia đình'}`,
-                description: `Bạn đã tham gia thành công vào nhóm "${selfMember.familyName || 'Gia đình'}" với vai trò ${selfMember.relationship || (selfMember.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}.`,
+                // Trưởng nhóm là người tạo nhóm, không phải "tham gia"
+                title:
+                  selfMember.role === 'owner'
+                    ? `🎉 Bạn đã tạo nhóm ${selfMember.familyName || 'gia đình'}`
+                    : `🎉 Bạn đã tham gia nhóm ${selfMember.familyName || 'gia đình'}`,
+                description:
+                  selfMember.role === 'owner'
+                    ? `Bạn đã tạo nhóm "${selfMember.familyName || 'Gia đình'}" và là Trưởng nhóm. Mời người thân vào nhóm bằng mã mời hoặc mã QR.`
+                    : `Bạn đã tham gia thành công vào nhóm "${selfMember.familyName || 'Gia đình'}" với vai trò ${selfMember.relationship || 'Thành viên'}.`,
                 timeLabel: formatSmartRelativeTimeVN(myJoinedDate),
                 icon: '🎉',
                 memberName: selfMember.displayName || 'Tôi',
@@ -763,8 +770,11 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
             id: notifId,
             type: 'new_member',
             category: 'group',
-            title: `Thành viên mới: ${mem.displayName}`,
-            description: `${mem.displayName} vừa tham gia nhóm với vai trò ${mem.relationship || mem.role}.`,
+            // Hồ sơ phụ thuộc do người trong nhóm tạo, không tự "tham gia"
+            title: mem.isDependent ? `Hồ sơ mới: ${mem.displayName}` : `Thành viên mới: ${mem.displayName}`,
+            description: mem.isDependent
+              ? `Đã thêm hồ sơ phụ thuộc ${mem.displayName}${mem.relationship ? ` (${mem.relationship})` : ''} vào nhóm.`
+              : `${mem.displayName} vừa tham gia nhóm với vai trò ${mem.relationship || 'Thành viên'}.`,
             timeLabel: formatSmartRelativeTimeVN(memDate),
             icon: '👋',
             memberName: mem.displayName || 'Gia đình',

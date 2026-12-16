@@ -383,15 +383,18 @@ QUY TẮC BẮT BUỘC:
 // OCR Vision Multimodal: nhận diện LOẠI giấy tờ y tế rồi chỉ bóc tách nhóm trường của loại đó
 export interface OCRScanParams {
   imageBase64?: string;
+  /** Nhiều trang của cùng một giấy tờ (VD phiếu khám định kỳ, kết quả xét nghiệm nhiều tờ) */
+  images?: string[];
   imageUrl?: string;
   /** Gợi ý loại giấy tờ từ người dùng; 'auto' (mặc định) = để AI tự nhận diện */
-  documentType?: 'auto' | 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination' | 'medical_record';
+  documentType?: 'auto' | 'exam' | 'periodic' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination' | 'medical_record';
 }
 
-export type ScannedDocumentType = 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
+export type ScannedDocumentType = 'exam' | 'periodic' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
 
 const DOC_TYPE_TO_RECORD_TYPE: Record<ScannedDocumentType, string> = {
   exam: 'new_exam',
+  periodic: 'periodic_exam',
   prescription: 'new_exam',
   lab_test: 'lab_test',
   discharge: 'inpatient',
@@ -400,6 +403,7 @@ const DOC_TYPE_TO_RECORD_TYPE: Record<ScannedDocumentType, string> = {
 
 export const DOC_TYPE_LABELS: Record<ScannedDocumentType, string> = {
   exam: 'Phiếu khám / Sổ khám bệnh',
+  periodic: 'Phiếu khám sức khỏe định kỳ',
   prescription: 'Đơn thuốc',
   lab_test: 'Phiếu kết quả xét nghiệm',
   discharge: 'Giấy ra viện',
@@ -424,7 +428,7 @@ const n = (v: any, min: number, max: number): number | undefined => {
 
 /** Chuẩn hoá kết quả AI theo đúng loại giấy tờ; bỏ trường không thuộc loại đó */
 export const normalizeScannedDocument = (raw: any, hint?: OCRScanParams['documentType']) => {
-  const types: ScannedDocumentType[] = ['exam', 'prescription', 'lab_test', 'discharge', 'vaccination'];
+  const types: ScannedDocumentType[] = ['exam', 'periodic', 'prescription', 'lab_test', 'discharge', 'vaccination'];
   let docType: ScannedDocumentType = types.includes(raw?.documentType) ? raw.documentType : 'exam';
   if (hint && hint !== 'auto' && hint !== 'medical_record' && types.includes(hint as ScannedDocumentType) && !types.includes(raw?.documentType)) {
     docType = hint as ScannedDocumentType;
@@ -462,6 +466,28 @@ export const normalizeScannedDocument = (raw: any, hint?: OCRScanParams['documen
     };
     if (Object.values(vitals).some((x) => x !== undefined)) out.visitVitals = vitals;
     out.medications = meds;
+  } else if (docType === 'periodic') {
+    // Khám sức khỏe định kỳ: sinh hiệu + các chỉ số xét nghiệm kèm theo + kết luận phân loại sức khỏe
+    out.reasonForVisit = t(raw?.reasonForVisit, 500) || 'Khám sức khỏe định kỳ';
+    const v = raw?.visitVitals || {};
+    const vitals = {
+      pulse: n(v.pulse, 20, 250),
+      systolicBp: n(v.systolicBp, 50, 260),
+      diastolicBp: n(v.diastolicBp, 30, 180),
+      temperature: n(v.temperature, 30, 45),
+      weight: n(v.weight, 0.5, 400),
+      spo2: n(v.spo2, 50, 100),
+    };
+    if (Object.values(vitals).some((x) => x !== undefined)) out.visitVitals = vitals;
+    out.labResults = (Array.isArray(raw?.labResults) ? raw.labResults : [])
+      .map((r: any) => ({
+        testName: t(r?.testName, 150),
+        resultValue: t(r?.value, 50),
+        unit: t(r?.unit, 30),
+        referenceRange: t(r?.referenceRange, 80),
+      }))
+      .filter((r: any) => r.testName && r.resultValue)
+      .slice(0, 60);
   } else if (docType === 'lab_test') {
     out.labResults = (Array.isArray(raw?.labResults) ? raw.labResults : [])
       .map((r: any) => ({
@@ -500,6 +526,7 @@ Bạn là chuyên gia đọc giấy tờ y tế Việt Nam (chữ in và chữ v
 
 BƯỚC 1 - Nhận diện "documentType" (chọn 1):
 - "exam": phiếu khám bệnh, sổ khám bệnh, phiếu chỉ định khám, tóm tắt bệnh án ngoại trú
+- "periodic": phiếu / sổ khám sức khỏe định kỳ, khám sức khỏe tổng quát, khám sức khỏe đi làm (có sinh hiệu, khám các chuyên khoa, xét nghiệm kèm theo, phân loại sức khỏe)
 - "prescription": đơn thuốc (có danh sách thuốc, số lượng, cách dùng)
 - "lab_test": phiếu kết quả xét nghiệm (máu, nước tiểu, sinh hóa, huyết học...) có bảng chỉ số
 - "discharge": giấy ra viện / tóm tắt hồ sơ bệnh án nội trú (có ngày vào viện, ra viện)
@@ -521,6 +548,7 @@ Theo loại:
 - exam / prescription: "reasonForVisit" (lý do khám / triệu chứng), "isFollowUpVisit" (true nếu là lần tái khám),
   "visitVitals": {"pulse","systolicBp","diastolicBp","temperature","weight","spo2"} (số, đọc từ phần sinh hiệu nếu có),
   "medications": [{"name": tên thuốc + hàm lượng, "quantity": tổng số lượng kèm đơn vị, "usage": cách dùng}]
+- periodic: "reasonForVisit", "visitVitals" như trên (thêm cân nặng), "labResults" như lab_test (mọi chỉ số xét nghiệm kèm theo), "diagnosis" = kết luận / phân loại sức khỏe, "doctorAdvice" = đề nghị của bác sĩ
 - lab_test: "labResults": [{"testName": tên chỉ số, "value": kết quả (chỉ số, giữ dấu thập phân), "unit": đơn vị, "referenceRange": khoảng tham chiếu / trị số bình thường như ghi trong phiếu}]
 - discharge: "admissionDate", "dischargeDate" (YYYY-MM-DD), "reasonForVisit" (lý do vào viện), "treatmentMethod" (phương pháp điều trị), "medications" như trên (thuốc ra viện)
 - vaccination: "vaccine": {"name": tên vắc-xin, "disease": bệnh phòng ngừa, "doseOrder": mũi thứ mấy (số), "lotNumber": số lô}
@@ -532,8 +560,14 @@ Chỉ trả về JSON:
 {"documentType":"...","medicalFacility":null,"department":null,"doctorName":null,"examinationDate":null,"diagnosis":null,"icdCode":null,"doctorAdvice":null,"followUpDate":null,
  "reasonForVisit":null,"isFollowUpVisit":false,"visitVitals":null,"medications":[],"labResults":[],"admissionDate":null,"dischargeDate":null,"treatmentMethod":null,"vaccine":null}`;
 
-export const scanMedicalDocumentImage = async ({ imageBase64, imageUrl, documentType = 'auto' }: OCRScanParams) => {
-  const isSampleRequest = !imageBase64 || imageBase64 === 'simulated_ocr_base64_data';
+export const MAX_SCAN_PAGES = 6;
+
+export const scanMedicalDocumentImage = async ({ imageBase64, images, imageUrl, documentType = 'auto' }: OCRScanParams) => {
+  const pages = (Array.isArray(images) ? images : [])
+    .filter((x) => typeof x === 'string' && x.length > 100)
+    .slice(0, MAX_SCAN_PAGES);
+  if (pages.length === 0 && imageBase64 && imageBase64 !== 'simulated_ocr_base64_data') pages.push(imageBase64);
+  const isSampleRequest = pages.length === 0;
   if (isSampleRequest) {
     if (imageUrl) {
       throw new VisionError('Vui lòng gửi ảnh dạng base64 để AI nhận diện giấy tờ.', 'IMAGE_REQUIRED', 400);
@@ -562,7 +596,15 @@ export const scanMedicalDocumentImage = async ({ imageBase64, imageUrl, document
     documentType && documentType !== 'auto' && documentType !== 'medical_record'
       ? `\nGợi ý từ người dùng: đây có thể là "${documentType}" — vẫn ưu tiên nội dung thực tế trong ảnh.`
       : '';
-  const parsed: any = await runVisionJson(DOCUMENT_SCAN_PROMPT + hint, imageBase64 as string);
+  const multiPage =
+    pages.length > 1
+      ? `\nCó ${pages.length} ảnh: đây là các trang của CÙNG MỘT giấy tờ / bộ kết quả, theo thứ tự. Gộp thông tin của tất cả các trang vào MỘT kết quả duy nhất (liệt kê đủ mọi chỉ số xét nghiệm và mọi thuốc ở tất cả các trang, không lặp lại).`
+      : '';
+  const parsed: any = await runVisionJson(
+    DOCUMENT_SCAN_PROMPT + hint + multiPage,
+    pages.length > 1 ? pages : pages[0],
+    28000 + (pages.length - 1) * 12000
+  );
   if (!parsed || !parsed.documentType) {
     throw new VisionError('Ảnh không giống giấy tờ y tế hoặc không đọc được. Hãy chụp rõ nét, đủ sáng và thẳng góc.', 'NO_CONTENT_FOUND', 422);
   }
@@ -788,10 +830,24 @@ Nếu không có tương tác, trả {"interactions":[]}.`;
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 15000)),
       ]);
       const parsed = extractJson<{ interactions?: any[] }>(response.text || '');
+      // AI có thể "bịa" tương tác: chỉ nhận cặp mức nghiêm trọng trở lên và cả hai tên thuốc phải có trong danh sách đầu vào
+      const inputByKey = new Map(meds.map((m) => [stripVietnamese(m), m]));
+      const resolveName = (name: unknown): string | null => {
+        const key = stripVietnamese(String(name || '').trim());
+        if (!key) return null;
+        if (inputByKey.has(key)) return inputByKey.get(key)!;
+        const hit = meds.find((m) => {
+          const mk = stripVietnamese(m);
+          return mk.includes(key) || key.includes(mk);
+        });
+        return hit || null;
+      };
       aiFound = (parsed?.interactions || [])
-        .filter((it: any) => Array.isArray(it?.drugs) && it.drugs.length >= 2 && ['moderate', 'severe', 'critical'].includes(it.severity))
+        .filter((it: any) => Array.isArray(it?.drugs) && it.drugs.length >= 2 && ['severe', 'critical'].includes(it.severity))
+        .map((it: any) => ({ ...it, drugs: it.drugs.slice(0, 2).map(resolveName) }))
+        .filter((it: any) => it.drugs[0] && it.drugs[1] && it.drugs[0] !== it.drugs[1])
         .map((it: any) => ({
-          drugs: it.drugs.slice(0, 2).map(String),
+          drugs: it.drugs as string[],
           severity: it.severity,
           warning: String(it.warning || 'Có nguy cơ tương tác thuốc.'),
           advice: String(it.advice || 'Hỏi ý kiến bác sĩ hoặc dược sĩ trước khi dùng chung.'),

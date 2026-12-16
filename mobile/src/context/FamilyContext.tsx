@@ -67,8 +67,11 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
         if (knownFamilyIdRef.current && currentFamId && knownFamilyIdRef.current !== currentFamId) {
           // Trường hợp 1: Chính người dùng vừa tham gia hoặc chuyển sang nhóm gia đình mới
           sendNewMemberNotification({
-            title: '🎉 Tham gia nhóm gia đình thành công',
-            body: `Bạn đã tham gia thành công vào nhóm "${currentFamName}" với vai trò ${selfItem?.relationship || (selfItem?.role === 'owner' ? 'Trưởng nhóm' : 'Thành viên')}!`,
+            title: selfItem?.role === 'owner' ? '🎉 Đã tạo nhóm gia đình' : '🎉 Tham gia nhóm gia đình thành công',
+            body:
+              selfItem?.role === 'owner'
+                ? `Bạn đã tạo nhóm "${currentFamName}" và là Trưởng nhóm.`
+                : `Bạn đã tham gia thành công vào nhóm "${currentFamName}" với vai trò ${selfItem?.relationship || 'Thành viên'}!`,
             data: { familyId: currentFamId },
           });
         } else if (knownFamilyIdRef.current === currentFamId && knownMemberIdsRef.current.size > 0) {
@@ -79,8 +82,10 @@ export const FamilyProvider = ({ children }: { children: ReactNode }) => {
           if (brandNewMembers.length > 0) {
             brandNewMembers.forEach((newMem) => {
               sendNewMemberNotification({
-                title: '👋 Thành viên mới gia nhập gia đình',
-                body: `${newMem.displayName} (${newMem.relationship || newMem.role}) vừa tham gia nhóm gia đình của bạn!`,
+                title: newMem.isDependent ? '👋 Đã thêm hồ sơ phụ thuộc' : '👋 Thành viên mới gia nhập gia đình',
+                body: newMem.isDependent
+                  ? `Đã thêm hồ sơ ${newMem.displayName}${newMem.relationship ? ` (${newMem.relationship})` : ''} vào nhóm gia đình.`
+                  : `${newMem.displayName} (${newMem.relationship || 'Thành viên'}) vừa tham gia nhóm gia đình của bạn!`,
                 data: { memberId: newMem.id, familyId: newMem.familyId },
               });
             });

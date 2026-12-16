@@ -210,15 +210,23 @@ export const MedicalRecordsScreen: React.FC = () => {
     return facility.includes(q) || reason.includes(q) || diagnosis.includes(q) || extra.includes(q);
   });
 
-  // Các lần khám định kỳ / xét nghiệm có số liệu (chỉ số xét nghiệm hoặc sinh hiệu) để đối chiếu
+  // Đối chiếu chỉ hiện khi người dùng lọc đúng loại bệnh án:
+  // "Định kỳ" → các lần khám định kỳ có số liệu; "Xét nghiệm" → các lần có chỉ số xét nghiệm (so sánh theo nhóm)
+  const compareMode: 'periodic' | 'lab' | null =
+    selectedRecordType === 'periodic_exam' ? 'periodic' : selectedRecordType === 'lab_test' ? 'lab' : null;
   const periodicRecords = useMemo(
     () =>
       records.filter((r) => {
         const t = normalizeRecordType(r.recordType, r.reasonForVisit, r.preliminaryDiagnosis);
-        if (t !== 'periodic_exam' && t !== 'lab_test') return false;
-        return (r.labResults || []).length > 0 || Boolean(r.details?.visitVitals);
+        if (compareMode === 'periodic') {
+          return t === 'periodic_exam' && ((r.labResults || []).length > 0 || Boolean(r.details?.visitVitals));
+        }
+        if (compareMode === 'lab') {
+          return (t === 'lab_test' || t === 'periodic_exam') && (r.labResults || []).length > 0;
+        }
+        return false;
       }),
-    [records]
+    [records, compareMode]
   );
   const periodicCount = periodicRecords.length;
 
@@ -567,13 +575,19 @@ export const MedicalRecordsScreen: React.FC = () => {
 
   const renderSearchAndFilter = () => (
     <>
-      {periodicCount > 0 ? (
+      {compareMode && periodicCount > 0 ? (
         <TouchableOpacity style={styles.compareBanner} onPress={() => setShowCompare(true)} activeOpacity={0.85}>
           <AppIcon name="chart-line" size={20} color="#0F766E" standalone />
           <View style={{ flex: 1 }}>
-            <Text style={styles.compareTitle}>Đối chiếu kết quả khám định kỳ</Text>
+            <Text style={styles.compareTitle}>
+              {compareMode === 'lab' ? 'Đối chiếu kết quả xét nghiệm' : 'Đối chiếu kết quả khám định kỳ'}
+            </Text>
             <Text style={styles.compareSub}>
-              So sánh chỉ số qua {periodicCount} lần khám, xét nghiệm và nhờ AI nhận xét xu hướng
+              {periodicCount < 2
+                ? `Đã có 1 lần ${compareMode === 'lab' ? 'xét nghiệm' : 'khám định kỳ'}, thêm lần sau để so sánh xu hướng`
+                : compareMode === 'lab'
+                  ? `So sánh ${periodicCount} lần xét nghiệm theo từng nhóm chỉ số và nhờ AI nhận xét`
+                  : `So sánh chỉ số qua ${periodicCount} lần khám định kỳ và nhờ AI nhận xét xu hướng`}
             </Text>
           </View>
           <AppIcon name="chevron-right" size={20} color="#0F766E" standalone />
@@ -741,6 +755,7 @@ export const MedicalRecordsScreen: React.FC = () => {
         memberId={activeMember?.id || ''}
         memberName={activeMember?.displayName || ''}
         records={periodicRecords}
+        mode={compareMode || 'periodic'}
       />
 
       <Modal
@@ -1064,6 +1079,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   activeFilterRow: {
     flexDirection: 'row',
@@ -1094,6 +1110,8 @@ const styles = StyleSheet.create({
   },
   searchBox: {
     flex: 1,
+    // Cho ô tìm kiếm co lại để nút lọc luôn hiện đủ (chữ to x1.25 / màn hình hẹp)
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -1109,6 +1127,8 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
+    width: 0,
     height: 40,
     ...typography.bodyRegular,
     color: colors.textPrimary,
@@ -1119,6 +1139,7 @@ const styles = StyleSheet.create({
     padding: spacing.xs,
   },
   filterBtn: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: colors.surface,
@@ -1147,6 +1168,7 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
   },
   timelineRow: {
     flexDirection: 'row',

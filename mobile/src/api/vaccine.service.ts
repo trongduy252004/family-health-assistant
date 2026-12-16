@@ -129,6 +129,7 @@ export const vaccineService = {
    */
   async addCustomVaccine(payload: {
     familyMemberId: string;
+    catalogTemplateId?: string;
     vaccineName: string;
     diseasePrevented?: string;
     doseName?: string;

@@ -331,6 +331,24 @@ export const updateAvatar = async (req: AuthRequest, res: Response): Promise<voi
 
 // 8. Cập nhật hồ sơ cá nhân
 export const updateProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  const { height, weight, dateOfBirth } = req.body || {};
+  const outOfRange = (v: unknown, min: number, max: number) =>
+    v !== undefined && v !== null && v !== '' && !(Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max);
+  if (outOfRange(height, 30, 250)) {
+    res.status(400).json({ message: 'Chiều cao phải từ 30 đến 250 cm.' });
+    return;
+  }
+  if (outOfRange(weight, 1, 350)) {
+    res.status(400).json({ message: 'Cân nặng phải từ 1 đến 350 kg.' });
+    return;
+  }
+  if (dateOfBirth) {
+    const dob = new Date(String(dateOfBirth));
+    if (isNaN(dob.getTime()) || dob.getTime() > Date.now() || dob.getFullYear() < 1900) {
+      res.status(400).json({ message: 'Ngày sinh không hợp lệ.' });
+      return;
+    }
+  }
   try {
     const user = await User.updateProfile(req.user!.userId, req.body);
     if (!user) {

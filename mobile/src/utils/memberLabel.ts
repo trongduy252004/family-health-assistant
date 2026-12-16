@@ -7,11 +7,14 @@ type MemberLike = {
   role?: string | null;
   relationship?: string | null;
   isDependent?: boolean | null;
+  familyId?: string | null;
 };
 
 const ROLE_WORDS = ['trưởng nhóm', 'phó nhóm', 'thành viên', 'phụ thuộc', 'chủ tài khoản'];
 
 export const memberRoleText = (m: MemberLike): string => {
+  // Tài khoản mới chưa tạo hay tham gia nhóm gia đình nào: chưa có chức vụ trong nhóm
+  if (m.familyId === null && !m.isDependent) return 'Cá nhân';
   if (m.role === 'owner') return 'Trưởng nhóm';
   if (m.role === 'deputy' || m.role === 'caregiver') return 'Phó nhóm';
   if (m.isDependent) return 'Phụ thuộc';

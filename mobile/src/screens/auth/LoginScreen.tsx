@@ -22,6 +22,7 @@ import { colors, typography, spacing, borderRadius } from '../../theme';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 
+import { OtpInput } from '../../components/common/OtpInput';
 import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
 
@@ -236,16 +237,7 @@ export const LoginScreen: React.FC<Props> = ({ navigation }) => {
                     Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{restoreAccount}</Text>
                   </Text>
 
-                  <TextInput
-                    style={styles.otpInput}
-                    placeholder="Nhập 6 số OTP"
-                    placeholderTextColor={colors.textSecondary}
-                    value={restoreOtpCode}
-                    onChangeText={setRestoreOtpCode}
-                    keyboardType="numeric"
-                    maxLength={6}
-                    autoFocus
-                  />
+                  <OtpInput value={restoreOtpCode} onChange={setRestoreOtpCode} autoFocus />
 
                   <View style={styles.resendOtpRow}>
                     <Text style={styles.otpNoticeSmall}>Chưa nhận được mã? </Text>

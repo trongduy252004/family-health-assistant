@@ -75,10 +75,10 @@ export const confirmAgentActionHandler = async (req: AuthRequest, res: Response)
 };
 
 export const ocrScanDocument = async (req: AuthRequest, res: Response): Promise<void> => {
-  const { imageBase64, imageUrl, documentType } = req.body;
+  const { imageBase64, imageUrl, documentType, images } = req.body;
 
   try {
-    const extractedData = await MedicalRecord.scanDocument({ imageBase64, imageUrl, documentType });
+    const extractedData = await MedicalRecord.scanDocument({ imageBase64, imageUrl, documentType, images });
     res.status(200).json({
       success: true,
       message: 'Số hóa và trích xuất thông tin ảnh thành công.',

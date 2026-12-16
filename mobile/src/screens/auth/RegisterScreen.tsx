@@ -19,6 +19,7 @@ import { colors, typography, spacing, borderRadius, shadows } from '../../theme'
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthStackParamList } from '../../types';
 
+import { OtpInput } from '../../components/common/OtpInput';
 import { AppIcon } from '../../components/common/AppIcon';
 type Props = NativeStackScreenProps<AuthStackParamList, 'Register'>;
 
@@ -236,54 +237,7 @@ export const RegisterScreen: React.FC<Props> = ({ navigation }) => {
               Mã OTP 6 chữ số đã được gửi đến hộp thư <Text style={{ fontWeight: '700', color: colors.primary }}>{email.trim().toLowerCase()}</Text>. Vui lòng kiểm tra Gmail (cả mục Thư rác/Spam) và nhập mã để kích hoạt tài khoản.
             </Text>
 
-            {/* 6 Ô nhập mã OTP trực tiếp (nhập thẳng vào 6 ô) */}
-            <TouchableOpacity
-              activeOpacity={1}
-              onPress={() => otpInputRef.current?.focus()}
-              style={styles.otpBoxesRow}
-            >
-              {[0, 1, 2, 3, 4, 5].map((index) => {
-                const digit = otpCode[index] || '';
-                const isFocused =
-                  isOtpFocused &&
-                  (otpCode.length === index || (otpCode.length === 6 && index === 5));
-                return (
-                  <View
-                    key={index}
-                    style={[
-                      styles.otpBoxCell,
-                      digit ? styles.otpBoxCellFilled : null,
-                      isFocused ? styles.otpBoxCellFocused : null,
-                    ]}
-                  >
-                    <Text style={styles.otpDigitText}>{digit}</Text>
-                    {isFocused && !digit && <View style={styles.cursorBlink} />}
-                  </View>
-                );
-              })}
-
-              {/* TextInput ẩn bắt phím số & auto-fill khi gõ thẳng vào 6 ô */}
-              <TextInput
-                ref={otpInputRef}
-                value={otpCode}
-                onChangeText={(val) => {
-                  const cleaned = val.replace(/[^0-9]/g, '').slice(0, 6);
-                  setOtpCode(cleaned);
-                  if (cleaned.length === 6) {
-                    handleVerifyOtp(cleaned);
-                  }
-                }}
-                onFocus={() => setIsOtpFocused(true)}
-                onBlur={() => setIsOtpFocused(false)}
-                keyboardType="number-pad"
-                textContentType="oneTimeCode"
-                autoComplete="sms-otp"
-                maxLength={6}
-                style={styles.hiddenOtpInput}
-              />
-            </TouchableOpacity>
-
-            <Text style={styles.otpHintText}>Chạm vào các ô trên để nhập hoặc dán mã OTP 6 số</Text>
+            <OtpInput value={otpCode} onChange={setOtpCode} autoFocus onSubmit={() => handleVerifyOtp()} />
 
             <View style={styles.resendRow}>
               <TouchableOpacity

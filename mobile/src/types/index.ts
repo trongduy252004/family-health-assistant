@@ -327,7 +327,7 @@ export interface FamilyExpenseStats {
   allExpenses?: MedicalExpense[];
 }
 
-export type ScannedDocumentType = 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
+export type ScannedDocumentType = 'exam' | 'periodic' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
 
 /** Kết quả AI quét giấy tờ y tế: chỉ chứa nhóm trường đúng với loại giấy tờ nhận diện được */
 export interface OCRResultData {

@@ -243,7 +243,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     conflictingDrugs: string[];
     warningMessage: string;
     clinicalAdvice: string;
-    interactions?: { drugs: string[]; severity: string; warning: string; advice: string }[];
+    interactions?: { drugs: string[]; severity: string; warning: string; advice: string; source?: string }[];
   } | null>(null);
   const [currentMedsForCheck, setCurrentMedsForCheck] = useState<string[]>([]);
 
@@ -2107,7 +2107,7 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                           ? 'CẢNH BÁO TƯƠNG TÁC THUỐC NGUY HIỂM'
                           : prescriptionInteraction.severity === 'severe'
                             ? 'CẢNH BÁO TƯƠNG TÁC THUỐC NGHIÊM TRỌNG'
-                            : 'CHÚ Ý TƯƠNG TÁC GIỮA CÁC THUỐC'}
+                            : 'LƯU Ý KHI DÙNG CHUNG CÁC THUỐC'}
                       </Text>
                       <TouchableOpacity
                         onPress={() => setPrescriptionInteraction(null)}
@@ -2129,8 +2129,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                       (prescriptionInteraction.interactions || []).map((it, idx) => (
                         <Text key={idx} style={styles.interactionAdviceMsg}>
                           {it.severity === 'critical' ? <AppIcon name="circle" color="#DC2626" /> : it.severity === 'severe' ? <AppIcon name="circle" color="#F97316" /> : <AppIcon name="circle" color="#EAB308" />} {it.drugs.join(' + ')}: {it.warning}
+                          {it.source === 'ai' ? ' (gợi ý của AI)' : ''}
                         </Text>
                       ))}
+                    <Text style={styles.interactionSourceNote}>
+                      {(prescriptionInteraction.interactions || []).every((it) => it.source === 'ai')
+                        ? 'Nguồn: gợi ý của trợ lý AI, cần hỏi lại dược sĩ hoặc bác sĩ để xác nhận.'
+                        : 'Nguồn: danh mục tương tác thuốc đã biết trong ứng dụng'
+                          + ((prescriptionInteraction.interactions || []).some((it) => it.source === 'ai') ? ' và gợi ý của trợ lý AI.' : '.')}
+                      {' '}Bác sĩ có thể chủ ý kê phối hợp; đây chỉ là lưu ý tham khảo, không tự ý ngừng hay đổi thuốc.
+                    </Text>
                   </View>
                 )}
 
@@ -4570,5 +4578,12 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 6,
     fontWeight: '600',
+  },
+  interactionSourceNote: {
+    fontSize: 11,
+    color: '#78716C',
+    lineHeight: 16,
+    marginTop: 8,
+    fontStyle: 'italic',
   },
 });

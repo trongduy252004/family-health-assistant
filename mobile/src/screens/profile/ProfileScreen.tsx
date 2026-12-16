@@ -32,6 +32,7 @@ import { navigate } from '../../navigation/navigationRef';
 import { colors, typography, spacing, borderRadius, shadows } from '../../theme';
 import { formatDateVN, parseVietnamDate } from '../../utils/datetime';
 
+import { OtpInput } from '../../components/common/OtpInput';
 import { AppIcon } from '../../components/common/AppIcon';
 const normalizeBloodType = (bt?: string | null): string => {
   if (!bt) return 'O+';
@@ -227,6 +228,16 @@ export const ProfileScreen: React.FC = () => {
       showError('Họ và tên không được để trống.');
       return;
     }
+    const hNum = Number(String(height).replace(',', '.'));
+    const wNum = Number(String(weight).replace(',', '.'));
+    if (String(height).trim() && (!Number.isFinite(hNum) || hNum < 30 || hNum > 250)) {
+      showError('Chiều cao phải từ 30 đến 250 cm.');
+      return;
+    }
+    if (String(weight).trim() && (!Number.isFinite(wNum) || wNum < 1 || wNum > 350)) {
+      showError('Cân nặng phải từ 1 đến 350 kg.');
+      return;
+    }
 
     setLoading(true);
     try {
@@ -235,8 +246,8 @@ export const ProfileScreen: React.FC = () => {
         dateOfBirth: dateOfBirth.trim() || undefined,
         gender,
         bloodType: bloodType.trim() || undefined,
-        height: height ? Number(height) : undefined,
-        weight: weight ? Number(weight) : undefined,
+        height: String(height).trim() ? hNum : undefined,
+        weight: String(weight).trim() ? wNum : undefined,
         allergies: allergies.trim(),
         underlyingConditions: underlyingConditions.trim(),
         emergencyPhone: emergencyPhone.trim(),
@@ -771,16 +782,7 @@ export const ProfileScreen: React.FC = () => {
                 Mã xác thực OTP 6 chữ số đã được gửi đến: <Text style={{ fontWeight: '700', color: colors.textPrimary }}>{deleteAccountTarget}</Text>.
               </Text>
 
-              <TextInput
-                style={styles.otpInput}
-                placeholder="Nhập 6 số OTP"
-                placeholderTextColor={colors.textSecondary}
-                value={deleteOtpCode}
-                onChangeText={setDeleteOtpCode}
-                keyboardType="numeric"
-                maxLength={6}
-                autoFocus
-              />
+              <OtpInput value={deleteOtpCode} onChange={setDeleteOtpCode} autoFocus />
 
               <Text style={styles.otpNoticeSmall}>
                 <AppIcon name="timer-sand" /> Sau khi xác nhận, tài khoản sẽ được chuyển sang trạng thái chờ xóa hoàn toàn sau 30 ngày.

@@ -405,7 +405,8 @@ export const HomeScreen: React.FC<Props> = ({ navigation }) => {
               <Text style={[styles.memberLabel, { fontSize: scaleFont(12) }]}>
                 Hồ sơ đang theo dõi
               </Text>
-              <Text style={[styles.memberName, { fontSize: scaleFont(18) }]} numberOfLines={1}>
+              {/* Tên dài (VD "Đào Trọng Khương" ở chữ x1.25) được xuống dòng thay vì bị cắt "…" */}
+              <Text style={[styles.memberName, { fontSize: scaleFont(18) }]} numberOfLines={2}>
                 {activeMember?.displayName || user?.fullName || 'Thành viên'}
               </Text>
             </View>

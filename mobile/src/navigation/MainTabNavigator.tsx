@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -9,6 +9,7 @@ import { AIChatScreen } from '../screens/ai/AIChatScreen';
 import { ProfileScreen } from '../screens/profile/ProfileScreen';
 import { colors, typography, spacing } from '../theme';
 import { useThemeMode } from '../context/ThemeContext';
+import { useSeniorMode } from '../context/SeniorModeContext';
 
 import { AppIcon, AppIconName } from '../components/common/AppIcon';
 const Tab = createBottomTabNavigator<MainTabParamList>();
@@ -25,6 +26,7 @@ const TabIcon = ({
   label: string;
 }) => {
   const { isDarkMode, colors: themeColors } = useThemeMode();
+  const { isSeniorMode } = useSeniorMode();
   const nativeDark = Platform.OS !== 'web' && isDarkMode;
   return (
     <View
@@ -36,7 +38,7 @@ const TabIcon = ({
     >
       <AppIcon
         name={focused ? iconActive : icon}
-        size={22}
+        size={isSeniorMode ? 26 : 22}
         color={focused ? themeColors.primary : themeColors.textSecondary}
         style={[styles.iconText, focused && styles.iconTextActive]}
       />
@@ -45,10 +47,10 @@ const TabIcon = ({
           styles.labelText,
           { color: focused ? themeColors.primary : themeColors.textSecondary },
           focused && styles.labelTextActive,
+          // Cỡ chữ nhãn cố định theo chế độ, không để bộ phóng chữ toàn cục làm tràn rồi tự thu nhỏ
+          { fontSize: isSeniorMode ? 12.01 : 10.01 },
         ]}
         numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.65}
       >
         {label}
       </Text>
@@ -58,9 +60,20 @@ const TabIcon = ({
 
 const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps) => {
   const { isDarkMode, colors: themeColors } = useThemeMode();
+  const { isSeniorMode } = useSeniorMode();
+  const { width } = useWindowDimensions();
   const nativeDark = Platform.OS !== 'web' && isDarkMode;
+  const visibleCount = state.routes.filter((route) => route.name !== 'RecordsTab').length || 1;
+  // Chia đều bề ngang màn hình cho các nút (chế độ người cao tuổi cần nút rộng và cao hơn)
+  const buttonWidth = Math.max(isSeniorMode ? 70 : 64, Math.floor((width - 8) / visibleCount));
+  const buttonHeight = isSeniorMode ? 62 : 52;
   return (
-    <View style={[styles.tabBar, { backgroundColor: themeColors.surface, borderTopColor: themeColors.border }]}>
+    <View
+      style={[
+        styles.tabBar,
+        { backgroundColor: themeColors.surface, borderTopColor: themeColors.border, height: buttonHeight + 12 },
+      ]}
+    >
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -94,6 +107,7 @@ const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps)
                 onPress={onPress}
                 style={[
                   styles.tabBarButton,
+                  { width: buttonWidth, height: buttonHeight },
                   isFocused && styles.tabBarButtonActive,
                   isFocused && nativeDark && { backgroundColor: '#133831' },
                 ]}

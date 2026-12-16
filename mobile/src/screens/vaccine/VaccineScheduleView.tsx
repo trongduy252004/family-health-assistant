@@ -42,6 +42,7 @@ import { VaccineScheduleItem, RootStackParamList, MedicalRecord } from '../../ty
 import { BirthDateInputModal } from './BirthDateInputModal';
 import { AddDoseForDiseaseModal } from './AddDoseForDiseaseModal';
 import { VaccineTrackingModal, TrackingDisease } from './VaccineTrackingModal';
+import { getSingleDiseaseNames, normalizeDiseaseKey } from './normalizeVaccineDiseaseName';
 import { useFamily } from '../../context/FamilyContext';
 import { confirmDialog } from '../../utils/confirmDialog';
 import {
@@ -73,43 +74,6 @@ const formatVNDate = (value?: string): string => {
   return value;
 };
 
-function getSingleDiseaseNames(value: string): string[] {
-  const normalized = value.replace(/\([^)]*\)/g, '').trim();
-  if (/não mô cầu/i.test(normalized)) {
-    if (/nhóm B\s+và\s+C/i.test(normalized)) return ['Bệnh do não mô cầu nhóm B và C'];
-    if (/nhóm A,\s*C,\s*W,\s*Y/i.test(normalized)) return ['Bệnh do não mô cầu các nhóm A, C, W và Y'];
-    return ['Bệnh do não mô cầu'];
-  }
-
-  if (/viêm gan A\s+và\s+B/i.test(normalized)) return ['Viêm gan siêu vi A', 'Viêm gan siêu vi B'];
-  const fullNames: Record<string, string> = {
-    'lao': 'Bệnh lao',
-    'viêm gan b': 'Viêm gan siêu vi B',
-    'viêm gan a': 'Viêm gan siêu vi A',
-    'hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
-    'bệnh do hib': 'Bệnh do vi khuẩn Haemophilus influenzae type b (Hib)',
-    'bệnh do phế cầu': 'Bệnh do vi khuẩn phế cầu',
-    'bệnh do hpv': 'Nhiễm vi rút papilloma ở người (HPV)',
-    'sởi': 'Bệnh sởi',
-    'bại liệt': 'Bệnh bại liệt (Polio)',
-    'bạch hầu': 'Bạch hầu - Ho gà - Uốn ván',
-    'uốn ván': 'Bạch hầu - Ho gà - Uốn ván',
-    'ho gà': 'Bạch hầu - Ho gà - Uốn ván',
-    'cúm': 'Cúm mùa',
-    'thủy đậu': 'Bệnh thủy đậu (Trái rạ)',
-    'viêm não nhật bản': 'Viêm não Nhật Bản',
-    'quai bị': 'Sởi - Quai bị - Rubella',
-    'rubella': 'Sởi - Quai bị - Rubella',
-    'zona': 'Bệnh zona thần kinh',
-    'dại': 'Bệnh dại',
-  };
-  return [...new Set(normalized.split(/,|\s+và\s+/i).map((d) => {
-    const name = d.trim();
-    return fullNames[name.toLocaleLowerCase('vi')] || name;
-  }).filter(Boolean))];
-}
-
-const normalizeDiseaseKey = (value: string) => value.normalize('NFC').trim().toLowerCase();
 
 function isNonFixedAgeDisease(disease?: string | null, group?: string | null): boolean {
   const d = (disease || '').toLowerCase();
@@ -125,7 +89,8 @@ function isNonFixedAgeDisease(disease?: string | null, group?: string | null): b
 }
 
 function getAgeOnlyLabel(group?: string | null, months?: number | null, disease?: string | null): string {
-  const source = group || '';
+  // "hoàn tất trước 24 tuần" là hạn chót của phác đồ, không phải tuổi tiêm của mũi
+  const source = (group || '').replace(/(?:hoàn tất|hoàn thành)?\s*trước\s+\d+\s*(?:tuần|tháng|tuổi)/gi, '');
   if (isNonFixedAgeDisease(disease, source)) {
     return 'Khi có chỉ định / phơi nhiễm';
   }
@@ -469,8 +434,13 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       if (doseOrder === 1) {
         computedScheduledDate = nonFixed ? '' : calcScheduledDate(t.targetAgeMonths ?? t.ageMonths ?? 0, t.targetAgeDays ?? t.ageDays ?? 0);
       } else if (isDose1Completed && dose1OfDisease?.administeredDate) {
-        const dose1Months = dose1OfDisease.targetAgeMonths ?? 0;
         const currentMonths = t.targetAgeMonths ?? t.ageMonths ?? 0;
+        // Mũi 1 ghi nhận tay có thể thiếu mốc tuổi: lấy mốc tuổi mũi 1 trong danh mục của cùng bệnh
+        const dose1Template = catalogTemplates.find(
+          (c) => Number(c.doseOrder || 1) === 1 && (c.diseaseName || c.disease || '').toLowerCase().trim() === tDis
+        );
+        const dose1Months =
+          dose1OfDisease.targetAgeMonths ?? dose1Template?.targetAgeMonths ?? dose1Template?.ageMonths ?? currentMonths;
         const intervalMonths = Math.max(1, currentMonths - dose1Months);
         computedScheduledDate = nonFixed ? '' : calcDateFromBase(dose1OfDisease.administeredDate, intervalMonths, t.targetAgeDays ?? t.ageDays ?? 0);
       }
@@ -545,26 +515,29 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
 
   // Danh sách bệnh có thể tích chọn theo dõi: cùng cách gộp với các thẻ bệnh trên màn hình
   const trackingDiseases = useMemo<TrackingDisease[]>(() => {
-    const map = new Map<string, { label: string; doses: number; ages: Set<string> }>();
+    const map = new Map<string, { label: string; items: VaccineScheduleItem[] }>();
     allLifetimeVaccines.forEach((item) => {
       getSingleDiseaseNames(item.diseasePrevented || item.vaccineName).forEach((name) => {
         const key = normalizeDiseaseKey(name);
         if (!key) return;
-        const cur = map.get(key) || { label: name, doses: 0, ages: new Set<string>() };
-        cur.doses += 1;
-        const age = getAgeOnlyLabel(item.targetAgeGroup, item.targetAgeMonths, name);
-        if (age) cur.ages.add(age);
+        const cur = map.get(key) || { label: name, items: [] };
+        cur.items.push(item);
         map.set(key, cur);
       });
     });
     return Array.from(map.entries())
-      .map(([key, v]) => ({
-        key,
-        label: v.label,
-        hint: [`${v.doses} mũi`, Array.from(v.ages).slice(0, 3).join(', ')].filter(Boolean).join(' · '),
-      }))
+      .map(([key, v]) => {
+        // Đếm số mũi giống thẻ bệnh: bỏ các mũi trùng (cùng mũi nhưng khác loại vắc xin phối hợp)
+        const doses = deduplicateDiseaseDoses(v.items);
+        const ages = [...new Set(doses.map((item) => getAgeOnlyLabel(item.targetAgeGroup, item.targetAgeMonths, v.label)).filter(Boolean))];
+        return {
+          key,
+          label: v.label,
+          hint: [`${doses.length} mũi`, ages.slice(0, 3).join(', ')].filter(Boolean).join(' · '),
+        };
+      })
       .sort((x, y) => x.label.localeCompare(y.label, 'vi'));
-  }, [allLifetimeVaccines]);
+  }, [allLifetimeVaccines, deduplicateDiseaseDoses]);
 
   const handleSaveTracking = async (hidden: string[]) => {
     try {
@@ -935,6 +908,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
       } else {
         const res = await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
+          catalogTemplateId: item.catalogTemplateId || undefined,
           vaccineName: finalVaccineName,
           diseasePrevented: item.diseasePrevented,
           doseName: item.doseName,
@@ -1408,7 +1382,7 @@ export const VaccineScheduleView: React.FC<VaccineScheduleViewProps> = ({
                                 card.nextDueDate < toLocalYMD() && styles.diseaseNextDueOverdue,
                               ]}
                             >
-                              {card.nextDueDate < toLocalYMD() ? <><AppIcon name="alert-outline" color="#D97706" />{" Quá hạn từ"}</> : <><AppIcon name="alarm" />{" Mũi gần nhất:"}</>}{' '}
+                              {card.nextDueDate < toLocalYMD() ? <><AppIcon name="alert-outline" color="#D97706" />{" Quá hạn từ"}</> : <><AppIcon name="alarm" />{" Mũi tiếp theo:"}</>}{' '}
                               {formatVNDate(card.nextDueDate)}
                             </Text>
                           ) : card.lastDoneDate ? (

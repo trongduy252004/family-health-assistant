@@ -45,9 +45,10 @@ export const AIChatScreen: React.FC = () => {
   const { activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
   const { showError } = useToast();
-  // Màn hình nằm trong vùng an toàn nên cộng phần chừa trên và dưới để ô nhập giữ nguyên vị trí trên bàn phím
+  // App bọc toàn bộ trong SafeAreaView nên màn hình bắt đầu cách mép trên đúng phần tai thỏ (insets.top).
+  // KeyboardAvoidingView tự trừ phần thanh tab và vùng dưới; cộng thêm nữa sẽ tạo khoảng trống trên bàn phím.
   const safeInsets = useContext(SafeAreaInsetsContext);
-  const keyboardOffset = 90 + (safeInsets?.top ?? 0) + (safeInsets?.bottom ?? 0);
+  const keyboardOffset = safeInsets?.top ?? 0;
   const [messages, setMessages] = useState<AIChatMessage[]>([]);
   const [inputQuestion, setInputQuestion] = useState('');
   // Ảnh đính kèm để AI khuyến nghị, tư vấn y tế

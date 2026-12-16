@@ -16,7 +16,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { vaccineService, VaccineDiseaseInfo } from '../../api/vaccine.service';
 import { VaccineScheduleItem, RootStackParamList } from '../../types';
-import { normalizeVaccineDiseaseName } from './normalizeVaccineDiseaseName';
+import { normalizeVaccineDiseaseName, getSingleDiseaseNames, normalizeDiseaseKey } from './normalizeVaccineDiseaseName';
 import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon } from '../../components/common/AppIcon';
@@ -59,6 +59,17 @@ const matchesSelectedDisease = (item: VaccineScheduleItem, selectedDiseaseName: 
 
   return itemKeys.includes(selectedKey) || itemKeys.some((key) => key.includes(selectedKey) || selectedKey.includes(key));
 };
+
+// Cùng cách nhóm với sổ tiêm: tách vắc-xin phối hợp thành từng bệnh rồi so khóa bệnh
+const belongsToDisease = (item: VaccineScheduleItem, selectedDiseaseName: string) => {
+  const key = normalizeDiseaseKey(selectedDiseaseName);
+  const names = getSingleDiseaseNames(item.diseasePrevented || item.vaccineName || '');
+  return names.some((n) => normalizeDiseaseKey(n) === key) || matchesSelectedDisease(item, selectedDiseaseName);
+};
+
+// Mũi sơ sinh tính là thứ tự 0 như ở sổ tiêm
+const doseKey = (item: VaccineScheduleItem) =>
+  /sơ sinh/i.test(`${item.doseName || ''} ${item.targetAgeGroup || ''}`) ? 0 : Number(item.doseOrder) || 1;
 
 const ageLabel = (item: VaccineScheduleItem) => {
   const value = item.targetAgeGroup || '';
@@ -184,8 +195,33 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
   const loadSchedule = useCallback(async (force = true) => {
     try {
       const response = await vaccineService.getMemberSchedule(memberId, force);
-      const filtered = response.vaccines.filter((item) => matchesSelectedDisease(item, diseaseName));
-      setItems(filtered.sort((a, b) => Number(a.doseOrder) - Number(b.doseOrder) || (a.scheduledDate || '').localeCompare(b.scheduledDate || '')));
+      const fresh = response.vaccines.filter((item) => belongsToDisease(item, diseaseName));
+      setItems((prev) => {
+        // Danh sách mở từ sổ tiêm gồm cả mũi mẫu trong danh mục (id "catalog-...") chưa lưu ở máy chủ:
+        // chỉ cập nhật dữ liệu mới vào các mũi đang hiện, không thay cả danh sách để khỏi mất mũi.
+        const base = prev.length > 0 ? prev : (initialItems || []);
+        const used = new Set<string>();
+        const merged = base.map((item) => {
+          const match = fresh.find((f) => f.id === item.id)
+            || (item.catalogTemplateId ? fresh.find((f) => f.catalogTemplateId === item.catalogTemplateId) : undefined);
+          if (!match) return item;
+          used.add(match.id);
+          return { ...item, ...match, scheduledDate: match.scheduledDate || item.scheduledDate };
+        });
+        const knownTemplates = new Set(base.map((item) => item.catalogTemplateId).filter(Boolean));
+        fresh.forEach((f) => {
+          if (used.has(f.id) || merged.some((m) => m.id === f.id)) return;
+          if (f.catalogTemplateId && knownTemplates.has(f.catalogTemplateId)) return;
+          merged.push(f);
+        });
+        // Mũi mẫu đã được ghi nhận thành bản ghi thật cùng thứ tự mũi thì bỏ mũi mẫu
+        const realOrders = new Set(merged.filter((m) => !m.id.startsWith('catalog-')).map((m) => doseKey(m)));
+        const seen = new Set<string>();
+        return merged
+          .filter((m) => !m.id.startsWith('catalog-') || !realOrders.has(doseKey(m)))
+          .filter((m) => (seen.has(m.id) ? false : (seen.add(m.id), true)))
+          .sort((a, b) => doseKey(a) - doseKey(b) || (a.scheduledDate || '').localeCompare(b.scheduledDate || ''));
+      });
     } catch (error: any) {
       if (!initialItems || initialItems.length === 0) {
         Alert.alert('Lỗi', error?.response?.data?.message || 'Không thể tải chi tiết lịch tiêm.');
@@ -283,6 +319,7 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
       } else {
         updatedItem = await vaccineService.addCustomVaccine({
           familyMemberId: memberId,
+          catalogTemplateId: selected.catalogTemplateId || undefined,
           vaccineName: selected.vaccineName || diseaseName,
           diseasePrevented: selected.diseasePrevented || diseaseName,
           doseName: selected.doseName,
@@ -299,10 +336,12 @@ export const VaccineDiseaseDetailsScreen: React.FC<Props> = ({ route, navigation
 
       if (updatedItem) {
         setItems((prev) => {
-          const exists = prev.some((item) => item.id === updatedItem?.id);
+          // Ghi nhận mũi mẫu (id "catalog-...") thì thay đúng mũi đó, không thêm dòng mới
+          const targetId = prev.some((item) => item.id === updatedItem?.id) ? updatedItem!.id : selected.id;
+          const exists = prev.some((item) => item.id === targetId);
           const next = exists
-            ? prev.map((item) => (item.id === updatedItem?.id ? updatedItem : item))
-            : [...prev, updatedItem];
+            ? prev.map((item) => (item.id === targetId ? { ...item, ...updatedItem! } : item))
+            : [...prev, updatedItem!];
           return next.sort((a, b) => Number(a.doseOrder) - Number(b.doseOrder));
         });
       }

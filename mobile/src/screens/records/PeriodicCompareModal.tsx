@@ -12,7 +12,22 @@ interface Props {
   memberName: string;
   /** Các lần khám định kỳ / xét nghiệm đã có số liệu. */
   records: MedicalRecord[];
+  /** periodic: đối chiếu các lần khám định kỳ (sinh hiệu + xét nghiệm); lab: đối chiếu xét nghiệm theo nhóm. */
+  mode?: 'periodic' | 'lab';
 }
+
+/** Nhóm xét nghiệm để so sánh các lần xét nghiệm cùng loại với nhau. */
+const LAB_GROUPS: { key: string; label: string; re: RegExp }[] = [
+  { key: 'glucose', label: 'Đường huyết', re: /glucose|glucoza|đường huyết|duong huyet|hba1c|a1c/i },
+  { key: 'lipid', label: 'Mỡ máu', re: /cholesterol|triglycerid|\bldl|\bhdl|lipid|mỡ máu/i },
+  { key: 'liver', label: 'Chức năng gan', re: /\bast\b|\balt\b|\bgot\b|\bgpt\b|ggt|bilirubin|albumin|men gan|sgot|sgpt/i },
+  { key: 'kidney', label: 'Chức năng thận', re: /creatinin|\bure\b|urea|uric|egfr|mức lọc cầu thận/i },
+  { key: 'urine', label: 'Nước tiểu', re: /nước tiểu|niệu|urine|tỷ trọng|ketone|nitrit|\bleu\b|\bnit\b|\bubg\b|\bbil\b/i },
+  { key: 'blood', label: 'Công thức máu', re: /\bwbc|\brbc|\bhgb|hemoglobin|huyết sắc tố|\bhct|hematocrit|\bplt|tiểu cầu|bạch cầu|hồng cầu|\bmcv|\bmch|neut|lymph|mono|\beos|\bbaso|rdw/i },
+  { key: 'electrolyte', label: 'Điện giải', re: /natri|kali|clo\b|canxi|calci|\bna\+?\b|\bk\+?\b|\bcl-?\b|\bca\b|điện giải/i },
+  { key: 'thyroid', label: 'Tuyến giáp', re: /\btsh|\bft3|\bft4|\bt3\b|\bt4\b|giáp/i },
+];
+const labGroupOf = (testName: string) => LAB_GROUPS.find((g) => g.re.test(testName))?.key || 'other';
 
 interface Cell {
   value: string;
@@ -77,8 +92,29 @@ const RichText: React.FC<{ text: string }> = ({ text }) => (
  * Bảng đối chiếu kết quả các lần khám định kỳ và xét nghiệm (mỗi cột là một lần khám),
  * kèm mũi tên xu hướng so với lần trước và nút nhờ AI nhận xét.
  */
-export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, memberId, memberName, records }) => {
+export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, memberId, memberName, records, mode = 'periodic' }) => {
+  const isLab = mode === 'lab';
   const [onlyAbnormal, setOnlyAbnormal] = useState(false);
+  // Nhóm xét nghiệm đang xem (chỉ ở chế độ xét nghiệm)
+  const [labGroup, setLabGroup] = useState<string>('all');
+
+  const groupOptions = useMemo(() => {
+    if (!isLab) return [];
+    const present = new Set<string>();
+    records.forEach((r) => (r.labResults || []).forEach((l) => present.add(labGroupOf(l.testName))));
+    const list = LAB_GROUPS.filter((g) => present.has(g.key)).map((g) => ({ key: g.key, label: g.label }));
+    if (present.has('other')) list.push({ key: 'other', label: 'Khác' });
+    return list;
+  }, [records, isLab]);
+
+  // Chế độ xét nghiệm: chỉ đem ra so sánh các lần có xét nghiệm thuộc nhóm đang chọn
+  const sourceRecords = useMemo(
+    () =>
+      isLab && labGroup !== 'all'
+        ? records.filter((r) => (r.labResults || []).some((l) => labGroupOf(l.testName) === labGroup))
+        : records,
+    [records, isLab, labGroup]
+  );
   // Số lần khám gần nhất đem ra đối chiếu (mặc định 3)
   const [compareCount, setCompareCount] = useState(3);
   const [aiText, setAiText] = useState<string | null>(null);
@@ -87,10 +123,10 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
 
   const visits = useMemo(
     () =>
-      [...records]
+      [...sourceRecords]
         .sort((a, b) => (dateKey(a) < dateKey(b) ? -1 : 1))
         .slice(-compareCount),
-    [records, compareCount]
+    [sourceRecords, compareCount]
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -100,7 +136,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
       return map.get(key)!;
     };
     visits.forEach((r, idx) => {
-      const v: any = r.details?.visitVitals || {};
+      const v: any = isLab ? {} : r.details?.visitVitals || {};
       if (v.systolicBp && v.diastolicBp)
         ensure('bp', 'Huyết áp (mmHg)', 'vitals').cells[idx] = {
           value: `${v.systolicBp}/${v.diastolicBp}`,
@@ -111,6 +147,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
       if (v.weight) ensure('weight', 'Cân nặng (kg)', 'vitals').cells[idx] = { value: String(Number(v.weight)), num: Number(v.weight) };
       if (v.spo2) ensure('spo2', 'SpO₂ (%)', 'vitals').cells[idx] = { value: String(v.spo2), num: Number(v.spo2) };
       (r.labResults || []).forEach((l) => {
+        if (isLab && labGroup !== 'all' && labGroupOf(l.testName) !== labGroup) return;
         const key = `lab:${l.testName.trim().toLowerCase()}`;
         ensure(key, l.testName.trim(), 'lab').cells[idx] = {
           value: l.resultValue,
@@ -123,7 +160,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
     });
     const list = Array.from(map.values());
     return onlyAbnormal ? list.filter((row) => row.cells.some((c) => c?.flag === 'high' || c?.flag === 'low')) : list;
-  }, [visits, onlyAbnormal]);
+  }, [visits, onlyAbnormal, isLab, labGroup]);
 
   const runAi = async () => {
     setAiLoading(true);
@@ -163,9 +200,9 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
             <AppIcon name="arrow-left" size={24} color="#0F172A" standalone />
           </TouchableOpacity>
           <View style={{ flex: 1 }}>
-            <Text style={styles.title}>Đối chiếu khám định kỳ</Text>
+            <Text style={styles.title}>{isLab ? 'Đối chiếu kết quả xét nghiệm' : 'Đối chiếu khám định kỳ'}</Text>
             <Text style={styles.subtitle}>
-              {memberName} · {visits.length} lần khám và xét nghiệm gần nhất
+              {memberName} · {visits.length} {isLab ? 'lần xét nghiệm gần nhất' : 'lần khám định kỳ gần nhất'}
             </Text>
           </View>
         </View>
@@ -173,15 +210,33 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
         <ScrollView contentContainerStyle={styles.body}>
           {visits.length === 0 ? (
             <Text style={styles.empty}>
-              Chưa có bệnh án khám định kỳ nào. Khi thêm bệnh án, chọn loại "Định kỳ" và nhập sinh hiệu, các chỉ số xét
-              nghiệm để ứng dụng đối chiếu giữa các lần khám.
+              {isLab
+                ? 'Chưa có kết quả xét nghiệm nào có chỉ số. Khi thêm bệnh án loại "Xét nghiệm", nhập hoặc quét các chỉ số để ứng dụng đối chiếu giữa các lần.'
+                : 'Chưa có bệnh án khám định kỳ nào. Khi thêm bệnh án, chọn loại "Định kỳ" và nhập sinh hiệu, các chỉ số xét nghiệm để ứng dụng đối chiếu giữa các lần khám.'}
             </Text>
           ) : (
             <>
-              {records.length > 2 ? (
+              {isLab && groupOptions.length > 1 ? (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.groupRow}>
+                  {[{ key: 'all', label: 'Tất cả' }, ...groupOptions].map((g) => (
+                    <TouchableOpacity
+                      key={g.key}
+                      style={[styles.toggle, labGroup === g.key && styles.countOn]}
+                      onPress={() => {
+                        setLabGroup(g.key);
+                        setAiText(null);
+                        setAiError(null);
+                      }}
+                    >
+                      <Text style={[styles.toggleText, labGroup === g.key && styles.countTextOn]}>{g.label}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              ) : null}
+              {sourceRecords.length > 2 ? (
                 <View style={styles.countRow}>
                   <Text style={styles.countLabel}>Số lần so sánh:</Text>
-                  {COUNT_OPTIONS.filter((n) => n <= Math.max(2, records.length)).map((n) => (
+                  {COUNT_OPTIONS.filter((n) => n <= Math.max(2, sourceRecords.length)).map((n) => (
                     <TouchableOpacity
                       key={n}
                       style={[styles.toggle, compareCount === n && styles.countOn]}
@@ -200,13 +255,15 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
               <View style={styles.aiCard}>
                 <View style={styles.aiHead}>
                   <AppIcon name="robot-outline" size={20} color="#4F46E5" standalone />
-                  <Text style={styles.aiTitle}>AI đọc kết quả khám</Text>
+                  <Text style={styles.aiTitle}>{isLab ? 'AI đọc kết quả xét nghiệm' : 'AI đọc kết quả khám'}</Text>
                 </View>
                 {aiText ? (
                   <RichText text={aiText} />
                 ) : (
                   <Text style={styles.aiHint}>
-                    AI so sánh các lần khám để cho biết sức khỏe đang cải thiện hay có nguy cơ cần chú ý.
+                    {isLab
+                      ? 'AI so sánh các lần xét nghiệm để cho biết chỉ số đang cải thiện hay có nguy cơ cần chú ý.'
+                      : 'AI so sánh các lần khám để cho biết sức khỏe đang cải thiện hay có nguy cơ cần chú ý.'}
                   </Text>
                 )}
                 {aiError ? <Text style={styles.aiError}>{aiError}</Text> : null}
@@ -221,7 +278,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
               </View>
 
               <View style={styles.tableHead}>
-                <Text style={styles.sectionTitle}>Bảng chỉ số qua các lần khám</Text>
+                <Text style={styles.sectionTitle}>{isLab ? 'Chỉ số qua các lần xét nghiệm' : 'Bảng chỉ số qua các lần khám'}</Text>
                 <TouchableOpacity
                   style={[styles.toggle, onlyAbnormal && styles.toggleOn]}
                   onPress={() => setOnlyAbnormal(!onlyAbnormal)}
@@ -286,6 +343,7 @@ export const PeriodicCompareModal: React.FC<Props> = ({ visible, onClose, member
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
+  groupRow: { flexDirection: 'row', gap: 8, paddingBottom: 10 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

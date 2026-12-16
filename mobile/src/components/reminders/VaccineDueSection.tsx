@@ -43,7 +43,9 @@ export const getVaccineDueItems = (vaccines: VaccineScheduleItem[], selectedDate
     const days = daysBetween(today, date);
     if (date === selected) {
       items.push({ dose, date, days, kind: days < 0 ? 'overdue' : days === 0 ? 'today' : 'scheduled' });
-    } else if (selected === today && days < 0) {
+    } else if (selected === today && days < 0 && days >= -365) {
+      // Mũi quá hạn hơn 1 năm (VD mũi sơ sinh của người lớn chưa từng ghi nhận) không còn là việc cần nhắc gấp,
+      // giống cách Sổ tiêm chủng hiển thị "Chưa ghi nhận".
       items.push({ dose, date, days, kind: 'overdue' });
     } else if (selected === today && days > 0 && days <= (dose.advanceAlertDays ?? 7)) {
       items.push({ dose, date, days, kind: 'soon' });

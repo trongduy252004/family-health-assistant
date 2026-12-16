@@ -408,11 +408,13 @@ export class FamilyMember {
     id: string,
     input: { displayName: string; relationship?: string | null; dateOfBirth?: DateString | null }
   ): Promise<FamilyMember | null> {
-    const result = await pool.query('UPDATE family_members SET display_name = $1, relationship = $2 WHERE id = $3 RETURNING id', [
-      input.displayName,
-      input.relationship || 'Thành viên',
-      id,
-    ]);
+    // Không gửi quan hệ (VD chỉ xác nhận ngày sinh ở Sổ tiêm chủng) thì giữ nguyên quan hệ cũ
+    const relationship =
+      input.relationship === undefined ? null : String(input.relationship || '').trim() || 'Thành viên';
+    const result = await pool.query(
+      'UPDATE family_members SET display_name = $1, relationship = COALESCE($2, relationship) WHERE id = $3 RETURNING id',
+      [input.displayName, relationship, id]
+    );
     if (!result.rows[0]) return null;
     if (input.dateOfBirth !== undefined) await FamilyMember.setDateOfBirth(id, input.dateOfBirth);
     return FamilyMember.findById(id);

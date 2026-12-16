@@ -473,7 +473,7 @@ export const updateMemberProfile = async (req: AuthRequest, res: Response): Prom
     }
     const member = await FamilyMember.updateProfile(memberId, {
       displayName: String(displayName).trim(),
-      relationship: String(relationship || '').trim(),
+      relationship: relationship === undefined ? undefined : String(relationship || '').trim(),
       dateOfBirth: dateOfBirth === undefined ? undefined : dateOfBirth || null,
     });
     if (!member) {

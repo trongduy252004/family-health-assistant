@@ -575,6 +575,11 @@ export const computeMedicationAdherence = async (memberId: string, periodDays = 
       if (r.is_active === false && !log) continue;
       // Hôm nay: chưa tới giờ uống đầu tiên và chưa ghi nhận thì chưa tính
       if (key === today && !log && nowMinutes < firstMinutes + 60) continue;
+      // Ngày tạo lịch: giờ uống đầu tiên đã qua trước lúc tạo lịch thì không thể tính là quên uống
+      if (!log && r.created_at && key === vnDateKey(new Date(r.created_at))) {
+        const createdVn = new Date(new Date(r.created_at).getTime() + VN_OFFSET_MS);
+        if (createdVn.getUTCHours() * 60 + createdVn.getUTCMinutes() > firstMinutes) continue;
+      }
 
       item.expectedDays++;
       const d = dailyMap.get(key) || { expected: 0, taken: 0, skipped: 0 };
@@ -609,7 +614,9 @@ export const computeMedicationAdherence = async (memberId: string, periodDays = 
     { expected: 0, taken: 0, skipped: 0, missed: 0 }
   );
   const overallRate = totals.expected > 0 ? Math.round((totals.taken / totals.expected) * 100) : null;
-  const { rating, label } = RATING(overallRate);
+  const { rating, label: baseLabel } = RATING(overallRate);
+  // Đã có lịch uống thuốc nhưng chưa tới lượt uống nào (VD lịch vừa tạo hôm nay)
+  const label = overallRate === null && reminders.length > 0 ? 'Chưa tới lượt uống nào để tính' : baseLabel;
 
   const daily = Array.from({ length: days }, (_, i) => {
     const date = addDaysKey(fromDate, i);

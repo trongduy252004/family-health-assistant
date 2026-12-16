@@ -84,9 +84,9 @@ export const aiService = {
     }
   },
 
-  async ocrScanDocument(payload: { imageBase64?: string; imageUrl?: string; documentType?: string }): Promise<OCRResultData> {
+  async ocrScanDocument(payload: { imageBase64?: string; images?: string[]; imageUrl?: string; documentType?: string }): Promise<OCRResultData> {
     const response = await apiClient.post<{ success: boolean; extractedData: OCRResultData }>('/ai/ocr-scan', payload, {
-      timeout: 90000,
+      timeout: 150000,
     });
     return response.data.extractedData;
   },

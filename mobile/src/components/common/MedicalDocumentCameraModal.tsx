@@ -16,10 +16,11 @@ import { OCRResultData } from '../../types';
 import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
 
 import { AppIcon, withIcons } from './AppIcon';
-type DocHint = 'auto' | 'exam' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
+type DocHint = 'auto' | 'exam' | 'periodic' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
 const DOC_HINTS: { key: DocHint; label: string; guide: string }[] = [
   { key: 'auto', label: '✨ Tự nhận diện', guide: 'giấy tờ y tế' },
   { key: 'exam', label: '📖 Phiếu khám', guide: 'phiếu khám / sổ khám' },
+  { key: 'periodic', label: '📅 Khám định kỳ', guide: 'phiếu khám sức khỏe định kỳ' },
   { key: 'prescription', label: '💊 Đơn thuốc', guide: 'đơn thuốc' },
   { key: 'lab_test', label: '🧪 Xét nghiệm', guide: 'phiếu xét nghiệm' },
   { key: 'discharge', label: '🏥 Giấy ra viện', guide: 'giấy ra viện' },
@@ -41,6 +42,8 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<DocHint>('auto');
+  // Các trang đã chụp/chọn của cùng một giấy tờ (VD khám định kỳ, xét nghiệm nhiều tờ)
+  const [pages, setPages] = useState<{ uri: string; base64: string }[]>([]);
   const autoLaunchedRef = useRef(false);
 
   // Tự động mở thẳng máy ảnh khi người dùng bấm chức năng chụp ảnh hồ sơ
@@ -49,6 +52,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       autoLaunchedRef.current = true;
       setPreviewImageUri(null);
       setIsProcessing(false);
+      setPages([]);
       // Mở thẳng camera hệ thống ngay lập tức (không dừng ở màn hình trung gian)
       const timer = setTimeout(() => {
         handleCameraCapture();
@@ -59,6 +63,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
       autoLaunchedRef.current = false;
       setPreviewImageUri(null);
       setIsProcessing(false);
+      setPages([]);
     }
   }, [visible]);
 
@@ -67,9 +72,7 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     try {
       const photo = await takePhotoWithCamera();
       if (!photo) return;
-
-      setPreviewImageUri(photo.uri);
-      await executeOcrAnalysis(photo.base64, documentType, photo.uri);
+      addPage(photo.uri, photo.base64);
     } catch (e: any) {
       console.warn('Lỗi mở camera:', e);
       Alert.alert(
@@ -84,13 +87,35 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     try {
       const photo = await pickPhotoFromGallery();
       if (!photo) return;
-
-      setPreviewImageUri(photo.uri);
-      await executeOcrAnalysis(photo.base64, documentType, photo.uri);
+      addPage(photo.uri, photo.base64);
     } catch (e: any) {
       console.warn('Lỗi mở thư viện:', e);
       Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
     }
+  };
+
+  const addPage = (uri: string, base64?: string) => {
+    if (!base64) {
+      Alert.alert('Không đọc được ảnh', 'Vui lòng chụp hoặc chọn lại ảnh.');
+      return;
+    }
+    setPages((prev) => {
+      if (prev.length >= MAX_PAGES) {
+        Alert.alert('Đủ số trang', `Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
+        return prev;
+      }
+      return [...prev, { uri, base64 }];
+    });
+  };
+
+  const handleAnalyzePages = async () => {
+    if (pages.length === 0) return;
+    setPreviewImageUri(pages[0].uri);
+    await executeOcrAnalysis(
+      pages.map((pg) => (pg.base64.startsWith('data:') ? pg.base64 : `data:image/jpeg;base64,${pg.base64}`)),
+      documentType,
+      pages[0].uri
+    );
   };
 
   // Chạy thử với dữ liệu mẫu (cho trường hợp không có sẵn hồ sơ giấy gần đó)
@@ -100,16 +125,17 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   };
 
   // Gửi ảnh Base64 lên AI Gemini Multimodal OCR
-  const executeOcrAnalysis = async (base64Data?: string | null, docType: DocHint = 'auto', imageUri?: string) => {
+  const executeOcrAnalysis = async (images: string[] | null, docType: DocHint = 'auto', imageUri?: string) => {
     setIsProcessing(true);
     try {
       const result = await aiService.ocrScanDocument({
         documentType: docType as any,
-        imageBase64: base64Data ? `data:image/jpeg;base64,${base64Data}` : undefined,
+        ...(images && images.length > 1 ? { images } : { imageBase64: images?.[0] }),
       });
 
       setIsProcessing(false);
       setPreviewImageUri(null);
+      setPages([]);
       onClose();
       // Chuyển dữ liệu bóc tách sang form xác nhận bệnh án
       onScanCompleted({ ...result, scannedImageUri: imageUri });
@@ -166,7 +192,9 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
                 <Image source={{ uri: previewImageUri }} style={styles.previewThumbnail} />
               ) : null}
               <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
-              <Text style={styles.processingTitle}>Đang nhận diện bệnh án...</Text>
+              <Text style={styles.processingTitle}>
+                {pages.length > 1 ? `Đang nhận diện ${pages.length} trang...` : 'Đang nhận diện bệnh án...'}
+              </Text>
               <Text style={styles.processingSub}>
                 AI đang nhận diện loại giấy tờ và đọc các trường tương ứng (chẩn đoán, thuốc, chỉ số xét nghiệm, ngày hẹn...).
               </Text>
@@ -179,8 +207,8 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <View style={[styles.corner, styles.cornerBL]} />
               <View style={[styles.corner, styles.cornerBR]} />
 
-              {previewImageUri ? (
-                <Image source={{ uri: previewImageUri }} style={styles.capturedPhotoPreview} />
+              {previewImageUri || pages.length > 0 ? (
+                <Image source={{ uri: previewImageUri || pages[pages.length - 1].uri }} style={styles.capturedPhotoPreview} />
               ) : (
                 /* Document Placeholder Lines */
                 <View style={styles.docPreviewPlaceholder}>
@@ -196,6 +224,8 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               <Text style={styles.guideText}>
                 {previewImageUri
                   ? 'Đang chuẩn bị gửi ảnh lên AI...'
+                  : pages.length > 0
+                  ? `Đã có ${pages.length} trang · chụp tiếp trang sau nếu giấy tờ còn trang`
                   : `Căn chỉnh ${DOC_HINTS.find((d) => d.key === documentType)?.guide || 'giấy tờ'} vào trong khung hình`}
               </Text>
             </View>
@@ -204,6 +234,34 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
           {/* Bottom Shutter & Gallery Controls */}
           {!isProcessing ? (
             <View style={styles.bottomSection}>
+              {pages.length > 0 && (
+                <View style={styles.pagesPanel}>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pagesRow}>
+                    {pages.map((pg, idx) => (
+                      <View key={`${idx}-${pg.uri.slice(-12)}`} style={styles.pageThumbWrap}>
+                        <Image source={{ uri: pg.uri }} style={styles.pageThumb} />
+                        <Text style={styles.pageThumbLabel}>Trang {idx + 1}</Text>
+                        <TouchableOpacity
+                          style={styles.pageRemoveBtn}
+                          onPress={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                          accessibilityLabel={`Bỏ trang ${idx + 1}`}
+                        >
+                          <AppIcon name="close" color="#FFFFFF" size={14} standalone />
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </ScrollView>
+                  <TouchableOpacity style={styles.analyzeBtn} onPress={handleAnalyzePages} activeOpacity={0.85}>
+                    <Text style={styles.analyzeBtnText}>
+                      {pages.length > 1 ? `Nhận diện ${pages.length} trang bằng AI` : 'Nhận diện bằng AI'}
+                    </Text>
+                  </TouchableOpacity>
+                  <Text style={styles.pagesHint}>
+                    Giấy tờ nhiều trang (khám định kỳ, xét nghiệm): chụp thêm từng trang rồi bấm nhận diện. Tối đa {MAX_PAGES} trang.
+                  </Text>
+                </View>
+              )}
               <View style={styles.bottomControls}>
                 <TouchableOpacity
                   style={styles.galleryBtn}
@@ -235,7 +293,9 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
               </View>
 
               <Text style={styles.shutterHint}>
-                Bấm nút tròn ở giữa để chụp ảnh trực tiếp từ Camera điện thoại
+                {pages.length > 0
+                  ? 'Bấm nút tròn để chụp thêm trang, hoặc chọn thêm ảnh từ thư viện'
+                  : 'Bấm nút tròn ở giữa để chụp ảnh trực tiếp từ Camera điện thoại'}
               </Text>
             </View>
           ) : null}
@@ -245,7 +305,64 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
   );
 };
 
+const MAX_PAGES = 6;
+
 const styles = StyleSheet.create({
+  pagesPanel: {
+    marginBottom: spacing.sm,
+  },
+  pagesRow: {
+    gap: 10,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+  },
+  pageThumbWrap: {
+    alignItems: 'center',
+  },
+  pageThumb: {
+    width: 58,
+    height: 76,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    backgroundColor: '#1E293B',
+  },
+  pageThumbLabel: {
+    color: '#CBD5E1',
+    fontSize: 11,
+    marginTop: 3,
+  },
+  pageRemoveBtn: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  analyzeBtn: {
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: borderRadius.md,
+    paddingVertical: 12,
+    alignItems: 'center',
+  },
+  analyzeBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 15,
+  },
+  pagesHint: {
+    color: '#94A3B8',
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginTop: 6,
+    marginHorizontal: spacing.md,
+  },
   safeContainer: {
     flex: 1,
     backgroundColor: '#0F172A',
@@ -318,7 +435,10 @@ const styles = StyleSheet.create({
   },
   documentFrame: {
     width: '85%',
-    height: '68%',
+    // Co giãn theo chỗ trống để dải ảnh các trang và nút chụp luôn nằm trong màn hình
+    flex: 1,
+    minHeight: 140,
+    marginBottom: spacing.md,
     position: 'relative',
     backgroundColor: 'rgba(30, 41, 59, 0.4)',
     borderRadius: borderRadius.lg,
@@ -418,10 +538,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   capturedPhotoPreview: {
-    width: '100%',
-    height: '100%',
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    right: 8,
+    bottom: 8,
     borderRadius: borderRadius.lg,
-    resizeMode: 'cover',
+    resizeMode: 'contain',
+    opacity: 0.85,
   },
   bottomSection: {
     width: '100%',
