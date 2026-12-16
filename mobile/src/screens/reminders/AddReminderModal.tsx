@@ -277,6 +277,29 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
     setPickerModal(null);
   };
 
+  const handleDeleteReminder = () => {
+    if (!initialData?.id) return;
+    confirmDialog(
+      'Xóa lịch nhắc?',
+      `Lịch nhắc "${initialData.title}" và toàn bộ lịch sử của nó sẽ bị xóa vĩnh viễn, không khôi phục được.\n\nNếu chỉ muốn ngừng nhắc mà vẫn giữ lịch sử, hãy chọn "Kết thúc lịch nhắc nhở này".`,
+      async () => {
+        setLoading(true);
+        try {
+          await remindersService.deleteReminder(initialData.id);
+          showSuccess('Đã xóa lịch nhắc.');
+          onSuccess();
+          onClose();
+        } catch (e: any) {
+          showError(e?.response?.data?.message || 'Không thể xóa lịch nhắc.');
+        } finally {
+          setLoading(false);
+        }
+      },
+      'Xóa vĩnh viễn',
+      'Hủy'
+    );
+  };
+
   const handleEndReminder = () => {
     if (!initialData?.id) return;
     const today = new Date();
@@ -855,6 +878,17 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
                   disabled={loading}
                 >
                   <Text style={styles.endReminderBtnText}><AppIcon name="hand-back-right-outline" color="#DC2626" /> Kết thúc lịch nhắc nhở này</Text>
+                </TouchableOpacity>
+              ) : null}
+              {initialData ? (
+                <TouchableOpacity
+                  style={styles.deleteReminderBtn}
+                  onPress={handleDeleteReminder}
+                  activeOpacity={0.8}
+                  disabled={loading}
+                  accessibilityLabel="Xóa lịch nhắc"
+                >
+                  <Text style={styles.deleteReminderBtnText}><AppIcon name="trash-can-outline" color="#B91C1C" /> Xóa lịch nhắc</Text>
                 </TouchableOpacity>
               ) : null}
             </View>
@@ -1570,6 +1604,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
+  },
+  deleteReminderBtn: {
+    paddingVertical: 12,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  deleteReminderBtnText: {
+    color: '#B91C1C',
+    fontSize: 14,
+    fontWeight: '600',
   },
   endReminderBtnText: {
     color: '#DC2626',

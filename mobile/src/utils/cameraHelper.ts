@@ -1,5 +1,6 @@
 import { Platform, Alert, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 
 export interface CapturedImageResult {
   uri: string;
@@ -141,6 +142,114 @@ export const takePhotoWithCamera = async (): Promise<CapturedImageResult | null>
     console.warn('Lỗi mở camera thiết bị:', error);
     Alert.alert('Không thể mở Camera', getPickerErrorMessage(error, 'Thiết bị không hỗ trợ hoặc xảy ra lỗi.'));
     return null;
+  }
+};
+
+/**
+ * Thu nhỏ ảnh giấy tờ trên điện thoại (cạnh dài tối đa 1800px, JPEG 80%) trước khi gửi AI:
+ * ảnh gốc iPhone 3-5MB/tấm, gửi nhiều trang một lúc dễ chậm hoặc quá thời gian chờ.
+ */
+const compressNativeAsset = async (asset: ImagePicker.ImagePickerAsset, maxSide = 1800): Promise<CapturedImageResult> => {
+  try {
+    const longest = Math.max(asset.width || 0, asset.height || 0);
+    const actions: ImageManipulator.Action[] =
+      longest > maxSide
+        ? [{ resize: (asset.width || 0) >= (asset.height || 0) ? { width: maxSide } : { height: maxSide } }]
+        : [];
+    const out = await ImageManipulator.manipulateAsync(asset.uri, actions, {
+      compress: 0.8,
+      format: ImageManipulator.SaveFormat.JPEG,
+      base64: true,
+    });
+    if (out.base64) {
+      return { uri: `data:image/jpeg;base64,${out.base64}`, base64: out.base64, name: asset.fileName || 'document.jpg' };
+    }
+  } catch (e) {
+    console.warn('Không nén được ảnh, dùng ảnh gốc:', e);
+  }
+  const dataUri = asset.base64
+    ? (asset.base64.startsWith('data:') ? asset.base64 : `data:image/jpeg;base64,${asset.base64}`)
+    : asset.uri;
+  return { uri: dataUri, base64: asset.base64 || undefined, name: asset.fileName || 'document.jpg' };
+};
+
+/**
+ * Chụp một trang giấy tờ để quét nhiều trang: giống takePhotoWithCamera nhưng ảnh được thu nhỏ trên điện thoại.
+ */
+export const takeDocumentPhoto = async (): Promise<CapturedImageResult | null> => {
+  if (Platform.OS === 'web') return takePhotoWithCamera();
+  try {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted && permission.status !== 'granted') {
+      showPermissionSettingsAlert(
+        'Quyền truy cập Camera',
+        'FamilyHealth AI cần quyền Camera để chụp ảnh tài liệu y tế.',
+        permission.canAskAgain
+      );
+      return null;
+    }
+    const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: false, quality: 1, base64: true });
+    if (result.canceled || !result.assets?.length) return null;
+    return compressNativeAsset(result.assets[0]);
+  } catch (error: any) {
+    console.warn('Lỗi mở camera thiết bị:', error);
+    Alert.alert('Không thể mở Camera', getPickerErrorMessage(error, 'Thiết bị không hỗ trợ hoặc xảy ra lỗi.'));
+    return null;
+  }
+};
+
+/**
+ * Chọn một hoặc nhiều ảnh giấy tờ từ Thư viện (tối đa `limit` ảnh), theo thứ tự người dùng chọn.
+ */
+export const pickDocumentPhotos = async (limit: number): Promise<CapturedImageResult[]> => {
+  if (limit <= 0) return [];
+  if (Platform.OS === 'web') {
+    return new Promise((resolve) => {
+      try {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.multiple = true;
+        input.style.display = 'none';
+        input.onchange = (e: any) => {
+          const files: File[] = Array.from(e.target?.files || []).slice(0, limit) as File[];
+          Promise.all(
+            files.map((file) =>
+              compressImageFileWeb(file)
+                .then(({ dataUrl, base64 }) => ({ uri: dataUrl, base64, name: file.name }))
+                .catch(() => null)
+            )
+          ).then((list) => resolve(list.filter(Boolean) as CapturedImageResult[]));
+        };
+        input.oncancel = () => resolve([]);
+        document.body.appendChild(input);
+        input.click();
+        setTimeout(() => {
+          if (document.body.contains(input)) document.body.removeChild(input);
+        }, 1000);
+      } catch (err) {
+        console.warn('Lỗi mở thư viện web:', err);
+        resolve([]);
+      }
+    });
+  }
+  try {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      allowsMultipleSelection: limit > 1,
+      selectionLimit: limit,
+      orderedSelection: true,
+      quality: 1,
+    });
+    if (result.canceled || !result.assets?.length) return [];
+    const out: CapturedImageResult[] = [];
+    for (const asset of result.assets.slice(0, limit)) out.push(await compressNativeAsset(asset));
+    return out;
+  } catch (error: any) {
+    console.warn('Lỗi mở thư viện ảnh:', error);
+    Alert.alert('Không thể mở Thư viện', getPickerErrorMessage(error, 'Xảy ra lỗi khi mở album ảnh.'));
+    return [];
   }
 };
 

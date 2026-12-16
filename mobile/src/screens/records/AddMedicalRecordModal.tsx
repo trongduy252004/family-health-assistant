@@ -231,7 +231,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
   // Đang chọn tần suất / ngày kết thúc riêng cho thuốc nào (null = lịch nhắc chung của cả đơn)
   const [rowPickerTarget, setRowPickerTarget] = useState<number | null>(null);
   // Người dùng vừa chỉnh lịch nhắc chung thì áp dụng cho mọi thuốc trong đơn
-  const sharedReminderTouched = useRef(false);
   // Đã có thuốc (sửa bệnh án, quét đơn, AI điền) thì tự mở phần đơn thuốc
   useEffect(() => {
     if (medications.length > 0) setShowPrescription(true);
@@ -562,45 +561,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
       }
     }
   }, [initialData, editingRecord, visible]);
-
-  useEffect(() => {
-    sharedReminderTouched.current = false;
-  }, [visible, editingRecord?.id]);
-
-  // Lịch nhắc chung (phần dưới đơn thuốc) áp dụng cho tất cả thuốc; sau đó vẫn chỉnh riêng được từng thuốc ở bảng
-  useEffect(() => {
-    if (!sharedReminderTouched.current) return;
-    const start = formatDateISO(medStartDate);
-    const end = medHasEndDate ? formatDateISO(medEndDate) : undefined;
-    const days = medHasEndDate
-      ? Math.max(1, Math.round((medEndDate.getTime() - medStartDate.getTime()) / 86400000))
-      : undefined;
-    setMedications((prev) =>
-      prev.length === 0
-        ? prev
-        : prev.map((m) => ({
-            ...m,
-            createReminder: medCreateReminder,
-            reminderTimes: [...medReminderTimes].sort(),
-            reminderFrequency: medFrequencyType,
-            customDays: medFrequencyType === 'custom' ? [...medCustomDays] : undefined,
-            startDate: start,
-            endDate: end,
-            hasEndDate: medHasEndDate,
-            endDateDays: days,
-            enableNotification: medEnableNotification,
-          }))
-    );
-  }, [
-    medCreateReminder,
-    medReminderTimes,
-    medFrequencyType,
-    medCustomDays,
-    medStartDate,
-    medHasEndDate,
-    medEndDate,
-    medEnableNotification,
-  ]);
 
   // Sửa bệnh án: đọc lịch nhắc uống thuốc đã lưu của bệnh án để bảng thuốc hiện đúng giờ, tần suất, ngày kết thúc
   useEffect(() => {
@@ -963,7 +923,16 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
     setMedName('');
     setMedQuantity('');
     setMedUsage('');
-    // Lịch nhắc chung giữ nguyên để thuốc thêm sau cũng dùng chung
+    // Lịch nhắc ở form chỉ dành cho thuốc vừa thêm: trả về mặc định cho thuốc tiếp theo
+    setMedCreateReminder(false);
+    setMedReminderTimes(['08:00', '20:00']);
+    setMedFrequencyType('daily');
+    setMedHasEndDate(false);
+    toast.showSuccess(
+      newMed.createReminder
+        ? `Đã thêm ${newMed.name} kèm lịch nhắc ${(newMed.reminderTimes || []).join(', ')}`
+        : `Đã thêm ${newMed.name} vào đơn`
+    );
   };
 
   // Tần suất / ngày kết thúc riêng của một thuốc trong bảng
@@ -2360,20 +2329,23 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                     multiline
                   />
 
-                  {/* Lịch nhắc chung: áp dụng cho tất cả thuốc trong đơn, chỉnh riêng từng thuốc ở bảng trên */}
+                  {/* Lịch nhắc chỉ cho thuốc đang thêm; thuốc đã có trong đơn bật/tắt và chỉnh ở bảng phía trên */}
                   <View style={styles.medSwitchRow}>
                     <View style={{ flex: 1 }}>
-                      <Text style={styles.medSwitchTitle}>Lịch nhắc uống thuốc cho cả đơn</Text>
+                      <Text style={styles.medSwitchTitle}>Đặt lịch nhắc cho thuốc này</Text>
                       <Text style={styles.medSwitchSub}>
-                        {medications.length > 0
-                          ? `Áp dụng cho tất cả ${medications.length} thuốc trong đơn và thuốc thêm sau. Muốn khác cho từng thuốc thì chỉnh ở bảng phía trên.`
-                          : 'Áp dụng cho mọi thuốc thêm vào đơn. Muốn khác cho từng thuốc thì chỉnh ở bảng phía trên.'}
+                        {medUsage.trim()
+                          ? `Gợi ý theo cách dùng: ${deriveScheduleFromUsage(medUsage, medQuantity).reminderTimes.join(', ')}. Chỉ áp dụng cho thuốc đang thêm.`
+                          : 'Chỉ áp dụng cho thuốc đang thêm. Thuốc đã có trong đơn bật/tắt nhắc ở bảng phía trên.'}
                       </Text>
                     </View>
                     <Switch
                       value={medCreateReminder}
                       onValueChange={(v) => {
-                        sharedReminderTouched.current = true;
+                        // Bật nhắc: lấy sẵn giờ gợi ý từ cách dùng (VD "1 sáng" → 08:00) nếu chưa tự chọn giờ
+                        if (v && medUsage.trim() && medReminderTimes.join(',') === '08:00,20:00') {
+                          setMedReminderTimes(deriveScheduleFromUsage(medUsage, medQuantity).reminderTimes);
+                        }
                         setMedCreateReminder(v);
                       }}
                       trackColor={{ false: '#E9E9EA', true: '#34C759' }}
@@ -2385,11 +2357,6 @@ export const AddMedicalRecordModal: React.FC<AddMedicalRecordModalProps> = ({
                   {medCreateReminder && (
                     <View
                       style={styles.medReminderConfigBox}
-                      // Bắt mọi lần chạm / bấm chuột trong khung (kể cả nút con) mà không chặn nút đó
-                      onStartShouldSetResponderCapture={() => {
-                        sharedReminderTouched.current = true;
-                        return false;
-                      }}
                     >
                       {/* 1. NGÀY BẮT ĐẦU */}
                       <TouchableOpacity

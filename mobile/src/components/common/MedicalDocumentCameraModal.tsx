@@ -8,12 +8,14 @@ import {
   Alert,
   Image,
   ScrollView,
+  Platform,
 } from 'react-native';
 import { Modal } from './SafeModal';
 import { colors, typography, spacing, borderRadius } from '../../theme';
 import { aiService } from '../../api/ai.service';
 import { OCRResultData } from '../../types';
-import { takePhotoWithCamera, pickPhotoFromGallery } from '../../utils/cameraHelper';
+import { takeDocumentPhoto, pickDocumentPhotos } from '../../utils/cameraHelper';
+import { confirmDialog } from '../../utils/confirmDialog';
 
 import { AppIcon, withIcons } from './AppIcon';
 type DocHint = 'auto' | 'exam' | 'periodic' | 'prescription' | 'lab_test' | 'discharge' | 'vaccination';
@@ -27,90 +29,166 @@ const DOC_HINTS: { key: DocHint; label: string; guide: string }[] = [
   { key: 'vaccination', label: '💉 Phiếu tiêm', guide: 'phiếu tiêm chủng' },
 ];
 
+/** Số trang tối đa của một giấy tờ trong một lần quét (khớp giới hạn của máy chủ) */
+const MAX_PAGES = 6;
+
 interface MedicalDocumentCameraModalProps {
   visible: boolean;
   onClose: () => void;
   onScanCompleted: (data: OCRResultData) => void;
 }
 
+type Page = { uri: string; base64: string };
+
+/**
+ * Màn hình quét giấy tờ y tế 1 hoặc nhiều trang.
+ *
+ * Luồng:
+ *  1. Mở màn hình → mở ngay camera chụp trang 1 (huỷ camera thì ở lại màn hình chờ, có nút chụp / thư viện).
+ *  2. Sau mỗi lần chụp/chọn → màn hình "xem lại các trang": ảnh lớn của trang đang chọn, dải ảnh nhỏ các trang
+ *     (chạm để xem, × để bỏ, ô "+" để chụp thêm) và thanh thao tác cố định ở đáy:
+ *     [Chụp thêm trang] [Thư viện] + nút chính [Nhận diện N trang bằng AI].
+ *  3. Đang nhận diện → thẻ tiến trình có nút Huỷ; lỗi → báo lỗi và quay lại bước 2, các trang vẫn giữ nguyên.
+ *  4. Thành công → đóng màn hình và mở form xác nhận bệnh án đã điền sẵn.
+ */
 export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProps> = ({
   visible,
   onClose,
   onScanCompleted,
 }) => {
-  const [flashOn, setFlashOn] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [previewImageUri, setPreviewImageUri] = useState<string | null>(null);
   const [documentType, setDocumentType] = useState<DocHint>('auto');
-  // Các trang đã chụp/chọn của cùng một giấy tờ (VD khám định kỳ, xét nghiệm nhiều tờ)
-  const [pages, setPages] = useState<{ uri: string; base64: string }[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [busyPicking, setBusyPicking] = useState(false);
   const autoLaunchedRef = useRef(false);
+  // Mỗi lần gửi AI có một mã; bấm Huỷ thì đổi mã để bỏ qua kết quả trả về muộn
+  const requestIdRef = useRef(0);
+  const pagesStripRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
 
-  // Tự động mở thẳng máy ảnh khi người dùng bấm chức năng chụp ảnh hồ sơ
+  const remaining = MAX_PAGES - pages.length;
+  const guide = DOC_HINTS.find((d) => d.key === documentType)?.guide || 'giấy tờ';
+
+  const resetState = () => {
+    setIsProcessing(false);
+    setPages([]);
+    setSelectedIndex(0);
+    setBusyPicking(false);
+  };
+
+  // Mở thẳng camera khi vào màn hình quét
   useEffect(() => {
     if (visible && !autoLaunchedRef.current) {
       autoLaunchedRef.current = true;
-      setPreviewImageUri(null);
-      setIsProcessing(false);
-      setPages([]);
-      // Mở thẳng camera hệ thống ngay lập tức (không dừng ở màn hình trung gian)
+      resetState();
+      // Chờ màn hình trượt lên xong mới mở camera: iOS bỏ qua lệnh mở camera khi một màn hình khác đang chuyển cảnh
       const timer = setTimeout(() => {
         handleCameraCapture();
-      }, 150);
+      }, Platform.OS === 'ios' ? 600 : 300);
       return () => clearTimeout(timer);
     }
     if (!visible) {
       autoLaunchedRef.current = false;
-      setPreviewImageUri(null);
-      setIsProcessing(false);
-      setPages([]);
+      requestIdRef.current++;
+      resetState();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  // Chụp ảnh trực tiếp từ Camera của điện thoại (hỗ trợ cả Native Expo Go và Mobile Web)
-  const handleCameraCapture = async () => {
-    try {
-      const photo = await takePhotoWithCamera();
-      if (!photo) return;
-      addPage(photo.uri, photo.base64);
-    } catch (e: any) {
-      console.warn('Lỗi mở camera:', e);
-      Alert.alert(
-        'Không thể mở Camera',
-        e?.message || 'Thiết bị không hỗ trợ Camera hoặc xảy ra lỗi khi mở máy ảnh.'
-      );
-    }
-  };
-
-  // Chọn ảnh từ Thư viện ảnh (Gallery / Album)
-  const handleGalleryPick = async () => {
-    try {
-      const photo = await pickPhotoFromGallery();
-      if (!photo) return;
-      addPage(photo.uri, photo.base64);
-    } catch (e: any) {
-      console.warn('Lỗi mở thư viện:', e);
-      Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
-    }
-  };
-
-  const addPage = (uri: string, base64?: string) => {
-    if (!base64) {
+  const addPages = (added: { uri: string; base64?: string }[]) => {
+    const valid = added.filter((p): p is Page => Boolean(p.base64));
+    if (added.length > 0 && valid.length === 0) {
       Alert.alert('Không đọc được ảnh', 'Vui lòng chụp hoặc chọn lại ảnh.');
       return;
     }
+    if (valid.length === 0) return;
     setPages((prev) => {
-      if (prev.length >= MAX_PAGES) {
-        Alert.alert('Đủ số trang', `Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
+      const room = MAX_PAGES - prev.length;
+      if (room <= 0) {
+        Alert.alert('Đã đủ số trang', `Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
         return prev;
       }
-      return [...prev, { uri, base64 }];
+      if (valid.length > room) {
+        Alert.alert('Đã đủ số trang', `Chỉ thêm ${room} ảnh đầu tiên. Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
+      }
+      const next = [...prev, ...valid.slice(0, room)];
+      // Chọn trang vừa thêm để người dùng kiểm tra ảnh có rõ không
+      setSelectedIndex(next.length - 1);
+      setTimeout(() => pagesStripRef.current?.scrollToEnd({ animated: true }), 50);
+      return next;
     });
   };
 
+  const handleCameraCapture = async () => {
+    if (busyPicking) return;
+    if (pages.length >= MAX_PAGES) {
+      Alert.alert('Đã đủ số trang', `Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
+      return;
+    }
+    setBusyPicking(true);
+    try {
+      const photo = await takeDocumentPhoto();
+      if (photo) addPages([photo]);
+    } catch (e: any) {
+      Alert.alert('Không thể mở Camera', e?.message || 'Thiết bị không hỗ trợ Camera hoặc xảy ra lỗi khi mở máy ảnh.');
+    } finally {
+      setBusyPicking(false);
+    }
+  };
+
+  const handleGalleryPick = async () => {
+    if (busyPicking) return;
+    if (remaining <= 0) {
+      Alert.alert('Đã đủ số trang', `Mỗi lần quét tối đa ${MAX_PAGES} trang.`);
+      return;
+    }
+    setBusyPicking(true);
+    try {
+      const photos = await pickDocumentPhotos(remaining);
+      addPages(photos);
+    } catch (e: any) {
+      Alert.alert('Không thể mở Thư viện', e?.message || 'Xảy ra lỗi khi mở bộ sưu tập ảnh.');
+    } finally {
+      setBusyPicking(false);
+    }
+  };
+
+  const removePage = (idx: number) => {
+    setPages((prev) => {
+      const next = prev.filter((_, i) => i !== idx);
+      setSelectedIndex((cur) => Math.max(0, Math.min(cur > idx ? cur - 1 : cur, next.length - 1)));
+      return next;
+    });
+  };
+
+  const movePage = (idx: number, dir: -1 | 1) => {
+    setPages((prev) => {
+      const to = idx + dir;
+      if (to < 0 || to >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[to]] = [next[to], next[idx]];
+      setSelectedIndex(to);
+      return next;
+    });
+  };
+
+  const handleClose = () => {
+    if (isProcessing) return;
+    if (pages.length === 0) {
+      onClose();
+      return;
+    }
+    confirmDialog(
+      'Bỏ các trang đã chụp?',
+      `Bạn đã chụp ${pages.length} trang nhưng chưa nhận diện. Thoát bây giờ sẽ bỏ các trang này.`,
+      onClose,
+      'Bỏ và thoát',
+      'Ở lại'
+    );
+  };
+
   const handleAnalyzePages = async () => {
-    if (pages.length === 0) return;
-    setPreviewImageUri(pages[0].uri);
+    if (pages.length === 0 || isProcessing) return;
     await executeOcrAnalysis(
       pages.map((pg) => (pg.base64.startsWith('data:') ? pg.base64 : `data:image/jpeg;base64,${pg.base64}`)),
       documentType,
@@ -118,99 +196,228 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
     );
   };
 
-  // Chạy thử với dữ liệu mẫu (cho trường hợp không có sẵn hồ sơ giấy gần đó)
-  const handleSimulatedDemo = async (sampleType: DocHint) => {
-    setPreviewImageUri(null);
-    await executeOcrAnalysis(null, sampleType);
+  // Chạy thử với dữ liệu mẫu (khi không có sẵn giấy tờ thật)
+  const handleSimulatedDemo = async () => {
+    await executeOcrAnalysis(null, documentType);
   };
 
-  // Gửi ảnh Base64 lên AI Gemini Multimodal OCR
   const executeOcrAnalysis = async (images: string[] | null, docType: DocHint = 'auto', imageUri?: string) => {
+    const requestId = ++requestIdRef.current;
     setIsProcessing(true);
     try {
       const result = await aiService.ocrScanDocument({
         documentType: docType as any,
         ...(images && images.length > 1 ? { images } : { imageBase64: images?.[0] }),
       });
-
-      setIsProcessing(false);
-      setPreviewImageUri(null);
-      setPages([]);
+      if (requestId !== requestIdRef.current) return; // đã huỷ
+      resetState();
       onClose();
-      // Chuyển dữ liệu bóc tách sang form xác nhận bệnh án
       onScanCompleted({ ...result, scannedImageUri: imageUri });
     } catch (err: any) {
+      if (requestId !== requestIdRef.current) return;
       setIsProcessing(false);
       Alert.alert(
-        'Lỗi nhận diện tài liệu',
-        err?.response?.data?.message || err.message || 'Không thể trích xuất văn bản từ ảnh chụp.'
+        'Chưa nhận diện được',
+        `${err?.response?.data?.message || err?.message || 'Không thể đọc nội dung từ ảnh.'}\n\nCác trang đã chụp vẫn được giữ lại, bạn có thể chụp lại trang bị mờ rồi thử lại.`
       );
     }
   };
 
+  const handleCancelProcessing = () => {
+    requestIdRef.current++;
+    setIsProcessing(false);
+  };
+
+  const selectedPage = pages[selectedIndex] || pages[pages.length - 1];
+  const hasPages = pages.length > 0;
+
   return (
-    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={handleClose}>
       <View style={styles.safeContainer}>
-        {/* Top Header */}
+        {/* Đầu trang */}
         <View style={styles.topHeader}>
           <TouchableOpacity
-            onPress={() => {
-              setPreviewImageUri(null);
-              onClose();
-            }}
+            onPress={handleClose}
             style={styles.iconBtn}
+            accessibilityLabel="Đóng màn hình quét"
+            disabled={isProcessing}
           >
-            <Text style={styles.backArrow}>‹</Text>
+            <AppIcon name="close" color="#FFFFFF" size={22} standalone />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Chụp ảnh bệnh án (AI OCR)</Text>
-          <TouchableOpacity
-            onPress={() => setFlashOn(!flashOn)}
-            style={[styles.iconBtn, flashOn && styles.iconBtnActive]}
-          >
-            <Text style={styles.iconSymbol}>{flashOn ? <AppIcon name="lightning-bolt-outline" /> : <AppIcon name="lightbulb-on-outline" />}</Text>
-          </TouchableOpacity>
+          <View style={styles.headerTitleWrap}>
+            <Text style={styles.headerTitle}>Quét giấy tờ y tế</Text>
+            <Text style={styles.headerSub}>
+              {hasPages ? `${pages.length}/${MAX_PAGES} trang · cùng một giấy tờ` : 'AI đọc và điền sẵn bệnh án'}
+            </Text>
+          </View>
+          <View style={styles.iconBtnPlaceholder} />
         </View>
 
         {/* Loại giấy tờ: mặc định để AI tự nhận diện */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.docTypeRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.docTypeScroll}
+          contentContainerStyle={styles.docTypeRow}
+        >
           {DOC_HINTS.map((d) => (
             <TouchableOpacity
               key={d.key}
               style={[styles.docTypeTab, documentType === d.key && styles.docTypeTabActive]}
               onPress={() => setDocumentType(d.key)}
+              disabled={isProcessing}
             >
-              <Text style={[styles.docTypeText, documentType === d.key && styles.docTypeTextActive]}>{withIcons(d.label)}</Text>
+              <Text style={[styles.docTypeText, documentType === d.key && styles.docTypeTextActive]}>
+                {withIcons(d.label)}
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
 
-        {/* Camera Viewport with Rectangular Document Frame */}
-        <View style={styles.cameraViewport}>
-          {isProcessing ? (
+        {isProcessing ? (
+          /* Đang gửi AI */
+          <View style={styles.processingWrap}>
             <View style={styles.processingCard}>
-              {previewImageUri ? (
-                <Image source={{ uri: previewImageUri }} style={styles.previewThumbnail} />
-              ) : null}
+              {selectedPage ? <Image source={{ uri: pages[0]?.uri }} style={styles.previewThumbnail} /> : null}
               <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: spacing.sm }} />
               <Text style={styles.processingTitle}>
-                {pages.length > 1 ? `Đang nhận diện ${pages.length} trang...` : 'Đang nhận diện bệnh án...'}
+                {pages.length > 1 ? `Đang đọc ${pages.length} trang...` : 'Đang đọc giấy tờ...'}
               </Text>
               <Text style={styles.processingSub}>
-                AI đang nhận diện loại giấy tờ và đọc các trường tương ứng (chẩn đoán, thuốc, chỉ số xét nghiệm, ngày hẹn...).
+                AI đang nhận diện loại giấy tờ và đọc chẩn đoán, thuốc, chỉ số xét nghiệm, ngày hẹn... Thường mất
+                {pages.length > 1 ? ' 20–60 giây' : ' 10–30 giây'}.
+              </Text>
+              <TouchableOpacity style={styles.cancelBtn} onPress={handleCancelProcessing} activeOpacity={0.8}>
+                <Text style={styles.cancelBtnText}>Huỷ</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : hasPages ? (
+          /* Xem lại các trang đã chụp */
+          <>
+            <View style={styles.previewArea}>
+              <Image source={{ uri: selectedPage.uri }} style={styles.previewImage} resizeMode="contain" />
+              <View style={styles.pageBadge}>
+                <Text style={styles.pageBadgeText}>
+                  Trang {selectedIndex + 1}/{pages.length}
+                </Text>
+              </View>
+              {pages.length > 1 ? (
+                <View style={styles.reorderRow}>
+                  <TouchableOpacity
+                    style={[styles.reorderBtn, selectedIndex === 0 && styles.reorderBtnDisabled]}
+                    onPress={() => movePage(selectedIndex, -1)}
+                    disabled={selectedIndex === 0}
+                    accessibilityLabel="Chuyển trang này lên trước"
+                  >
+                    <AppIcon name="chevron-left" color="#FFFFFF" size={18} standalone />
+                    <Text style={styles.reorderText}>Lên trước</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.reorderBtn, selectedIndex === pages.length - 1 && styles.reorderBtnDisabled]}
+                    onPress={() => movePage(selectedIndex, 1)}
+                    disabled={selectedIndex === pages.length - 1}
+                    accessibilityLabel="Chuyển trang này ra sau"
+                  >
+                    <Text style={styles.reorderText}>Ra sau</Text>
+                    <AppIcon name="chevron-right" color="#FFFFFF" size={18} standalone />
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+            </View>
+
+            {/* Dải ảnh các trang: chiều cao cố định để không đẩy thanh thao tác ra khỏi màn hình */}
+            <View style={styles.stripWrap}>
+              <ScrollView
+                ref={pagesStripRef}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.stripScroll}
+                contentContainerStyle={styles.pagesRow}
+              >
+                {pages.map((pg, idx) => (
+                  <TouchableOpacity
+                    key={`${idx}-${pg.uri.length}-${pg.uri.slice(-12)}`}
+                    style={styles.pageThumbWrap}
+                    onPress={() => setSelectedIndex(idx)}
+                    activeOpacity={0.8}
+                    accessibilityLabel={`Xem trang ${idx + 1}`}
+                  >
+                    <Image
+                      source={{ uri: pg.uri }}
+                      style={[styles.pageThumb, idx === selectedIndex && styles.pageThumbActive]}
+                    />
+                    <Text style={[styles.pageThumbLabel, idx === selectedIndex && styles.pageThumbLabelActive]}>
+                      Trang {idx + 1}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.pageRemoveBtn}
+                      onPress={() => removePage(idx)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityLabel={`Bỏ trang ${idx + 1}`}
+                    >
+                      <AppIcon name="close" color="#FFFFFF" size={13} standalone />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                ))}
+                {remaining > 0 ? (
+                  <TouchableOpacity
+                    style={styles.addPageTile}
+                    onPress={handleCameraCapture}
+                    activeOpacity={0.8}
+                    accessibilityLabel="Chụp thêm trang"
+                  >
+                    <AppIcon name="plus" color={colors.primary} size={22} standalone />
+                    <Text style={styles.addPageTileText}>Thêm trang</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </ScrollView>
+            </View>
+
+            {/* Thanh thao tác cố định ở đáy */}
+            <View style={styles.actionBar}>
+              <View style={styles.secondaryRow}>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, remaining <= 0 && styles.secondaryBtnDisabled]}
+                  onPress={handleCameraCapture}
+                  disabled={remaining <= 0 || busyPicking}
+                  activeOpacity={0.8}
+                >
+                  <AppIcon name="camera-outline" color="#FFFFFF" size={18} standalone />
+                  <Text style={styles.secondaryBtnText}>Chụp thêm trang</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.secondaryBtn, remaining <= 0 && styles.secondaryBtnDisabled]}
+                  onPress={handleGalleryPick}
+                  disabled={remaining <= 0 || busyPicking}
+                  activeOpacity={0.8}
+                >
+                  <AppIcon name="image-multiple-outline" color="#FFFFFF" size={18} standalone />
+                  <Text style={styles.secondaryBtnText}>Thêm từ thư viện</Text>
+                </TouchableOpacity>
+              </View>
+              <TouchableOpacity style={styles.primaryBtn} onPress={handleAnalyzePages} activeOpacity={0.85}>
+                <AppIcon name="text-recognition" color="#FFFFFF" size={20} standalone />
+                <Text style={styles.primaryBtnText}>
+                  {pages.length > 1 ? `Nhận diện ${pages.length} trang bằng AI` : 'Nhận diện bằng AI'}
+                </Text>
+              </TouchableOpacity>
+              <Text style={styles.actionHint}>
+                {remaining > 0
+                  ? `Giấy tờ còn trang sau? Chụp thêm (tối đa ${MAX_PAGES} trang). Chạm ảnh nhỏ để xem lại, × để bỏ.`
+                  : `Đã đủ ${MAX_PAGES} trang. Bỏ bớt trang nếu cần chụp lại.`}
               </Text>
             </View>
-          ) : (
-            <View style={styles.documentFrame}>
-              {/* 4 Emerald Green Corner Guides */}
-              <View style={[styles.corner, styles.cornerTL]} />
-              <View style={[styles.corner, styles.cornerTR]} />
-              <View style={[styles.corner, styles.cornerBL]} />
-              <View style={[styles.corner, styles.cornerBR]} />
-
-              {previewImageUri || pages.length > 0 ? (
-                <Image source={{ uri: previewImageUri || pages[pages.length - 1].uri }} style={styles.capturedPhotoPreview} />
-              ) : (
-                /* Document Placeholder Lines */
+          </>
+        ) : (
+          /* Chưa có trang nào */
+          <>
+            <View style={styles.emptyArea}>
+              <View style={styles.documentFrame}>
+                <View style={[styles.corner, styles.cornerTL]} />
+                <View style={[styles.corner, styles.cornerTR]} />
+                <View style={[styles.corner, styles.cornerBL]} />
+                <View style={[styles.corner, styles.cornerBR]} />
                 <View style={styles.docPreviewPlaceholder}>
                   <View style={styles.docLineHeader} />
                   <View style={styles.docLine} />
@@ -219,150 +426,44 @@ export const MedicalDocumentCameraModal: React.FC<MedicalDocumentCameraModalProp
                   <View style={[styles.docLine, { marginTop: spacing.md }]} />
                   <View style={[styles.docLine, { width: '80%' }]} />
                 </View>
-              )}
-
-              <Text style={styles.guideText}>
-                {previewImageUri
-                  ? 'Đang chuẩn bị gửi ảnh lên AI...'
-                  : pages.length > 0
-                  ? `Đã có ${pages.length} trang · chụp tiếp trang sau nếu giấy tờ còn trang`
-                  : `Căn chỉnh ${DOC_HINTS.find((d) => d.key === documentType)?.guide || 'giấy tờ'} vào trong khung hình`}
+                <Text style={styles.guideText}>Chụp {guide} rõ chữ, đủ 4 góc, không bị lóa</Text>
+              </View>
+              <Text style={styles.tipText}>
+                Giấy tờ nhiều trang (khám định kỳ, xét nghiệm): chụp lần lượt từng trang, AI sẽ đọc gộp một lần.
               </Text>
             </View>
-          )}
 
-          {/* Bottom Shutter & Gallery Controls */}
-          {!isProcessing ? (
-            <View style={styles.bottomSection}>
-              {pages.length > 0 && (
-                <View style={styles.pagesPanel}>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pagesRow}>
-                    {pages.map((pg, idx) => (
-                      <View key={`${idx}-${pg.uri.slice(-12)}`} style={styles.pageThumbWrap}>
-                        <Image source={{ uri: pg.uri }} style={styles.pageThumb} />
-                        <Text style={styles.pageThumbLabel}>Trang {idx + 1}</Text>
-                        <TouchableOpacity
-                          style={styles.pageRemoveBtn}
-                          onPress={() => setPages((prev) => prev.filter((_, i) => i !== idx))}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          accessibilityLabel={`Bỏ trang ${idx + 1}`}
-                        >
-                          <AppIcon name="close" color="#FFFFFF" size={14} standalone />
-                        </TouchableOpacity>
-                      </View>
-                    ))}
-                  </ScrollView>
-                  <TouchableOpacity style={styles.analyzeBtn} onPress={handleAnalyzePages} activeOpacity={0.85}>
-                    <Text style={styles.analyzeBtnText}>
-                      {pages.length > 1 ? `Nhận diện ${pages.length} trang bằng AI` : 'Nhận diện bằng AI'}
-                    </Text>
-                  </TouchableOpacity>
-                  <Text style={styles.pagesHint}>
-                    Giấy tờ nhiều trang (khám định kỳ, xét nghiệm): chụp thêm từng trang rồi bấm nhận diện. Tối đa {MAX_PAGES} trang.
-                  </Text>
-                </View>
-              )}
+            <View style={styles.actionBar}>
               <View style={styles.bottomControls}>
-                <TouchableOpacity
-                  style={styles.galleryBtn}
-                  onPress={handleGalleryPick}
-                  activeOpacity={0.7}
-                >
-                  <AppIcon name="image-outline" style={styles.galleryIcon} standalone />
-                  <Text style={styles.galleryLabel}>Thư viện ảnh</Text>
+                <TouchableOpacity style={styles.sideBtn} onPress={handleGalleryPick} activeOpacity={0.7}>
+                  <AppIcon name="image-multiple-outline" color="#E2E8F0" size={26} standalone />
+                  <Text style={styles.sideLabel}>Thư viện</Text>
                 </TouchableOpacity>
-
-                {/* Main Camera Shutter Button */}
                 <TouchableOpacity
                   style={styles.shutterButton}
                   onPress={handleCameraCapture}
                   activeOpacity={0.8}
+                  accessibilityLabel="Chụp trang 1"
                 >
-                  <View style={styles.shutterInner} />
+                  <View style={styles.shutterInner}>
+                    <AppIcon name="camera" color="#FFFFFF" size={26} standalone />
+                  </View>
                 </TouchableOpacity>
-
-                {/* Simulated Quick Test Button */}
-                <TouchableOpacity
-                  style={styles.galleryBtn}
-                  onPress={() => handleSimulatedDemo(documentType)}
-                  activeOpacity={0.7}
-                >
-                  <AppIcon name="star-four-points-outline" style={styles.galleryIcon} standalone />
-                  <Text style={styles.galleryLabel}>Dùng mẫu thử</Text>
+                <TouchableOpacity style={styles.sideBtn} onPress={handleSimulatedDemo} activeOpacity={0.7}>
+                  <AppIcon name="star-four-points-outline" color="#E2E8F0" size={26} standalone />
+                  <Text style={styles.sideLabel}>Dùng mẫu thử</Text>
                 </TouchableOpacity>
               </View>
-
-              <Text style={styles.shutterHint}>
-                {pages.length > 0
-                  ? 'Bấm nút tròn để chụp thêm trang, hoặc chọn thêm ảnh từ thư viện'
-                  : 'Bấm nút tròn ở giữa để chụp ảnh trực tiếp từ Camera điện thoại'}
-              </Text>
+              <Text style={styles.actionHint}>Bấm nút tròn để chụp, hoặc chọn một/nhiều ảnh từ thư viện</Text>
             </View>
-          ) : null}
-        </View>
+          </>
+        )}
       </View>
     </Modal>
   );
 };
 
-const MAX_PAGES = 6;
-
 const styles = StyleSheet.create({
-  pagesPanel: {
-    marginBottom: spacing.sm,
-  },
-  pagesRow: {
-    gap: 10,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 4,
-  },
-  pageThumbWrap: {
-    alignItems: 'center',
-  },
-  pageThumb: {
-    width: 58,
-    height: 76,
-    borderRadius: 8,
-    borderWidth: 1.5,
-    borderColor: colors.primary,
-    backgroundColor: '#1E293B',
-  },
-  pageThumbLabel: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    marginTop: 3,
-  },
-  pageRemoveBtn: {
-    position: 'absolute',
-    top: -6,
-    right: -6,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#DC2626',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  analyzeBtn: {
-    marginHorizontal: spacing.md,
-    marginTop: spacing.sm,
-    backgroundColor: colors.primary,
-    borderRadius: borderRadius.md,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  analyzeBtnText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 15,
-  },
-  pagesHint: {
-    color: '#94A3B8',
-    fontSize: 11.5,
-    textAlign: 'center',
-    marginTop: 6,
-    marginHorizontal: spacing.md,
-  },
   safeContainer: {
     flex: 1,
     backgroundColor: '#0F172A',
@@ -373,7 +474,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    backgroundColor: '#0F172A',
     borderBottomWidth: 1,
     borderBottomColor: '#1E293B',
   },
@@ -385,21 +485,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#1E293B',
   },
-  iconBtnActive: {
-    backgroundColor: colors.primary,
+  iconBtnPlaceholder: {
+    width: 40,
   },
-  backArrow: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    lineHeight: 28,
+  headerTitleWrap: {
+    flex: 1,
+    alignItems: 'center',
   },
   headerTitle: {
     ...typography.h2,
     color: '#FFFFFF',
     fontSize: 18,
   },
-  iconSymbol: {
-    fontSize: 18,
+  headerSub: {
+    color: '#94A3B8',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  docTypeScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   docTypeRow: {
     flexDirection: 'row',
@@ -427,19 +532,199 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontWeight: '700',
   },
-  cameraViewport: {
+
+  // Xem lại trang
+  previewArea: {
+    flex: 1,
+    minHeight: 160,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.xs,
+    borderRadius: borderRadius.lg,
+    backgroundColor: '#1E293B',
+    overflow: 'hidden',
+  },
+  previewImage: {
+    flex: 1,
+    width: '100%',
+  },
+  pageBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  pageBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  reorderRow: {
+    position: 'absolute',
+    bottom: 10,
+    left: 10,
+    right: 10,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  reorderBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    backgroundColor: 'rgba(15, 23, 42, 0.8)',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 14,
+  },
+  reorderBtnDisabled: {
+    opacity: 0.35,
+  },
+  reorderText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  stripWrap: {
+    height: 104,
+    flexShrink: 0,
+    marginTop: spacing.sm,
+  },
+  stripScroll: {
+    flexGrow: 0,
+  },
+  pagesRow: {
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: spacing.md,
+    paddingTop: 8,
+  },
+  pageThumbWrap: {
+    alignItems: 'center',
+  },
+  pageThumb: {
+    width: 58,
+    height: 74,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: '#334155',
+    backgroundColor: '#1E293B',
+  },
+  pageThumbActive: {
+    borderColor: colors.primary,
+    borderWidth: 2.5,
+  },
+  pageThumbLabel: {
+    color: '#94A3B8',
+    fontSize: 11,
+    marginTop: 3,
+  },
+  pageThumbLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+  },
+  pageRemoveBtn: {
+    position: 'absolute',
+    top: -7,
+    right: -7,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#DC2626',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: '#0F172A',
+  },
+  addPageTile: {
+    width: 58,
+    height: 74,
+    marginBottom: 17,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPageTileText: {
+    color: colors.primary,
+    fontSize: 10.5,
+    fontWeight: '700',
+    marginTop: 2,
+    textAlign: 'center',
+  },
+
+  // Thanh thao tác
+  actionBar: {
+    flexShrink: 0,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: '#1E293B',
+    backgroundColor: '#0F172A',
+  },
+  secondaryRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+  },
+  secondaryBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: '#334155',
+    backgroundColor: '#1E293B',
+  },
+  secondaryBtnDisabled: {
+    opacity: 0.4,
+  },
+  secondaryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 13.5,
+  },
+  primaryBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.primary,
+    borderRadius: borderRadius.md,
+    paddingVertical: 14,
+  },
+  primaryBtnText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 16,
+  },
+  actionHint: {
+    color: '#94A3B8',
+    fontSize: 11.5,
+    textAlign: 'center',
+    marginTop: 8,
+    lineHeight: 16,
+  },
+
+  // Chưa có trang
+  emptyArea: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingVertical: spacing.md,
   },
   documentFrame: {
     width: '85%',
-    // Co giãn theo chỗ trống để dải ảnh các trang và nút chụp luôn nằm trong màn hình
     flex: 1,
-    minHeight: 140,
-    marginBottom: spacing.md,
-    position: 'relative',
+    maxHeight: 420,
+    minHeight: 160,
     backgroundColor: 'rgba(30, 41, 59, 0.4)',
     borderRadius: borderRadius.lg,
     alignItems: 'center',
@@ -452,34 +737,10 @@ const styles = StyleSheet.create({
     height: 36,
     borderColor: colors.primary,
   },
-  cornerTL: {
-    top: 0,
-    left: 0,
-    borderTopWidth: 4,
-    borderLeftWidth: 4,
-    borderTopLeftRadius: 10,
-  },
-  cornerTR: {
-    top: 0,
-    right: 0,
-    borderTopWidth: 4,
-    borderRightWidth: 4,
-    borderTopRightRadius: 10,
-  },
-  cornerBL: {
-    bottom: 0,
-    left: 0,
-    borderBottomWidth: 4,
-    borderLeftWidth: 4,
-    borderBottomLeftRadius: 10,
-  },
-  cornerBR: {
-    bottom: 0,
-    right: 0,
-    borderBottomWidth: 4,
-    borderRightWidth: 4,
-    borderBottomRightRadius: 10,
-  },
+  cornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4, borderTopLeftRadius: 10 },
+  cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4, borderTopRightRadius: 10 },
+  cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4, borderBottomLeftRadius: 10 },
+  cornerBR: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4, borderBottomRightRadius: 10 },
   docPreviewPlaceholder: {
     width: '80%',
     padding: spacing.md,
@@ -509,13 +770,60 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     lineHeight: 18,
   },
+  tipText: {
+    color: '#94A3B8',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: spacing.md,
+    marginHorizontal: spacing.xl,
+    lineHeight: 17,
+  },
+  bottomControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+  },
+  sideBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 84,
+    gap: 4,
+  },
+  sideLabel: {
+    color: '#CBD5E1',
+    fontSize: 11.5,
+    textAlign: 'center',
+  },
+  shutterButton: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.15)',
+  },
+  shutterInner: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  // Đang xử lý
+  processingWrap: {
+    flex: 1,
+    justifyContent: 'center',
+  },
   processingCard: {
     backgroundColor: colors.surface,
     borderRadius: borderRadius.xl,
     padding: spacing.xl,
     marginHorizontal: spacing.lg,
     alignItems: 'center',
-    marginTop: '30%',
   },
   processingTitle: {
     ...typography.h2,
@@ -530,72 +838,25 @@ const styles = StyleSheet.create({
     lineHeight: 22,
   },
   previewThumbnail: {
-    width: 120,
-    height: 120,
+    width: 110,
+    height: 130,
     borderRadius: borderRadius.lg,
     borderWidth: 2,
     borderColor: colors.primary,
     marginBottom: spacing.xs,
+    resizeMode: 'cover',
   },
-  capturedPhotoPreview: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    right: 8,
-    bottom: 8,
-    borderRadius: borderRadius.lg,
-    resizeMode: 'contain',
-    opacity: 0.85,
-  },
-  bottomSection: {
-    width: '100%',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  bottomControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    width: '100%',
+  cancelBtn: {
+    marginTop: spacing.lg,
     paddingHorizontal: spacing.xl,
-    marginBottom: spacing.sm,
+    paddingVertical: 10,
+    borderRadius: borderRadius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
   },
-  galleryBtn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 80,
-  },
-  galleryIcon: {
-    fontSize: 26,
-    marginBottom: 4,
-  },
-  galleryLabel: {
-    ...typography.caption,
-    color: '#94A3B8',
-    fontSize: 11,
-    textAlign: 'center',
-  },
-  shutterButton: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-  },
-  shutterInner: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.primary,
-  },
-  shutterHint: {
-    ...typography.caption,
-    color: '#94A3B8',
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: spacing.xs,
+  cancelBtnText: {
+    color: colors.textSecondary,
+    fontWeight: '700',
+    fontSize: 14,
   },
 });

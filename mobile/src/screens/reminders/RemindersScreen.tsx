@@ -31,6 +31,7 @@ import { TreatmentRoadmapView } from '../treatment/TreatmentRoadmapView';
 import { vaccineService } from '../../api/vaccine.service';
 import { CalendarPicker } from '../../components/common/CalendarPicker';
 import { confirmDialog } from '../../utils/confirmDialog';
+import { useToast } from '../../context/ToastContext';
 import { MonthCalendarView } from './MonthCalendarView';
 import { AdherenceReportCard } from '../../components/insights/AdherenceReportCard';
 import { REMINDER_COLORS } from '../../utils/reminderColors';
@@ -174,6 +175,7 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const [dailyViewMode, setDailyViewMode] = useState<ReminderPeriodMode>('by_date');
   const [localStatuses, setLocalStatuses] = useState<Record<string, 'completed' | 'skipped'>>({});
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
+  const { showSuccess } = useToast();
   const [menuReminderData, setMenuReminderData] = useState<{
     reminder: Reminder;
     targetDate: Date;
@@ -360,6 +362,27 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
   const handleEditReminder = (reminder: Reminder) => {
     setEditingReminder(reminder);
     setShowAddModal(true);
+  };
+
+  // Xoá hẳn lịch nhắc (kèm lịch sử nhắc). Khác "Kết thúc nhắc" là chỉ dừng các ngày sau và giữ lịch sử.
+  const handleDeleteReminder = (reminder: Reminder) => {
+    confirmDialog(
+      'Xóa lịch nhắc?',
+      `Lịch nhắc "${reminder.title}" và toàn bộ lịch sử đã uống / bỏ qua của nó sẽ bị xóa vĩnh viễn, không khôi phục được.\n\nNếu chỉ muốn ngừng nhắc mà vẫn giữ lịch sử, hãy chọn "Kết thúc nhắc".`,
+      async () => {
+        try {
+          await remindersService.deleteReminder(reminder.id);
+          setReminders((prev) => prev.filter((r) => r.id !== reminder.id));
+          refreshNotifications();
+          showSuccess(`Đã xóa lịch nhắc "${reminder.title}"`);
+        } catch (e: any) {
+          Alert.alert('Lỗi', e?.response?.data?.message || 'Không thể xóa lịch nhắc.');
+          fetchReminders();
+        }
+      },
+      'Xóa vĩnh viễn',
+      'Hủy'
+    );
   };
 
   const handleEndReminderFromMenu = (reminder: Reminder) => {
@@ -1410,6 +1433,30 @@ export const RemindersScreen: React.FC<Props> = ({ route }) => {
                   </Text>
                   <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
                     Dừng lịch nhắc ngay lập tức, các ngày sau sẽ không còn nhắc
+                  </Text>
+                </View>
+              </TouchableOpacity>
+
+              {/* 6. Xóa lịch nhắc */}
+              <TouchableOpacity
+                style={[styles.menuActionItem, styles.menuActionItemEnd]}
+                activeOpacity={0.7}
+                onPress={() => {
+                  if (!menuReminderData) return;
+                  const item = menuReminderData.reminder;
+                  setMenuReminderData(null);
+                  handleDeleteReminder(item);
+                }}
+              >
+                <View style={[styles.menuActionIconCircle, { backgroundColor: '#FEE2E2' }]}>
+                  <AppIcon name="trash-can-outline" color="#B91C1C" style={styles.menuActionIcon} standalone />
+                </View>
+                <View style={styles.menuActionTextCol}>
+                  <Text style={[styles.menuActionTitle, { color: '#B91C1C', fontSize: scaleFont(15) }]}>
+                    Xóa lịch nhắc
+                  </Text>
+                  <Text style={[styles.menuActionDesc, { fontSize: scaleFont(12) }]}>
+                    Xóa vĩnh viễn lịch nhắc và lịch sử của nó
                   </Text>
                 </View>
               </TouchableOpacity>
