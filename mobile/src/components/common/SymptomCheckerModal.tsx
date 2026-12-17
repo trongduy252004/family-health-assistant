@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -41,6 +41,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
   const [severity, setSeverity] = useState<string>('Vừa phải');
   const [loading, setLoading] = useState<boolean>(false);
   const [result, setResult] = useState<any>(null);
+  const triageRequestIdRef = useRef(0);
 
   const toggleSymptom = (sym: string) => {
     if (selectedSymptoms.includes(sym)) {
@@ -52,6 +53,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
 
   const handleTriage = async () => {
     if (selectedSymptoms.length === 0) return;
+    const requestId = ++triageRequestIdRef.current;
     setLoading(true);
     try {
       const activePartObj = BODY_PARTS.find((b) => b.id === selectedPart);
@@ -61,40 +63,48 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
         duration,
         severity,
       });
-      setResult(data);
+      if (requestId === triageRequestIdRef.current) setResult(data);
     } catch (e) {
-      // Fallback nếu mất kết nối
-      setResult({
-        riskLevel: 'see_doctor',
-        urgencyTitle: '🟡 CẦN THĂM KHÁM BÁC SĨ CHUYÊN KHOA',
-        primaryAssessment: 'Triệu chứng cần được đánh giá lâm sàng trực tiếp bởi bác sĩ để loại trừ các biến chứng.',
-        suggestedSpecialty: 'Chuyên khoa Nội tổng quát',
-        actionSteps: [
-          'Đến cơ sở y tế gần nhất trong vòng 24 - 48 giờ.',
-          'Nghỉ ngơi, tránh vận động gắng sức.',
-          'Ghi nhận lại diễn biến nhiệt độ và huyết áp.',
-        ],
-        warningSigns: ['Khó thở tăng dần', 'Đau lan ra sau lưng', 'Vã mồ hôi lạnh'],
-        homeCareAdvice: 'Uống nhiều nước ấm và giữ ấm cơ thể.',
-      });
+      if (requestId === triageRequestIdRef.current) {
+        setResult({
+          riskLevel: 'see_doctor',
+          urgencyTitle: '🟡 CẦN THĂM KHÁM BÁC SĨ CHUYÊN KHOA',
+          primaryAssessment: 'Triệu chứng cần được đánh giá lâm sàng trực tiếp bởi bác sĩ để loại trừ các biến chứng.',
+          suggestedSpecialty: 'Chuyên khoa Nội tổng quát',
+          actionSteps: [
+            'Đến cơ sở y tế gần nhất trong vòng 24 - 48 giờ.',
+            'Nghỉ ngơi, tránh vận động gắng sức.',
+            'Ghi nhận lại diễn biến nhiệt độ và huyết áp.',
+          ],
+          warningSigns: ['Khó thở tăng dần', 'Đau lan ra sau lưng', 'Vã mồ hôi lạnh'],
+          homeCareAdvice: 'Uống nhiều nước ấm và giữ ấm cơ thể.',
+        });
+      }
     } finally {
-      setLoading(false);
+      if (requestId === triageRequestIdRef.current) setLoading(false);
     }
   };
 
   const resetForm = () => {
+    triageRequestIdRef.current += 1;
+    setLoading(false);
     setResult(null);
     setSelectedSymptoms([]);
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onClose();
   };
 
   const activePart = BODY_PARTS.find((p) => p.id === selectedPart) || BODY_PARTS[0];
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <TouchableOpacity
         style={styles.overlay}
         activeOpacity={1}
-        onPress={onClose}
+        onPress={handleClose}
       >
         <TouchableWithoutFeedback>
           <View style={[styles.modalCard, isSeniorMode && styles.seniorModalCard]}>
@@ -108,7 +118,7 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                 Chuẩn Ada Health • Triage Thông minh
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
               <AppIcon name="close" style={styles.closeText} standalone />
             </TouchableOpacity>
           </View>
@@ -333,14 +343,14 @@ export const SymptomCheckerModal: React.FC<SymptomCheckerModalProps> = ({
                 <View style={styles.resultActions}>
                   <TouchableOpacity onPress={resetForm} style={styles.secondaryBtn}>
                     <Text style={[styles.secondaryBtnText, { fontSize: scaleFont(13) }]}>
-                      Kiểm tra lại
+                      Nhập triệu chứng mới
                     </Text>
                   </TouchableOpacity>
 
                   {onOpenChatWithIntent && (
                     <TouchableOpacity
                       onPress={() => {
-                        onClose();
+                        handleClose();
                         onOpenChatWithIntent(
                           `Tôi đang có các triệu chứng: ${selectedSymptoms.join(
                             ', '

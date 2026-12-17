@@ -513,7 +513,7 @@ export const AddReminderModal: React.FC<AddReminderModalProps> = ({
 
     return (
       <View style={styles.alarmWheelContainer}>
-        <Text style={styles.alarmWheelTitle}>Đặt giờ nhắc nhở (Kiểu iPhone)</Text>
+        <Text style={styles.alarmWheelTitle}>Đặt giờ nhắc nhở</Text>
 
         {/* Time Wheel Picker Box */}
         <View style={styles.alarmWheelBox}>
