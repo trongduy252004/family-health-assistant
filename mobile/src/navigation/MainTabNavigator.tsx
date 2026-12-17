@@ -1,4 +1,5 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, useWindowDimensions } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, useWindowDimensions, Keyboard } from 'react-native';
 import { BottomTabBarProps, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { MainTabParamList } from '../types';
 import { HomeScreen } from '../screens/home/HomeScreen';
@@ -62,6 +63,22 @@ const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps)
   const { isDarkMode, colors: themeColors } = useThemeMode();
   const { isSeniorMode } = useSeniorMode();
   const { width } = useWindowDimensions();
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  if (Platform.OS === 'android' && keyboardVisible) {
+    return null;
+  }
+
   const nativeDark = Platform.OS !== 'web' && isDarkMode;
   const visibleCount = state.routes.filter((route) => route.name !== 'RecordsTab').length || 1;
   // Chia đều bề ngang màn hình cho các nút (chế độ người cao tuổi cần nút rộng và cao hơn)

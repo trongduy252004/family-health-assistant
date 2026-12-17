@@ -7,6 +7,7 @@ import {
   FlatList,
   TextInput,
   TouchableOpacity,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
@@ -95,6 +96,14 @@ export const AIChatScreen: React.FC = () => {
       flatListRef.current?.scrollToEnd({ animated });
     }, 220);
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = Keyboard.addListener('keyboardDidShow', () => {
+      scrollToLatestMessage(true);
+    });
+    return () => sub.remove();
+  }, [scrollToLatestMessage]);
 
   const clearRecordTimer = () => {
     if (recordTimerRef.current) {
@@ -581,8 +590,8 @@ export const AIChatScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? keyboardOffset : 0}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
+      keyboardVerticalOffset={Platform.OS === 'web' ? 0 : keyboardOffset}
     >
       {/* HEADER CHUẨN ĐỒNG BỘ TOÀN HỆ THỐNG */}
       <Header
@@ -676,6 +685,7 @@ export const AIChatScreen: React.FC = () => {
           renderItem={renderMessageBubble}
           ListHeaderComponent={renderListHeader}
           contentContainerStyle={styles.chatContent}
+          keyboardShouldPersistTaps="handled"
           maintainVisibleContentPosition={{ minIndexForVisible: 0, autoscrollToTopThreshold: 10 }}
           onContentSizeChange={(_w, h) => {
             const pending = pendingPrependRef.current;
