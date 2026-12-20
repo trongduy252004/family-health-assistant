@@ -150,11 +150,12 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
   const [showJoinCodeModal, setShowJoinCodeModal] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
 
-  const fetchRoster = async () => {
-    if (!activeMember?.familyId) return;
+  const fetchRoster = async (overrideFamilyId?: string) => {
+    const targetFamId = overrideFamilyId || activeFamilyId || activeMember?.familyId;
+    if (!targetFamId) return;
     setLoadingRoster(true);
     try {
-      const roster = await familyService.getFamilyMembers(activeMember.familyId);
+      const roster = await familyService.getFamilyMembers(targetFamId);
       setFamilyMembersRoster(roster);
     } catch (e) {
       console.warn('Lỗi lấy danh sách thành viên gia đình:', e);
@@ -162,6 +163,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       setLoadingRoster(false);
     }
   };
+
+  useEffect(() => {
+    const targetFamId = activeFamilyId || activeMember?.familyId;
+    if (visible && targetFamId) {
+      fetchRoster(targetFamId);
+    }
+  }, [visible, activeFamilyId, activeMember?.familyId]);
 
   const wasVisibleRef = React.useRef(false);
   const prevHasFamilyRef = React.useRef(false);
@@ -935,13 +943,13 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
-        <TouchableWithoutFeedback>
-          <View style={styles.container}>
+      <View style={styles.overlay}>
+        <TouchableOpacity
+          style={StyleSheet.absoluteFill}
+          activeOpacity={1}
+          onPress={onClose}
+        />
+        <View style={styles.container}>
             <View style={styles.header}>
               <Text style={styles.headerTitle}>Quản lý Không gian Gia đình</Text>
               <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
@@ -1321,8 +1329,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </View>
               )}
 
-              {/* TAB: THAM GIA NHÓM (Chỉ hiển thị khi chưa có nhóm gia đình) */}
-              {!hasFamily && tab === 'join' && (
+              {/* TAB: THAM GIA NHÓM (Hỗ trợ cả khi chưa có nhóm và khi đã có nhóm để tham gia nhiều gia đình) */}
+              {tab === 'join' && (
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>Tham gia nhóm gia đình</Text>
                   <Text style={styles.helperText}>
@@ -1408,8 +1416,8 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                 </View>
               )}
 
-              {/* TAB: TẠO KHÔNG GIAN GIA ĐÌNH MỚI (Chỉ hiển thị khi chưa có nhóm) */}
-              {!hasFamily && tab === 'create' && (
+              {/* TAB: TẠO KHÔNG GIAN GIA ĐÌNH MỚI (Hỗ trợ tạo thêm nhiều nhóm gia đình) */}
+              {tab === 'create' && (
                 <View style={styles.section}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm }}>
                     <Text style={styles.sectionTitle}>Tạo không gian gia đình mới</Text>
@@ -1723,8 +1731,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               )}
             </ScrollView>
           </View>
-        </TouchableWithoutFeedback>
-      </TouchableOpacity>
+      </View>
 
       {/* OVERLAY CÀI ĐẶT VAI TRÒ & PHÂN QUYỀN TRỰC TIẾP INLINE */}
       {selectedMemberForRole && (
@@ -2420,6 +2427,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: borderRadius.xl,
     borderTopRightRadius: borderRadius.xl,
     maxHeight: '92%',
+    width: '100%',
+    maxWidth: Platform.OS === 'web' ? 480 : undefined,
+    alignSelf: 'center',
     padding: spacing.lg,
   },
   header: {
@@ -2668,7 +2678,8 @@ const styles = StyleSheet.create({
   },
   // Chiều cao cố định cho mọi thẻ (Thành viên, Mã QR nhóm, Người phụ thuộc...) để khung không nhảy khi đổi thẻ
   content: {
-    height: Math.min(460, Math.round(Dimensions.get('window').height * 0.5)),
+    height: Platform.OS === 'web' ? 420 : Math.min(460, Math.round(Dimensions.get('window').height * 0.5)),
+    flexShrink: 1,
   },
   section: {
     marginBottom: spacing.lg,

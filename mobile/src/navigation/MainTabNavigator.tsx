@@ -81,8 +81,9 @@ const ScrollableTabBar = ({ state, descriptors, navigation }: BottomTabBarProps)
 
   const nativeDark = Platform.OS !== 'web' && isDarkMode;
   const visibleCount = state.routes.filter((route) => route.name !== 'RecordsTab').length || 1;
-  // Chia đều bề ngang màn hình cho các nút (chế độ người cao tuổi cần nút rộng và cao hơn)
-  const buttonWidth = Math.max(isSeniorMode ? 70 : 64, Math.floor((width - 8) / visibleCount));
+  // Chia đều bề ngang màn hình cho các nút (trên web khung app tối đa 480px)
+  const effectiveWidth = Platform.OS === 'web' ? Math.min(width, 480) : width;
+  const buttonWidth = Math.max(isSeniorMode ? 70 : 64, Math.floor((effectiveWidth - 8) / visibleCount));
   const buttonHeight = isSeniorMode ? 62 : 52;
   return (
     <View
