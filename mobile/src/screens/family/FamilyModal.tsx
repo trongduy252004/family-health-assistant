@@ -37,7 +37,7 @@ interface FamilyModalProps {
 
 export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) => {
   const { user } = useAuth();
-  const { families, activeMember, selfMember, currentUserRole, setActiveMember, refreshFamilies } = useFamily();
+  const { families, familyGroups, activeFamilyId, activeMember, selfMember, currentUserRole, setActiveMember, selectFamily, refreshFamilies } = useFamily();
   const [tab, setTab] = useState<'select' | 'qr' | 'join' | 'dependent' | 'create' | 'edit'>('select');
 
   // Form states
@@ -246,7 +246,9 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       if (res.membership && res.family) {
         setActiveMember(res.membership);
       }
-      await refreshFamilies();
+      await refreshFamilies(res.family?.id);
+      setFamilyName('');
+      setRelationship('');
       setTab('select');
     } catch (e: any) {
       showAlert('Lỗi', e?.response?.data?.message || 'Không thể tạo gia đình.');
@@ -281,7 +283,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
       if (res.membership && res.family) {
         setActiveMember(res.membership);
       }
-      await refreshFamilies();
+      await refreshFamilies(res.family?.id);
       if (res.family?.id) {
         setLoadingRoster(true);
         try {
@@ -947,7 +949,7 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
               </TouchableOpacity>
             </View>
 
-            {/* THÔNG TIN NHÓM GIA ĐÌNH HOẶC THÔNG BÁO CHƯA CÓ NHÓM */}
+            {/* THÔNG TIN NHÓM GIA ĐÌNH + CHUYỂN ĐỔI NHIỀU NHÓM */}
             {hasFamily ? (
               <View style={styles.groupBanner}>
                 <View style={styles.groupBannerRow}>
@@ -958,8 +960,68 @@ export const FamilyModal: React.FC<FamilyModalProps> = ({ visible, onClose }) =>
                     <Text style={styles.groupBannerTitle}>
                       {currentFamilyName || 'Gia đình của tôi'}
                     </Text>
+                    <Text style={styles.groupBannerCount}>
+                      Đang tham gia {familyGroups.length} nhóm gia đình
+                    </Text>
                   </View>
                 </View>
+
+                {/* Thanh chuyển đổi giữa nhiều nhóm gia đình & thêm/tạo nhóm mới */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.groupSwitcherScroll}
+                  contentContainerStyle={styles.groupSwitcherContent}
+                >
+                  {familyGroups.map((grp) => {
+                    const isActiveGroup = grp.familyId === (activeFamilyId || activeMember?.familyId);
+                    return (
+                      <TouchableOpacity
+                        key={grp.familyId}
+                        style={[styles.groupChip, isActiveGroup && styles.groupChipActive]}
+                        onPress={() => {
+                          selectFamily(grp.familyId);
+                          setTab('select');
+                        }}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={[styles.groupChipText, isActiveGroup && styles.groupChipTextActive]} numberOfLines={1}>
+                          {isActiveGroup ? '✓ ' : ''}{grp.familyName} ({grp.memberCount})
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+
+                  <TouchableOpacity
+                    style={[styles.groupActionChip, tab === 'join' && styles.groupActionChipActive]}
+                    onPress={() => {
+                      setInviteCode('');
+                      setDisplayName(user?.fullName || '');
+                      setRelationship('');
+                      setTab('join');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.groupActionChipText, tab === 'join' && styles.groupActionChipTextActive]}>
+                      + Tham gia nhóm
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[styles.groupActionChip, tab === 'create' && styles.groupActionChipActive]}
+                    onPress={() => {
+                      setFamilyName('');
+                      setDisplayName(user?.fullName || '');
+                      setRelationship('');
+                      setTab('create');
+                    }}
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.groupActionChipText, tab === 'create' && styles.groupActionChipTextActive]}>
+                      + Tạo nhóm mới
+                    </Text>
+                  </TouchableOpacity>
+                </ScrollView>
               </View>
             ) : (
               <View style={styles.unjoinedBanner}>
@@ -3353,5 +3415,60 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     color: '#0F766E',
+  },
+  groupBannerCount: {
+    fontSize: 12,
+    color: '#475569',
+    marginTop: 2,
+  },
+  groupSwitcherScroll: {
+    marginTop: 10,
+  },
+  groupSwitcherContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingRight: 8,
+  },
+  groupChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  groupChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  groupChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#334155',
+    maxWidth: 180,
+  },
+  groupChipTextActive: {
+    color: '#FFFFFF',
+  },
+  groupActionChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#93C5FD',
+  },
+  groupActionChipActive: {
+    backgroundColor: '#1D4ED8',
+    borderColor: '#1D4ED8',
+  },
+  groupActionChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1D4ED8',
+  },
+  groupActionChipTextActive: {
+    color: '#FFFFFF',
   },
 });

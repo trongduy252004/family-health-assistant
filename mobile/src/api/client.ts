@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 const TOKEN_KEY = 'user_token';
-const RAILWAY_PRODUCTION_API = 'https://family-health-assistant-production-9491b214.up.railway.app/api';
+const RAILWAY_PRODUCTION_API = 'https://family-health-assistant-production-02ac1d66.up.railway.app/api';
 
 export const getCandidateBaseUrls = (): string[] => {
   const urls: string[] = [];

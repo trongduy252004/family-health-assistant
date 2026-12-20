@@ -29,7 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
   style,
 }) => {
   const { user } = useAuth();
-  const { families, activeMember } = useFamily();
+  const { families, familyGroups, activeFamilyId, activeMember } = useFamily();
   const { scaleFont } = useSeniorMode();
 
   const hasFamily = Boolean(
@@ -38,10 +38,11 @@ export const Header: React.FC<HeaderProps> = ({
     families.length > 0 &&
     families.some((f) => Boolean(f.familyId))
   );
+  const activeGroup = familyGroups.find((g) => g.familyId === (activeFamilyId || activeMember?.familyId));
 
   return (
     <View style={[styles.container, shadows.soft, style]}>
-      {/* Thanh định danh tài khoản đang đăng nhập (Active User Bar) */}
+      {/* Thanh định danh tài khoản & nhóm gia đình đang chọn */}
       <View style={styles.activeUserBar}>
         <View style={styles.activeUserPill}>
           <View style={styles.liveDot} />
@@ -49,6 +50,19 @@ export const Header: React.FC<HeaderProps> = ({
             Tài khoản: <Text style={{ fontWeight: '700', color: colors.primary }}>{user?.fullName || 'Đang đăng nhập'}</Text>
           </Text>
         </View>
+        {hasFamily && activeGroup ? (
+          <TouchableOpacity
+            style={styles.activeGroupPill}
+            onPress={onMemberSelectorPress}
+            activeOpacity={0.75}
+          >
+            <AppIcon name="home-outline" color="#1D4ED8" style={{ fontSize: scaleFont(12), marginRight: 4 }} />
+            <Text style={[styles.activeGroupText, { fontSize: scaleFont(11) }]} numberOfLines={1}>
+              {activeGroup.familyName}
+              {familyGroups.length > 1 ? ` (${familyGroups.length} nhóm) ▾` : ''}
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.topRow}>
@@ -96,6 +110,25 @@ const styles = StyleSheet.create({
   activeUserBar: {
     marginBottom: spacing.xs,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  activeGroupPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EFF6FF',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    maxWidth: '58%',
+  },
+  activeGroupText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#1D4ED8',
   },
   activeUserPill: {
     flexDirection: 'row',

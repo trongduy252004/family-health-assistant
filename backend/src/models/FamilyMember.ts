@@ -346,7 +346,8 @@ export class FamilyMember {
   }
 
   /**
-   * Đưa người dùng vào nhóm. Hồ sơ cá nhân cũ (nếu có) được dùng lại để giữ nguyên dữ liệu sức khoẻ.
+   * Đưa người dùng vào nhóm. Nếu có hồ sơ cá nhân chưa gắn nhóm nào thì dùng lại để giữ nguyên dữ liệu sức khoẻ;
+   * nếu đã thuộc nhóm khác thì tạo thêm hồ sơ thành viên cho nhóm mới (đồng bộ ngày sinh từ tài khoản).
    */
   static async joinFamily(
     db: Db = pool,
@@ -366,8 +367,8 @@ export class FamilyMember {
           [...params, personal.rows[0].id]
         )
       : await db.query(
-          `INSERT INTO family_members (family_id, display_name, role, relationship, user_id, is_dependent, joined_at)
-           VALUES ($1, $2, $3, $4, $5, FALSE, NOW()) RETURNING id`,
+          `INSERT INTO family_members (family_id, display_name, role, relationship, user_id, is_dependent, date_of_birth, joined_at)
+           VALUES ($1, $2, $3, $4, $5, FALSE, (SELECT date_of_birth FROM users WHERE id = $5), NOW()) RETURNING id`,
           [...params, input.userId]
         );
     return (await FamilyMember.findById(result.rows[0].id, db))!;

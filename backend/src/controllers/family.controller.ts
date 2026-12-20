@@ -9,19 +9,12 @@ import { serverError } from '../utils/http';
 const INVALID_DOB = 'Ngày sinh không hợp lệ: phải từ năm 1900 trở đi và không phải ngày trong tương lai.';
 const INVALID_ACCOUNT = 'Tên đăng nhập phải là Email hợp lệ, Số điện thoại (8-15 chữ số) hoặc Tên tài khoản (từ 3 ký tự trở lên).';
 
-// 1. Tạo nhóm gia đình (người tạo là Trưởng nhóm)
+// 1. Tạo nhóm gia đình (người tạo là Trưởng nhóm; một tài khoản có thể thuộc nhiều nhóm gia đình)
 export const createFamily = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user!.userId;
   const { familyName, memberDisplayName, relationship } = req.body;
   if (!familyName || !memberDisplayName) {
     res.status(400).json({ message: 'Vui lòng nhập tên gia đình và tên hiển thị của bạn.' });
-    return;
-  }
-
-  if (await FamilyMember.findCurrentMembership(userId)) {
-    res.status(400).json({
-      message: 'Bạn đã tham gia một nhóm gia đình rồi. Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm. Vui lòng rời nhóm hiện tại trước khi tạo nhóm mới.',
-    });
     return;
   }
 
@@ -43,7 +36,7 @@ export const createFamily = async (req: AuthRequest, res: Response): Promise<voi
   }
 };
 
-// 2. Tham gia nhóm bằng mã mời / mã QR
+// 2. Tham gia nhóm bằng mã mời / mã QR (hỗ trợ tham gia đồng thời nhiều nhóm gia đình)
 export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise<void> => {
   const userId = req.user!.userId;
   const { inviteCode, displayName, relationship } = req.body;
@@ -59,21 +52,10 @@ export const joinFamilyByCode = async (req: AuthRequest, res: Response): Promise
       return;
     }
 
-    const current = await FamilyMember.findCurrentMembership(userId);
-    if (current?.getFamilyId() === family.getId()) {
+    const existingInTarget = await FamilyMember.findInFamily(family.getId(), userId);
+    if (existingInTarget) {
       res.status(409).json({ message: 'Bạn đã là thành viên của gia đình này rồi.' });
       return;
-    }
-    if (current) {
-      // Nhóm cũ chỉ có mình người này (nhóm nháp): tự giải tán để vào nhóm mới
-      const othersInOldFamily = (await FamilyMember.listByFamily(current.getFamilyId()!)).length - 1;
-      if (othersInOldFamily > 0) {
-        res.status(400).json({
-          message: `Bạn đang là thành viên của nhóm "${current.getFamilyName()}". Mỗi tài khoản chỉ thuộc một nhóm gia đình tại một thời điểm. Vui lòng rời nhóm hiện tại trước khi tham gia nhóm mới.`,
-        });
-        return;
-      }
-      await Family.dissolve(current.getFamilyId()!);
     }
 
     const finalDisplayName = String(displayName || '').trim() || (await User.findById(userId))?.getFullName() || 'Thành viên';
@@ -394,7 +376,7 @@ export const leaveFamily = async (req: AuthRequest, res: Response): Promise<void
   }
 
   try {
-    const member = (await FamilyMember.findInFamily(familyId, userId)) || (await FamilyMember.findCurrentMembership(userId));
+    const member = await FamilyMember.findInFamily(familyId, userId);
     const actualFamilyId = member?.getFamilyId();
     if (!member || !actualFamilyId) {
       res.status(404).json({ message: 'Bạn không phải là thành viên của nhóm gia đình này.' });
